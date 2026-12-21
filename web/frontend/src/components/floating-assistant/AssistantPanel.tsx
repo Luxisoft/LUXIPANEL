@@ -2,8 +2,10 @@
 // Copyright (C) 2026 LUXISOFT
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getClientMessages } from "@/i18n/client";
+import { resolveTargetScope, scopeHeaders } from "@/lib/api-client";
 import {
   assistantApi,
+  assistantAgentsApi,
   PROVIDER_ORDER,
   type AssistantAgent,
   type AssistantConfigState,
@@ -17,6 +19,11 @@ import {
 } from "@/lib/assistant-request";
 import { ChatTab } from "./ChatTab";
 import { ProviderIcon } from "./ProviderIcon";
+import { useProviderAvailability } from "./use-provider-availability";
+import { workspaceState } from "./workspace-state";
+import { chatUiState } from "./chat-ui-state";
+const ProjectAgentsDialog = lazy(() => import("./ProjectAgentsDialog").then((module) => ({ default: module.ProjectAgentsDialog })));
+const AgentMarket = lazy(() => import("./AgentMarket").then(module => ({ default: module.AgentMarket })));
 import type { AssistantSettingsSection } from "./AssistantSettingsModal";
 const AssistantSettingsModal = lazy(() => import("./AssistantSettingsModal").then(module => ({ default: module.AssistantSettingsModal })));
 import {
@@ -30,7 +37,7 @@ import { AssistantI18nProvider, assistantMessagesFallback, mergeAssistantMessage
 import type { DataTableI18n } from "@/components/ui/DataTable";
 import { AssistantErrorBoundary } from "./AssistantErrorBoundary";
 
-export type AssistantTab = "chat" | "agentes" | "providers" | "modules" | "stats" | "access";
+export type AssistantTab = "chat" | "agentes" | "market" | "providers" | "modules" | "stats" | "access";
 
 /**
  * Solicitud que el panel entrega al ChatTab / ChatPane. Es una unión
@@ -58,6 +65,7 @@ export type ChatOpenRequest =
     }
   | {
       kind: "agent";
+      draft?: import("./chat-pane/vm-types").AgentChatDraft;
       provider: string;
       agentId: string;
       projectId?: string | null;
@@ -108,6 +116,8 @@ interface AssistantPanelProps {
   /** Tab requested externally (deep-link / window API). Applied when `requestNonce` changes. */
   requestedTab?: AssistantTab | null;
   requestNonce?: number;
+  /** The persistent view synchronizes user navigation with the Astro router. */
+  onNavigateTab?: (tab: AssistantTab) => void;
   /** Seed handoff from another module; forwarded to the active ChatPane. */
   seed?: AssistantSeed | null;
   onSeedConsumed?: () => void;
@@ -159,9 +169,9 @@ function useVisualViewportHeight(active: boolean): void {
 }
 
 function isSettingsSection(
-  tab: AssistantTab | null | undefined,
-): tab is Extract<AssistantTab, "agentes" | "providers" | "modules" | "stats" | "access"> {
-  return tab === "agentes" || tab === "providers" || tab === "modules" || tab === "stats" || tab === "access";
+  tab: AssistantTab | "general" | null | undefined,
+): tab is AssistantSettingsSection {
+  return tab === "general" || tab === "modules" || tab === "stats" || tab === "access";
 }
 
 /**
@@ -175,6 +185,7 @@ export default function AssistantPanel({
   onClose,
   requestedTab,
   requestNonce,
+  onNavigateTab,
   seed,
   onSeedConsumed,
   pendingRequest,
@@ -190,13 +201,16 @@ export default function AssistantPanel({
   useVisualViewportHeight(variant === "drawer");
   // El módulo asistente ya NO tiene Dashboard: tanto en móvil como en escritorio
   // el panel entra directo al chat / lista de conversaciones.
-  const [tab, setTab] = useState<AssistantTab>("chat");
+  const [tab, setSelectedTab] = useState<AssistantTab>("chat");
+  const setTab = useCallback((next: AssistantTab) => {
+    setSelectedTab(next);
+    onNavigateTab?.(next);
+  }, [onNavigateTab]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsVisited, setSettingsVisited] = useState(false);
   useEffect(() => { if (settingsOpen) setSettingsVisited(true); }, [settingsOpen]);
   const [settingsSection, setSettingsSection] = useState<AssistantSettingsSection | null>(null);
-  // Deep-link into the Agents section's editor (chat header agent chip).
-  const [settingsAgentId, setSettingsAgentId] = useState<string | null>(null);
+  const [projectAgentsRequest, setProjectAgentsRequest] = useState<{ projectId?: string; agentId?: string; nonce: number } | null>(null);
   // Active screen's provider selector (mobile): the in-screen top strip is
   // hidden on phones and registers here so the shared bottom strip drives it.
   const [screenProvider, setScreenProvider] = useState<ScreenProviderController | null>(null);
@@ -205,15 +219,21 @@ export default function AssistantPanel({
     [],
   );
   const [config, setConfig] = useState<AssistantConfigState | null>(null);
+  const providerAvailability = useProviderAvailability(config);
   const [loadError, setLoadError] = useState<string | null>(null);
-  // Lista de providers con toggle "Mostrar en chat" activo. Necesaria por
-  // `openAssistantRequest` (resuelve provider) y `onboarding` (decide si
-  // abrir Proveedores). Declarada ANTES del callback que la consume para que
-  // TS no proteste por uso antes de declaración.
-  const activeProviders = useMemo<AssistantProviderId[]>(() => {
-    if (!config) return [];
-    return (PROVIDER_ORDER as AssistantProviderId[]).filter((id) => config.providers[id]?.active);
-  }, [config]);
+  const [agentLaunchError, setAgentLaunchError] = useState<string | null>(null);
+  const agentLaunchSequence = useRef(0);
+  const launchNavigation = useRef(tab);
+  launchNavigation.current = tab;
+  useEffect(() => {
+    const invalidate = () => { ++agentLaunchSequence.current; };
+    const events = ["astro:page-load", "popstate", "lxp:internal-modules:route-changed", "luxipanel:permissions-changed"];
+    events.forEach(event => window.addEventListener(event, invalidate));
+    return () => events.forEach(event => window.removeEventListener(event, invalidate));
+  }, []);
+  // Lista de proveedores visibles en chat, usada por los handoffs. A diferencia
+  // de `providers[id].active`, esta lista ya comprobó que API/CLI puede operar.
+  const activeProviders = providerAvailability.activeProviders;
   // Request from the Dashboard / Agents tab / bridge externo to drive the chat
   // tab. Un único slot tipado: el union `ChatOpenRequest` (kind:"conversation" |
   // "agent" | "new-assistant") reemplaza al anterior objeto ambiguo de 5
@@ -249,7 +269,7 @@ export default function AssistantPanel({
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [config?.enabled, activeProviders.join(",")],
+    [config?.enabled, activeProviders.join(","), setTab],
   );
 
   // A closed drawer has no mounted AssistantPanel when the request event fires.
@@ -265,21 +285,83 @@ export default function AssistantPanel({
   // Launch a chat bound to a custom agent: switch to its provider sub-tab and
   // start a fresh agent-bound conversation. Shared by the Agents tab, the
   // Dashboard's agents section, and the Chat sidebar's agents section.
-  const launchAgent = useCallback((agent: AssistantAgent) => {
-    setOpenReq({ kind: "agent", provider: agent.providerId, agentId: agent.id, projectId: agent.projectIds?.[0] ?? null, nonce: Date.now() });
-    setTab("chat");
-  }, []);
+  const launchAgent = useCallback(async (agent: AssistantAgent, projectId?: string, draft?: import("./chat-pane/vm-types").AgentChatDraft) => {
+    const sequence = ++agentLaunchSequence.current;
+    setAgentLaunchError(null);
+    if (!config?.enabled) return;
+    if (providerAvailability.checking) return;
+    if (!providerAvailability.selectableProviders.includes(agent.providerId)) {
+      setAgentLaunchError(messages.assistantErrorBoundary.errorMessage);
+      return;
+    }
 
-  const openSettings = useCallback((section?: AssistantSettingsSection | null, agentId?: string | null) => {
+    const scope = () => JSON.stringify([resolveTargetScope(), scopeHeaders(true)]);
+    const requestScope = scope();
+    const sourceProvider = chatUiState.getActiveProvider();
+    const sourceIdentity = () => {
+      const pane = sourceProvider ? chatUiState.getPane(sourceProvider) : null;
+      return JSON.stringify([chatUiState.getActiveProvider(), pane?.activeId, pane?.currentProjectId, pane?.currentAgentId, workspaceState.getSnapshot().project?.id, window.location.href, launchNavigation.current]);
+    };
+    const requestIdentity = sourceIdentity();
+    const isCurrent = () => sequence === agentLaunchSequence.current
+      && scope() === requestScope && sourceIdentity() === requestIdentity;
+
+    try {
+      const selectedProjectId = projectId ?? workspaceState.getSnapshot().project?.id;
+      const available = (await assistantAgentsApi.list(selectedProjectId ? { contextProjectId: selectedProjectId } : {})).find(item => item.id === agent.id);
+      if (!isCurrent()) return;
+      if (!available?.capabilities?.canExecute || (!selectedProjectId && available.execution?.projectId)) {
+        const code = available?.execution?.error?.code;
+        setAgentLaunchError(code === "ASSISTANT_ASSIGNMENT_REMOVED" ? messages.agentMarket.historical
+          : code === "ASSISTANT_PROJECT_REQUIRED" || (!selectedProjectId && available?.execution?.projectId)
+            ? messages.agentMarket.chooseProject : messages.agentMarket.forbidden);
+        return;
+      }
+      // ChatTab only mounts active providers. Explicitly selecting an agent
+      // enables its provider, just like the chat's provider picker does, but
+      // must never change the provider/options of the existing conversation.
+      if (!config.providers[agent.providerId]?.active) {
+        const next = await assistantApi.setProvider(agent.providerId, { active: true });
+        if (!isCurrent()) return;
+        if (!next.enabled || !next.providers[agent.providerId]?.active) {
+          throw new Error(messages.assistantErrorBoundary.errorMessage);
+        }
+        setConfig(next);
+      }
+      // Catalog and provider activation can both outlive composer edits.
+      // Read the current source only after every asynchronous check succeeds.
+      if (!isCurrent()) return;
+      if (draft && sourceProvider) {
+        const source = chatUiState.getPane(sourceProvider);
+        draft = { text: source.draft, attachments: source.attachments };
+      }
+      setOpenReq({ kind: "agent", draft, provider: agent.providerId, agentId: agent.id, projectId: selectedProjectId ?? null, nonce: Date.now() });
+      setTab("chat");
+    } catch (error) {
+      if (isCurrent()) {
+        setAgentLaunchError(error instanceof Error ? error.message : messages.assistantErrorBoundary.errorMessage);
+      }
+    }
+  }, [config, messages.assistantErrorBoundary.errorMessage, messages.agentMarket, providerAvailability.checking, providerAvailability.selectableProviders, setTab]);
+
+  const openSettings = useCallback((section?: AssistantSettingsSection | "agentes" | null, agentId?: string | null) => {
+    if (section === "agentes" && !agentId) { setTab("market"); return; }
+    if (section === "agentes" || agentId) {
+      setSettingsOpen(false);
+      setProjectAgentsRequest({ projectId: workspaceState.getSnapshot().project?.id, agentId: agentId ?? undefined, nonce: Date.now() });
+      return;
+    }
     setSettingsSection(section ?? null);
-    setSettingsAgentId(agentId ?? null);
     setSettingsOpen(true);
+  }, [setTab]);
+
+  const openProviderCredentials = useCallback(() => {
+    window.location.assign("/panel/settings#cred-assistant");
   }, []);
 
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
     setSettingsSection(null);
-    setSettingsAgentId(null);
   }, []);
 
   useEffect(() => {
@@ -298,11 +380,6 @@ export default function AssistantPanel({
     };
   }, [locale]);
 
-  // "Configurado" = al menos un proveedor con el toggle "Mostrar en chat"
-  // activo (lo único que hace usable el asistente). En el primer arranque
-  // nada está activo → el flujo de onboarding aterriza en Proveedores.
-  const hasActiveProvider = activeProviders.length > 0;
-
   const reload = useCallback(async () => {
     try {
       const cfg = await assistantApi.getConfig();
@@ -316,6 +393,7 @@ export default function AssistantPanel({
       if (cfg.defaultConversationsTab) mirror.defaultConversationsTab = cfg.defaultConversationsTab;
       if (cfg.defaultChatProvider !== undefined) mirror.defaultChatProvider = cfg.defaultChatProvider;
       if (cfg.defaultChatModel !== undefined) mirror.defaultChatModel = cfg.defaultChatModel;
+      mirror.defaultChatEffort = cfg.defaultChatEffort ?? "";
       if (Object.keys(mirror).length > 0) uiPrefs.set(mirror);
       setLoadError(null);
     } catch (err) {
@@ -323,40 +401,40 @@ export default function AssistantPanel({
     }
   }, []);
 
-  // Onboarding de primer arranque: cuando la config ya cargó y no hay ningún
-  // proveedor configurado, abrir directamente en Proveedores — no hay nada que
-  // mostrar en Dashboard/Chat y la primera tarea del usuario es configurar uno.
-  useEffect(() => {
-    if (!config) return;
-    if (hasActiveProvider) return;
-    setTab("chat");
-    openSettings("providers");
-  }, [config, hasActiveProvider, openSettings]);
-
   // Switch tab on external request (deep-link from /panel/assistant, window API,
   // or a seed event routed by the drawer wrapper).
   useEffect(() => {
     if (!requestedTab) return;
-    if (isSettingsSection(requestedTab)) {
+    if (requestedTab === "providers") {
+      openProviderCredentials();
+      return;
+    }
+    if (requestedTab === "agentes" || isSettingsSection(requestedTab)) {
       openSettings(requestedTab);
       return;
     }
-    setTab(requestedTab);
+    // Route/prop synchronization must not create another history entry.
+    setSelectedTab(requestedTab);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestNonce, requestedTab, openSettings]);
+  }, [requestNonce, requestedTab, openSettings, openProviderCredentials]);
 
   useEffect(() => {
     const handleOpenSettings = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ section?: AssistantTab; agentId?: string; __ack?: boolean }>).detail;
+      const detail = (ev as CustomEvent<{ section?: AssistantTab | "general"; agentId?: string; __ack?: boolean }>).detail;
       if (detail && typeof detail === "object") detail.__ack = true; // tell deep-link dispatchers we're hydrated
+      if (detail?.section === "providers") {
+        openProviderCredentials();
+        return;
+      }
+      if (detail?.section === "market") { setTab("market"); return; }
       openSettings(
-        isSettingsSection(detail?.section) ? detail.section : null,
+        detail?.section === "agentes" || isSettingsSection(detail?.section) ? detail.section : null,
         typeof detail?.agentId === "string" ? detail.agentId : null,
       );
     };
     window.addEventListener("luxipanel:assistant-settings-open", handleOpenSettings);
     return () => window.removeEventListener("luxipanel:assistant-settings-open", handleOpenSettings);
-  }, [openSettings]);
+  }, [openSettings, openProviderCredentials, setTab]);
 
   /**
    * Deep-link a una conversación IA existente (notificación "Chat IA
@@ -395,7 +473,7 @@ export default function AssistantPanel({
     };
     window.addEventListener("luxipanel:assistant-open-conversation", onOpenConversation);
     return () => window.removeEventListener("luxipanel:assistant-open-conversation", onOpenConversation);
-  }, [config?.enabled, activeProviders]);
+  }, [config?.enabled, activeProviders, setTab]);
 
   /**
    * Deep-link EXTERNO por query-string (`/panel?c=<id>&provider=<p>`): la home
@@ -418,7 +496,7 @@ export default function AssistantPanel({
       url.searchParams.delete("provider");
       window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     } catch { /* ignore */ }
-  }, [initialOpen?.conversationId, initialOpen?.provider, activeProviders]);
+  }, [initialOpen?.conversationId, initialOpen?.provider, activeProviders, setTab]);
 
   // Bridge externo `lxp:assistant:request v1`. Recibe solicitudes de otros
   // módulos (Monitor, Mail, Obsidian, …) y las traduce a un `openReq` con
@@ -432,7 +510,14 @@ export default function AssistantPanel({
       const detail = (ev as CustomEvent<AssistantRequestBusEntry>).detail;
       if (!detail || detail.version !== 1) return;
       const req = detail.request;
-      if (req.kind !== "prompt") return; // "navigate" lo gestiona el drawer
+      if (req.kind === "navigate") {
+        if (config?.enabled !== true) return;
+        if (req.tab === "market" || req.tab === "agentes") setTab("market");
+        else if (req.tab === "chat") setTab("chat");
+        else if (req.tab === "providers") openProviderCredentials();
+        else openSettings(req.tab);
+        return;
+      }
       openAssistantRequest({
         requestId: detail.requestId,
         prompt: req.prompt,
@@ -443,7 +528,7 @@ export default function AssistantPanel({
     };
     window.addEventListener(ASSISTANT_REQUEST_EVENT, onRequest);
     return () => window.removeEventListener(ASSISTANT_REQUEST_EVENT, onRequest);
-  }, [openAssistantRequest, variant]);
+  }, [openAssistantRequest, variant, config?.enabled, openSettings, openProviderCredentials, setTab]);
 
   // Exponer API global para page scripts que hablan window en lugar de CustomEvent.
   // El shape es el de `LxpAssistantAPI` (lib/assistant-request.ts): los
@@ -455,7 +540,14 @@ export default function AssistantPanel({
     if (window.__lxpAssistantAPI) return;
     const api: LxpAssistantAPI = {
       request: (input) => {
-        if (input.kind !== "prompt") return ""; // "navigate" lo gestiona el drawer
+        if (input.kind === "navigate") {
+          if (config?.enabled !== true) return "";
+          if (input.tab === "market" || input.tab === "agentes") setTab("market");
+          else if (input.tab === "chat") setTab("chat");
+          else if (input.tab === "providers") openProviderCredentials();
+          else openSettings(input.tab);
+          return input.requestId ?? "";
+        }
         openAssistantRequest({
           prompt: input.prompt ?? "",
           submit: input.submit,
@@ -475,7 +567,7 @@ export default function AssistantPanel({
         delete window.__lxpAssistantAPI;
       }
     };
-  }, [openAssistantRequest]);
+  }, [openAssistantRequest, config?.enabled, openSettings, openProviderCredentials, setTab]);
 
   // Becoming visible loads config; usage bars load on their own mount. The drawer
   // unmounts this panel on close (vaul) and remounts on open, so mount is the
@@ -486,6 +578,10 @@ export default function AssistantPanel({
 
   useEffect(() => {
     const onTargetChanged = () => {
+      ++agentLaunchSequence.current;
+      setAgentLaunchError(null);
+      setProjectAgentsRequest(null);
+      setTab("chat");
       setConfig(null);
       void reload();
     };
@@ -494,11 +590,14 @@ export default function AssistantPanel({
     window.addEventListener("luxipanel:credentials-changed", refreshCredentials);
     window.addEventListener("luxipanel:credentials-open", closeSettings);
     return () => {
+      ++agentLaunchSequence.current;
       window.removeEventListener("luxipanel:target-changed", onTargetChanged);
       window.removeEventListener("luxipanel:credentials-changed", refreshCredentials);
       window.removeEventListener("luxipanel:credentials-open", closeSettings);
     };
-  }, [reload, closeSettings]);
+  }, [reload, closeSettings, setTab]);
+
+  const chatVisible = tab === "chat" || config?.enabled !== true;
 
   return (
     <AssistantI18nProvider value={messages}>
@@ -524,18 +623,29 @@ export default function AssistantPanel({
                   {messages.drawer.loadErrorPrefix} {loadError}
                 </div>
               )}
+              {agentLaunchError && (
+                <div role="alert" className="m-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-600 shrink-0">
+                  {agentLaunchError}
+                </div>
+              )}
 
               {/* Chat stays mounted across tab switches so in-flight streams and
                   the open conversation are never lost. */}
-              <div className="flex-1 min-h-0 flex flex-col" style={{ display: tab === "chat" ? "flex" : "none" }}>
+              {tab === "market" && config?.enabled && <Suspense fallback={<p role="status" className="p-4">{messages.agentMarket.loading}</p>}><AgentMarket locale={locale} projectId={workspaceState.getSnapshot().project?.id} onBack={() => setTab("chat")} /></Suspense>}
+              <div className="flex-1 min-h-0 flex flex-col" style={{ display: chatVisible ? "flex" : "none" }}>
                 <ChatTab
                   enabled={Boolean(config?.enabled)}
                   config={config}
                   loading={config === null && !loadError}
-                  onOpenProviders={() => openSettings("providers")}
+                  availabilityLoading={providerAvailability.checking}
+                  providerCatalogs={providerAvailability.catalogs}
+                  operationalProviders={providerAvailability.activeProviders}
+                  selectableOperationalProviders={providerAvailability.selectableProviders}
+                  onRetryAvailability={providerAvailability.retry}
+                  onOpenProviders={openProviderCredentials}
                   onConfigChange={setConfig}
                   openReq={openReq}
-                  chatVisible={tab === "chat"}
+                  chatVisible={chatVisible}
                   onLaunchAgent={launchAgent}
                   seedText={seed?.text ?? null}
                   seedAutoSend={seed?.autoSend ?? false}
@@ -598,7 +708,7 @@ export default function AssistantPanel({
                       <i className="ti ti-plug text-base" aria-hidden></i>
                     )}
                     <span className="inline-flex items-center gap-1 text-[10px]">
-                      <span className="capitalize">{isAll ? ((messages.drawer as Record<string, unknown>).allProviders as string | undefined) ?? "All" : opt.id}</span>
+                      <span className="capitalize">{isAll ? ((messages.drawer as Record<string, unknown>).allProviders as string | undefined) ?? "All" : opt.id === "codex" ? "OpenAI" : opt.id}</span>
                       {opt.mode && <span className="text-[9px] opacity-60 uppercase">{opt.mode}</span>}
                     </span>
                   </button>
@@ -614,15 +724,15 @@ export default function AssistantPanel({
           locale={locale}
           config={config}
           dataTableI18n={dataTableI18n}
-          editAgentId={settingsAgentId}
           onClose={closeSettings}
-          onSectionChange={(s) => {
-            setSettingsSection(s);
-            // Navigating inside the modal consumes the agent deep-link so
-            // re-entering the Agents section shows the list, not the editor.
-            setSettingsAgentId(null);
-          }}
+          onSectionChange={setSettingsSection}
           onConfigChange={setConfig}
+        /></Suspense>}
+        {projectAgentsRequest && <Suspense fallback={null}><ProjectAgentsDialog
+          key={projectAgentsRequest.nonce}
+          {...projectAgentsRequest}
+          locale={locale}
+          onClose={() => setProjectAgentsRequest(null)}
           onLaunchAgent={launchAgent}
         /></Suspense>}
       </ScreenProviderContext.Provider>

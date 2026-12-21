@@ -182,4 +182,25 @@ describe("assistantConfigRepository — full modal round-trip", () => {
     expect(red.defaultChatProvider).toBe("minimax");
     expect(red.defaultChatModel).toBe("MiniMax-M3[1m]");
   });
+
+  it.each(["xhigh", "max"] as const)("persists reasoning %s per user and preserves it through unrelated patches", async effort => {
+    ctx.uid = 21;
+    await assistantConfigRepository.patch({ defaultChatEffort: effort });
+    await assistantConfigRepository.patch({ defaultChatModel: "example-model" });
+    expect((await assistantConfigRepository.load()).defaultChatEffort).toBe(effort);
+    ctx.uid = 22;
+    expect(redactAssistantConfig(await assistantConfigRepository.load()).defaultChatEffort).toBe("");
+    ctx.uid = 21;
+    expect(redactAssistantConfig(await assistantConfigRepository.load()).defaultChatEffort).toBe(effort);
+  });
+
+  it.each(["", undefined] as const)("clears reasoning back to Auto with %s", async (value) => {
+    ctx.uid = 23;
+    await assistantConfigRepository.patch({ defaultChatEffort: "high" });
+    await assistantConfigRepository.patch({ defaultChatEffort: value });
+    const loaded = await assistantConfigRepository.load();
+    expect(loaded.defaultChatEffort).toBeUndefined();
+    // The wire value must explicitly clear an old browser mirror.
+    expect(redactAssistantConfig(loaded).defaultChatEffort).toBe("");
+  });
 });

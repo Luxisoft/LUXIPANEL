@@ -18,6 +18,7 @@ import {
   type ConversationMeta,
   type ConversationMessage,
   type ConversationDoc,
+  type ConversationActivity,
 } from "./types.js";
 import {
   listMetaDocs,
@@ -41,8 +42,12 @@ import { foldSearchText, searchConversationMessages, conversationSearchStatus, u
 import { getContextUserId } from "../../../../shared/executor/context.js";
 import { assessContext } from "../../services/context-window.service.js";
 import { pageConversations } from "./list-pages.js";
+import { notificationActivity } from "./notification-activity.js";
 
 const log = createModuleLogger("assistant-conversations");
+// Internal receipt in the same atomic sidecar write as the queued user turn.
+// Separate from messages/metadata: never returned by the history API.
+const QUEUE_RECEIPT_DOC_ID = "__queue_receipt";
 
 export const conversationsRepository = {
   /**
@@ -79,10 +84,12 @@ export const conversationsRepository = {
       cursor?: string;
       paged?: boolean;
       includeSummary?: boolean;
+      includeActivity?: boolean;
+      summaryScope?: "filtered";
       limit?: number;
       offset?: number;
     } = {},
-  ): Promise<{ items: ConversationMeta[]; total: number; hasMore?: boolean; nextCursor?: string | null; searchStatus?: { state: string; indexed: number; total: number }; summary?: { projects: Record<string, number>; agents: Record<string, number> } }> {
+  ): Promise<{ items: ConversationMeta[]; total: number; activity?: ConversationActivity[]; hasMore?: boolean; nextCursor?: string | null; searchStatus?: { state: string; indexed: number; total: number }; summary?: { projects: Record<string, number>; agents: Record<string, number> } }> {
     // Reconstruction is a readdir + a transcript read per unknown id over the
     // per-server executor (SSH/SFTP). Awaiting it here put that I/O in the
     // critical path of EVERY list — the main contributor to the p95 of
@@ -128,11 +135,6 @@ export const conversationsRepository = {
       items = items.filter(c => ids.has(c.projectId ?? "none"));
     }
     const summary = opts.includeSummary ? { projects: {} as Record<string, number>, agents: {} as Record<string, number> } : undefined;
-    if (summary) for (const c of all) {
-      const project = c.projectId ?? "none", agent = c.agentId ?? "none";
-      summary.projects[project] = (summary.projects[project] ?? 0) + 1;
-      summary.agents[agent] = (summary.agents[agent] ?? 0) + 1;
-    }
     const q = foldSearchText((opts.q ?? "").trim().replace(/\s+/g, " ").slice(0, 160));
     if (q) {
       const inMetadata = (c: ConversationMeta) =>
@@ -145,17 +147,27 @@ export const conversationsRepository = {
           return searchMatch ? { ...c, searchMatch } : c;
         });
     }
+    // Existing clients keep global counts; project teams request counts for
+    // the same scope and search as their rows, before pagination.
+    if (summary) for (const c of opts.summaryScope === "filtered" ? items : all) {
+      const project = c.projectId ?? "none", agent = c.agentId ?? "none";
+      summary.projects[project] = (summary.projects[project] ?? 0) + 1;
+      summary.agents[agent] = (summary.agents[agent] ?? 0) + 1;
+    }
     // Transcript indexing is demand-driven by a non-empty search.
     const searchStatus = q && opts.paged ? conversationSearchStatus(executor, all) : undefined;
     const total = items.length;
+    // Notifications cover the whole filtered scope, independent of history pagination.
+    const activity = opts.includeActivity ? await notificationActivity(executor, items) : undefined;
+    const extra = { ...(summary ? { summary } : {}), ...(activity ? { activity } : {}) };
     const offset = Number.isFinite(opts.offset) ? Math.max(0, Math.trunc(opts.offset!)) : 0;
     const limit = Number.isFinite(opts.limit) ? Math.max(1, Math.min(200, Math.trunc(opts.limit!))) : 50;
     if (opts.paged || opts.cursor) {
       const scope = JSON.stringify([executor?.target?.id ?? "local", getContextUserId()]);
       const query = JSON.stringify([q, opts.provider, opts.projectId, opts.projectIds, opts.agentId, opts.agentIds, opts.withAgent]);
-      return { ...pageConversations(items, scope, query, limit, opts.cursor), ...(searchStatus ? { searchStatus } : {}), ...(summary ? { summary } : {}) };
+      return { ...pageConversations(items, scope, query, limit, opts.cursor), ...(searchStatus ? { searchStatus } : {}), ...extra };
     }
-    return { items: items.slice(offset, offset + limit), total, hasMore: offset + limit < total, ...(summary ? { summary } : {}) };
+    return { items: items.slice(offset, offset + limit), total, hasMore: offset + limit < total, ...extra };
   },
 
   async create(
@@ -164,7 +176,7 @@ export const conversationsRepository = {
     firstMessage?: string,
     projectId?: string | null,
     agentId?: string | null,
-    choices: Pick<ConversationMeta, "model" | "effort" | "approvalMode"> = {},
+    choices: Pick<ConversationMeta, "model" | "effort" | "approvalMode" | "speed"> = {},
   ): Promise<ConversationMeta> {
     const meta = await metaStore(executor).create({
       ...choices,
@@ -202,7 +214,7 @@ export const conversationsRepository = {
   async patchMeta(
     executor: Executor | null | undefined,
     id: string,
-    patch: Partial<Pick<ConversationMeta, "title" | "pinned" | "provider" | "model" | "effort" | "approvalMode">>,
+    patch: Partial<Pick<ConversationMeta, "title" | "pinned" | "provider" | "model" | "effort" | "approvalMode" | "speed">>,
   ): Promise<ConversationMeta | null> {
     const update: Partial<ConversationMeta> = {};
     if (patch.title !== undefined) update.title = patch.title.slice(0, 120);
@@ -210,6 +222,7 @@ export const conversationsRepository = {
     if (patch.provider !== undefined) update.provider = patch.provider;
     if (patch.model !== undefined) update.model = patch.model;
     if (patch.effort !== undefined) update.effort = patch.effort;
+    if (patch.speed !== undefined) update.speed = patch.speed;
     if (patch.approvalMode !== undefined) update.approvalMode = patch.approvalMode;
     const scope = await resolveScope(executor, id);
     const store = storeForScope(executor, scope);
@@ -256,7 +269,9 @@ export const conversationsRepository = {
       }
     }
     if (Object.keys(update).length === 0) return getMetaAny(executor, id);
-    return store.update(id, update, { touch: false });
+    const saved = await store.update(id, update, { touch: false });
+    if (saved) await embeddedMetaStore(executor, id, scope).set(META_DOC_ID, embeddedFromMeta(saved));
+    return saved;
   },
 
   /** Explicit project deletion/move, unlike patchRuntime's turn-safety guard. */
@@ -446,7 +461,7 @@ export const conversationsRepository = {
     executor: Executor | null | undefined,
     id: string,
     messages: ConversationMessage[],
-    opts: { unreviewed?: boolean } = {},
+    opts: { unreviewed?: boolean; queueTurnId?: string } = {},
   ): Promise<ConversationMeta | null> {
     if (messages.length === 0) return getMetaAny(executor, id);
     const scope = await resolveScope(executor, id);
@@ -458,7 +473,7 @@ export const conversationsRepository = {
     // language, not the English canonical `content` used for agent context.
     const display = (m: ConversationMessage) =>
       (m.role === "user" ? m.textOriginal : m.textTranslated) ?? m.content;
-    const last = normalizedBatch[normalizedBatch.length - 1]!;
+    let last = normalizedBatch[normalizedBatch.length - 1]!;
     // Resolve the title BEFORE writing so the embedded header never persists the
     // placeholder "Nueva conversación" (which would beat message-derivation on
     // reconstruction). Once a real title exists it is preserved verbatim.
@@ -475,17 +490,51 @@ export const conversationsRepository = {
     // messages write costs zero extra SSH round-trips; the header lets a later
     // index loss be reconstructed WITHOUT dropping the chat's agent binding.
     let nextLen = 0;
+    let appendedReplies = 0;
+    let completedPendingReply = false;
     let indexedMessages: ConversationMessage[] = [];
     await store.transaction(async (current) => {
       const curMap = current as Record<string, ConversationDoc & Record<string, unknown>>;
       const prev = (curMap[MSG_DOC_ID]?.messages ?? []) as ConversationMessage[];
-      const nextMessages = [...prev, ...normalizedBatch];
+      const alreadySaved = opts.queueTurnId !== undefined &&
+        curMap[QUEUE_RECEIPT_DOC_ID]?.["queueTurnId"] === opts.queueTurnId;
+      const nextMessages = [...prev];
+      // Identity is scoped by this conversation's target/user store and role.
+      // Legacy rows without ids append normally, including identical text.
+      const positions = new Map<string, number>();
+      nextMessages.forEach((message, index) => {
+        if (message.messageId) positions.set(`${message.role}:${message.messageId}`, index);
+      });
+      appendedReplies = 0;
+      completedPendingReply = false;
+      for (const message of alreadySaved ? [] : normalizedBatch) {
+        const identity = message.messageId ? `${message.role}:${message.messageId}` : undefined;
+        const index = identity === undefined ? undefined : positions.get(identity);
+        if (index !== undefined) {
+          // A detached CLI can settle after a restart. Replace its provisional
+          // row in place; a replay can never downgrade a settled answer.
+          if (nextMessages[index]?.pending && !message.pending) {
+            nextMessages[index] = { ...message, ts: nextMessages[index]!.ts };
+            completedPendingReply ||= message.role === "assistant" && !message.compacted;
+          }
+          continue;
+        }
+        if (identity !== undefined) positions.set(identity, nextMessages.length);
+        nextMessages.push(message);
+        if (message.role === "assistant" && !message.compacted) appendedReplies++;
+      }
+      last = nextMessages.at(-1) ?? last;
       nextLen = nextMessages.length;
       indexedMessages = nextMessages;
       const next = { ...curMap, [MSG_DOC_ID]: { messages: nextMessages } } as Record<
         string,
         ConversationDoc
       >;
+      if (opts.queueTurnId !== undefined) {
+        // FIFO draining needs only the most recent receipt, not an unbounded log.
+        const receipt = { messages: [], queueTurnId: opts.queueTurnId };
+        next[QUEUE_RECEIPT_DOC_ID] = receipt;
+      }
       if (existingMeta) {
         (next as Record<string, unknown>)[META_DOC_ID] = embeddedFromMeta({
           ...existingMeta,
@@ -502,12 +551,27 @@ export const conversationsRepository = {
     // Flag the conversation as needing review when an answer just landed (set
     // by the run-completion path). Omitted for the user turn so a fresh send
     // doesn't mark its own conversation unreviewed.
-    if (opts.unreviewed !== undefined) patch.unreviewed = opts.unreviewed;
+    if (appendedReplies > 0 || completedPendingReply) {
+      const reply = indexedMessages.filter(m => m.role === "assistant" && !m.compacted).at(-1)!;
+      patch.lastReplyState = reply.error || reply.interrupted ? "failed" : reply.ask?.length || reply.pending ? "waiting" : "done";
+    }
     // If the conversation had no title yet, derive it from the first user msg.
     if (existingMeta && !hasGoodTitle && firstUserInBatch) {
       patch.title = effectiveTitle;
     }
-    const updated = await storeForScope(executor, scope).update(id, patch);
+    // Read the latest counter inside the metadata transaction: an answer can
+    // settle while another request reviews the same conversation.
+    const updated = await storeForScope(executor, scope).transaction(async current => {
+      const meta = current[id];
+      if (!meta) return { next: current, result: null };
+      const priorUnread = meta.unreadCount ?? (meta.unreviewed ? 1 : 0);
+      const unreadCount = opts.unreviewed === false ? 0 : opts.unreviewed && (appendedReplies > 0 || completedPendingReply)
+        ? priorUnread + appendedReplies + (completedPendingReply && priorUnread === 0 ? 1 : 0) : meta.unreadCount;
+      const next = { ...meta, ...patch, unreadCount,
+        ...(opts.unreviewed === false ? { unreviewed: false } : opts.unreviewed && (appendedReplies > 0 || completedPendingReply) ? { unreviewed: true } : {}),
+        updatedAt: new Date().toISOString() };
+      return { next: { ...current, [id]: next }, result: { ...next, id } };
+    });
     if (updated) updateConversationSearch(executor, updated, indexedMessages);
     return updated;
   },
@@ -567,7 +631,7 @@ export const conversationsRepository = {
    *  ordering timestamp only moves on a real message/answer, not on a read. */
   async markReviewed(executor: Executor | null | undefined, id: string): Promise<ConversationMeta | null> {
     const scope = await resolveScope(executor, id);
-    return storeForScope(executor, scope).update(id, { unreviewed: false }, { touch: false });
+    return storeForScope(executor, scope).update(id, { unreviewed: false, unreadCount: 0 }, { touch: false });
   },
 
   /**

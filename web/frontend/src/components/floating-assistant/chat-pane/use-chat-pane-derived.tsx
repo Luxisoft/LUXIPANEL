@@ -8,9 +8,11 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { historyReady } from "@/lib/startup-state";
-import { createPagedList } from "@/lib/paged-list";
-import { projectScopeIds } from "./project-search";
+import { isLooseConversation, projectScopeIds } from "./project-search";
 import { rootProjectId } from "./project-history-picker";
+import { projectAgentScope, projectForAgent } from "../project-modal/agent-scope";
+import { assignedInProject, availableInProject, legacyHistoryAgentIds } from "../agent-market-state";
+import { createProjectHistory, emptyProjectHistory } from "./project-history";
 import {
   assistantConversationsApi,
   assistantProjectsApi,
@@ -333,6 +335,59 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
     for (const r of roles) if (r.id) m.set(r.id, r);
     return m;
   }, [roles]);
+  // Custom agents (sidebar "Agentes" section + active-agent badge). Reloaded on
+  // the agents-updated event so creating one in the Agents tab shows up here.
+  const catalogScope = JSON.stringify([resolveTargetScope(), scopeHeaders(), currentProjectId]);
+  const [agentsLoadedScope, setAgentsLoadedScope] = useState<string | null>(null);
+  const agentsLoaded = agentsLoadedScope === catalogScope;
+  const [agentsError, setAgentsError] = useState<unknown>(null);
+  const catalogScopeRef = useRef(catalogScope);
+  const catalogSequence = useRef(0);
+  catalogScopeRef.current = catalogScope;
+  const reloadAgents = useCallback(() => {
+    const sequence = ++catalogSequence.current;
+    const identity = () => JSON.stringify([resolveTargetScope(), scopeHeaders()]);
+    const scope = identity();
+    const isCurrent = () => identity() === scope && catalogScopeRef.current === catalogScope && sequence === catalogSequence.current;
+    setAgentsLoadedScope(null);
+    void assistantAgentsApi.list(currentProjectId ? { contextProjectId: currentProjectId } : {}).then(items => {
+      if (!isCurrent()) return;
+      setAgents(items); setAgentsLoadedScope(catalogScope); setAgentsError(null);
+    }).catch(error => { if (isCurrent()) { setAgentsError(error); setAgentsLoadedScope(null); } });
+    // Roles power the header agent pill's role chip; refreshed alongside agents.
+    void assistantAgentRolesApi.list().then(items => { if (isCurrent()) setRoles(items); }).catch(() => { /* ignore */ });
+  }, [catalogScope, currentProjectId]);
+  const projectTeam = useMemo(() => currentProject ? projectAgentScope(currentProject, projects) : null, [currentProject, projects]);
+  const projectTeamAgents = useMemo(() => agents.filter(a => a.id && availableInProject(a, currentProjectId))
+    .sort((a, b) => Number(b.id === projectTeam?.root.leaderAgentId) - Number(a.id === projectTeam?.root.leaderAgentId) || a.name.localeCompare(b.name)), [agents, currentProjectId, projectTeam?.root.leaderAgentId]);
+
+  const selectedRoot = rootProjectId(currentProjectId, projectById);
+  const historyProjectIds = selectedRoot ? [...projectScopeIds(selectedRoot, projects)].sort().join(",") : "none";
+  const historyAgentId = projectTeam ? currentAgentId ?? undefined : undefined;
+  const legacyMembers = selectedRoot ? legacyHistoryAgentIds(agents, projects, selectedRoot) : [];
+  const includeLegacy = !!historyAgentId && legacyMembers.includes(historyAgentId);
+  const legacyAgentIds = includeLegacy ? historyAgentId! : "";
+  const historyKey = JSON.stringify([catalogScope, search.trim(), historyProjectIds, historyAgentId, legacyAgentIds, agentsLoaded]);
+  const [historyState, setHistoryState] = useState({ key: "", data: emptyProjectHistory() });
+  const historyData = historyState.key === historyKey ? historyState.data : emptyProjectHistory();
+  // Hide previous-scope rows immediately, even before the next request starts.
+  const sidebarConvos = useMemo(() => {
+    const inScope = (chat: ConversationMeta) => (chat.agentId ?? null) === (historyAgentId ?? null)
+      && (chat.projectId ? historyProjectIds.split(",").includes(chat.projectId)
+        : selectedRoot ? includeLegacy && legacyAgentIds.split(",").includes(chat.agentId ?? "") : isLooseConversation(chat));
+    const rows = historyState.key === historyKey ? convos.filter(inScope) : [];
+    const activeInScope = activeMeta && inScope(activeMeta);
+    return historyState.key === historyKey && historyState.data.initialized && !search.trim() && activeInScope && !rows.some(c => c.id === activeMeta.id)
+      ? [activeMeta, ...rows] : rows;
+  }, [historyState, historyKey, convos, activeMeta, historyProjectIds, selectedRoot, includeLegacy, legacyAgentIds, search, historyAgentId]);
+  const historySummary = historyData.summary;
+  // Shared legacy teams and descendant assignments do not establish membership
+  // or history in this project. Keep actual retired members and open history.
+  const historicalProjectAgents = agents.filter(agent => !availableInProject(agent, currentProjectId) && (
+    agent.id === currentAgentId || (historySummary?.agents[agent.id] ?? 0) > 0 ||
+    assignedInProject(agent, currentProjectId) ||
+    (agent.context?.projectId === currentProjectId && agent.context?.membership === "removed")
+  ));
 
   // Auto-expand the collapsable branch that holds the ACTIVE conversation, so
   // the lists can start fully collapsed yet still reveal the open chat. Runs
@@ -347,9 +402,10 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
     if (!activeId) { autoExpandedForRef.current = null; return; }
     const meta = activeConvMeta?.id === activeId ? activeConvMeta : convos.find((c) => c.id === activeId) ?? null;
     if (!meta) return; // wait until the active conversation's metadata is known
-    const expansionKey = `${activeId}:${meta.projectId ?? "loose"}:${meta.projectId ? projectById.has(meta.projectId) : true}`;
+    const expansionKey = `${activeId}:${meta.agentId ?? "none"}:${meta.projectId ?? "loose"}:${meta.projectId ? projectById.has(meta.projectId) : true}`;
     if (autoExpandedForRef.current === expansionKey) return;
     autoExpandedForRef.current = expansionKey;
+    if (meta.agentId) setExpandedConvAgents(prev => new Set([...prev, meta.agentId!]));
     // Every chat, including agent-bound chats, lives under its project folder.
     const parentOfProject = (id: string) => projectById.get(id)?.parentId ?? null;
     const chain = meta.projectId && projectById.has(meta.projectId)
@@ -385,20 +441,28 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
   const groupAgentsList = convScope === "agents" && currentProjectId === null && !projectQuery;
   // One project tree contains both normal and agent-bound conversations.
   const groupLooseList = convScope === "loose" && currentProjectId === null && !projectQuery;
-  const [historySummary, setHistorySummary] = useState<{ projects: Record<string, number>; agents: Record<string, number> } | null>(null);
   const looseProjectTree = useMemo(() => {
-    const tree = buildProjectConversationTree(convos, projects, { includeEmpty: true });
+    // Display legacy mailboxes under their unique owning root, without changing
+    // the metadata used to open/send the conversation.
+    const displayed = sidebarConvos.map(c => !c.projectId && includeLegacy && c.agentId === historyAgentId
+      ? { ...c, projectId: selectedRoot } : c);
+    const tree = buildProjectConversationTree(displayed, projects, { includeEmpty: true });
     if (historySummary) {
       const apply = (entries: typeof tree.entries): number => entries.reduce((sum, entry) => {
         if (entry.kind === "chat") return sum;
-        const own = historySummary.projects[entry.node.projectId] ?? 0;
+        const own = (historySummary.projects[entry.node.projectId] ?? 0) + (includeLegacy && entry.node.projectId === selectedRoot ? historySummary.projects.none ?? 0 : 0);
         entry.node.totalConvos = own + apply(entry.node.entries);
         return sum + entry.node.totalConvos;
       }, 0);
       apply(tree.entries);
     }
+    if (historyAgentId || projectQuery) {
+      const prune = (entries: typeof tree.entries): typeof tree.entries => entries.filter(entry => entry.kind === "chat" || entry.node.totalConvos > 0 || entry.node.projectId === selectedRoot)
+        .map(entry => entry.kind === "project" ? { ...entry, node: { ...entry.node, entries: prune(entry.node.entries) } } : entry);
+      tree.entries = prune(tree.entries);
+    }
     return tree;
-  }, [convos, projects, historySummary]);
+  }, [sidebarConvos, projects, historySummary, includeLegacy, projectTeamAgents, selectedRoot, historyAgentId, projectQuery]);
   const looseTreeRowProps: ProjectTreeRowProps = {
     activeId,
     agentById,
@@ -408,20 +472,51 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
     onRename: (id, t) => void renameConversation(id, t),
     onTogglePin: (id, p) => void togglePin(id, p),
   };
+  const projectChatSequence = useRef(0);
   // Acciones de las cabeceras collapsables del árbol "Sueltos / Proyectos":
   // botón + (nueva conversación suelta / de proyecto) y lápiz (editar proyecto).
   const looseTreeActions = {
     onNewLoose: () => { setCurrentProjectId(null); newConversation(); },
-    onNewProjectChat: (pid: string) => { setCurrentProjectId(pid); newConversation(); },
+    onNewProjectChat: async (pid: string) => {
+      const project = projectById.get(pid);
+      if (!project) return;
+      const sequence = ++projectChatSequence.current;
+      let preserveAgent = false;
+      if (historyAgentId) {
+        try {
+          const members = await assistantAgentsApi.list({ projectId: pid });
+          if (catalogScopeRef.current !== catalogScope || sequence !== projectChatSequence.current) return;
+          preserveAgent = members.some(agent => agent.id === historyAgentId && availableInProject(agent, pid));
+        } catch {
+          if (catalogScopeRef.current === catalogScope && sequence === projectChatSequence.current) setAttachError(s.i18n.agentMarket.error);
+          return;
+        }
+      }
+      setCurrentProjectId(pid);
+      newConversation({ preserveAgent });
+    },
     onEditProject: (pid: string) => { const p = projectById.get(pid); if (p) setModalProject(p); },
   };
   // Botón + de la cabecera de un agente: inicia un chat ligado a ese agente.
   // Mismo mecanismo que la lista de agentes/líderes: si es de este proveedor lo
   // liga en el panel actual; si no, salta al sub-tab del proveedor del agente.
-  const handleNewAgentChat = (agentId: string) => {
+  const handleNewAgentChat = (agentId: string, preserveDraft = false) => {
     const a = agentById.get(agentId);
-    if (a && a.providerId === provider) { newConversation({ preserveAgent: false }); setCurrentAgentId(agentId); }
-    else if (a) onLaunchAgent?.(a);
+    if (!a) return;
+    const project = projectForAgent(a, projects, currentProjectId ?? undefined);
+    if (currentProjectId && !project) return;
+    if (!currentProjectId && (!a.capabilities?.canExecute || a.execution?.projectId)) return;
+    const pending = preserveDraft ? { text: draft, attachments } : undefined;
+    if (a.providerId === provider) {
+      newConversation({ preserveAgent: false });
+      setCurrentProjectId(project?.id ?? null);
+      setCurrentAgentId(agentId);
+      s.conversationOptions.resetNew("");
+      if (pending) { setDraft(pending.text); s.setAttachments(pending.attachments); }
+    } else if (onLaunchAgent) {
+      if (pending) onLaunchAgent(a, project?.id, pending);
+      else onLaunchAgent(a, project?.id);
+    }
     // En móvil, cerrar el drawer al iniciar el chat con el agente — mismo cierre
     // que el botón "+" de chat suelto (setMobileListOpen(false)); en desktop no
     // hay drawer, así que es inocuo.
@@ -637,20 +732,18 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
     } catch { /* ignore */ }
   }, []);
 
-  // Custom agents (sidebar "Agentes" section + active-agent badge). Reloaded on
-  // the agents-updated event so creating one in the Agents tab shows up here.
-  const reloadAgents = useCallback(() => {
-    void assistantAgentsApi.list().then(setAgents).catch(() => { /* ignore */ });
-    // Roles power the header agent pill's role chip; refreshed alongside agents.
-    void assistantAgentRolesApi.list().then(setRoles).catch(() => { /* ignore */ });
-  }, []);
-  const needsAgents = active !== false && (!!currentAgentId || !!activeConvMeta?.agentId || !!leaderConv || (conversationsSectionOpen && convScope === "agents"));
+  const needsAgents = active !== false && (!!currentProjectId || !!currentAgentId || !!activeConvMeta?.agentId || !!leaderConv || (conversationsSectionOpen && convScope === "agents"));
   useEffect(() => {
     if (!needsAgents) return;
     reloadAgents();
     const onUpd = () => reloadAgents();
     window.addEventListener("lxp:assistant:agents-updated", onUpd);
-    return () => window.removeEventListener("lxp:assistant:agents-updated", onUpd);
+    window.addEventListener("luxipanel:permissions-changed", onUpd);
+    return () => {
+      ++catalogSequence.current;
+      window.removeEventListener("lxp:assistant:agents-updated", onUpd);
+      window.removeEventListener("luxipanel:permissions-changed", onUpd);
+    };
   }, [reloadAgents, needsAgents]);
   const currentAgent = useMemo(
     () => (currentAgentId ? agents.find((a) => a.id === currentAgentId) ?? null : null),
@@ -666,9 +759,9 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
   // its authoritative meta) so it resolves even for worker chats not present in
   // the currently-scoped list; fall back to the in-flight currentAgent.
   const headerAgent = useMemo(() => {
-    const id = activeConvMeta?.agentId ?? currentAgentId;
+    const id = activeMeta?.agentId ?? currentAgentId;
     return id ? agents.find((a) => a.id === id) ?? null : null;
-  }, [activeConvMeta, currentAgentId, agents]);
+  }, [activeMeta, currentAgentId, agents]);
 
   // Render ONE delegation board scoped to a group of tasks (the ones a single
   // leader turn delegated). Reused for every per-turn group and for the
@@ -689,67 +782,36 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
       />
     ) : null;
 
-  // History is fetched on demand: one initial page and one page per scroll.
-  const [searchingHistory, setSearchingHistory] = useState(false);
-  const [historySearchStatus, setHistorySearchStatus] = useState<{ state: string; indexed: number; total: number } | null>(null);
-  const [historyError, setHistoryError] = useState<unknown>(null);
-  const [historyHasMore, setHistoryHasMore] = useState(false);
-  const selectedRoot = rootProjectId(currentProjectId, projectById);
-  const historyProjectIds = selectedRoot ? [...projectScopeIds(selectedRoot, projects)].sort().join(",") : "none";
-  const historyKey = `${search.trim()}:${historyProjectIds}`;
+  // History is fetched on demand under one member/root/search scope.
   const currentHistoryKey = useRef(historyKey);
   currentHistoryKey.current = historyKey;
   const historyProjectsRef = useRef(projects);
   historyProjectsRef.current = projects;
-  const history = useMemo(() => {
-    const managers = new Map<string, ReturnType<typeof createPagedList<ConversationMeta>>>();
-    let current = "root";
-    const started = new Set<string>();
-    let fresh = false;
-    const get = (id = "root") => {
-      let manager = managers.get(id);
-      if (!manager) {
-        manager = createPagedList<ConversationMeta>(async ({ limit, offset, cursor }) => {
-          const page = await assistantConversationsApi.list(search.trim(), limit, offset, undefined, undefined, undefined,
-            { cursor, projectIds: id === "root" ? historyProjectIds.split(",") : id === LOOSE_GROUP_ID ? ["none"] : [...projectScopeIds(id, historyProjectsRef.current)], includeSummary: !cursor, fresh });
-          if (currentHistoryKey.current !== historyKey) throw new Error("History scope changed");
-          if (id === "root") setHistorySearchStatus(page.searchStatus ?? null);
-          if (page.summary) setHistorySummary(page.summary);
-          return page;
-        }, state => {
-          if (currentHistoryKey.current !== historyKey) return;
-          const rows = new Map<string, ConversationMeta>();
-          for (const value of managers.values()) for (const item of value.get().items) rows.set(item.id, item);
-          // The controller publishes after its state is committed.
-          for (const item of state.items) rows.set(item.id, item);
-          setConvos([...rows.values()].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") || a.id.localeCompare(b.id)));
-          setSearchingHistory(state.loading);
-          setHistoryError(state.error);
-          setHistoryHasMore([...managers.values()].some(value => value.get().hasMore));
-        });
-        managers.set(id, manager);
-      }
-      return manager;
-    };
-    return {
-      first: (refresh = false) => { fresh = refresh; setHistorySearchStatus(null); for (const manager of managers.values()) manager.cancel(); managers.clear(); started.clear(); current = "root"; setHistorySummary(null); return get().first(); },
-      next: () => { const manager = get(current); return manager.get().hasMore ? manager.next() : get().next(); },
-      group: (id: string) => { current = id; const manager = get(id); if (!started.has(id)) { started.add(id); void manager.first(); } },
-      closeGroup: () => { current = "root"; },
-      cancel: () => { for (const manager of managers.values()) manager.cancel(); },
-    };
-  }, [historyKey]);
+  const history = useMemo(() => createProjectHistory({
+    projectIds: historyProjectIds.split(","), agentId: historyAgentId,
+    legacyAgentIds: legacyAgentIds ? legacyAgentIds.split(",") : [], query: search.trim(),
+    projectIdsFor: id => [...projectScopeIds(id, historyProjectsRef.current)],
+  }, data => {
+    if (currentHistoryKey.current !== historyKey) return;
+    setHistoryState({ key: historyKey, data });
+    setConvos(data.items);
+  }), [historyKey]);
   const reloadList = useCallback(async (q: string) => {
+    if (agentsError) reloadAgents();
     if (q.trim() === search.trim()) await history.first(true);
-  }, [history, search]);
+  }, [history, search, agentsError, reloadAgents]);
+  useEffect(() => {
+    if (!historyData.initialized || active === false) return;
+    for (const id of s.expandedConvProjects ?? []) void history.group(id);
+  }, [history, historyData.initialized, s.expandedConvProjects, active]);
   const loadMoreHistory = useCallback(() => { if (active !== false) void history.next(); }, [history, active]);
   useEffect(() => {
-    if (active === false) return;
+    if (active === false || (projectTeam && !agentsLoaded)) return;
     let current = true;
     const ready = () => { if (current) historyReady(); };
     const timer = setTimeout(() => void history.first().then(ready, ready), search.trim() ? 350 : 0);
     return () => { current = false; clearTimeout(timer); history.cancel(); };
-  }, [history, active]);
+  }, [history, active, !!projectTeam, agentsLoaded]);
   // Both the history tree and the composer picker need the catalog, even when
   // the legacy projects section is collapsed and no project is selected.
   const needsProjects = active !== false;
@@ -806,7 +868,25 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
   }, []);
 
 
+  // The immutable chat binding owns admission, independently of sidebar navigation.
+  const boundAgentId = activeId ? activeMeta?.agentId ?? currentAgentId : currentAgentId;
+  const boundAgent = agents.find(agent => agent.id === boundAgentId);
+  const boundAgentAvailable = !!boundAgent && (effectiveProjectId
+    ? availableInProject(boundAgent, effectiveProjectId)
+    : boundAgent.capabilities?.canExecute === true && boundAgent.execution?.projectId === null);
+  const historicalOnly = !!boundAgentId && agentsLoaded && !boundAgentAvailable;
+  const agentInputBlocked = (!!activeId && (!activeMeta || (activeMeta.agentId ?? null) !== (currentAgentId ?? null)))
+    || (!!boundAgentId && (!agentsLoaded || !boundAgentAvailable));
+
+  const admissionScope = JSON.stringify([resolveTargetScope(), scopeHeaders(true)]);
+  const agentAdmissionRef = useRef({ blocked: agentInputBlocked, scope: admissionScope, binding: "" });
+  agentAdmissionRef.current = { blocked: agentInputBlocked, scope: admissionScope,
+    binding: JSON.stringify([activeId, currentAgentId, effectiveProjectId]) };
+
   return {
+    agentAdmissionRef,
+    agentInputBlocked,
+    historicalOnly,
     activeChatProject,
     activeMeta,
     agentById,
@@ -837,9 +917,17 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
     leaderAgents,
     leadersListEl,
     looseProjectTree,
-    historyError,
-    historySearchStatus,
-    historyHasMore,
+    historyError: projectTeam && agentsError ? agentsError : historyData.error,
+    projectTeam,
+    agentCatalogReady: agentsLoaded,
+    agentCatalogError: agentsError,
+    retryAgentCatalog: reloadAgents,
+    projectTeamAgents: agentsLoaded ? projectTeamAgents : [],
+    historicalProjectAgents: agentsLoaded ? historicalProjectAgents : [],
+    sidebarConvos,
+    historyAgentId,
+    historySearchStatus: historyData.searchStatus,
+    historyHasMore: historyData.hasMore,
     historySummary,
     loadMoreHistory,
     loadHistoryGroup: history.group,
@@ -860,7 +948,7 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
     projectAncestors,
     projectById,
     projectQuery,
-    searchingHistory,
+    searchingHistory: historyData.loading,
     projectTitleById,
     projectsSectionShown,
     providerOptions,

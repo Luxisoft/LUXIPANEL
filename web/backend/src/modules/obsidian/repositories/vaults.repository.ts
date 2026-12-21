@@ -22,6 +22,9 @@ const store = makeKvStore<ObsidianVault>({
 });
 
 export const vaultsRepository = {
+  async update(executor: Executor, id: string, data: Partial<Pick<ObsidianVault, "path" | "name" | "shallow">>) {
+    return store(executor).update(id, data);
+  },
   async list(executor?: Executor | null): Promise<Array<ObsidianVault & { id: string }>> {
     const all = (await store(executor).list()) as Array<ObsidianVault & { id: string }>;
     return [...all].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
@@ -47,11 +50,12 @@ export const vaultsRepository = {
   /** Create a registration. `createdAt`/`updatedAt` are stamped by dataStore. */
   async create(
     executor: Executor | null | undefined,
-    data: Pick<ObsidianVault, "name" | "path">,
+    data: Pick<ObsidianVault, "name" | "path" | "shallow">,
   ): Promise<ObsidianVault & { id: string }> {
     return (await store(executor).create({
       name: data.name,
       path: data.path,
+      ...(data.shallow ? { shallow: true } : {}),
     })) as ObsidianVault & { id: string };
   },
 

@@ -12,6 +12,7 @@ import { initialsFrom } from "@/lib/format";
 
 // MUST match backend SessionUser (shared/types/index.ts)
 export interface SessionUser {
+  github?: { required: boolean; connected: boolean; login?: string; canEditCore: boolean; canContribute: boolean; deviceFlowAvailable: boolean };
   hostingPolicy?: { capabilities?: { php: boolean }; runtime: boolean; state: "ready" | "pending"; security?: { shell: "disabled" | "jailed" } };
   userId: number;
   username: string;
@@ -134,6 +135,13 @@ export function hasAction(user: SessionUser, action: string): boolean {
   if (actions.includes(action) || actions.includes("*")) return true;
   const prefix = action.split(".")[0];
   return Boolean(prefix && actions.includes(`${prefix}.*`));
+}
+
+/** View access is independent of menu visibility and action permissions. */
+export function hasView(user: SessionUser, view: string): boolean {
+  if (user.kind === "admin") return true;
+  const views = user.permissions?.views ?? [];
+  return views.includes(view) || views.includes("*");
 }
 
 export function canSeeSidebar(user: SessionUser, item: string): boolean {

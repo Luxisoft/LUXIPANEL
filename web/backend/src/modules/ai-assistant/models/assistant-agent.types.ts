@@ -5,19 +5,19 @@
  * system prompt, an allowed-tool subset, and a provider/model. Reused by the
  * chat runtime (`/api/ai/agent`) and by scheduled cron AI-jobs.
  *
- * Storage note (see agents.repository.ts): agents are PANEL-HOST instance state
- * (global across servers), not per-server — an agent is configuration (prompt +
- * tool allowlist by name + provider/model), and cron runs on the panel host.
+ * Profiles and assignments stay in the connected target's contextual sidecar.
+ * See docs/agent-market-contract.md; no implicit panel-host fallback.
  */
 
 import { PROVIDER_IDS, type AssistantProviderId } from "./assistant-config.types.js";
 import type { AssistantProjectServer } from "../repositories/projects.repository.js";
 import type { AssistantSkillsMap } from "./assistant-skills.types.js";
+import type { ImportedAgentProfile } from "./global-agent-profile.js";
 
 /**
  * Credencial de PRUEBAS del agente (UNA sola por agente): usuario+clave que el
  * usuario define para los flujos QA que requieren iniciar sesión en la app
- * bajo prueba antes de verificar. Vive en el sidecar 0600 del panel-host
+ * bajo prueba antes de verificar. Vive en el sidecar 0600 del target
  * (mismo modelo que las API keys del asistente); la API HTTP SIEMPRE la
  * devuelve REDACTADA (`{label?, username, hasSecret:true}` — el secret nunca
  * sale del backend); el runtime la inyecta en el system prompt del agente con
@@ -84,18 +84,22 @@ export const AVATAR_CONFIG_KEYS: readonly (keyof AvatarConfig)[] = [
 ] as const;
 
 /**
- * Project reference exposed by the agents-list API (`project` field of each
- * entry). Populated ONLY for a TEAM LEADER agent (one with subordinates) from
- * its first associated project (`projectIds[0]` that resolves to an existing
- * project); `null` for everyone else. Additive — the frontend renders it
- * conditionally (`agent.project?.name`). `id` is the project id, `name` its
- * human title. */
+ * Compatibility reference for the agents-list API. Present only when exactly
+ * one visible direct assignment is active; never selects the first of several.
+ * `id` is the project id and `name` its title. */
 export interface AssistantAgentProjectRef {
   id: string;
   name: string;
 }
 
 export interface AssistantAgent {
+  /** All executable agents are private. Public templates use a separate contract/store. */
+  profileSchemaVersion?: 1;
+  knowledge?: string;
+  specialty?: string;
+  technologies?: string[];
+  /** Explicit project links, including withdrawal markers. Legacy projectIds remain readable. */
+  assignments?: AgentProjectAssignment[];
   id?: string;
   /** Display name. */
   name: string;
@@ -147,16 +151,15 @@ export interface AssistantAgent {
   projectPaths?: string[];
   /** Remote servers this agent may act on (servers.* tools), like a project. */
   servers?: AssistantProjectServer[];
-  /** Attach existing projects (their instructions/path/servers/vault are
-   *  merged in at run time). May reference any node of the project tree —
-   *  attaching a parent implicitly includes its whole subtree at run time. */
+  /** Direct active memberships. Runtime resolves ONE selected project; an
+   *  assigned ancestor also authorizes its descendants. Never union contexts. */
   projectIds?: string[];
   /**
    * Ids de proyectos cuyo ÍNDICE del grafo de código (codebase-memory-mcp)
    * usa este agente: en cada run se anuncian esos grafos en el prompt (y se
    * monta el MCP en CLI) para que el agente explore código por el grafo en
-   * vez de grep/lecturas completas (menos tokens). Se suman a los índices
-   * que ya aporten los proyectos adjuntos. Solo cuentan proyectos con
+   * vez de grep/lecturas completas (menos tokens). Acotan los índices del
+   * proyecto activo y sus descendientes; no amplían a otra raíz. Solo cuentan proyectos con
    * `graphIndex.status === "ready"` en el target conectado.
    */
   graphProjectIds?: string[];
@@ -332,4 +335,58 @@ export function sanitizeProjectIds(input: unknown): string[] {
     if (out.length >= 100) break;
   }
   return out;
+}
+
+export const PRIVATE_AGENT_FIELDS = [
+  "name", "description", "specialty", "technologies", "knowledge", "systemPrompt", "providerId", "providerIds",
+  "model", "agentMode", "multiAgentCount", "allowedTools", "icon", "color", "avatarConfig", "projectPaths",
+  "servers", "graphProjectIds", "autoCapture", "snippetCategory", "snippetTags", "credential", "skills",
+  "roleId", "teamId", "parentAgentId", "connections", "canSpawnChats", "realtime",
+] as const;
+export type AgentPrivateConfig = Partial<Pick<AssistantAgent, typeof PRIVATE_AGENT_FIELDS[number]>>;
+export function privateAgentConfig(agent: AssistantAgent): AgentPrivateConfig {
+  return Object.fromEntries(PRIVATE_AGENT_FIELDS.filter(key => agent[key] !== undefined).map(key => [key, agent[key]])) as AgentPrivateConfig;
+}
+/** Project-owned snapshot plus private execution settings. Never exported. */
+export interface AgentProjectAssignment {
+  privateConfig?: AgentPrivateConfig;
+  sourceProfile?: ImportedAgentProfile;
+  revision?: number;
+  projectId: string;
+  status: "active" | "removed";
+  jobTitle?: string;
+  parentAgentId?: string | null;
+  connections?: string[] | null;
+  instructions?: string;
+  roleId?: string | null;
+  allowedTools?: string[] | null;
+  canSpawnChats?: boolean | null;
+  projectPaths?: string[] | null;
+  serverIds?: string[] | null;
+  graphProjectIds?: string[] | null;
+  createdAt?: string;
+  updatedAt?: string;
+  removedAt?: string;
+}
+export type AssignmentView = AgentProjectAssignment & { source: "legacy" | "explicit" };
+export type EffectiveAssignment = AssignmentView & { inheritedFrom: string | null };
+export type AssignmentPatch = Partial<Omit<AgentProjectAssignment, "projectId" | "status" | "createdAt" | "updatedAt" | "removedAt" | "privateConfig" | "sourceProfile" | "revision">>;
+
+export function sanitizeTechnologies(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  return input.filter((v): v is string => typeof v === "string")
+    .map(v => v.trim().slice(0, 60)).filter(v => {
+      const key = v.toLowerCase();
+      if (!v || seen.has(key)) return false;
+      seen.add(key); return true;
+    }).slice(0, 40);
+}
+
+/** Virtual legacy adapter: reading never migrates or rewrites the store. */
+export function agentAssignments(agent: AssistantAgent): AssignmentView[] {
+  const explicit = new Map((agent.assignments ?? []).map(a => [a.projectId, a]));
+  const legacy = sanitizeProjectIds(agent.projectIds).filter(id => !explicit.has(id))
+    .map(projectId => ({ projectId, status: "active" as const, source: "legacy" as const }));
+  return [...legacy, ...[...explicit.values()].map(a => ({ ...a, source: "explicit" as const }))];
 }

@@ -1,3 +1,7 @@
+import { enqueueAgentTurn } from "../queued-turn-admission.js";
+import { compactAgentInput, encodeCoordination, prepareCoordinationTask } from "../../models/agent-envelope.js";
+import { visibleSummary } from "../../models/visible-summary.js";
+import { admitAgentWork, resolveConversationBinding } from "../agent-context.service.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 /**
@@ -20,22 +24,26 @@ import { eventBus, Events } from "../../../../shared/events/index.js";
 import { agentRunRegistry } from "../agent-run-registry.js";
 import { cliJobTracker } from "../cli-job-tracker.service.js";
 import { teamIsolationService, type PreparedIsolation } from "../team-isolation.service.js";
+import { assistantConfigRepository } from "../../repositories/assistant-config.repository.js";
 import { conversationsRepository } from "../../repositories/conversations.repository.js";
 import { projectsRepository } from "../../repositories/projects.repository.js";
 import { teamTasksRepository } from "../../repositories/team-tasks.repository.js";
 import { agentQueueRepository } from "../../repositories/agent-queue.repository.js";
 import { usageRepository } from "../../repositories/usage.repository.js";
 import {
-  clampSharedNotes,
   isTerminalTaskStatus,
   type TeamTask,
 } from "../../models/team-task.types.js";
 import type { AssistantAgent } from "../../models/assistant-agent.types.js";
 import { type RunAgentFn, createWorkerConversation, startWorkerRun } from "./worker-spawn.js";
 import { hasWorkerSlot, resetWorkerQuota } from "./worker-quota.js";
+import { preserveWorkerExecution } from "./worker-recovery.js";
 import { waitForPing, pingWaiters } from "./waiters.js";
 import { emitTaskUpdate, injectTaskUpdate } from "./task-events.js";
-import { isInterruptionPlaceholder, TASK_INTERRUPTED_ERROR } from "./interruption.js";
+import { TASK_INTERRUPTED_ERROR } from "./interruption.js";
+import { persistedWorkerOutcome } from "./persisted-outcome.js";
+import { ensureExecutionRetryQueued } from "./execution-retry.js";
+import type { ConversationMessage } from "../../repositories/conversations.repository.js";
 import {
   finalizeTask,
   enforceBudgets,
@@ -81,6 +89,8 @@ export interface AssignTaskInput {
   verifyCommands?: string[];
   /** Tope de tokens por tarea ya clampado (override del assign). */
   budgetTokens?: number;
+  /** Serialize build/deploy tasks across projects on this target. */
+  exclusiveBuild?: boolean;
 }
 
 let initialized = false;
@@ -103,10 +113,8 @@ export const teamTasksService = {
       }, env.ASSISTANT_TEAM_BUDGET_CHECK_MS);
       timer.unref?.();
     }
-    // Escalate a worker's pending permission prompt to the LEADER's card
-    // (amber "waiting for your approval") and clear it when settled. The human
-    // approves in the WORKER's chat with the existing flow — the leader-model
-    // never approves permissions itself; this only routes the user's attention.
+    // Mirror pending approval on the board; the supervision listener delivers
+    // the exact request to the authorized leader for a scoped decision.
     const onPermission = (pending: boolean) => (payload: { conversationId: string }) => {
       let executor: Executor | null = null;
       try {
@@ -122,7 +130,7 @@ export const teamTasksService = {
     };
     eventBus.on(Events.AI_PERMISSION_REQUESTED, onPermission(true));
     eventBus.on(Events.AI_PERMISSION_RESOLVED, onPermission(false));
-    eventBus.on(Events.AI_CHAT_FINISHED, (payload: { conversationId: string; errored?: boolean }) => {
+    eventBus.on(Events.AI_TURN_SETTLED, (payload: { conversationId: string; errored?: boolean; pending?: boolean; awaitingInput?: boolean }) => {
       // The registry emits inside the run's executor scope — capture it NOW
       // (fail-closed: no context executor → not a per-server run → skip).
       let executor: Executor | null = null;
@@ -135,19 +143,23 @@ export const teamTasksService = {
       void (async () => {
         const task = await teamTasksRepository.findByWorkerConversation(executor, payload.conversationId);
         if (!task?.id || isTerminalTaskStatus(task.status)) return;
+        // onComplete may already have started/queued a verification repair or
+        // follow-up. This event belongs to the previous turn, not that work.
+        if (agentRunRegistry.isActive(task.workerConversationId, executor.target.id)) return;
+        if ((await agentQueueRepository.listFor(executor, task.workerConversationId)).length > 0) return;
         if (payload.errored) {
-          await finalizeTask(executor, task.id, { status: "failed", error: "El agente terminó con error." });
+          const { items } = await conversationsRepository.messages(executor, task.workerConversationId, { limit: 1 });
+          await finalizeTask(executor, task.id, { status: "failed", error: items.at(-1)?.error || "El agente terminó con error." }, { retryExecution: true });
           return;
         }
+        if (payload.pending || payload.awaitingInput) return;
         // Our own onDone may still be about to close it — finalizeTask
         // serializes per-task and terminal states are idempotent, so a
         // duplicate close is a no-op.
         const { items } = await conversationsRepository.messages(executor, task.workerConversationId, { limit: 5 });
-        const lastAssistant = [...items].reverse().find((m) => m.role === "assistant");
-        await finalizeTask(executor, task.id, {
-          status: "done",
-          resultSummary: lastAssistant?.content ?? "",
-        });
+        const outcome = persistedWorkerOutcome(items);
+        if (outcome === null) return;
+        await finalizeTask(executor, task.id, outcome ?? { status: "failed", error: TASK_INTERRUPTED_ERROR });
       })()
         .then(async () => {
           // The finished chat may also BE a leader conversation whose last
@@ -157,14 +169,30 @@ export const teamTasksService = {
           await maybeNudgeLeader(executor, payload.conversationId);
         })
         .catch((err) => {
-          log.warn({ err: (err as Error).message }, "team-tasks AI_CHAT_FINISHED close failed");
+          log.warn({ err: (err as Error).message }, "team-tasks AI_TURN_SETTLED close failed");
         });
     });
   },
 
   /** Spawn a worker chat AND anchor a TeamTask on the board. */
   async assignTask(input: AssignTaskInput): Promise<TeamTask> {
+    const binding = await resolveConversationBinding(input.executor, {
+      conversationId: input.leaderConversationId,
+      // Voice has a synthetic coordinator; its conversation remains authoritative.
+      agentId: input.leaderAgentId.startsWith("realtime:") ? undefined : input.leaderAgentId,
+      projectId: input.projectId,
+    }, input.user);
+    const leader = await admitAgentWork(input.executor, binding.agentId, binding.projectId, input.user);
+    try {
+      const worker = await admitAgentWork(input.executor, input.worker.id, leader.projectId, input.user);
+      try { return await this.assignAdmittedTask({ ...input, worker: worker.agent ?? input.worker, projectId: worker.projectId }); }
+      finally { worker.release(); }
+    } finally { leader.release(); }
+  },
+  async assignAdmittedTask(input: AssignTaskInput): Promise<TeamTask> {
     const { executor, user, userId, leaderConversationId, leaderAgentId, worker, title, task, projectId, planId, stepIndex, depth, runAgent, verifyCommands, budgetTokens } = input;
+    // Reject invalid/verbose author input before creating a chat or reserving work.
+    let workText = prepareCoordinationTask(task);
     // Origen del panel para el canal MCP del worker: el explícito del caller o,
     // en su defecto, el meta del LÍDER (cada run vivo lo persiste ahí). Sin
     // esto los subordinados arrancan sin `servers.*`/`permissions.approve`.
@@ -243,19 +271,13 @@ export const teamTasksService = {
     const project = projectId ? await projectsRepository.get(executor, projectId).catch(() => null) : null;
     const effectiveVerify = verifyCommands?.length ? verifyCommands : project?.verify?.commands ?? [];
 
-    // Notas compartidas del plan (escritas por el líder con team.plan/team.note):
-    // se prependan SOLO-LECTURA al texto de trabajo del worker. El board guarda
-    // la tarea original tal como la escribió el líder.
-    let workText = task;
+    // Notes and task share ONE TOON budget. Preserve every constraint or reject
+    // the assignment before dispatch; markdown prefixes used to bypass validation.
     if (planId) {
       const plan = await teamTasksRepository.getPlan(executor, planId).catch(() => null);
       const notes = plan?.sharedNotes?.trim();
       if (plan && plan.leaderConversationId === leaderConversationId && notes) {
-        workText =
-          "## Notas compartidas del plan (del líder, solo lectura)\n" +
-          notes.slice(0, 2000) +
-          "\n---\n" +
-          task;
+        workText = prepareCoordinationTask(task, notes);
       }
     }
 
@@ -263,6 +285,10 @@ export const teamTasksService = {
     //    síncrono lo persiste antes de arrancar; el diferido deja que
     //    drainConversationQueue lo haga al despachar (evita duplicarlo).
     const convId = await createWorkerConversation(executor, worker, task, projectId, { appendUserMessage: false });
+    if (leaderAgentId.startsWith("realtime:")) {
+      const parent = await conversationsRepository.getMeta(executor, leaderConversationId);
+      await conversationsRepository.patchMeta(executor, convId, { approvalMode: parent?.approvalMode ?? (await assistantConfigRepository.load(executor)).approval.mode });
+    }
     // Persistir el origen en el meta del worker YA (no solo al arrancar): el
     // camino DIFERIDO despacha vía drainConversationQueue, que lee el
     // panelOrigin del meta de ESTA conversación para re-montar el canal MCP.
@@ -295,8 +321,17 @@ export const teamTasksService = {
 
     // 4. Aislamiento (solo con proyecto con path). Nunca lanza: peor caso "none".
     let prep: PreparedIsolation = { isolation: { mode: "none" }, deferred: false };
-    if (project?.path) {
+    if (input.exclusiveBuild || (leaderAgentId.startsWith("realtime:") && effectiveVerify.length > 0)) {
+      const leasePath = "@realtime-build-deploy";
+      prep = { isolation: { mode: "lease", leasePath, ...(project?.path ? { cwd: project.path } : {}) },
+        deferred: !teamIsolationService.tryAcquireLease(leasePath, taskId, executor.target.id) };
+    } else if (project?.path) {
       prep = await teamIsolationService.prepare(executor, { taskId, projectPath: project.path });
+      if (leaderAgentId.startsWith("realtime:") && prep.isolation.mode === "none") {
+        const leasePath = project.path;
+        prep = { isolation: { mode: "lease", leasePath, cwd: project.path },
+          deferred: !teamIsolationService.tryAcquireLease(leasePath, taskId, executor.target.id) };
+      }
     }
     if (prep.isolation.mode !== "none" || prep.baseHadUncommitted) {
       record =
@@ -318,12 +353,14 @@ export const teamTasksService = {
     }
 
     // 4. Gate de despacho: lease libre + hueco en el cupo de workers.
-    const closeHandler = async ({ assistantText, errored }: { assistantText: string; errored: boolean }) => {
-      if (errored) {
+    const closeHandler = async ({ assistantText, errored, interrupted }: { assistantText: string; errored: boolean; interrupted?: boolean }) => {
+      if (interrupted) {
+        await finalizeTask(executor, taskId, { status: "canceled", error: TASK_INTERRUPTED_ERROR });
+      } else if (errored) {
         await finalizeTask(executor, taskId, {
           status: "failed",
           error: assistantText ? assistantText.slice(0, 500) : "El agente terminó con error.",
-        });
+        }, { retryExecution: true });
       } else {
         await finalizeTask(executor, taskId, { status: "done", resultSummary: assistantText });
       }
@@ -336,7 +373,7 @@ export const teamTasksService = {
         })) ?? record;
       await conversationsRepository
         .appendMessages(executor, convId, [
-          { role: "user", provider: worker.providerId, content: workText, ts: new Date().toISOString() },
+          { role: "user", provider: worker.providerId, content: workText, displaySummary: visibleSummary(workText), auto: true, replyAudience: "agent", ts: new Date().toISOString() },
         ])
         .catch(() => undefined);
       startWorkerRun({
@@ -357,7 +394,7 @@ export const teamTasksService = {
       // Diferida: el turno inicial queda PERSISTIDO en agent-queue (sobrevive
       // reinicios vía recoverServerRuns); la FIFO ordena el despacho en vida
       // del proceso. Cierra por el listener AI_CHAT_FINISHED (sin onDone).
-      await agentQueueRepository.enqueue(executor, {
+      await enqueueAgentTurn(executor, {
         conversationId: convId,
         userText: workText,
         provider: worker.providerId,
@@ -418,7 +455,7 @@ export const teamTasksService = {
         ...(s.workerAgentId ? { workerAgentId: s.workerAgentId } : {}),
         status: "pending" as const,
       })),
-      ...(input.sharedNotes?.trim() ? { sharedNotes: clampSharedNotes(input.sharedNotes) } : {}),
+      ...(input.sharedNotes?.trim() ? { sharedNotes: encodeCoordination(compactAgentInput(input.sharedNotes, "progress")) } : {}),
       status: "active",
     });
   },
@@ -435,7 +472,7 @@ export const teamTasksService = {
     if (plan.leaderConversationId !== leaderConversationId) {
       return { ok: false, message: "El plan no pertenece a esta conversación." };
     }
-    await teamTasksRepository.patchPlan(executor, plan.id, { sharedNotes: clampSharedNotes(notes) });
+    await teamTasksRepository.patchPlan(executor, plan.id, { sharedNotes: encodeCoordination(compactAgentInput(notes, "progress")) });
     return { ok: true, message: "Notas del plan actualizadas (los próximos workers las recibirán)." };
   },
 
@@ -454,16 +491,19 @@ export const teamTasksService = {
   ): Promise<{ tasks: TeamTask[]; timedOut: boolean }> {
     const deadline = Date.now() + Math.max(0, timeoutMs);
     for (;;) {
-      const all = await this.listForLeaderConversation(executor, leaderConversationId);
+      const all = await this.listForLeaderConversation(executor, leaderConversationId, false);
       // Corte por presupuesto de tokens (≤1 lectura del ledger por iteración,
       // acotado por WAIT_POLL_MS). Best-effort.
       await enforceBudgets(executor, all).catch(() => undefined);
       const subset = all.filter((t) => t.id && taskIds.includes(t.id));
       const pending = subset.filter((t) => !isTerminalTaskStatus(t.status));
       if (pending.length === 0) return { tasks: subset, timedOut: false };
+      // A leader blocked in collect must be able to decide a worker approval
+      // or handle an exhausted failure without waiting for all its peers.
+      if (subset.some(t => t.pendingPermission || (t.status === "failed" && !t.collected))) return { tasks: subset, timedOut: false };
       const remaining = deadline - Date.now();
       if (remaining <= 0 || signal?.aborted) return { tasks: subset, timedOut: true };
-      await waitForPing(leaderConversationId, Math.min(remaining, WAIT_POLL_MS), signal);
+      await waitForPing(leaderConversationId, Math.min(remaining, WAIT_POLL_MS), signal, executor.target.id);
     }
   },
 
@@ -473,7 +513,7 @@ export const teamTasksService = {
    * the persisted conversation — covers API runs killed by a panel restart
    * without needing a background loop.
    */
-  async listForLeaderConversation(executor: Executor, leaderConversationId: string): Promise<TeamTask[]> {
+  async listForLeaderConversation(executor: Executor, leaderConversationId: string, notifyLeader = true): Promise<TeamTask[]> {
     const tasks = await teamTasksRepository.listForLeaderConversation(executor, leaderConversationId);
     const out: TeamTask[] = [];
     for (const t of tasks) {
@@ -484,6 +524,9 @@ export const teamTasksService = {
       const reconciled = await this.reconcileRunningTask(executor, t);
       out.push(reconciled ?? t);
     }
+    // Also recovers a missed wake-up after restart/enqueue failure. This only
+    // collects already-existing work; it does not restart workers or tools.
+    if (notifyLeader) await maybeNudgeLeader(executor, leaderConversationId);
     return out;
   },
 
@@ -506,7 +549,12 @@ export const teamTasksService = {
   /** Reconcile a stale orphaned `running`/`pending` task. Returns the updated
    *  task, or null when it is NOT actually orphaned. */
   async reconcileRunningTask(executor: Executor, task: TeamTask): Promise<TeamTask | null> {
+    if (task.leaderAgentId.startsWith("realtime:") && task.status === "pending" && task.pendingPermission) return task;
     if (!task.id) return null;
+    if (task.retry?.state === "waiting") {
+      await ensureExecutionRetryQueued(executor, task);
+      return task;
+    }
 
     if (task.status === "pending") {
       // Un reinicio pudo drenar su turno (recoverServerRuns) sin pasar por
@@ -522,6 +570,7 @@ export const teamTasksService = {
       if (queued.length > 0) return null;
       const created = Date.parse(task.createdAt);
       if (Number.isFinite(created) && Date.now() - created < STALE_RUNNING_MS) return null;
+      if (await preserveWorkerExecution(executor, task.workerConversationId)) return null;
       removeFromDispatchQueue(task.id);
       return finalizeTask(
         executor,
@@ -536,6 +585,7 @@ export const teamTasksService = {
     if (agentRunRegistry.has(task.workerConversationId, executor.target.id)) return null;
     // Background CLI job still polling → alive.
     if (cliJobTracker.hasJobForConversation(task.workerConversationId, executor.target.id)) return null;
+    if (await preserveWorkerExecution(executor, task.workerConversationId)) return null;
     // Verificación en curso (corre SIN run vivo en el registry) → no cerrarla.
     if (task.verify?.state === "running" && task.verify.startedAt) {
       const startedVerify = Date.parse(task.verify.startedAt);
@@ -551,29 +601,30 @@ export const teamTasksService = {
     // staleness venza (o para siempre, si nadie volvía a leer el board). Solo
     // llegamos aquí sin run vivo en el registry ni CLI job, así que esta
     // lectura extra no compite con ningún camino de cierre normal.
-    let items: Array<{ role: string; content: string }> = [];
+    let items: ConversationMessage[] = [];
     try {
       items = (await conversationsRepository.messages(executor, task.workerConversationId, { limit: 5 })).items;
     } catch {
-      /* unreadable conversation → treat as no answer */
+      return null; // unavailable evidence is not a terminal outcome
     }
-    const lastAssistant = [...items].reverse().find((m) => m.role === "assistant");
-    if (isInterruptionPlaceholder(lastAssistant?.content)) {
+    const persisted = persistedWorkerOutcome(items);
+    if (persisted === null) return null; // waiting for the human or its own team
+    if (persisted && persisted.status !== "done") {
       return finalizeTask(
         executor,
         task.id,
-        { status: "failed", error: TASK_INTERRUPTED_ERROR, resultSummary: lastAssistant?.content ?? "" },
-        { skipVerify: true },
+        persisted,
+        { skipVerify: true, retryExecution: persisted.status === "failed" && persisted.error !== TASK_INTERRUPTED_ERROR },
       );
     }
     const started = Date.parse(task.startedAt ?? task.createdAt);
     if (Number.isFinite(started) && Date.now() - started < STALE_RUNNING_MS) return null;
-    if (lastAssistant?.content?.trim()) {
+    if (persisted) {
       // El guard de finalizeTaskInner re-verifica el placeholder (belt & braces).
       return finalizeTask(
         executor,
         task.id,
-        { status: "done", resultSummary: lastAssistant.content },
+        persisted,
         { skipVerify: true },
       );
     }
@@ -588,7 +639,8 @@ export const teamTasksService = {
   /** Mark a batch of tasks as consumed by the leader (team.collect). */
   async markCollected(executor: Executor, taskIds: string[]): Promise<void> {
     for (const id of taskIds) {
-      await teamTasksRepository.updateTask(executor, id, { collected: true }).catch(() => undefined);
+      const task = await teamTasksRepository.getTask(executor, id);
+      if (task && isTerminalTaskStatus(task.status)) await teamTasksRepository.updateTask(executor, id, { collected: true });
     }
   },
 
@@ -601,7 +653,7 @@ export const teamTasksService = {
     const updated = await teamTasksRepository.updateTask(executor, task.id, { pendingPermission: pending });
     if (updated) {
       injectTaskUpdate(updated, executor.target.id);
-      pingWaiters(updated.leaderConversationId);
+      pingWaiters(updated.leaderConversationId, executor.target.id);
     }
   },
 

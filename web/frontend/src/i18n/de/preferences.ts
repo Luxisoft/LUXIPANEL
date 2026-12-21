@@ -1,4 +1,10 @@
 const preferences = {
+  "passkeyGuide": {
+    "title": "Dieses Gerät hat keinen integrierten Authentifikator",
+    "body": "Dein System hat keinen Plattform-Authentifikator (wie Windows Hello oder Touch ID), daher zeigt der Browser nur „Sicherheitsschlüssel einstecken“. Um einen Passkey zu registrieren, kannst du:\n\n• Dein Telefon verwenden: Aktiviere Bluetooth, wähle „anderes Gerät verwenden“ und scanne den QR-Code.\n• Einen Passwortmanager mit Passkeys verwenden (Bitwarden, 1Password, KeePassXC) samt Erweiterung.\n• Einen physischen Sicherheitsschlüssel verwenden (z. B. YubiKey).\n\nKlicke auf „Weiter“, um das Browserdialogfeld zu öffnen.",
+    "continue": "Weiter",
+    "cancel": "Abbrechen"
+  },
   "pageTitle": "Präferenzen",
   "header": {
     "title": "Präferenzen",

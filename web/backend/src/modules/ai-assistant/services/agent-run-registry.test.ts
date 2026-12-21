@@ -24,6 +24,19 @@ async function waitFor(pred: () => boolean, timeout = 1000): Promise<void> {
   }
 }
 
+it("holds accepted background work after its SSE listener disconnects",async()=>{
+  const symbol=Symbol.for("luxisoft.demand.runtime"),previous=Reflect.get(globalThis,symbol);
+  let releases=0,finish!:()=>void;
+  const gate=new Promise<void>(resolve=>{finish=resolve;});
+  Reflect.set(globalThis,symbol,{hold(){return()=>{releases++;};}});
+  try{
+    const key=`demand-lease-${Math.random()}`;
+    const run=agentRunRegistry.start({key,executor,makeGen:async function*(){await gate;yield {type:"done"} as AgentEvent;},onComplete:vi.fn()});
+    const detach=agentRunRegistry.attach(key,0,()=>{},executor.target.id,{runId:run.runId});detach?.();
+    expect(releases).toBe(0);finish();await run.completion;expect(releases).toBe(1);
+  }finally{Reflect.set(globalThis,symbol,previous);}
+});
+
 describe("agentRunRegistry", () => {
   it("persists exactly once with the accumulated text after the run finishes", async () => {
     const onComplete = vi.fn();
@@ -93,7 +106,7 @@ describe("agentRunRegistry", () => {
 
   it("only replays events after fromSeq on resume", async () => {
     const key = `conv-resume-${Math.random()}`;
-    agentRunRegistry.start({
+    const run = agentRunRegistry.start({
       key,
       executor,
       makeGen: () => gen([{ type: "text", delta: "x" }, { type: "text", delta: "y" }, { type: "done" }]),
@@ -102,7 +115,7 @@ describe("agentRunRegistry", () => {
     await waitFor(() => !agentRunRegistry.isActive(key));
 
     const seen: AgentEvent[] = [];
-    agentRunRegistry.attach(key, 1, (ev) => seen.push(ev)); // skip seq 0 ("x")
+    agentRunRegistry.attach(key, 1, (ev) => seen.push(ev), executor.target.id, { runId: run.runId }); // skip seq 0 ("x")
     expect(seen.some((e) => e.type === "text" && (e as { delta: string }).delta === "x")).toBe(false);
     expect(seen.some((e) => e.type === "text" && (e as { delta: string }).delta === "y")).toBe(true);
   });
@@ -284,6 +297,27 @@ describe("agentRunRegistry", () => {
     await waitFor(() => !agentRunRegistry.isActive(cliKey));
   });
 
+  it("detaches a recovered CLI before its first event, including consecutive shutdowns", async () => {
+    const key = `conv-recovered-before-replay-${Math.random()}`;
+    const onComplete = vi.fn();
+    let release!: () => void;
+    const recovering = new Promise<void>(resolve => { release = resolve; });
+    agentRunRegistry.start({
+      key, executor, cli: true,
+      makeGen: async function* () { await recovering; yield { type: "done" }; },
+      onComplete,
+    });
+    try {
+      for (let restart = 0; restart < 2; restart++) {
+        const result = await agentRunRegistry.gracefulShutdown(10);
+        expect(result).toEqual({ flushed: 0, cliDetached: 1 });
+        expect(agentRunRegistry.isActive(key)).toBe(true);
+        expect(onComplete).not.toHaveBeenCalled();
+      }
+    } finally { release(); }
+    await waitFor(() => !agentRunRegistry.isActive(key));
+  });
+
   it("stop() aborts an in-flight run", async () => {
     const key = `conv-stop-${Math.random()}`;
     let sawAbort = false;
@@ -394,7 +428,7 @@ describe("CLI terminal outcomes", () => {
       ]),
     });
     await run.completion;
-    expect(run.events.at(-1)).toEqual({ type: "error", message: "Inactividad" });
+    expect(run.events.at(-1)).toEqual({ type: "error", message: "Inactividad", messageId: run.messageId, presentation: "full" });
     expect(onComplete.mock.calls[0][1]).toBe(true);
     expect(onComplete.mock.calls[0][7]).toEqual({ error: "Inactividad" });
     expect(run.events.some(e => e.type === "tool_result" && e.success)).toBe(false);
@@ -411,7 +445,7 @@ describe("CLI terminal outcomes", () => {
     });
     await run.completion;
     expect(onComplete.mock.calls[0].slice(0, 2)).toEqual(["Hecho", false]);
-    expect(run.events.at(-1)).toEqual({ type: "done" });
+    expect(run.events.at(-1)).toEqual({ type: "done", displaySummary: "Hecho", messageId: run.messageId, presentation: "full" });
   });
   it("persists errors with no final text and keeps manual stop distinct", async () => {
     const onComplete = vi.fn();

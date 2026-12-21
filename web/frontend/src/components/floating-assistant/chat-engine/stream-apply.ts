@@ -4,9 +4,12 @@ import type { AgentEvent } from "../assistant-api";
 import { assistantConversationsApi } from "../assistant-api";
 import type { ChatTurn, LiveChat } from "./types";
 import { chats, emit, isActivelyViewing, syncReviewedIfViewing, backgroundActive, backgroundPending } from "./state";
-import { applyCliDelta, settleLanes, freshMainLane, deriveCliSummary, stripLaneTokens } from "./cli-lanes";
+import { applyCliDelta, settleLanes, freshMainLane, stripLaneTokens } from "./cli-lanes";
 import { markAssistantTeamTaskSeen } from "@/lib/assistant-ws";
-import { historyTurn } from "./history";
+import { historyTurns, reconcileMessageTurns } from "./history";
+import { findSavedRequestIndex, hasSavedRequestOutcome } from "./history-identity";
+import { appendApiActivity } from "./api-activity";
+import { resolveTargetScope } from "@/lib/api-client";
 
 // ── Event application + recovery helpers ────────────────────────────────────
 
@@ -14,11 +17,42 @@ import { historyTurn } from "./history";
 export function applyEvent(
   key: string,
   ev: AgentEvent,
-  ctx: { isCli: boolean; startedAt: number; seq?: number },
+  ctx: { isCli: boolean; startedAt: number; seq?: number; replay?: boolean },
 ): void {
   const { isCli, startedAt, seq } = ctx;
   const chat = chats.get(key);
   if (!chat) return;
+  // Recovery is transport metadata, including id:-1. Handle it before sequence
+  // dedup, terminal handling, background cleanup, or any turn mutation.
+  if (ev.type === "error" && ev.code === "AGENT_STREAM_RECONCILE_REQUIRED") {
+    if (ev.recovery) chats.set(key, { ...chat, reconcileRun: {
+      runId: ev.recovery.runId, done: ev.recovery.done,
+    } });
+    markInterrupted(key, startedAt);
+    return;
+  }
+  if (ev.type === "stream_state") {
+    if (chat.runId !== ev.runId && (chat.runId || ctx.replay)) {
+      chats.set(key, { ...chat, reconcileRun: { runId: ev.runId, done: ev.done } });
+      markInterrupted(key, startedAt);
+    } else if (!chat.runId) {
+      // Only the original POST can bind a new buffer without a REST read.
+      chats.set(key, { ...chat, runId: ev.runId, lastSeq: -1 });
+    }
+    return;
+  }
+  if (chat.reconcileRun) return;
+  // A terminal from a foreign buffer must not close or clear this chat.
+  if (ev.runId && ev.runId !== chat.runId) return;
+  if (seq !== undefined && seq >= 0 && chat.lastSeq !== undefined && seq <= chat.lastSeq) return;
+  const terminalId = (ev.type === "done" || ev.type === "error") && ev.messageId?.trim() ? ev.messageId : undefined;
+  if (terminalId) {
+    const tail = chat.turns.at(-1);
+    // A terminal for another logical response must not settle the current one.
+    if (tail?.messageId && tail.messageId !== terminalId) return;
+    const previousIndex = chat.turns.findIndex(turn => turn.role === "assistant" && turn.messageId === terminalId);
+    if (previousIndex >= 0 && chat.turns.slice(previousIndex + 1).some(turn => turn.role === "user" && !turn.auto)) return;
+  }
   // A local terminal event is newer than the last background poll.
   if (ev.type === "done" || ev.type === "error") {
     backgroundActive.delete(chat.conversationId ?? key);
@@ -44,6 +78,13 @@ export function applyEvent(
   const i = out.length - 1;
   const t = out[i];
   if (!t || t.role !== "assistant") return;
+  // Replaying a response already restored by identity must not append text or
+  // usage again, nor revoke its completion with an older pending terminal.
+  const settledIdentity = !!t.messageId?.trim() && !t.pending && !t.completionPending && !t.interrupted && !t.status;
+  if (settledIdentity && (ctx.replay || (ev.type === "done" && ev.pending && terminalId === t.messageId))) {
+    chats.set(key, { ...chat, ...(seq !== undefined && seq >= 0 ? { lastSeq: seq } : {}) });
+    return;
+  }
   const raw = t.raw ?? "";
   // In CLI mode the live output is the CLI's terminal: index of the last
   // `.cli` tool we should funnel text into.
@@ -60,7 +101,14 @@ export function applyEvent(
       out[i] = { ...t, translationError: ev.message, status: undefined, raw: `${raw}\n[translation_error] ${ev.message}\n` };
       break;
     case "text":
-      if (isCli && cliIdx >= 0) {
+      if (!isCli && ev.phase === "commentary") {
+        out[i] = { ...t, apiActivity: appendApiActivity(t.apiActivity, { type: "text", phase: "commentary", delta: ev.delta }), raw: raw + ev.delta };
+      } else if (ev.phase === "final_answer") {
+        // The server explicitly separated the final answer (also after translation).
+        // Discard only the known legacy prefix; never infer a boundary from prose.
+        out[i] = { ...t, text: t.text.slice(t.apiTextOffset ?? 0) + ev.delta,
+          apiTextOffset: undefined, status: undefined, raw: raw + ev.delta };
+      } else if (isCli && cliIdx >= 0) {
         // Demux the delta into per-agent lanes (orchestrator + sub-agents) and
         // funnel each lane's raw ANSI into its own terminal buffer; the bubble
         // text stays empty until the run finishes. The raw transcript keeps the
@@ -82,8 +130,18 @@ export function applyEvent(
       if (t.tools.some((tr) => tr.id === ev.id)) {
         out[i] = { ...t, raw: `${raw}\n[→ tool] ${ev.name} ${JSON.stringify(ev.input)} (replay, ignorado)\n` };
       } else {
+        let apiActivity = t.apiActivity;
+        if (!isCli && !ev.name.endsWith(".cli")) {
+          const legacyProgress = t.text.slice(t.apiTextOffset ?? 0);
+          if (legacyProgress) apiActivity = appendApiActivity(apiActivity, { type: "text", phase: "commentary", delta: legacyProgress });
+          apiActivity = appendApiActivity(apiActivity, ev);
+        }
         out[i] = {
           ...t,
+          ...(apiActivity ? { apiActivity } : {}),
+          // A new API call proves the preceding text belongs to the process.
+          // Replays must not move this boundary into an already received answer.
+          ...(!isCli && !ev.name.endsWith(".cli") ? { apiTextOffset: t.text.length } : {}),
           tools: [...t.tools, { id: ev.id, name: ev.name, input: ev.input, ...(ev.name.endsWith(".cli") ? { terminal: "", lanes: { main: freshMainLane() }, laneOrder: ["main"], activeLane: "main" } : {}) }],
           raw: `${raw}\n[→ tool] ${ev.name} ${JSON.stringify(ev.input)}\n`,
         };
@@ -96,12 +154,13 @@ export function applyEvent(
       const isCliAnswer = isCli && cliIdx >= 0 && t.tools[cliIdx]?.id === ev.id;
       out[i] = {
         ...t,
+        ...(!isCli ? { apiActivity: appendApiActivity(t.apiActivity, ev) } : {}),
         // CLI: the provider sends the clean final answer here → bubble text
         // (the terminal keeps the raw live activity). Ignore `[…]` placeholders.
-        text: isCliAnswer && ev.output && !ev.output.startsWith("[") ? ev.output : t.text,
+        text: isCliAnswer && ev.success && ev.output && !ev.output.startsWith("[") ? ev.output : t.text,
         tools: t.tools.map((tr) =>
           tr.id === ev.id
-            ? settleLanes({ ...tr, result: { success: ev.success, output: ev.output } }, ev.success ? "done" : "failed")
+            ? (ev.success ? { ...tr, result: { success: true, output: ev.output } } : settleLanes({ ...tr, result: { success: false, output: ev.output } }, "failed"))
             : tr,
         ),
         raw: `${raw}[← ${ev.success ? "ok" : "err"}] ${ev.output}\n`,
@@ -149,6 +208,10 @@ export function applyEvent(
       out[i] = {
         ...t,
         error: ev.message,
+        ...(terminalId ? { messageId: terminalId } : {}),
+        presentation: "full",
+        status: undefined,
+        completionPending: false,
         permission: undefined,
         interrupted: false,
         pending: false,
@@ -160,22 +223,25 @@ export function applyEvent(
     case "done": {
       const finishedAt = Date.now();
       const timing = { createdAt: finishedAt, durationMs: finishedAt - startedAt, permission: undefined };
-      // CLI mode: derive the bubble's clean final text from the terminal
-      // output (drop the synthetic `$ …` header line, strip ANSI).
-      // Settle every lane (running → done) so no sub-agent tab keeps spinning.
-      const settledTools = isCli
-        ? t.tools.map((tr, idx) => (idx === cliIdx ? settleLanes(tr, "done") : tr))
-        : t.tools;
-      if (isCli && cliIdx >= 0 && !t.text) {
-        const term = settledTools[cliIdx]?.terminal ?? "";
-        // Same rule as reload (`historyTurn`): the bubble gets the LAST narrative
-        // block only — never the whole cleaned terminal (a run that died mid-tool
-        // would otherwise dump the raw console as the "answer").
-        const clean = deriveCliSummary(undefined, term);
-        out[i] = { ...t, tools: settledTools, text: clean, pending: false, interrupted: false, status: undefined, ...timing };
-      } else {
-        out[i] = { ...t, tools: settledTools, pending: false, interrupted: false, status: undefined, ...timing };
+      // A terminal frame closes only this stream. Pending background work is
+      // an outcome, not local streaming and never a successful final answer.
+      let apiActivity = t.apiActivity;
+      if (ev.pending && !isCli) {
+        const provisional = t.text.slice(t.apiTextOffset ?? 0);
+        if (provisional) apiActivity = appendApiActivity(apiActivity, { type: "text", phase: "commentary", delta: provisional });
       }
+      const confirmedCli = isCli && !ev.pending && !t.error && !!t.text.trim() && t.tools[cliIdx]?.result?.success;
+      out[i] = { ...t,
+        ...(terminalId ? { messageId: terminalId } : {}),
+        presentation: ev.pending || t.error || t.ask?.length ? "full" : ev.presentation ?? "full",
+        ...(confirmedCli ? { tools: t.tools.map((tool, index) => index === cliIdx ? settleLanes(tool, "done") : tool) } : {}),
+        ...(apiActivity ? { apiActivity } : {}),
+        ...(ev.pending ? { text: "", apiTextOffset: undefined, displaySummary: undefined } : { displaySummary: ev.displaySummary }),
+        completionPending: ev.pending === true && !t.error,
+        pending: false, interrupted: false, status: undefined, ...timing,
+      };
+      // Do not derive a final answer or complete CLI lanes from terminal prose.
+      // Their tool_result is the confirmation; absent results remain unconfirmed.
       // A turn finished → its usage record is now persisted. Nudge the CLI usage
       // bars (and any other usage listeners) to refetch.
       if (typeof window !== "undefined") {
@@ -184,7 +250,7 @@ export function applyEvent(
       break;
     }
   }
-  chats.set(key, { ...chat, turns: out, ...(seq !== undefined && seq >= 0 ? { lastSeq: seq } : {}) });
+  chats.set(key, { ...chat, turns: reconcileMessageTurns(out), ...(seq !== undefined && seq >= 0 ? { lastSeq: seq } : {}) });
   emit();
 }
 
@@ -208,6 +274,8 @@ function isTransportError(err: unknown): boolean {
 
 /** Route a stream throw to the right terminal state on the live turn. */
 export function handleStreamThrow(key: string, err: unknown, startedAt: number, isCli: boolean): void {
+  // A connection closing after done/error cannot revoke the confirmed outcome.
+  if (lastAssistantTurn(key)?.pending === false) return;
   if (isAbortError(err)) {
     finalizeTurn(key); // user stop → just settle, no error banner
   } else if (isTransportError(err)) {
@@ -241,7 +309,7 @@ function updateLastAssistantTurn(key: string, fn: (t: ChatTurn) => ChatTurn): vo
 /** Settle the live assistant turn without an error (user stop). Mark it
  *  `stopped` so the bubble shows "proceso parado" and collapses the terminal. */
 export function finalizeTurn(key: string): void {
-  updateLastAssistantTurn(key, (t) => ({ ...t, pending: false, stopped: true, permission: undefined }));
+  updateLastAssistantTurn(key, (t) => ({ ...t, pending: false, completionPending: false, status: undefined, stopped: true, permission: undefined }));
 }
 
 /** True when the last turn of `key` was stopped on purpose by the user. */
@@ -257,6 +325,11 @@ function markInterrupted(key: string, startedAt: number): void {
     interrupted: true,
     durationMs: Date.now() - startedAt,
   }));
+}
+
+/** EOF is only a transport boundary; a terminal event or saved answer must settle the turn. */
+export function settleStreamEnd(key: string, startedAt: number): void {
+  if (lastAssistantTurn(key)?.pending) markInterrupted(key, startedAt);
 }
 
 /** True when the last turn of `key` is an interrupted (resumable) assistant turn. */
@@ -276,19 +349,28 @@ export function clearInterruptedFlag(chat: LiveChat): LiveChat {
 }
 
 /** Reload a conversation's persisted messages and reseed the chat turns. */
-export async function reloadHistory(key: string, conversationId: string): Promise<void> {
+export async function reloadHistory(key: string, conversationId: string): Promise<boolean> {
+  const scope = resolveTargetScope();
+  const initial = chats.get(key);
+  if (!initial || initial.conversationId !== conversationId) return false;
   try {
-    const { items } = await assistantConversationsApi.messages(conversationId, 30, 0);
+    const { items } = await assistantConversationsApi.messages(conversationId, Math.max(30, initial.turns.length + 10), 0);
     const chat = chats.get(key);
-    const provider = chat?.provider ?? "claude";
+    if (resolveTargetScope() !== scope || !chat || chat.conversationId !== conversationId) return false;
+    if (chat.streaming !== initial.streaming || chat.abort !== initial.abort || chat.turns !== initial.turns) return false;
+    const provider = chat.provider;
+    const turns = reconcileMessageTurns(historyTurns(items, provider), initial.turns);
+    const last = initial.turns.at(-1);
+    if (last?.role === "assistant" && (last.pending || last.interrupted || last.completionPending)) {
+      // Neither 204 nor matching prompt text proves this request was admitted.
+      // Keep its trace and follow-ups blocked until its saved position is known.
+      if (!hasSavedRequestOutcome(initial.turns, turns)) return false;
+    }
     chats.set(key, {
+      ...chat,
       provider,
       conversationId,
-      // `map(historyTurn)` NO: `Array.map` invoca `fn(valor, índice, array)`, así
-      // que el segundo parámetro de `historyTurn` (`fallbackProvider`) recibía el
-      // ÍNDICE. Los mensajes del historial sin `provider` propio acababan con
-      // `provider: 1`, `provider: 2`… un número en vez de un proveedor.
-      turns: items.map((m) => historyTurn(m, provider)),
+      turns,
       streaming: false,
       // A background run that finished off-screen is "sin revisar"; but if the
       // user is currently on this chat, don't flag it — they're seeing it.
@@ -298,7 +380,70 @@ export async function reloadHistory(key: string, conversationId: string): Promis
     // Viewing it as it reloaded? Clear the backend's stale unreviewed flag too.
     syncReviewedIfViewing(key, conversationId);
     emit();
+    return true;
   } catch {
-    /* keep the interrupted turn so the user can retry manually */
+    return false; // Keep the local trace; the resume owner remains recoverable.
+  }
+}
+
+/**
+ * Reconcile an explicitly selected buffer using the unique saved request
+ * position. Retain the previous outcome and files before replaying a successor.
+ * No POST, continuation drain, or inference of success from done/204/EOF.
+ */
+export async function reconcileRunHistory(
+  key: string, conversationId: string, run: { runId: string; done: boolean },
+): Promise<"replay" | "saved" | false> {
+  const initial = chats.get(key), scope = resolveTargetScope();
+  if (!initial || initial.conversationId !== conversationId) return false;
+  try {
+    const { items } = await assistantConversationsApi.messages(conversationId, Math.max(30, initial.turns.length + 10), 0);
+    const chat = chats.get(key);
+    if (scope !== resolveTargetScope() || !chat || chat.conversationId !== conversationId
+      || chat.abort !== initial.abort || chat.streaming !== initial.streaming || chat.turns !== initial.turns) return false;
+    const turns = reconcileMessageTurns(historyTurns(items, chat.provider), initial.turns);
+    const requestIndex = findSavedRequestIndex(initial.turns, turns);
+    if (requestIndex === null) return false;
+    const outcomeIndex = requestIndex + 1;
+    const outcome = turns[outcomeIndex];
+    const changedRun = !!initial.runId && initial.runId !== run.runId;
+    // A successor requires A's own persisted outcome; a later user's answer is
+    // never evidence for A. A recreated buffer without that evidence stays local.
+    if (changedRun && (outcome?.role !== "assistant" || turns.length <= outcomeIndex + 1)) return false;
+    if (outcome && outcome.role !== "assistant") return false;
+    const tail = turns.at(-1);
+    if (!tail || (tail.role === "assistant" && turns.at(-2)?.role !== "user")) return false;
+    // A stream still bound to A cannot be replayed into a later user B.
+    if (tail.role === "user" && requestIndex < turns.length - 1 && initial.runId === run.runId) return false;
+    const localRequest = initial.turns.at(-2)!;
+    if (localRequest.addenda) turns[requestIndex] = { ...turns[requestIndex]!, addenda: localRequest.addenda };
+    const localOutcome = initial.turns.at(-1);
+    if (outcome && localOutcome?.role === "assistant") {
+      // Persisted content/outcome is authoritative; retain known tool evidence
+      // absent from REST so file disclosures survive partial history payloads.
+      turns[outcomeIndex] = { ...outcome,
+        // A saved CLI transcript supplies the single complete console; keeping
+        // its old live tool would hide that transcript behind a partial console.
+        tools: outcome.cliHistoryLog ? outcome.tools : [
+          ...outcome.tools.map(saved => ({ ...saved,
+            result: saved.result ?? localOutcome.tools.find(tool => tool.id === saved.id)?.result })),
+          ...localOutcome.tools.filter(tool => !outcome.tools.some(saved => saved.id === tool.id)),
+        ],
+        apiActivity: outcome.apiActivity ?? localOutcome.apiActivity,
+      };
+    }
+    if (tail.role === "user") turns.push({ role: "assistant", provider: chat.provider, text: "", tools: [], pending: true });
+    chats.set(key, { ...chat, turns, runId: run.runId, lastSeq: -1, reconcileRun: undefined,
+      unreviewed: !isActivelyViewing(key) });
+    if (tail.role === "assistant" && run.done) {
+      // Only the correlated persisted outcome plus a terminated selected buffer
+      // can clear its stale active/permission mirrors.
+      backgroundActive.delete(conversationId);
+      backgroundPending.delete(conversationId);
+    }
+    emit();
+    return tail.role === "user" ? "replay" : "saved";
+  } catch {
+    return false;
   }
 }

@@ -248,6 +248,11 @@ start_pm2_app() {
   local clean_env="${6:-false}"
 
   cd "${root_dir}"
+  if systemctl --user is-enabled "backend-demand-${app}.socket" >/dev/null 2>&1; then
+    systemctl --user try-restart "backend-demand-${app}.service"
+    info "${ready_msg} (activación bajo demanda)"
+    return
+  fi
   if [[ "${clean_env}" == "true" ]]; then
     env -u PORT -u HOST pm2 start "${root_dir}/ecosystem.config.cjs" --only "${app}" --update-env
   else
@@ -313,10 +318,28 @@ EOF
 panel_nginx_extracted_block() {
   local root_dir="$1"
   cat <<EOF
+  # Public hashed client chunks are immutable and compressed independently
+  # from authenticated HTML, API responses and file-download streams.
+  location ^~ /_luxi/ {
+    root ${root_dir}/frontend/dist/client;
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types text/javascript application/javascript text/css;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files \$uri @node_frontend;
+  }
+
   # Short-lived public cache for static module scripts. HTML and API remain
   # uncached; a new versioned URL takes effect immediately after deployment.
   location ^~ /scripts/extracted/ {
     root ${root_dir}/frontend/dist/client;
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types text/javascript application/javascript text/css;
     add_header Cache-Control "public, max-age=60" always;
     access_log off;
     try_files \$uri @node_frontend;

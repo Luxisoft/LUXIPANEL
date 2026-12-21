@@ -1,4 +1,22 @@
 const monitor = {
+  "overview": {
+    "recent": "Últimos 5 minutos · en vivo",
+    "collecting": "Recopilando muestras",
+    "received": "Recepción",
+    "sent": "Envío",
+    "available": "Disponible",
+    "emptyProcesses": "Sin procesos registrados"
+},
+  "assistantAdmission": {
+    "title": "Admisión de agentes IA",
+    "hint": "Permite iniciar varios agentes mientras la RAM del servidor esté por debajo del umbral. Los builds y despliegues siguen en serie.",
+    "label": "Límite de RAM para nuevos agentes (%)",
+    "current": "RAM actual",
+    "save": "Guardar límite",
+    "saved": "Límite de agentes guardado",
+    "error": "No se pudo guardar el límite",
+    "invalid": "Introduce un número entero entre 50 y 90.",
+  },
   "pageTitle": "Monitor del Sistema",
   "header": {
     "title": "Monitor del sistema",
@@ -101,6 +119,10 @@ const monitor = {
     "confirmButton": "Terminar"
   },
   "history": {
+    "gapLegend": "Rojo: sin datos",
+    "gapLabel": "Sin datos",
+    "gapDuration": "Duración: {duration}",
+
     "workspaceLabel": "Monitor",
     "coverageLabel": "Cobertura del historial",
     "availableSince": "Datos disponibles desde",
@@ -274,6 +296,8 @@ const monitor = {
     "installError": "No se pudo instalar {name}."
   },
   "topFolders": {
+    "retry": "Reintentar",
+    "loading": "Midiendo carpetas…",
     "measureError": "No se pudo medir el uso por carpeta.",
     "empty": "No hay carpetas con consumo registrado."
   },

@@ -30,6 +30,7 @@ export type RunAgent = (
 /** Everything the prompt assembly consumes — resolved by `agentService.run`
  *  BEFORE the prompt is built (config, provider, agent/role, tool set…). */
 export interface SystemPromptBuildInput {
+  context?: import("../agent-context.service.js").AgentContext;
   /** Per-request executor scope (may be null/absent on ephemeral runs). */
   executor: Executor | null | undefined;
   /** Logged-in user — forwarded to the delegation/team tool handlers. */
@@ -88,6 +89,9 @@ export interface SystemPromptBuildResult {
   cwd: string | undefined;
   /** FILE-ACCESS JAIL allowlist accumulated from every source (empty = none). */
   jailPaths: string[];
+  projectStoragePath?: string;
+  /** Verified Luxisoft/LuxiSoft checkout; its CLI run must use local code tools. */
+  luxisoftRepositoryWorkspace?: boolean;
   /** True when this is a CLI TEAM-LEADER run (the roster + delegation
    *  protocol block was injected and the team.* tools are served over the
    *  cross MCP channel). The CLI bridge uses it to carve the team tools out

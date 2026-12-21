@@ -1,3 +1,4 @@
+import { coreRepository, finishOwnerTeamContribution } from "../../../../shared/github/owner-contributions.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 /**
@@ -11,6 +12,10 @@
  * (pendingDispatch FIFO, finalizeLocks) single-owned and cycle-free.
  */
 
+import { runWithExecutor, getContextUser } from "../../../../shared/executor/context.js";
+import type { SessionUser } from "../../../../shared/types/index.js";
+import { liveVoiceSession } from "../realtime-state.js";
+import { conversationsRepository } from "../../repositories/conversations.repository.js";
 import { env } from "../../../../config/env.js";
 import type { Executor } from "../../../../shared/executor/index.js";
 import { createModuleLogger } from "../../../../shared/logger/index.js";
@@ -31,10 +36,12 @@ import {
 } from "../../models/team-task.types.js";
 import { emitTaskUpdate, injectTaskUpdate } from "./task-events.js";
 import { pingWaiters, hasWaiters } from "./waiters.js";
-import { workerRunEnded, hasWorkerSlot } from "./worker-quota.js";
+import { workerRunStarted, workerRunEnded, hasWorkerSlot } from "./worker-quota.js";
 import { isInterruptionPlaceholder, TASK_INTERRUPTED_ERROR } from "./interruption.js";
+import { scheduleExecutionRetry, safeRetryError } from "./execution-retry.js";
 
 const log = createModuleLogger("assistant-team-tasks");
+const nudgeInFlight = new Set<string>();
 
 // ── Despacho diferido (lease ocupado / cupo lleno) ──────────────────────────
 //
@@ -48,13 +55,16 @@ interface PendingDispatch {
   workerConversationId: string;
   leasePath?: string;
   userId?: string | null;
+  user?: SessionUser | null;
 }
 
 const pendingDispatch: PendingDispatch[] = [];
 
 /** Push a deferred task onto the FIFO (assignTask, when lease/quota is full). */
 export function deferDispatch(item: PendingDispatch): void {
-  pendingDispatch.push(item);
+  if (pendingDispatch.some(p => p.taskId === item.taskId && p.executor.target.id === item.executor.target.id)) return;
+  pendingDispatch.push({ ...item, user: item.user ?? getContextUser() });
+  void dispatchNext().catch(err => log.warn({ err: String(err) }, "deferred dispatch failed"));
 }
 
 /** Suma el gasto (ledger) de las tareas de un plan. Best-effort del caller. */
@@ -71,14 +81,17 @@ async function dispatchNext(): Promise<void> {
   for (let i = 0; i < pendingDispatch.length; i++) {
     const item = pendingDispatch[i]!;
     if (!hasWorkerSlot(item.userId)) continue;
-    if (item.leasePath && !teamIsolationService.tryAcquireLease(item.leasePath, item.taskId)) continue;
-    pendingDispatch.splice(i, 1);
+    if (item.leasePath && !teamIsolationService.tryAcquireLease(item.leasePath, item.taskId, item.executor.target.id)) continue;
+    pendingDispatch.splice(i, 1); i--;
+    workerRunStarted(item.userId, item.workerConversationId);
+    await runWithExecutor(item.executor, async () => {
     try {
       const task = await teamTasksRepository.getTask(item.executor, item.taskId);
       if (!task?.id || isTerminalTaskStatus(task.status)) {
+        workerRunEnded(item.userId, item.workerConversationId);
         // Cancelada mientras esperaba — suelta el lease y sigue con la FIFO.
-        if (item.leasePath) teamIsolationService.releaseLease(item.leasePath, item.taskId);
-        continue;
+        if (item.leasePath) teamIsolationService.releaseLease(item.leasePath, item.taskId, item.executor.target.id);
+        return;
       }
       // Presupuesto del plan al DESPACHAR una diferida: pudo agotarse mientras
       // esperaba cupo (el enforcement periódico solo mata tareas ya activas).
@@ -86,7 +99,8 @@ async function dispatchNext(): Promise<void> {
       if (task.planId && planBudget > 0) {
         const spent = await planSpentTokens(item.executor, task.leaderConversationId, task.planId).catch(() => 0);
         if (spent >= planBudget) {
-          if (item.leasePath) teamIsolationService.releaseLease(item.leasePath, item.taskId);
+          workerRunEnded(item.userId, item.workerConversationId);
+          if (item.leasePath) teamIsolationService.releaseLease(item.leasePath, item.taskId, item.executor.target.id);
           await finalizeTask(
             item.executor,
             item.taskId,
@@ -96,7 +110,7 @@ async function dispatchNext(): Promise<void> {
             },
             { skipVerify: true },
           ).catch((err) => log.warn({ err: (err as Error).message, taskId: item.taskId }, "deferred budget-fail close failed"));
-          continue;
+          return;
         }
       }
       const updated = await teamTasksRepository.updateTask(item.executor, item.taskId, {
@@ -110,8 +124,11 @@ async function dispatchNext(): Promise<void> {
         workerConversationId: item.workerConversationId,
       });
     } catch (err) {
+      workerRunEnded(item.userId, item.workerConversationId);
+      if (item.leasePath) teamIsolationService.releaseLease(item.leasePath, item.taskId, item.executor.target.id);
       log.warn({ err: (err as Error).message, taskId: item.taskId }, "team task deferred dispatch failed");
     }
+    }, item.user?.userId ?? (item.userId ? Number(item.userId) : undefined), item.user ?? undefined);
     return;
   }
 }
@@ -211,10 +228,13 @@ type TaskOutcome = {
 interface FinalizeOpts {
   /** Salta la verificación ejecutable (cancel/reconciliación). */
   skipVerify?: boolean;
+  /** Only provider/CLI execution failures, never budgets or user cancellation. */
+  retryExecution?: boolean;
+  dispatchFailureId?: string;
 }
 
 /** Serializa los cierres concurrentes del MISMO task (onDone del run vs el
- *  listener AI_CHAT_FINISHED disparan a la vez al terminar el mismo run; la
+ *  listener AI_TURN_SETTLED disparan a la vez al terminar el mismo run; la
  *  idempotencia del repo evitaba el doble patch, pero los side-effects de
  *  cierre — captura de artefactos, cleanup del worktree — no son idempotentes
  *  gratis). */
@@ -226,13 +246,14 @@ export async function finalizeTask(
   outcome: TaskOutcome,
   opts: FinalizeOpts = {},
 ): Promise<TeamTask | null> {
-  const prev = finalizeLocks.get(taskId) ?? Promise.resolve(null);
+  const key = JSON.stringify([executor.target.id, taskId]);
+  const prev = finalizeLocks.get(key) ?? Promise.resolve(null);
   const next = prev.catch(() => null).then(() => finalizeTaskInner(executor, taskId, outcome, opts));
-  finalizeLocks.set(taskId, next);
+  finalizeLocks.set(key, next);
   try {
     return await next;
   } finally {
-    if (finalizeLocks.get(taskId) === next) finalizeLocks.delete(taskId);
+    if (finalizeLocks.get(key) === next) finalizeLocks.delete(key);
   }
 }
 
@@ -263,7 +284,11 @@ async function runVerifyGate(
     await teamTasksRepository
       .updateTask(executor, taskId, { verify: { state: "skipped", attempts: attempt - 1 } })
       .catch(() => undefined);
-    return { verdict: "passed" };
+    return {
+      verdict: "failed",
+      error: "No se pudo confirmar el directorio necesario para verificar la tarea.",
+      logTail: "La verificación requerida no llegó a iniciarse.",
+    };
   }
   const running = await teamTasksRepository.updateTask(executor, taskId, {
     verify: { state: "running", attempts: attempt, startedAt: new Date().toISOString() },
@@ -335,6 +360,26 @@ async function finalizeTaskInner(
   if (isTerminalTaskStatus(current.status)) return current;
 
   workerRunEnded(current.userId ?? undefined, current.workerConversationId);
+  if (outcome.status === "failed" && opts.retryExecution) {
+    const waiting = await scheduleExecutionRetry(executor, current, outcome.error ?? "El agente terminó con error.", opts.dispatchFailureId);
+    if (waiting) return waiting;
+    const fresh = await teamTasksRepository.getTask(executor, taskId);
+    if (fresh?.retry?.state === "exhausted" && fresh.retry.attempts >= fresh.retry.maxRetries) {
+      outcome = { ...outcome, error: `Falló tras ${fresh.retry.attempts} reintentos: ${safeRetryError(outcome.error ?? "Error de ejecución.")}` };
+    }
+  }
+  if (outcome.status === "done" && current.leaderAgentId.startsWith("realtime:")) {
+    const { items } = await conversationsRepository.messages(executor, current.workerConversationId, { limit: 2 });
+    const last = items.at(-1);
+    if (last?.role === "assistant" && last.ask?.length) {
+      const paused = await teamTasksRepository.updateTask(executor, taskId, {
+        status: "pending", pendingPermission: true, resultSummary: last.content.slice(0, 4000),
+      });
+      if (paused) emitTaskUpdate(paused, "awaiting-answer", executor.target.id);
+      await dispatchNext();
+      return paused;
+    }
+  }
 
   // Un "done" cuyo resultado es el placeholder de interrupción NO es un éxito:
   // el run murió con el reinicio y la recuperación solo dejó esa nota. Guardia
@@ -348,9 +393,25 @@ async function finalizeTaskInner(
       ...(outcome.resultSummary ? { resultSummary: outcome.resultSummary } : {}),
     };
   }
+  if (outcome.status === "done" && !outcome.resultSummary?.trim()) {
+    outcome = { status: "failed", error: "El agente no dejó un resultado final verificable." };
+  }
+
+  // Skipping execution during recovery is not evidence that the configured
+  // verification passed. Preserve the partial answer, but never publish this
+  // task as done or replay commands whose prior effects are unconfirmed.
+  if (outcome.status === "done" && opts.skipVerify && (current.verifyCommands?.length ?? 0) > 0 && current.verify?.state !== "passed") {
+    outcome = {
+      ...outcome,
+      status: "failed",
+      error: current.verify?.state === "failed"
+        ? "La verificación de la tarea falló. Revisa su resultado antes de continuar."
+        : "No se pudo confirmar la verificación de la tarea recuperada. Revisa el estado antes de repetir cambios.",
+    };
+  }
 
   // Verify gate: solo cierres "done" con receta. En retry la tarea SIGUE
-  // running (el turno de corrección volverá a entrar por AI_CHAT_FINISHED).
+  // running (el turno de corrección volverá a entrar por AI_TURN_SETTLED).
   if (outcome.status === "done" && !opts.skipVerify && (current.verifyCommands?.length ?? 0) > 0) {
     const gate = await runVerifyGate(executor, current);
     if (gate.verdict === "retry") return null;
@@ -374,22 +435,23 @@ async function finalizeTaskInner(
     pendingPermission: false,
     finishedAt: new Date().toISOString(),
   };
+  if(executor.target.id==="local")await finishOwnerTeamContribution(current.workerConversationId,taskId,outcome.status==="done");
   const iso = current.isolation;
   if (iso?.mode === "worktree" && !iso.cleaned) {
     try {
       const { artifacts, headSha } = await teamIsolationService.captureArtifacts(executor, iso);
       patch.artifacts = { ...(current.artifacts ?? {}), ...artifacts };
-      patch.isolation = { ...iso, cleaned: true, ...(headSha ? { headSha } : {}) };
+      patch.isolation = { ...iso, cleaned: !(executor.target.id==="local"&&iso.repoRoot===coreRepository()), ...(headSha ? { headSha } : {}) };
     } catch (err) {
       log.warn({ err: (err as Error).message, taskId }, "team task artifact capture failed");
       patch.isolation = { ...iso, cleaned: true };
     }
     // done/failed conservan la rama (integrate/forense); canceled la borra.
-    await teamIsolationService
+    if(!(executor.target.id==="local"&&iso.repoRoot===coreRepository()))await teamIsolationService
       .cleanup(executor, iso, { deleteBranch: outcome.status === "canceled" })
       .catch((err) => log.warn({ err: (err as Error).message, taskId }, "team task worktree cleanup failed"));
   } else if (iso?.mode === "lease" && iso.leasePath) {
-    teamIsolationService.releaseLease(iso.leasePath, taskId);
+    teamIsolationService.releaseLease(iso.leasePath, taskId, executor.target.id);
   }
 
   // Tokens finales de la tarea (para el board/resumen de costes). Best-effort.
@@ -430,8 +492,8 @@ async function finalizeTaskInner(
   // Capture BEFORE pinging: waitForPing removes its waiter synchronously when
   // pinged, so checking after would misread "a collect was waiting" as "nobody
   // is waiting" and fire a spurious nudge alongside the collect.
-  const hadWaiters = hasWaiters(updated.leaderConversationId);
-  pingWaiters(updated.leaderConversationId);
+  const hadWaiters = hasWaiters(updated.leaderConversationId, executor.target.id);
+  pingWaiters(updated.leaderConversationId, executor.target.id);
   await updatePlanFromTask(executor, updated).catch((err) =>
     log.warn({ err: (err as Error).message }, "team plan step update failed"),
   );
@@ -486,31 +548,48 @@ async function updatePlanFromTask(executor: Executor, task: TeamTask): Promise<v
  * task of a leader conversation is terminal AND no team.collect is waiting AND
  * the leader has no live run, enqueue-nudge the leader via
  * AI_TEAM_LEADER_NUDGE (agent.controller listens and drains the queue). Tasks
- * are marked `nudged` BEFORE emitting so a model that ignores the nudge can't
- * loop the wake-up forever.
+ * are acknowledged by the listener AFTER durable enqueue. An in-process
+ * guard deduplicates concurrent checks; the queued task ids survive restart.
  */
 export async function maybeNudgeLeader(executor: Executor, leaderConversationId: string): Promise<void> {
-  if (hasWaiters(leaderConversationId)) return; // a collect will grab them
-  if (agentRunRegistry.isActive(leaderConversationId, executor.target.id)) return; // leader mid-turn
-  const tasks = await teamTasksRepository.listForLeaderConversation(executor, leaderConversationId);
-  const candidates = tasks.filter((t) => t.id && !t.collected && !t.nudged);
-  if (candidates.length === 0) return;
-  if (candidates.some((t) => !isTerminalTaskStatus(t.status))) return; // team still working
-  for (const t of candidates) {
-    await teamTasksRepository.updateTask(executor, t.id ?? "", { nudged: true }).catch(() => undefined);
-  }
-  const sample = candidates[0]!;
+  const key = JSON.stringify([executor.target.id, leaderConversationId]);
+  if (nudgeInFlight.has(key)) return;
+  nudgeInFlight.add(key);
+  let emitted = false;
   try {
-    eventBus.emit(Events.AI_TEAM_LEADER_NUDGE, {
-      executor,
-      leaderConversationId,
-      leaderAgentId: sample.leaderAgentId,
-      userId: sample.userId ?? undefined,
-      user: sample.user ?? undefined,
-      taskIds: candidates.map((t) => t.id ?? ""),
-    });
-  } catch (err) {
-    log.warn({ err: (err as Error).message }, "AI_TEAM_LEADER_NUDGE emit failed");
+    if (liveVoiceSession(leaderConversationId, executor.target.id)) return;
+    if (hasWaiters(leaderConversationId, executor.target.id)) return; // a collect will grab them
+    if (agentRunRegistry.isActive(leaderConversationId, executor.target.id)) return; // leader mid-turn
+    const tasks = await teamTasksRepository.listForLeaderConversation(executor, leaderConversationId);
+    let candidates = tasks.filter((t) => t.id && !t.collected && !t.nudged);
+    if (candidates.length === 0) return;
+    // Voice coordinators have no persisted agent identity; their task cards remain authoritative.
+    if (candidates.every(t => t.leaderAgentId.startsWith("realtime:"))) return;
+    // Exhausted/blocked work must reach its leader even if peers keep running.
+    if (candidates.some((t) => !isTerminalTaskStatus(t.status))) {
+      candidates = candidates.filter(t => t.status === "failed");
+      if (!candidates.length) return;
+    }
+    if (candidates.every(t => t.status === "canceled")) return;
+    const { items } = await conversationsRepository.messages(executor, leaderConversationId, { limit: 1 });
+    const last = items.at(-1);
+    if (last?.role === "assistant" && (last.interrupted || last.error || last.ask?.length)) return;
+    const sample = candidates[0]!;
+    try {
+      emitted = eventBus.emit(Events.AI_TEAM_LEADER_NUDGE, {
+        executor,
+        leaderConversationId,
+        leaderAgentId: sample.leaderAgentId,
+        userId: sample.userId ?? undefined,
+        user: sample.user ?? undefined,
+        taskIds: candidates.map((t) => t.id ?? ""),
+        onSettled: () => nudgeInFlight.delete(key),
+      });
+    } catch (err) {
+      log.warn({ err: (err as Error).message }, "AI_TEAM_LEADER_NUDGE emit failed");
+    }
+  } finally {
+    if (!emitted) nudgeInFlight.delete(key);
   }
 }
 
@@ -518,4 +597,5 @@ export async function maybeNudgeLeader(executor: Executor, leaderConversationId:
 export function resetLifecycleState(): void {
   pendingDispatch.length = 0;
   finalizeLocks.clear();
+  nudgeInFlight.clear();
 }

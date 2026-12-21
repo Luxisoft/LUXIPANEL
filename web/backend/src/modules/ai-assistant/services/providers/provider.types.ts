@@ -22,7 +22,7 @@ export interface AgentMessage {
 // renamed `type` string, changed fields) MUST be mirrored there or the stream
 // parser drifts. Do not add variants without updating both.
 export type AgentEvent =
-  | { type: "text"; delta: string }
+  | { type: "text"; delta: string; phase?: "commentary" | "final_answer" }
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
   | { type: "tool_result"; id: string; success: boolean; output: string }
   // `headroomSavedTokens` = input tokens that the Headroom compression layer
@@ -36,8 +36,8 @@ export type AgentEvent =
   // answering with the FIRST option sends `planDecision: "approve"` so the next
   // turn runs with the manual gate instead of `--permission-mode plan`.
   | { type: "ask"; id: string; questions: AskQuestion[]; kind?: "plan-approval" }
-  // Background translation: the run-registry synthesizes these. Providers never
-  // emit `status`. When translation is active, live English text deltas are
+  // Transient progress, including provider commentary and background translation.
+  // When translation is active, live English text deltas are
   // suppressed; the client shows this transient state instead, and the final
   // answer arrives as ONE already-translated `text` event before `done`.
   // "working" = producing the (hidden) English answer · "translating" = final
@@ -66,8 +66,10 @@ export type AgentEvent =
   // clients → harmlessly ignored; the UI also rehydrates from
   // `GET /api/ai/team/tasks`.
   | { type: "team_task_update"; task: TeamTaskView }
-  | { type: "done" }
-  | { type: "error"; message: string };
+  // The provider stream ended while background/delegated work needs collection.
+  // No final answer is published in that case; team cards remain authoritative.
+  | { type: "done"; pending?: true; displaySummary?: string; messageId?: string; presentation?: "full" | "summary" }
+  | { type: "error"; message: string; messageId?: string; presentation?: "full" | "summary" };
 
 export interface ProviderAttachment {
   name: string;
@@ -98,6 +100,7 @@ export interface ProviderRunOptions {
    * but is plumbed through to the subprocess so its own sandbox matches.
    */
   jailPaths?: string[];
+  projectStoragePath?: string;
   /** Files attached to the latest user message (images/pdf/etc). */
   attachments?: ProviderAttachment[];
   /**
@@ -107,11 +110,10 @@ export interface ProviderRunOptions {
    */
   conversationId?: string;
   /**
-   * Per-run cross-server MCP channel. Set when the project has associated
-   * servers (CLI/claude only): the CLI bridge writes a temp MCP config on the
-   * target pointing the Claude CLI at `url` with `Bearer token`, so the agent
-   * gets the `servers.*` tools to act on the associated servers. Short-lived
-   * token; config file is 0600 and removed after the run.
+   * Per-run MCP channel for Claude, Minimax and Codex. Team coordination and
+   * agent messaging are scoped to the signed conversation and current user.
+   * The bridge writes a private config on the target (per-run for Claude /
+   * Minimax, refreshed per conversation for Codex) with a short-lived token.
    */
   crossServerMcp?: { url: string; token: string };
   /**
@@ -141,13 +143,16 @@ export interface ProviderRunOptions {
    * Omitted → defaults to "manual" inside the bridge.
    */
   approvalMode?: "auto" | "manual" | "plan";
+  /** Keep approved automatic code edits inside the selected repository workspace. */
+  workspaceWriteOnly?: boolean;
   /**
    * Reasoning effort chosen by the auto-router for this run. Each provider maps
    * it to its own wire param ONLY when its current model supports it (Anthropic
    * `output_config.effort` + adaptive thinking on Opus/Sonnet-4.6; OpenAI-compat
    * `reasoning_effort` on reasoning models). Absent → provider sends nothing.
    */
-  effort?: "low" | "medium" | "high" | "xhigh";
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
+  speed?: "normal" | "fast";
   /**
    * CLI TEAM-LEADER run: the system prompt carries the delegation protocol and
    * the `team.*` tools ride the cross MCP channel. The CLI bridge must carve

@@ -33,7 +33,9 @@ import { permissionBroker } from "./permission-broker.js";
 import { agentRunRegistry } from "./agent-run-registry.js";
 import { agentService } from "./agent.service.js";
 import { buildTeamToolsForConversation } from "./team-tools.js";
-import { buildSendMessageToolForConversation, SEND_MESSAGE_TOOL } from "./agent-messages.service.js";
+import { activeProjectChatScope, buildProjectChatTools, PROJECT_CHAT_LIST_TOOL, PROJECT_CHAT_READ_TOOL } from "./project-chats.service.js";
+import { buildLuxisoftChatTools, isLuxisoftWorkspacePath, LUXISOFT_CHAT_LIST_TOOL, LUXISOFT_CHAT_READ_TOOL } from "./luxisoft-chat-history.service.js";
+import { buildSendMessageToolForConversation, SEND_MESSAGE_TOOL, READ_MESSAGE_TOOL } from "./agent-messages.service.js";
 import { createModuleLogger } from "../../../shared/logger/index.js";
 import { MCP_INVALID_REQUEST, MCP_METHOD_NOT_FOUND } from "../../../shared/mcp/rpc-codes.js";
 import type { Executor } from "../../../shared/executor/index.js";
@@ -158,19 +160,20 @@ const SEND_MESSAGE_RETRY_DELAY_MS = 250;
  *  - `none`        → ausencia legítima (sin agente ligado / sin relacionados).
  *  - `unavailable` → fallo transitorio; se expone el stub para que reintente. */
 type SendMessageResolution =
-  | { state: "ready"; tool: AgentTool }
+  | { state: "ready"; tool: AgentTool; readTool?: AgentTool }
   | { state: "none" }
   | { state: "unavailable"; reason: string };
 
-const sendMessageCache = new Map<string, { at: number; tool: AgentTool }>();
+const sendMessageCache = new Map<string, { at: number; tool: AgentTool; readTool?: AgentTool }>();
 
 async function resolveSendMessageTool(ctx: McpHandleContext): Promise<SendMessageResolution> {
   const conversationId = ctx.permissionConversationId;
   if (!conversationId) return { state: "none" };
 
-  const cached = sendMessageCache.get(conversationId);
+  const cacheKey = JSON.stringify([ctx.executor.target.id, ctx.userId ?? ctx.user?.userId ?? null, conversationId]);
+  const cached = sendMessageCache.get(cacheKey);
   if (cached && Date.now() - cached.at < SEND_MESSAGE_CACHE_TTL_MS) {
-    return { state: "ready", tool: cached.tool };
+    return { state: "ready", tool: cached.tool, readTool: cached.readTool };
   }
 
   let lastError = "";
@@ -184,11 +187,11 @@ async function resolveSendMessageTool(ctx: McpHandleContext): Promise<SendMessag
       });
       // `null` = ausencia legítima, NO un fallo: ni reintentar ni publicar stub.
       if (!built?.tool) {
-        sendMessageCache.delete(conversationId);
+        sendMessageCache.delete(cacheKey);
         return { state: "none" };
       }
-      sendMessageCache.set(conversationId, { at: Date.now(), tool: built.tool });
-      return { state: "ready", tool: built.tool };
+      sendMessageCache.set(cacheKey, { at: Date.now(), tool: built.tool, readTool: built.readTool });
+      return { state: "ready", tool: built.tool, readTool: built.readTool };
     } catch (err) {
       lastError = (err as Error).message;
       if (attempt < SEND_MESSAGE_RESOLVE_ATTEMPTS) {
@@ -203,15 +206,15 @@ async function resolveSendMessageTool(ctx: McpHandleContext): Promise<SendMessag
   // una entrada CADUCADA rompería el invariante fail-closed de aislamiento
   // (escrituras al servidor previamente conectado). Exigimos frescura y purgamos
   // lo caducado.
-  const stale = sendMessageCache.get(conversationId);
+  const stale = sendMessageCache.get(cacheKey);
   if (stale && Date.now() - stale.at < SEND_MESSAGE_CACHE_TTL_MS) {
     log.warn(
       { err: lastError, conversationId },
       "mcp: agents.send_message resolution failed — serving the cached channel",
     );
-    return { state: "ready", tool: stale.tool };
+    return { state: "ready", tool: stale.tool, readTool: stale.readTool };
   }
-  if (stale) sendMessageCache.delete(conversationId);
+  if (stale) sendMessageCache.delete(cacheKey);
 
   log.warn(
     { err: lastError, conversationId },
@@ -254,6 +257,16 @@ async function handlePermissionRequest(
   // No conversation channel to ask through → fail safe (deny). Without a live
   // run there's no UI to surface the prompt on.
   if (!ctx.permissionConversationId) {
+    return permissionVerdict("deny", input);
+  }
+  // The actual handler authorizes the exact worker/request. Do not recursively
+  // ask the human to approve the leader's decision. Plan mode stays read-only.
+  if (["mcp__luxipanel-servers__team__review", "mcp__luxipanel-servers__team__approvals"].includes(toolName)) {
+    const team = await resolveTeamTools(ctx);
+    if (team.state === "ready") {
+      if (toolName.endsWith("__review") && agentRunRegistry.getApproval(ctx.permissionConversationId)?.mode === "plan") return permissionVerdict("deny", input);
+      return permissionVerdict("allow", input);
+    }
     return permissionVerdict("deny", input);
   }
   // Read-only tools never interrupt the user.
@@ -492,6 +505,8 @@ async function listTools(
           required: send.tool.inputSchema.required ?? [],
         } as object,
       });
+      if (send.readTool) tools.push({ name: toOpenAiName(send.readTool.name), description: send.readTool.description,
+        inputSchema: send.readTool.inputSchema as object });
     } else if (send.state === "unavailable") {
       tools.push({
         name: toOpenAiName(SEND_MESSAGE_UNAVAILABLE_TOOL),
@@ -504,6 +519,34 @@ async function listTools(
       });
     }
     // send.state === "none" → nada (esta conversación no tiene agentes relacionados).
+
+    // Project chat history is available to every project conversation, not only
+    // to team leaders. Scope is read from this run's persisted conversation.
+    const chatScope = ctx.permissionConversationId
+      ? await activeProjectChatScope(ctx.executor, ctx.permissionConversationId).catch(() => null)
+      : null;
+    if (ctx.user && chatScope && ctx.permissionConversationId) {
+      for (const tool of buildProjectChatTools({ executor: ctx.executor, conversationId: ctx.permissionConversationId, projectId: chatScope.projectId })) {
+        tools.push({
+          name: toOpenAiName(tool.name), description: tool.description,
+          annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+          inputSchema: {
+            type: "object", properties: tool.inputSchema.properties ?? {}, required: tool.inputSchema.required ?? [],
+          } as object,
+        });
+      }
+      if (chatScope.projectOwnerId === ctx.user.userId) for (const tool of buildLuxisoftChatTools({
+        projectPath: chatScope.projectPath, projectOwnerId: chatScope.projectOwnerId, userId: ctx.user.userId,
+      })) {
+        tools.push({
+          name: toOpenAiName(tool.name), description: tool.description,
+          annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+          inputSchema: {
+            type: "object", properties: tool.inputSchema.properties ?? {}, required: tool.inputSchema.required ?? [],
+          } as object,
+        });
+      }
+    }
   }
   return { tools };
 }
@@ -526,6 +569,54 @@ async function callTool(
   // Resolved BEFORE the allowedTools gate since it governs permission itself.
   if (realName === PERMISSION_TOOL) {
     return handlePermissionRequest(ctx, args);
+  }
+  if ((realName === PROJECT_CHAT_LIST_TOOL || realName === PROJECT_CHAT_READ_TOOL) && ctx.toolNamePrefix === "servers.") {
+    const chatScope = ctx.permissionConversationId
+      ? await activeProjectChatScope(ctx.executor, ctx.permissionConversationId).catch(() => null)
+      : null;
+    if (!ctx.user || !ctx.permissionConversationId || !chatScope) {
+      return { content: [{ type: "text", text: "Esta conversación no está vinculada a un proyecto." }], isError: true };
+    }
+    const startedAt = Date.now();
+    try {
+      const tool = buildProjectChatTools({ executor: ctx.executor, conversationId: ctx.permissionConversationId, projectId: chatScope.projectId }).find(t => t.name === realName);
+      if (!tool) return { content: [{ type: "text", text: "Herramienta de chats no disponible." }], isError: true };
+      const result = await tool.handler(args);
+      const text = asText(result.output);
+      void assistantAuditRepository.append({
+        ts: new Date().toISOString(), provider: "mcp:cross", tool: realName,
+        success: result.ok, durationMs: Date.now() - startedAt, userId: ctx.userId,
+        outputPreview: text.slice(0, 200),
+      }, ctx.executor);
+      return { content: [{ type: "text", text }], isError: !result.ok };
+    } catch (err) {
+      return { content: [{ type: "text", text: (err as Error).message ?? "No se pudieron leer los chats del proyecto." }], isError: true };
+    }
+  }
+  if ((realName === LUXISOFT_CHAT_LIST_TOOL || realName === LUXISOFT_CHAT_READ_TOOL) && ctx.toolNamePrefix === "servers.") {
+    const chatScope = ctx.permissionConversationId
+      ? await activeProjectChatScope(ctx.executor, ctx.permissionConversationId).catch(() => null)
+      : null;
+    if (!ctx.user || !chatScope || chatScope.projectOwnerId !== ctx.user.userId || !isLuxisoftWorkspacePath(chatScope.projectPath)) {
+      return { content: [{ type: "text", text: "Esta conversación no está vinculada al workspace local de Luxisoft." }], isError: true };
+    }
+    const startedAt = Date.now();
+    try {
+      const tool = buildLuxisoftChatTools({
+        projectPath: chatScope.projectPath, projectOwnerId: chatScope.projectOwnerId, userId: ctx.user.userId,
+      }).find(t => t.name === realName);
+      if (!tool) return { content: [{ type: "text", text: "Herramienta de chats Luxisoft no disponible." }], isError: true };
+      const result = await tool.handler(args);
+      const text = asText(result.output);
+      void assistantAuditRepository.append({
+        ts: new Date().toISOString(), provider: "mcp:cross", tool: realName,
+        success: result.ok, durationMs: Date.now() - startedAt, userId: ctx.userId,
+        outputPreview: text.slice(0, 200),
+      }, ctx.executor);
+      return { content: [{ type: "text", text }], isError: !result.ok };
+    } catch (err) {
+      return { content: [{ type: "text", text: "No se pudo consultar el historial local de Luxisoft; el workspace sigue disponible." }], isError: true };
+    }
   }
   // Team toolkit (CLI leaders): channel-scoped, resolved per call from the
   // channel's conversation → its leader agent. NOT in the capability registry
@@ -573,7 +664,7 @@ async function callTool(
   // llamada desde la conversación del canal → su agente ligado (el EMISOR). La
   // allowlist de destinatarios la aplican la propia tool y agentMessagesService.
   if (
-    (realName === SEND_MESSAGE_TOOL || realName === SEND_MESSAGE_UNAVAILABLE_TOOL) &&
+    (realName === SEND_MESSAGE_TOOL || realName === READ_MESSAGE_TOOL || realName === SEND_MESSAGE_UNAVAILABLE_TOOL) &&
     ctx.toolNamePrefix === "servers."
   ) {
     const send = await resolveSendMessageTool(ctx);
@@ -605,7 +696,9 @@ async function callTool(
     }
     const startedAt = Date.now();
     try {
-      const result = await send.tool.handler(args);
+      const tool = realName === READ_MESSAGE_TOOL ? send.readTool : send.tool;
+      if (!tool) return { content: [{ type: "text", text: "Herramienta no disponible en este contexto." }], isError: true };
+      const result = await tool.handler(args);
       const text = asText(result.output);
       void assistantAuditRepository.append(
         {

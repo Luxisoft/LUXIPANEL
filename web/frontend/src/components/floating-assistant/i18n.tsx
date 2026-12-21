@@ -9,7 +9,10 @@ import {
   teamTemplatesMessagesFallback,
 } from "./team-templates.i18n";
 
+type MessageShape<T> = { [K in keyof T]: T[K] extends string ? string : MessageShape<T[K]> };
 export type AssistantMessages = {
+  agentMarket: MessageShape<typeof esAssistant.agentMarket>;
+  agentsTab: MessageShape<typeof esAssistant.agentsTab>;
   welcomeTitle: string;
   drawer: {
     openAriaLabel: string;
@@ -41,6 +44,11 @@ export type AssistantMessages = {
     noPermission: string;
   };
   settingsModal: {
+    chatProjects: {
+      title: string; description: string; loading: string; loadError: string; retry: string;
+      empty: string; count: string; showAll: string; hideAll: string; search: string;
+      noMatches: string; hint: string; saveError: string;
+    };
     buttonLabel: string;
     title: string;
     description: string;
@@ -66,6 +74,11 @@ export type AssistantMessages = {
     };
   };
   chatTab: {
+    agentShortcuts: {
+      heading: string; description: string; empty: string; select: string; unread: string;
+      available: string; running: string; waiting: string; failed: string; done: string;
+      loading: string; unavailable: string;
+    };
     loadingTitle: string;
     loadingDescription: string;
     disabledTitle: string;
@@ -96,9 +109,13 @@ export type AssistantMessages = {
       closeTitle: string;
     };
     toolTrace: {
+      historyTruncated: string;
+      waiting: string;
+      unconfirmed: string;
       running: string;
       stopped: string;
       viewHistory: string;
+      viewDetails: string;
       done: string;
       withWarnings: string;
       ok: string;
@@ -401,6 +418,8 @@ export type AssistantMessages = {
   /** Team delegation board: live progress cards of tasks a leader agent
    *  assigned to its subordinates (team.assign). */
   teamBoard: {
+    showMoreTasks: string;
+    showFewerTasks: string;
     title: string;
     /** "{done} de {total} tareas completadas" */
     progressOf: string;

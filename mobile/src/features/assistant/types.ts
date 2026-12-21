@@ -34,6 +34,7 @@ export type PermissionReq = { id: string; tool: string; title: string; detail?: 
 
 /** Un mensaje del chat (turno de usuario o del asistente). */
 export type ChatMsg = {
+  displaySummary?: string;
   role: "user" | "assistant";
   content: string;
   /** Identidad real del proveedor de este turno, aunque el chat cambie de proveedor. */
@@ -188,6 +189,7 @@ export type ComposerState = {
   connectors: ComposerConnector[];
   /** La grabación de voz está disponible (grabador nativo + STT del servidor). */
   voiceAvailable: boolean;
+  realtimeEnabled?: boolean;
   /** La terminal del servidor está disponible (permiso `terminal` + opener). El
    *  composer muestra el chip "Terminal" encima del pill (paridad con la web). */
   terminalAvailable: boolean;

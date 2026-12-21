@@ -6,6 +6,8 @@
  * hooks, so it does not affect the flattened hook sequence; receives all state/
  * derived via `s`/`d` and returns the real handlers.
  */
+import { resolveTargetScope, scopeHeaders } from "@/lib/api-client";
+import { chatInputLocked } from "../chat-engine/input-lock";
 import {
   assistantConversationsApi,
   ConversationNotFoundError,
@@ -198,6 +200,9 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     chatEngine.discardEphemeral(newKeyRef.current);
     newKeyRef.current = `new:${provider}:${Math.random().toString(36).slice(2)}`;
     setActiveId(null);
+    // The previous history request no longer owns this view. Its guarded
+    // finally cannot clear loading after resetNew invalidates that selection.
+    setChatLoading(false);
     setCurrentAgentId(opts?.preserveAgent ? currentAgentId : null);
     // A new agent chat starts on its configured model. Loose/project chats
     // retain the per-server default as their initial composer choice.
@@ -288,10 +293,27 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
        *  Lo usa el effect del bridge externo tras `assistantConversationsApi.create`. */
       conversationIdOverride?: string | null;
       attachmentsOverride?: ChatAttachment[];
-      reasoningEffort?: "low" | "medium" | "high" | "xhigh";
+      reasoningEffort?: "low" | "medium" | "high" | "xhigh" | "max";
     },
   ) {
-    if (!await s.conversationOptions.beforeSend()) return;
+    // All entry points (suggestions, answers, retry, composer and queue) pass
+    // this guard before options, drafts or persisted history can be changed.
+    // Only the explicit external "new assistant" flow may leave this binding.
+    const freshAssistant = opts?.agentIdOverride === null && opts.projectIdOverride === null
+      && (opts.forceNew || (!!opts.conversationIdOverride && opts.conversationIdOverride !== activeId));
+    const admitted = d.agentAdmissionRef?.current;
+    const canSend = () => {
+      const latest = d.agentAdmissionRef?.current;
+      return !(latest?.blocked ?? d.agentInputBlocked) || freshAssistant;
+    };
+    const stillCurrent = () => canSend() && (!admitted || (
+      d.agentAdmissionRef.current.binding === admitted.binding
+      && admitted.scope === JSON.stringify([resolveTargetScope(), scopeHeaders(true)])
+    ));
+    if (!stillCurrent()) return;
+    const voiceInput = !!opts?.attachmentsOverride?.some(a => a.voice);
+    if (chatInputLocked(chatKey) && !voiceInput && !opts?.planDecision) return;
+    if (!await s.conversationOptions.beforeSend() || !stillCurrent()) return;
     const text = (explicitText ?? draft).trim();
     // No `streaming` guard: if a run is in flight the engine appends this as an
     // ADDENDUM to the active bubble (default) or QUEUES it as a separate turn
@@ -300,7 +322,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     void preloadMonaco().catch(() => {});
     // Subtle haptic confirmation on touch devices (no-op on desktop).
     try { navigator.vibrate?.(8); } catch { /* unsupported */ }
-    setDraft("");
 
     // Replace (not combine) when the last turn was STOPPED by the user: the next
     // message redoes the stopped one, so trim the stopped user+assistant pair
@@ -310,7 +331,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     const lastWasStopped = lastLiveTurn?.role === "assistant" && lastLiveTurn.stopped === true;
     // Capture and clear the edit flag before any async work so it's atomic.
     const willTrim = (editPendingTrim || lastWasStopped) && !opts?.forceNew;
-    if (editPendingTrim) setEditPendingTrim(false);
 
     let convId: string | null;
     let key: string;
@@ -338,17 +358,23 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
       const createProjectId = opts && "projectIdOverride" in opts ? opts.projectIdOverride ?? null : effectiveProjectId;
       try {
         const meta = await assistantConversationsApi.create(provider, text || "(adjunto)", createProjectId, createAgentId, s.conversationOptions.snapshot());
+        if (!stillCurrent()) return;
         convId = meta.id;
         key = meta.id;
         chatUiState.moveNewConversationChoice(provider, meta.id);
         setActiveId(meta.id);
         void reloadList(search);
       } catch {
-        setDraft(text);
+        if (!stillCurrent()) return;
+        if (freshAssistant && !voiceInput) setDraft(current => current || text);
         setAttachError("No se pudo guardar la conversación. Inténtalo de nuevo.");
         return;
       }
     }
+
+    if (!stillCurrent()) return;
+    if (!voiceInput) setDraft("");
+    if (editPendingTrim) setEditPendingTrim(false);
 
     // Edit mode: drop the stopped user turn + assistant turn before resending.
     if (willTrim) chatEngine.popTurns(key, 2);
@@ -357,7 +383,7 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     const messages = buildAgentMessages(prior, text);
 
     const sentAttachments = opts?.attachmentsOverride ?? attachments;
-    setAttachments([]);
+    if (!voiceInput) setAttachments([]);
 
     // The user is actively in this chat → it's not a pending Dashboard item.
     chatEngine.markReviewed(key);

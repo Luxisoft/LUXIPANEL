@@ -3,13 +3,15 @@ import { createLoadCoordinator, shareAssistantReads } from "./load-coordinator";
 // Copyright (C) 2026 LUXISOFT
 import { api, unwrap, resolveTargetScope, scopeHeaders } from "@/lib/api-client";
 import type { AskQuestion } from "./agent-stream";
+import type { ApiActivity } from "./api-activity";
 
 // ── Conversation history (ChatGPT-style) ──────────────────────────────────
 
 export interface ConversationMeta {
   model?: string;
-  effort?: "" | "low" | "medium" | "high" | "xhigh";
+  effort?: "" | "low" | "medium" | "high" | "xhigh" | "max";
   approvalMode?: "manual" | "auto" | "plan";
+  speed?: "normal" | "fast";
 
   id: string;
   title: string;
@@ -36,6 +38,8 @@ export interface ConversationMeta {
    * survives a panel reload (the in-memory engine flag does not).
    */
   unreviewed?: boolean;
+  unreadCount?: number;
+  lastReplyState?: "done" | "failed" | "waiting";
   /**
    * ISO timestamp of the last successful MCP-session repair for this chat.
    * Set by `POST /api/ai/mcp/repair` and echoed on GET meta; the chat banner
@@ -45,13 +49,30 @@ export interface ConversationMeta {
   mcpRepairedAt?: string;
 }
 
+export type ConversationActivity = Pick<ConversationMeta, "id" | "agentId" | "unreviewed" | "unreadCount" | "lastReplyState" | "updatedAt"> & {
+  running?: boolean;
+  pendingPermission?: boolean;
+};
+
 export interface MessageAttachmentRef {
   id: string;
   name: string;
   mimeType: string;
+  /** Original user recording; only its transcript is sent to the agent. */
+  voice?: { transcript: string };
 }
 
 export interface ConversationMessage {
+  /** Stable logical response identity, shared with SSE terminal events. Legacy rows may omit it. */
+  messageId?: string;
+  /** Only explicitly validated internal responses may use summary presentation. */
+  presentation?: "full" | "summary";
+  /** Bounded display text, independent of canonical model context. */
+  displaySummary?: string;
+  /** The stream ended, but this turn still awaits background work/collection. */
+  pending?: boolean;
+  /** Ordered API process history; content/textTranslated hold only the answer. */
+  apiActivity?: ApiActivity;
   error?: string;
   interrupted?: boolean;
   role: "user" | "assistant";
@@ -171,6 +192,16 @@ if (typeof window !== "undefined") {
 }
 
 export const assistantConversationsApi = {
+  /** All notification metadata in the requested scope, without loading history pages. */
+  async activity(projectIds: string[], agentIds: string[]): Promise<ConversationActivity[]> {
+    if (!projectIds.length || !agentIds.length) return [];
+    const qs = new URLSearchParams({ includeActivity: "1", withAgent: "1", limit: "1",
+      projectIds: projectIds.join(","), agentIds: agentIds.join(",") });
+    const res = await api.get<{ ok: boolean; activity: ConversationActivity[] }>(`/api/ai/conversations?${qs}`, { fresh: true });
+    const data = unwrap(res, "Failed to load agent activity");
+    if (!Array.isArray(data.activity)) throw new Error("Invalid agent activity snapshot");
+    return data.activity;
+  },
   async list(
     q = "",
     limit = 50,
@@ -178,13 +209,16 @@ export const assistantConversationsApi = {
     provider?: string,
     projectId?: string | null,
     withAgent?: boolean,
-    page?: { cursor?: string; projectIds?: string[]; includeSummary?: boolean; fresh?: boolean },
+    page?: { cursor?: string; projectIds?: string[]; agentId?: string | null; agentIds?: string[]; includeSummary?: boolean; summaryScope?: "filtered"; fresh?: boolean },
   ): Promise<{ items: ConversationMeta[]; total: number; nextCursor?: string | null; hasMore?: boolean; searchStatus?: { state: string; indexed: number; total: number }; summary?: { projects: Record<string, number>; agents: Record<string, number> } }> {
     const qs =
       `q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}` +
       (provider ? `&provider=${encodeURIComponent(provider)}` : "") +
       (projectId === undefined ? "" : `&projectId=${encodeURIComponent(projectId ?? "none")}`) +
       (withAgent === undefined ? "" : `&withAgent=${withAgent ? "1" : "0"}`) +
+      (page?.agentId === undefined ? "" : `&agentId=${encodeURIComponent(page.agentId ?? "none")}`) +
+      (page?.agentIds ? `&agentIds=${encodeURIComponent(page.agentIds.join(","))}` : "") +
+      (page?.summaryScope ? `&summaryScope=${page.summaryScope}` : "") +
       (page ? `&paged=1${page.cursor ? `&cursor=${encodeURIComponent(page.cursor)}` : ""}${page.projectIds ? `&projectIds=${encodeURIComponent(page.projectIds.join(","))}` : ""}${page.includeSummary ? "&includeSummary=1" : ""}` : "");
     const res = await api.get<{ ok: boolean; items: ConversationMeta[]; total: number; nextCursor?: string | null; hasMore?: boolean; searchStatus?: { state: string; indexed: number; total: number }; summary?: { projects: Record<string, number>; agents: Record<string, number> } }>(
       `/api/ai/conversations?${qs}`, { fresh: page?.fresh },
@@ -192,7 +226,7 @@ export const assistantConversationsApi = {
     const data = unwrap(res, "Failed to load conversations");
     return { ...data, items: data.items, total: data.total };
   },
-  async create(provider: string, firstMessage?: string, projectId?: string | null, agentId?: string | null, choices: Partial<Pick<ConversationMeta, "model" | "effort" | "approvalMode">> = {}): Promise<ConversationMeta> {
+  async create(provider: string, firstMessage?: string, projectId?: string | null, agentId?: string | null, choices: Partial<Pick<ConversationMeta, "model" | "effort" | "approvalMode" | "speed">> = {}): Promise<ConversationMeta> {
     const res = await api.post<{ ok: boolean; conversation: ConversationMeta }>(
       "/api/ai/conversations",
       { provider, firstMessage, projectId, agentId, ...choices },
@@ -247,7 +281,7 @@ export const assistantConversationsApi = {
     const data = unwrap(res, "Failed to compact");
     return { result: data.result, context: data.context };
   },
-  async setOptions(id: string, patch: Partial<Pick<ConversationMeta, "provider" | "model" | "effort" | "approvalMode">>): Promise<ConversationMeta> {
+  async setOptions(id: string, patch: Partial<Pick<ConversationMeta, "provider" | "model" | "effort" | "approvalMode" | "speed">>): Promise<ConversationMeta> {
     const key = optionKey(id);
     const write = (optionWrites.get(key) ?? Promise.resolve()).catch(() => undefined).then(async () => {
       if (optionKey(id) !== key) throw new Error("Conversation target changed");
@@ -275,7 +309,10 @@ export const assistantConversationsApi = {
   },
   /** Clear the server-side "ended but unreviewed" flag (fire-and-forget on open). */
   async markReviewed(id: string): Promise<void> {
-    await api.post(`/api/ai/conversations/${id}/reviewed`, {});
+    const res = await api.post(`/api/ai/conversations/${id}/reviewed`, {});
+    // Reading changes notification counts, not history. The general update
+    // event invalidates in-flight history reads, including the chat just opened.
+    if (res.ok && typeof window !== "undefined") window.dispatchEvent(new Event("lxp:assistant:conversation-reviewed"));
   },
 };
 

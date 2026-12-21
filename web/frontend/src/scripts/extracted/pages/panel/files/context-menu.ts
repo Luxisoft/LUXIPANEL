@@ -1,3 +1,4 @@
+import { showContextMenu as showSharedContextMenu } from "../../../../../lib/context-menu";
 // Files page — context-menu submodule (code-move from index-script1.ts; no behavior change).
 import { getPasteTargetPath, pasteFilesClipboard, readFilesClipboard, writeFilesClipboard } from "./clipboard";
 import { mediaKind, openMediaModal } from "./editor";
@@ -24,16 +25,19 @@ import { requestAssistant } from "/scripts/extracted/lib/assistant-request.js?v=
   });
 
   // ── Context menu (right-click actions) ────────────────────
+  let closeSharedMenu: (() => void) | undefined;
   export function hideContextMenu() {
+    const hadShared = !!closeSharedMenu; closeSharedMenu?.(); closeSharedMenu = undefined;
     const menu = document.getElementById("files-context-menu");
     if (menu) {
+      if (!hadShared) menu.hidePopover?.();
       menu.classList.add("hidden");
       menu.innerHTML = "";
     }
   }
 
   export function buildContextMenu(path: string, name: string, isDir: boolean, kind: "entry" | "route" = "entry"): string {
-    const escName = name.replace(/'/g, "\\'");
+    const escName = escapeAttr(name);
     // Map each context-menu action to the file permission it needs. Actions not
     // listed (open/edit/copy-path/scans…) only need browse/read, always shown.
     const ACTION_PERM: Record<string, string> = {
@@ -141,42 +145,21 @@ import { requestAssistant } from "/scripts/extracted/lib/assistant-request.js?v=
     return `<div data-menu-kind="entry" data-path="${escapeAttr(path)}" data-name="${escName}" data-is-dir="${isDir}">${items.join("")}</div>`;
   }
 
-  (window as any).showFileContextMenu = (e: MouseEvent, path: string, name: string, isDir: boolean) => {
+  function showContextMenu(e: MouseEvent, path: string, name: string, isDir: boolean, kind: "entry" | "route") {
     e.preventDefault();
     e.stopPropagation();
     const menu = document.getElementById("files-context-menu");
     if (!menu) return;
-    menu.innerHTML = buildContextMenu(path, name, isDir, "entry");
-    menu.classList.remove("hidden");
+    menu.innerHTML = buildContextMenu(path, name, isDir, kind);
+    closeSharedMenu = showSharedContextMenu(menu, e);
+  }
 
-    const margin = 6;
-    const { innerWidth, innerHeight } = window;
-    const rect = menu.getBoundingClientRect();
-    let x = e.clientX;
-    let y = e.clientY;
-    if (x + rect.width + margin > innerWidth) x = innerWidth - rect.width - margin;
-    if (y + rect.height + margin > innerHeight) y = innerHeight - rect.height - margin;
-    menu.style.left = `${Math.max(margin, x)}px`;
-    menu.style.top = `${Math.max(margin, y)}px`;
+  (window as any).showFileContextMenu = (e: MouseEvent, path: string, name: string, isDir: boolean) => {
+    showContextMenu(e, path, name, isDir, "entry");
   };
 
   (window as any).showRouteContextMenu = (e: MouseEvent, path: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const menu = document.getElementById("files-context-menu");
-    if (!menu) return;
-    menu.innerHTML = buildContextMenu(path, getBaseName(path) || t("labels.route", "Ruta"), true, "route");
-    menu.classList.remove("hidden");
-
-    const margin = 6;
-    const { innerWidth, innerHeight } = window;
-    const rect = menu.getBoundingClientRect();
-    let x = e.clientX;
-    let y = e.clientY;
-    if (x + rect.width + margin > innerWidth) x = innerWidth - rect.width - margin;
-    if (y + rect.height + margin > innerHeight) y = innerHeight - rect.height - margin;
-    menu.style.left = `${Math.max(margin, x)}px`;
-    menu.style.top = `${Math.max(margin, y)}px`;
+    showContextMenu(e, path, getBaseName(path) || t("labels.route", "Ruta"), true, "route");
   };
 
   document.addEventListener("click", async (evt: any) => {
@@ -293,6 +276,12 @@ import { requestAssistant } from "/scripts/extracted/lib/assistant-request.js?v=
     }
   });
 
-  document.addEventListener("scroll", hideContextMenu, true);
+  document.addEventListener("scroll", (event) => {
+    const menu = document.getElementById("files-context-menu");
+    if (event.target instanceof Node && menu?.contains(event.target)) return;
+    hideContextMenu();
+  }, true);
+  document.addEventListener("lxp:module:visibility", hideContextMenu);
+  document.addEventListener("lxp:module:dispose", hideContextMenu);
   window.addEventListener("resize", hideContextMenu);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideContextMenu(); });

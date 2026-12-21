@@ -1,3 +1,4 @@
+import { globalAgentProfilesController as profiles } from "../controllers/global-agent-profiles.controller.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { registerModuleOperations } from "../../../shared/module-operations/registry.js";
@@ -27,7 +28,7 @@ import { panelPairingController } from "../controllers/panel-pairing.controller.
 import { officeConnectorsController } from "../controllers/office-connectors.controller.js";
 import { notifyPrefsController } from "../controllers/notify-prefs.controller.js";
 import { storageController } from "../controllers/storage.controller.js";
-import { translationController } from "../controllers/translation.controller.js";
+import { realtimeController, rejectTextDuringLiveVoice } from "../controllers/realtime.controller.js";
 import { voiceController } from "../controllers/voice.controller.js";
 import { projectMapController } from "../controllers/project-map.controller.js";
 import { teamTemplatesController } from "../controllers/team-templates.controller.js";
@@ -94,15 +95,15 @@ protectedRouter.post("/mcp/repair", mcpController.repair);
 protectedRouter.post("/servers/:id/pair", panelPairingController.pair);
 
 protectedRouter.get("/status", chatController.status);
-protectedRouter.post("/chat", chatController.chat);
-protectedRouter.post("/agent", (req, res) => agentController.run(req, res));
+protectedRouter.post("/chat", rejectTextDuringLiveVoice, chatController.chat);
+protectedRouter.post("/agent", rejectTextDuringLiveVoice, (req, res) => agentController.run(req, res));
 protectedRouter.get("/agent/stream", (req, res) => agentController.attach(req, res));
 protectedRouter.get("/agent/active", (req, res) => agentController.activeRuns(req, res));
 protectedRouter.post("/agent/stop", (req, res) => agentController.stop(req, res));
-protectedRouter.post("/agent/input", (req, res) => agentController.input(req, res));
+protectedRouter.post("/agent/input", rejectTextDuringLiveVoice, (req, res) => agentController.input(req, res));
 protectedRouter.post("/agent/permission", (req, res) => agentController.permission(req, res));
 protectedRouter.post("/agent/resume", (req, res) => agentController.resume(req, res));
-protectedRouter.post("/agent/enqueue", (req, res) => agentController.enqueue(req, res));
+protectedRouter.post("/agent/enqueue", rejectTextDuringLiveVoice, (req, res) => agentController.enqueue(req, res));
 protectedRouter.get("/agent/queue", (req, res) => agentController.queueList(req, res));
 protectedRouter.get("/agent/queue/:id", (req, res) => agentController.queueGet(req, res));
 protectedRouter.delete("/agent/queue/:id", (req, res) => agentController.queueCancel(req, res));
@@ -114,6 +115,7 @@ protectedRouter.put("/config", assistantConfigController.patch);
 protectedRouter.put("/config/auto-routing", assistantConfigController.setAutoRouting);
 protectedRouter.put("/config/providers/:id", assistantConfigController.setProvider);
 protectedRouter.post("/config/providers/:id/test", assistantConfigController.testProvider);
+protectedRouter.get("/config/providers/:id/models", assistantConfigController.getProviderModels);
 
 // Third-party integration credentials (ElevenLabs). Same gate as
 // `PUT /config` — this router already carries requireAuth + requireModule.
@@ -143,12 +145,13 @@ protectedRouter.get("/cli/:provider/status", cliController.status);
 protectedRouter.get("/voice/capabilities", voiceController.capabilities);
 protectedRouter.post("/voice/transcribe", voiceController.transcribe);
 protectedRouter.post("/voice/speak", voiceController.speak);
+protectedRouter.get("/realtime/conversations/:conversationId", realtimeController.conversation);
+protectedRouter.get("/realtime/capabilities", realtimeController.capabilities);
+protectedRouter.post("/realtime/sessions", realtimeController.start);
+protectedRouter.get("/realtime/sessions/:id", realtimeController.snapshot);
+protectedRouter.delete("/realtime/sessions/:id", realtimeController.stop);
+protectedRouter.post("/realtime/sessions/:id/answer", realtimeController.answer);
 
-// Background translation (engine + keys + per-conversation override).
-protectedRouter.get("/translation/config", translationController.getConfig);
-protectedRouter.put("/translation/config", translationController.setConfig);
-protectedRouter.post("/translation/test", translationController.test);
-protectedRouter.post("/translation/detect", translationController.detect);
 
 // Conversation history (ChatGPT-style threads, per-target).
 protectedRouter.get("/conversations", conversationsController.list);
@@ -162,7 +165,6 @@ protectedRouter.get("/conversations/:id/session", conversationsController.sessio
 protectedRouter.get("/conversations/:id/context", conversationsController.context);
 protectedRouter.post("/conversations/:id/compact", conversationsController.compact);
 protectedRouter.post("/conversations/:id/reviewed", conversationsController.markReviewed);
-protectedRouter.patch("/conversations/:id/translate", translationController.setConversation);
 protectedRouter.patch("/conversations/:id", conversationsController.rename);
 protectedRouter.delete("/conversations/:id", conversationsController.remove);
 
@@ -175,6 +177,7 @@ protectedRouter.get("/projects", projectsController.list);
 protectedRouter.post("/projects", projectsController.create);
 protectedRouter.post("/projects/repair-workspace", projectsController.repairWorkspace);
 protectedRouter.patch("/projects/:id", projectsController.update);
+protectedRouter.post("/projects/:id/share-with-admins", projectsController.shareWithAdministrators);
 protectedRouter.delete("/projects/:id", projectsController.remove);
 
 // Codebase-graph indexing (solo si el target trae codebase-memory-mcp; la UI
@@ -185,9 +188,24 @@ protectedRouter.get("/projects/:id/graph-index", graphIndexController.status);
 protectedRouter.delete("/projects/:id/graph-index", graphIndexController.disable);
 
 // Custom agents (CLI-subagent style): system prompt + tool subset + provider/model.
+// Portable templates are separate from executable, private agents.
+protectedRouter.get("/agent-profiles", profiles.list);
+protectedRouter.post("/agent-profiles", requireActionPermission("assistant.create"), profiles.save);
+protectedRouter.get("/agent-profiles/catalog", profiles.catalog);
+protectedRouter.post("/agent-profiles/import", requireActionPermission("assistant.create"), profiles.import);
+protectedRouter.get("/agent-profiles/update-preview", profiles.preview);
+protectedRouter.post("/agent-profiles/update", requireActionPermission("assistant.update"), profiles.update);
+protectedRouter.post("/agent-profiles/migrate", requireActionPermission("assistant.update"), profiles.migrate);
+protectedRouter.post("/agent-profiles/author/:action", requireActionPermission("assistant.update"), profiles.author);
+protectedRouter.get("/agents/:id/project-profile/:projectId", profiles.privateGet);
+protectedRouter.put("/agents/:id/project-profile/:projectId", requireActionPermission("assistant.update"), profiles.privateSave);
+
 protectedRouter.get("/agents", agentsController.list);
 protectedRouter.post("/agents/suggest", agentsController.suggest);
 protectedRouter.post("/agents/propose-from-folder", agentsController.proposeFromFolder);
+protectedRouter.get("/agents/:id/assignments", agentsController.assignments);
+protectedRouter.put("/agents/:id/assignments/:projectId", agentsController.putAssignment);
+protectedRouter.delete("/agents/:id/assignments/:projectId", agentsController.removeAssignment);
 protectedRouter.get("/agents/:id", agentsController.get);
 protectedRouter.post("/agents", agentsController.create);
 protectedRouter.put("/agents/:id", agentsController.update);
@@ -241,6 +259,8 @@ protectedRouter.get("/agent-messages", agentMessagesController.list);
 
 // Per-project provider structure (CLAUDE.md, .claude/, AGENTS.md, GEMINI.md…)
 // managed as REAL files in the project's working dir on the target.
+protectedRouter.get("/projects/:id/context-document", requireActionPermission("files.read"), projectStructureController.context);
+protectedRouter.put("/projects/:id/context-document", requireActionPermission("files.write"), projectStructureController.saveContext);
 protectedRouter.get("/projects/:id/structure", projectStructureController.scan);
 protectedRouter.post("/projects/:id/structure/scaffold", projectStructureController.scaffold);
 protectedRouter.get("/projects/:id/structure/file", projectStructureController.readFile);
@@ -296,6 +316,6 @@ router.use("/api/ai", protectedRouter);
 
 export { router as aiRouter };
 
-registerModuleOperations("assistant", protectedRouter, { prefix: "/api/ai" });
+registerModuleOperations("assistant", protectedRouter, { prefix: "/api/ai", include: path => !path.startsWith("/api/ai/realtime/") });
 
 for (const id of ["google-drive", "onedrive", "dropbox", "notion"]) registerModuleOperations(id, protectedRouter, { prefix: "/api/ai", include: path => path.startsWith("/api/ai/connectors/"), fixedParams: { id } });

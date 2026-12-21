@@ -1,10 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { describe, it, expect, vi, beforeEach } from "vitest";
+// The product default is 0 (no worker cap; admission is decided by host
+// resources). These tests exercise the queue, so they pin a cap of 4 before
+// config/env parses process.env, and restore the variable after the imports.
+const workerCap = vi.hoisted(() => {
+  const previous = process.env.ASSISTANT_MAX_WORKER_RUNS;
+  process.env.ASSISTANT_MAX_WORKER_RUNS = "4";
+  return { previous };
+});
+import { decodeCoordination } from "../models/agent-envelope.js";
 import { LOCAL_TARGET_ID, type Executor } from "../../../shared/executor/index.js";
 import type { AgentEvent } from "./providers/provider.types.js";
+import type { StartRunParams } from "./agent-run-registry.js";
+import { preserveWorkerExecution } from "./team-tasks/worker-recovery.js";
+import { finalizeTask } from "./team-tasks/lifecycle.js";
+vi.mock("./team-tasks/worker-recovery.js", () => ({ preserveWorkerExecution: vi.fn(async () => false) }));
 
 // ── Mocks (before importing the service) ────────────────────────────────────
+
+// These tests isolate task lifecycle from assignment authorization, exercised
+// with real context/admission code in agent-market.service.test.ts.
+vi.mock("./agent-context.service.js", () => ({
+  admitAgentWork: async (_e: unknown, _id: unknown, projectId: string | null) => ({ projectId: projectId ?? null, release: () => {} }),
+  resolveConversationBinding: async (_e: unknown, input: { agentId?: string; projectId?: string }) => ({ agentId: input.agentId, projectId: input.projectId ?? null }),
+}));
+
+vi.mock("../repositories/assistant-audit.repository.js", () => ({ assistantAuditRepository: { append: vi.fn(async () => undefined) } }));
 
 // In-memory task board + plans (double of team-tasks.repository).
 interface AnyTask { [k: string]: unknown; id?: string; status: string; leaderConversationId: string; workerConversationId: string; createdAt: string }
@@ -62,15 +84,21 @@ vi.mock("../repositories/team-tasks.repository.js", () => ({
 }));
 
 const conversationMessages = new Map<string, Array<{ role: string; content: string; ts: string }>>();
+const conversationChoices = new Map<string, Record<string, unknown>>();
+const assistantDefaults: { defaultChatEffort?: "" | "low" | "medium" | "high" | "xhigh" | "max" } = {};
 let convSeq = 0;
 // Meta del líder (panelOrigin heredable) + registro de patchRuntime por conv.
 const leaderMeta = { current: null as Record<string, unknown> | null };
 const patchedRuntime: Array<[string, Record<string, unknown>]> = [];
+vi.mock("../repositories/assistant-config.repository.js", () => ({
+  assistantConfigRepository: { load: async () => ({ approval: { mode: "plan" }, ...assistantDefaults }) },
+}));
 vi.mock("../repositories/conversations.repository.js", () => ({
   conversationsRepository: {
-    async create() {
+    async create(_e: unknown, _provider: string, _task: string, _project: unknown, _agent: unknown, choices: Record<string, unknown> = {}) {
       const id = `conv-w-${++convSeq}`;
       conversationMessages.set(id, []);
+      conversationChoices.set(id, choices);
       return { id };
     },
     async appendMessages(_e: unknown, id: string, msgs: Array<{ role: string; content: string; ts: string }>) {
@@ -85,6 +113,7 @@ vi.mock("../repositories/conversations.repository.js", () => ({
     async getMeta(_e: unknown, id: string) {
       return id === "conv-leader" ? leaderMeta.current : null;
     },
+    async patchMeta(_e: unknown, id: string, patch: Record<string, unknown>) { patchedRuntime.push([id, patch]); return null; },
     async patchRuntime(_e: unknown, id: string, patch: Record<string, unknown>) {
       patchedRuntime.push([id, patch]);
       return null;
@@ -129,7 +158,7 @@ vi.mock("../repositories/projects.repository.js", () => ({
 }));
 
 const registryState = {
-  started: [] as Array<{ key: string; isWorker?: boolean; makeGen: () => AsyncGenerator<AgentEvent>; onEvent?: (ev: AgentEvent) => void; onComplete?: (t: string, e: boolean) => Promise<void> | void }>,
+  started: [] as StartRunParams[],
   has: vi.fn((_k: string) => false),
   isActive: vi.fn((_k: string) => false),
   stopped: [] as string[],
@@ -195,6 +224,9 @@ import { eventBus, Events } from "../../../shared/events/index.js";
 import { hasWorkerSlot } from "./team-tasks/worker-quota.js";
 import type { AssistantAgent } from "../models/assistant-agent.types.js";
 
+if (workerCap.previous === undefined) delete process.env.ASSISTANT_MAX_WORKER_RUNS;
+else process.env.ASSISTANT_MAX_WORKER_RUNS = workerCap.previous;
+
 const executor = { target: { id: LOCAL_TARGET_ID } } as Executor;
 const worker: AssistantAgent = {
   id: "agent-w",
@@ -232,6 +264,8 @@ beforeEach(() => {
   board.clear();
   plans.clear();
   conversationMessages.clear();
+  conversationChoices.clear();
+  delete assistantDefaults.defaultChatEffort;
   registryState.started.length = 0;
   registryState.stopped.length = 0;
   registryState.has.mockReturnValue(false);
@@ -249,6 +283,60 @@ beforeEach(() => {
 });
 
 describe("teamTasksService.assignTask", () => {
+  it.each([false, true])("uses the same bounded TOON for immediate and queued assignment (queued=%s)", async queued => {
+    if (queued) for (let i = 0; i < 4; i++) await assign();
+    const plan = await teamTasksService.createPlan(executor, {
+      leaderConversationId: "conv-leader", leaderAgentId: "agent-lead", title: "Plan", goal: "Review",
+      steps: [{ title: "Review" }], sharedNotes: "No reiniciar ni borrar.",
+    });
+    let received = "";
+    const task = await teamTasksService.assignTask({ executor, leaderConversationId: "conv-leader", leaderAgentId: "agent-lead",
+      worker, title: "Review", task: "Revisar los logs.", projectId: null, planId: plan.id, stepIndex: 0, depth: 0,
+      runAgent: async function* (messages) { received = messages[0]!.content as string; yield { type: "done" }; },
+    });
+    const content = queued ? queuedTurns.at(-1)!.userText as string : conversationMessages.get(task.workerConversationId)![0]!.content;
+    expect(content.length).toBeLessThanOrEqual(2000);
+    expect(decodeCoordination(content)).toMatchObject({ protocol: "lxp.agent.v1", kind: "request", data: {
+      task: { text: "Revisar los logs." }, sharedNotes: { data: { text: "No reiniciar ni borrar." } },
+    } });
+    if (!queued) {
+      for await (const _event of registryState.started.at(-1)!.makeGen()) { /* inspect the dispatched input */ }
+      expect(received).toBe(content);
+    }
+  });
+  it("rejects a verbose assignment before creating a chat, task, lease or queued turn", async () => {
+    await expect(teamTasksService.assignTask({ executor, leaderConversationId: "conv-leader", leaderAgentId: "agent-lead",
+      worker, title: "Review", task: "historia ".repeat(1300), projectId: null, depth: 0, runAgent,
+    })).rejects.toThrow(/2000/);
+    expect(board.size).toBe(0);
+    expect(conversationMessages.size).toBe(0);
+    expect(queuedTurns).toHaveLength(0);
+    expect(registryState.started).toHaveLength(0);
+  });
+  it("persists the configured reasoning effort for a delegated chat", async () => {
+    assistantDefaults.defaultChatEffort = "max";
+    const task = await assign();
+    expect(task.status).toBe("running");
+    expect(conversationChoices.get(task.workerConversationId)).toEqual({ effort: "max" });
+  });
+
+  it("keeps the queued task's reasoning choice when the default changes before dispatch", async () => {
+    for (let i = 0; i < 4; i++) await assign();
+    assistantDefaults.defaultChatEffort = "max";
+    const task = await assign();
+    expect(task.status).toBe("pending");
+    assistantDefaults.defaultChatEffort = "low";
+    await registryState.started[0]?.onComplete?.("hecho", false);
+    await vi.waitFor(() => expect(board.get(task.id ?? "")?.status).toBe("running"));
+    expect(conversationChoices.get(task.workerConversationId)).toEqual({ effort: "max" });
+  });
+
+  it.each([undefined, ""] as const)("keeps automatic reasoning when the configured effort is %s", async (effort) => {
+    if (effort !== undefined) assistantDefaults.defaultChatEffort = effort;
+    const task = await assign();
+    expect(conversationChoices.get(task.workerConversationId)).not.toHaveProperty("effort");
+  });
+
   it("creates the board record BEFORE starting the run and returns it running", async () => {
     const task = await assign();
     expect(task.status).toBe("running");
@@ -258,7 +346,8 @@ describe("teamTasksService.assignTask", () => {
     // Worker run: marcado isWorker para NO consumir el cap HTTP por usuario.
     expect(registryState.started[0]?.isWorker).toBe(true);
     // The worker chat got the task as its first user message.
-    expect(conversationMessages.get(task.workerConversationId)?.[0]?.content).toBe("haz algo con todo el contexto");
+    expect(decodeCoordination(conversationMessages.get(task.workerConversationId)![0]!.content)).toMatchObject({ kind: "request", data: { text: "haz algo con todo el contexto" } });
+    expect(conversationMessages.get(task.workerConversationId)![0]).toMatchObject({ auto: true, replyAudience: "agent" });
   });
 
   it("closes the task as done with the answer when the worker run completes", async () => {
@@ -269,13 +358,43 @@ describe("teamTasksService.assignTask", () => {
     expect(stored?.resultSummary).toBe("respuesta del worker");
     // The answer was persisted to the worker chat too.
     const msgs = conversationMessages.get(task.workerConversationId) ?? [];
-    expect(msgs.at(-1)?.role).toBe("assistant");
+    expect(msgs.at(-1)).toMatchObject({ role: "assistant", replyAudience: "agent" });
   });
 
-  it("closes the task as failed when the worker run errors", async () => {
+  it("keeps the task alive with a delayed retry when the worker run errors", async () => {
     const task = await assign();
     await registryState.started[0]?.onComplete?.("", true);
-    expect(board.get(task.id ?? "")?.status).toBe("failed");
+    expect(board.get(task.id ?? "")).toMatchObject({ status: "running", retry: { state: "waiting", attempts: 0, maxRetries: 3, delayMs: 30000 } });
+    expect(queuedTurns.at(-1)).toMatchObject({ isWorker: true, teamRetry: { taskId: task.id, attempt: 1 } });
+  });
+
+  it("preserves the same console, metrics and translated answer as a normal chat", async () => {
+    const task = await assign();
+    const run = registryState.started[0]!;
+    run.onEvent?.({ type: "tool_use", id: "cli", name: "claude.cli", input: {} });
+    run.onEvent?.({ type: "usage", model: "claude-cli", inputTokens: 20, outputTokens: 5, estimated: true });
+    await run.onComplete?.("Done", false, undefined, { text: "Hecho", lang: "es" }, 1500, "Revisando archivos\nDone");
+    expect(conversationMessages.get(task.workerConversationId)?.at(-1)).toMatchObject({
+      content: "Done", cli: true, cliLog: "Revisando archivos\nDone", durationMs: 1500,
+      tokens: { input: 20, output: 5, total: 25, estimated: true }, textTranslated: "Hecho", lang: "es",
+    });
+  });
+
+  it("persists a failed worker with no answer and keeps its reason on the board", async () => {
+    const task = await assign();
+    const run = registryState.started[0]!;
+    const error = "El proveedor rechazó la autenticación del asistente.";
+    run.onEvent?.({ type: "tool_use", id: "cli", name: "claude.cli", input: {} });
+    await run.onComplete?.("", true, undefined, undefined, 3000, "OAuth session expired", undefined, { error });
+    expect(conversationMessages.get(task.workerConversationId)?.at(-1)).toMatchObject({ content: "", cli: true, error, cliLog: "OAuth session expired", durationMs: 3000 });
+    expect(board.get(task.id ?? "")).toMatchObject({ status: "failed", error });
+  });
+
+  it("keeps worker plan questions and interruptions after reloading", async () => {
+    const task = await assign();
+    const ask = [{ id: "plan", type: "single" as const, text: "¿Continuar?", options: ["Sí", "No"] }];
+    await registryState.started[0]!.onComplete?.("", true, ask, undefined, 100, undefined, "plan-approval", { interrupted: true });
+    expect(conversationMessages.get(task.workerConversationId)?.at(-1)).toMatchObject({ content: "", ask, askKind: "plan-approval", interrupted: true });
   });
 
   it("borra el descriptor cli-job al completar un run CLI de worker", async () => {
@@ -348,6 +467,25 @@ describe("teamTasksService.assignTask", () => {
 });
 
 describe("teamTasksService.waitForTasks", () => {
+  it("returns to the leader immediately when a worker needs approval", async () => {
+    registryState.has.mockReturnValue(true);
+    const a = await assign();
+    const stored = board.get(a.id!)!;
+    stored["pendingPermission"] = true;
+    const { tasks, timedOut } = await teamTasksService.waitForTasks(executor, "conv-leader", [a.id!], 60_000);
+    expect(timedOut).toBe(false);
+    expect(tasks[0]?.pendingPermission).toBe(true);
+    expect(tasks[0]?.status).toBe("running");
+  });
+  it("reports a failed worker while its peers are still running", async () => {
+    registryState.has.mockReturnValue(true);
+    const a = await assign();
+    const b = await assign();
+    board.get(a.id!)!.status = "failed";
+    const { tasks, timedOut } = await teamTasksService.waitForTasks(executor, "conv-leader", [a.id!, b.id!], 60_000);
+    expect(timedOut).toBe(false);
+    expect(tasks.map(t => t.status)).toEqual(["failed", "running"]);
+  });
   it("resolves as soon as every listed task reaches a terminal state (waiter ping)", async () => {
     registryState.has.mockReturnValue(true); // workers alive → no reconciliation
     const a = await assign();
@@ -396,6 +534,14 @@ describe("teamTasksService.waitForTasks", () => {
 });
 
 describe("teamTasksService reconciliation", () => {
+  it("does not fail a stale worker whose persisted CLI is recovering", async () => {
+    const task = await assign();
+    const stored = board.get(task.id ?? "");
+    if (stored) stored["startedAt"] = new Date(Date.now() - 10 * 60_000).toISOString();
+    vi.mocked(preserveWorkerExecution).mockResolvedValueOnce(true);
+    const list = await teamTasksService.listForLeaderConversation(executor, "conv-leader");
+    expect(list[0]?.status).toBe("running");
+  });
   it("closes a STALE running task from the persisted worker chat (restart orphan)", async () => {
     const task = await assign();
     // Simulate the worker having answered before the panel died.
@@ -432,6 +578,35 @@ describe("teamTasksService reconciliation", () => {
 });
 
 describe("leader nudge watcher (AI_TEAM_LEADER_NUDGE)", () => {
+  it("notifies an idle leader about a failure without waiting for other workers", async () => {
+    const deliveries: Array<{ taskIds: string[]; onSettled: () => void }> = [];
+    const listener = (payload: unknown) => deliveries.push(payload as typeof deliveries[number]);
+    eventBus.on(Events.AI_TEAM_LEADER_NUDGE, listener);
+    try {
+      const a = await assign();
+      const b = await assign();
+      await finalizeTask(executor, a.id!, { status: "failed", error: "Reintentos agotados" });
+      expect(deliveries).toHaveLength(1);
+      expect(deliveries[0]?.taskIds).toEqual([a.id]);
+      expect(board.get(b.id!)?.status).toBe("running");
+      deliveries[0]!.onSettled();
+    } finally { eventBus.off(Events.AI_TEAM_LEADER_NUDGE, listener); }
+  });
+  it("recovers a missed delivery without restarting workers", async () => {
+    const deliveries: Array<{ onSettled: () => void }> = [];
+    const listener = (payload: unknown) => deliveries.push(payload as { onSettled: () => void });
+    eventBus.on(Events.AI_TEAM_LEADER_NUDGE, listener);
+    try {
+      await assign();
+      await registryState.started[0]?.onComplete?.("Verificado", false);
+      expect(deliveries).toHaveLength(1);
+      deliveries[0]!.onSettled(); // enqueue failed; no durable acknowledgment
+      await teamTasksService.listForLeaderConversation(executor, "conv-leader");
+      expect(deliveries).toHaveLength(2);
+      expect(registryState.started).toHaveLength(1);
+    } finally { eventBus.off(Events.AI_TEAM_LEADER_NUDGE, listener); }
+  });
+
   it("emits ONCE when the last uncollected task closes with no leader run and no waiters", async () => {
     const events: Array<{ taskIds: string[] }> = [];
     const listener = (p: unknown) => events.push(p as { taskIds: string[] });
@@ -444,9 +619,11 @@ describe("leader nudge watcher (AI_TEAM_LEADER_NUDGE)", () => {
       await registryState.started[1]?.onComplete?.("ok B", false);
       expect(events).toHaveLength(1);
       expect(events[0]?.taskIds.sort()).toEqual([a.id, b.id].sort());
-      // Tasks are marked nudged BEFORE emitting → no re-emission loop.
-      expect(board.get(a.id ?? "")?.["nudged"]).toBe(true);
-      expect(board.get(b.id ?? "")?.["nudged"]).toBe(true);
+      // In-flight delivery dedupes; durable acknowledgment belongs to enqueue.
+      expect(board.get(a.id ?? "")?.["nudged"]).not.toBe(true);
+      expect(board.get(b.id ?? "")?.["nudged"]).not.toBe(true);
+      await teamTasksService.listForLeaderConversation(executor, "conv-leader");
+      expect(events).toHaveLength(1);
     } finally {
       eventBus.off(Events.AI_TEAM_LEADER_NUDGE, listener);
     }
@@ -512,7 +689,7 @@ describe("team plans", () => {
       expect(plans.get(plan.id ?? "")?.steps[0]?.status).toBe("done");
       expect(plans.get(plan.id ?? "")?.status).toBe("active");
       expect(events).toHaveLength(0);
-      await registryState.started[1]?.onComplete?.("", true); // step B fails
+      await registryState.started[1]?.onComplete?.("Permisos insuficientes", true); // permanent failure
       expect(plans.get(plan.id ?? "")?.steps[1]?.status).toBe("failed");
       expect(plans.get(plan.id ?? "")?.status).toBe("failed");
       expect(events).toHaveLength(1);
@@ -538,6 +715,29 @@ describe("teamTasksService.cancelTask", () => {
 });
 
 describe("interruption placeholders (restart recovery)", () => {
+  it("keeps a worker waiting for its human answer instead of closing it", async () => {
+    const task = await assign();
+    await registryState.started[0]?.onComplete?.("Necesito el destino", false, [{ id: "q", type: "text", text: "Destino" }]);
+    expect(board.get(task.id!)?.status).toBe("running");
+    board.get(task.id!)!["startedAt"] = new Date(Date.now() - 600000).toISOString();
+    const tasks = await teamTasksService.listForLeaderConversation(executor, "conv-leader");
+    expect(tasks[0]?.status).toBe("running");
+  });
+
+  it("does not turn a partial failed answer into success during reconciliation", async () => {
+    const task = await assign();
+    conversationMessages.get(task.workerConversationId)?.push({ role: "assistant", content: "Voy a cambiarlo", error: "Resultado sin confirmar", ts: new Date().toISOString() } as never);
+    const tasks = await teamTasksService.listForLeaderConversation(executor, "conv-leader");
+    expect(tasks[0]).toMatchObject({ status: "running", retry: { state: "waiting", history: [{ error: "Resultado sin confirmar" }] } });
+    expect(queuedTurns.at(-1)?.userText).toContain("No repitas operaciones con resultado no confirmado");
+  });
+
+  it("keeps a manual worker stop canceled even if text was produced", async () => {
+    const task = await assign();
+    await registryState.started[0]?.onComplete?.("Trabajo parcial", false, undefined, undefined, undefined, undefined, undefined, { interrupted: true });
+    expect(board.get(task.id!)?.status).toBe("canceled");
+  });
+
   it("matches the recovery note and this service's own error text", () => {
     expect(isInterruptionPlaceholder(CLI_RECOVERY_INTERRUPTED_TEXT)).toBe(true);
     expect(isInterruptionPlaceholder(TASK_INTERRUPTED_ERROR)).toBe(true);
@@ -626,7 +826,7 @@ describe("plan-step dedupe (assignTask)", () => {
 
   it("after a FAILED attempt a retry creates a new task and retires the old one from collect/nudge", async () => {
     const first = await assignStep(0);
-    await registryState.started[0]?.onComplete?.("", true); // primer intento falla
+    await registryState.started[0]?.onComplete?.("Permisos insuficientes", true); // permanent failure
     const retry = await assignStep(0);
     expect(retry.id).not.toBe(first.id);
     expect(retry.status).toBe("running");
@@ -679,6 +879,76 @@ describe("verify gate (finalizeTask)", () => {
     const started = registryState.started.at(-1)!;
     await started.onComplete?.("hecho", false);
   };
+
+
+  it.each([undefined, "failed", "skipped", "running"] as const)(
+    "does not recover an orphan as done without confirmed verification (%s)",
+    async state => {
+      const id = await assignWithVerify();
+      const stored = board.get(id)!;
+      stored["startedAt"] = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+      delete stored["isolation"]; // Reconciliation does not need real Git or shell effects.
+      if (state) stored["verify"] = { state, attempts: 1, startedAt: stored["startedAt"] };
+      conversationMessages.get(stored.workerConversationId)?.push({
+        role: "assistant", content: "Cambios preparados", ts: new Date().toISOString(),
+      });
+      verifyQueue.push({ ok: true, logTail: "must not execute", durationMs: 1 });
+
+      const [recovered] = await teamTasksService.listForLeaderConversation(executor, "conv-verify");
+
+      expect(recovered).toMatchObject({
+        status: "failed",
+        resultSummary: "Cambios preparados",
+      });
+      expect(recovered?.error).toContain("verificación");
+      expect(verifyQueue).toHaveLength(1);
+      expect(registryState.started).toHaveLength(1);
+    },
+  );
+
+  it("recovers an already verified answer without executing its verification again", async () => {
+    const id = await assignWithVerify();
+    const stored = board.get(id)!;
+    stored["startedAt"] = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+    delete stored["isolation"];
+    stored["verify"] = { state: "passed", attempts: 1 };
+    conversationMessages.get(stored.workerConversationId)?.push({
+      role: "assistant", content: "Cambios verificados", ts: new Date().toISOString(),
+    });
+    verifyQueue.push({ ok: true, logTail: "must not execute", durationMs: 1 });
+
+    const [recovered] = await teamTasksService.listForLeaderConversation(executor, "conv-verify");
+
+    expect(recovered).toMatchObject({ status: "done", verify: { state: "passed" } });
+    expect(verifyQueue).toHaveLength(1);
+    expect(registryState.started).toHaveLength(1);
+  });
+
+  it.each(["verification", "queued-repair"] as const)(
+    "keeps recovery pending while %s is still active",
+    async active => {
+      const id = await assignWithVerify();
+      const stored = board.get(id)!;
+      stored["startedAt"] = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+      delete stored["isolation"];
+      if (active === "verification") {
+        stored["verify"] = { state: "running", attempts: 1, startedAt: new Date().toISOString() };
+      } else {
+        stored["verify"] = { state: "failed", attempts: 1 };
+        queuedTurns.push({ conversationId: stored.workerConversationId, auto: true, userText: "Revisar el fallo" });
+      }
+      conversationMessages.get(stored.workerConversationId)?.push({
+        role: "assistant", content: "Cambios preparados", ts: new Date().toISOString(),
+      });
+      verifyQueue.push({ ok: true, logTail: "must not execute", durationMs: 1 });
+
+      const [recovered] = await teamTasksService.listForLeaderConversation(executor, "conv-verify");
+
+      expect(recovered?.status).toBe("running");
+      expect(verifyQueue).toHaveLength(1);
+      expect(registryState.started).toHaveLength(1);
+    },
+  );
 
   it("verify OK → cierra done con verify passed", async () => {
     const id = await assignWithVerify();
@@ -894,4 +1164,70 @@ describe("dispatchNext no filtra unhandledRejection (concurrencia)", () => {
       process.off("unhandledRejection", onUnhandled);
     }
   });
+});
+
+it.each(["manual","auto",undefined])("voice workers inherit the conversation mode %s or configured plan mode", async mode => {
+  leaderMeta.current = mode ? {approvalMode:mode} : null;
+  const task = await teamTasksService.assignTask({
+    executor,leaderConversationId:"conv-leader",leaderAgentId:"realtime:conv-leader",
+    worker,title:"Revisar",task:"Solo revisar",projectId:null,depth:0,runAgent,
+  });
+  expect(patchedRuntime).toContainEqual([task.workerConversationId,{approvalMode:mode??"plan"}]);
+});
+
+it("does not close a worker or delete its recovery descriptor after a failed history write", async () => {
+  const { conversationsRepository } = await import("../repositories/conversations.repository.js");
+  const task = await assign();
+  const run = registryState.started[0]!;
+  run.onEvent?.({ type: "tool_use", id: "cli", name: "claude.cli", input: {} });
+  const append = vi.spyOn(conversationsRepository, "appendMessages").mockRejectedValueOnce(new Error("history unavailable"));
+  try {
+    await expect(run.onComplete?.("Resultado parcial", false)).rejects.toThrow("history unavailable");
+    expect(board.get(task.id ?? "")?.status).toBe("running");
+    expect(cliJobsDeleted).not.toContain(task.workerConversationId);
+  } finally { append.mockRestore(); }
+});
+
+it("fails a required verification when its working directory cannot be confirmed", async () => {
+  const task = await assign();
+  const current = board.get(task.id ?? "")!;
+  current["verifyCommands"] = ["npm test"];
+  delete current["isolation"];
+  const { teamVerifyService } = await import("./team-verify.service.js");
+  vi.mocked(teamVerifyService.run).mockClear();
+  await registryState.started[0]?.onComplete?.("Hecho", false);
+  expect(board.get(task.id ?? "")).toMatchObject({ status: "failed", verify: { state: "skipped" } });
+  expect(teamVerifyService.run).not.toHaveBeenCalled();
+});
+
+it.each(["running", "queued"] as const)("does not close a newer worker continuation from an older settled event (%s)", async state => {
+  const { runWithExecutor } = await import("../../../shared/executor/index.js");
+  teamTasksService.init();
+  const task = await assign();
+  conversationMessages.get(task.workerConversationId)!.push({ role: "user", content: "Corrección pendiente", ts: "2026-10-17" });
+  if (state === "running") registryState.isActive.mockImplementation(key => key === task.workerConversationId);
+  else queuedTurns.push({ conversationId: task.workerConversationId, userText: "Corrección pendiente", auto: true });
+  await runWithExecutor(executor, async () => {
+    eventBus.emit(Events.AI_TURN_SETTLED, { conversationId: task.workerConversationId });
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  expect(board.get(task.id ?? "")?.status).toBe("running");
+  registryState.isActive.mockReturnValue(false);
+  queuedTurns.length = 0;
+  conversationMessages.get(task.workerConversationId)!.push({ role: "assistant", content: "Corrección verificada", ts: "2026-10-17" });
+  await runWithExecutor(executor, async () => {
+    eventBus.emit(Events.AI_TURN_SETTLED, { conversationId: task.workerConversationId });
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  expect(board.get(task.id ?? "")).toMatchObject({ status: "done", resultSummary: "Corrección verificada" });
+});
+
+it("propagates an unconfirmed task close instead of accepting the worker's answer as success", async () => {
+  const task = await assign();
+  const { teamTasksRepository } = await import("../repositories/team-tasks.repository.js");
+  const update = vi.spyOn(teamTasksRepository, "updateTask").mockRejectedValueOnce(new Error("task board unavailable"));
+  try {
+    await expect(registryState.started[0]?.onComplete?.("Respuesta guardada", false)).rejects.toThrow("task board unavailable");
+    expect(board.get(task.id ?? "")?.status).toBe("running");
+  } finally { update.mockRestore(); }
 });

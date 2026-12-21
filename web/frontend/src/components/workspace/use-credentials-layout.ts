@@ -29,15 +29,18 @@ export function useCredentialsLayout(enabled: boolean) {
           reset(card);
           continue;
         }
-        const fullWidth = card.id === "cred-empty";
+        // Anything placed directly in the panel that is not a credential card
+        // (empty state, banners, links) spans both columns below the taller one.
+        const fullWidth = card.id === "cred-empty" || (card.parentElement === panel && !card.hasAttribute("data-lxp-collapse"));
         const column = fullWidth ? 0 : index++ % 2;
         const span = Math.max(1, Math.ceil(height));
+        const start = fullWidth ? Math.max(rows[0], rows[1]) : rows[column];
         const gridColumn = fullWidth ? "1 / -1" : String(column + 1);
-        const gridRow = `${rows[column]} / span ${span}`;
+        const gridRow = `${start} / span ${span}`;
         if (card.style.gridColumn !== gridColumn) card.style.gridColumn = gridColumn;
         if (card.style.gridRow !== gridRow) card.style.gridRow = gridRow;
-        rows[column] += span + Math.ceil(gap);
-        if (fullWidth) rows[1] = rows[0];
+        if (fullWidth) rows[0] = rows[1] = start + span + Math.ceil(gap);
+        else rows[column] += span + Math.ceil(gap);
       }
     };
     const schedule = () => {
@@ -45,7 +48,7 @@ export function useCredentialsLayout(enabled: boolean) {
     };
     const resize = new ResizeObserver(schedule);
     const syncCards = () => {
-      const next = new Set(panel.querySelectorAll<HTMLElement>("#cred-empty, [data-lxp-collapse]"));
+      const next = new Set(panel.querySelectorAll<HTMLElement>(":scope > :not(#cred-grid):not(dialog):not(script):not(style), #cred-empty, [data-lxp-collapse]"));
       for (const card of cards) if (!next.has(card)) {
         resize.unobserve(card);
         reset(card);

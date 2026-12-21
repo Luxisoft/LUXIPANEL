@@ -1,4 +1,22 @@
 const monitor = {
+  "overview": {
+    "recent": "Последние 5 минут · в реальном времени",
+    "collecting": "Сбор измерений",
+    "received": "Приём",
+    "sent": "Отправка",
+    "available": "Доступно",
+    "emptyProcesses": "Нет записанных процессов"
+},
+  "assistantAdmission": {
+    "title": "AI agent admission",
+    "hint": "Allow multiple agents while server RAM stays below the limit. Builds and deployments remain serial.",
+    "label": "RAM limit for new agents (%)",
+    "current": "Current RAM",
+    "save": "Save limit",
+    "saved": "Agent limit saved",
+    "error": "Could not save the limit",
+    "invalid": "Enter a whole number from 50 to 90.",
+  },
   "pageTitle": "Монитор системы",
   "header": {
     "title": "Монитор системы",
@@ -101,6 +119,10 @@ const monitor = {
     "confirmButton": "Завершить"
   },
   "history": {
+    "gapLegend": "Красный: нет данных",
+    "gapLabel": "Нет данных",
+    "gapDuration": "Длительность: {duration}",
+
     "workspaceLabel": "Монитор",
     "coverageLabel": "Охват истории",
     "availableSince": "Данные доступны с",
@@ -274,6 +296,8 @@ const monitor = {
     "installError": "Не удалось установить {name}."
   },
   "topFolders": {
+    "retry": "Повторить",
+    "loading": "Измерение папок…",
     "measureError": "Не удалось измерить использование по папкам.",
     "empty": "Нет папок с зарегистрированным потреблением."
   },

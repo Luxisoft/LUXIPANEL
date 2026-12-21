@@ -116,6 +116,35 @@ so the wrapper reads the env instead; no selection → wrapper default). An
 agent-bound run stays LOCKED to the agent's provider/model (overrides ignored);
 with no override and API mode, the auto-router picks the tier.
 
+## Market interno y perfiles multiproyecto
+
+Contrato de backend: [agent-market-contract.md](docs/agent-market-contract.md).
+Se reutilizan agents/projectIds del target conectado: specialty/technologies en
+el perfil, profile/technologies declarados en el proyecto y assignments dentro
+del mismo agente. No hay publicación, pagos, copias de agentes ni migración de
+datos al host del panel.
+
+agent-context.service resuelve un proyecto y su asignación para chat, equipo,
+delegación, mensajes, voz, cola y recuperación. Nunca une otros projectIds raíz:
+rutas/grafos del proyecto activo y sus descendientes; instrucciones/skills y
+servidores de sus ancestros autorizados. Las restricciones intersectan la sesión,
+el perfil y la asignación. Varios vínculos sin selección devuelven
+ASSISTANT_PROJECT_REQUIRED; herencia y campos exactos están en el contrato.
+
+agent-market.service serializa retirada/admisión por target/agente y bloquea
+con ASSISTANT_ASSIGNMENT_BUSY ante runs, tareas, colas, preguntas/aprobaciones
+o mensajes pendientes. agent-activity.repository comprueba estado durable en el
+mismo target sin exponer otros historiales. Retirar conserva id e historial;
+el projectIds antiguo pasa por el mismo guard. La reparación del workspace no
+reasigna perfiles multiproyecto ni revive vínculos retirados, y borrar un
+proyecto requiere retirar sus miembros efectivos primero.
+
+El mutex presupone el backend de una instancia configurado en el ecosystem;
+no coordina dos procesos/nodos. Los controles de rutas/herramientas del panel
+no son un sandbox Linux: no inspeccionan shell libre ni accesos nativos del CLI.
+No cambia el contrato de login, SSO, SSH o Executor; no requiere cambios en
+LP-LICENSE-SERVER ni variables de entorno nuevas.
+
 ## Endpoints
 
 ### Chat / agent
@@ -205,8 +234,8 @@ cancel).
 
 ### CLI leaders (team tools over the per-run cross MCP channel)
 
-A **managed** CLI run (claude CLI + `panelOrigin` + `crossMcpToken`, i.e. a
-bridged session) always attaches the per-run cross MCP channel
+A CLI run using Claude, Minimax or Codex with `panelOrigin` and a signed
+`crossMcpToken` attaches the per-run cross MCP channel
 (`/api/ai/mcp/cross`, registered as `luxipanel-servers`). When that channel's
 conversation is bound to a LEADER agent, `mcp-server.service` resolves the
 `team.*` toolkit per call via `buildTeamToolsForConversation` (team-tools.ts)
@@ -220,11 +249,27 @@ with those names into the CLI leader's prompt (`cliPrompt: true` variant, no
 `team.collect` is capped at **240 s** on this channel (a tools/call blocks one
 HTTP request end-to-end; proxies cut long-idle requests) — longer work is
 delivered by the nudge, which is mode-agnostic (the drained auto turn goes
-back through the CLI bridge with session resume). Direct-SSH/standalone
-sessions (no `bridgeSessionId` → no cross token) don't get CLI team tools.
+back through the CLI bridge with session resume). Local sessions can mint the
+token without a bridge; remote targets still require their valid session.
+Without the channel, the prompt reports unavailable coordination and keeps
+the configured mode instead of switching to API.
 Live `team_task_update` events can't reach a CLI leader (its loop is the
 upstream CLI's), so in-chat progress comes from the board REST rehydration;
 the model polls with `team.status`.
+
+Every agent, including leaders and delegated workers, uses the CLI/API mode
+saved for its selected provider in Settings → Credentials → AI agents. An
+explicit provider selection takes precedence over the agent's assigned
+provider; otherwise that assignment applies. The global default's mode never
+overrides another provider's mode. Each new turn reloads the saved settings,
+including follow-ups in an existing chat; a running turn keeps its transport.
+A saved API key does not authorize an automatic API fallback, and an API
+failure does not authorize a CLI fallback.
+Codex receives the team channel in its private conversation `config.toml`,
+with fresh credentials and a 300-second tool timeout. Inherited team entries
+are stripped before attaching the current channel, alongside the existing
+graph and module channels. Failed setup prevents launch. Codex CLI uses its
+own login; the panel no longer injects its saved OpenAI API key into CLI runs.
 
 ## Mensajes agente↔agente (`agents.send_message`) — destino de entrega (2026-08-25)
 
@@ -252,11 +297,26 @@ steering (run API / steering off) → turno `auto` encolado en ESE chat; el
 + `drainConversationQueue` (despierta al destinatario). La coletilla del turno
 cambia en chats de equipo ("Este mensaje llega a tu chat de equipo…").
 
-Cierre `delivered → read` (`agent-messages.service.init`, `AI_CHAT_FINISHED`):
-se omite mientras el texto del mensaje siga en la cola de ese chat (turno auto
-aún no drenado), para que el run que acaba de terminar no lo marque leído sin
-haberlo visto. Limitación: un mensaje *steered* en un run que luego el usuario
-detiene (abort) no dispara `AI_CHAT_FINISHED` y queda `delivered`.
+Cierre `delivered → read` (`agent-messages.service.init`, `AI_TURN_SETTLED` y
+`AI_CHAT_FINISHED`): requiere el aviso automático persistido, con el identificador
+del mensaje y ambos agentes, seguido de una fase atendida sin error ni
+interrupción. La fase puede seguir esperando al equipo o una decisión del
+usuario: no tiene que haber terminado toda la tarea grupal. Un aviso todavía
+encolado, un fallo al consultar la cola o un historial insuficiente mantienen
+el estado `delivered`; un mensaje humano o una compactación no acreditan su
+consumo. Antes de rechazar un buzón lleno se reconcilian los recibos verificables
+del historial, también los de runtimes anteriores. Los reenvíos idénticos aún
+pendientes o entregados se deduplican sin crear otro aviso.
+
+Si Codex confirma una fase completa pero guarda una respuesta final vacía, el
+adaptador intenta recuperar únicamente el texto una vez en la misma sesión.
+Conserva modelo y esfuerzo, usa modo de solo lectura sin red, deniega nuevas
+aprobaciones y aborta si observa un intento de herramienta. El intento tiene un
+límite de tres minutos y no reproduce la petición original. La ejecución emite
+un único cierre y suma el consumo de ambas fases. Un fallo, interrupción, plan
+pendiente o ausencia de un final vacío explícito no dispara esta recuperación;
+si no se obtiene una respuesta verificable, el chat explica ese resultado sin
+presentarlo como un error genérico de salida ni como éxito.
 
 ## Team v2 — aislamiento, verificación, presupuestos (2026-07-02)
 
@@ -301,7 +361,7 @@ La capa de equipos pasó de "coordinación de prompts" a pipeline de desarrollo:
   ahora SÍ registran uso (`makeUsageRecorder` en `startWorkerRun`, extraído a
   `usage-recorder.ts`) y `artifacts.tokens` se sella al cerrar.
 - **Cupo de workers** `ASSISTANT_MAX_WORKER_RUNS` (por usuario, aparte del cap
-  HTTP): sin hueco → tarea diferida (no falla). Contador in-process (se
+  HTTP; por defecto 0, sin límite fijo): sin hueco → tarea diferida (no falla). Contador in-process (se
   repuebla con runs nuevos tras reinicio; CLI recuperados no cuentan).
 - **Memoria compartida del plan**: `TeamPlan.sharedNotes` (≤4000; param
   `notes` de `team.plan` + tool **`team.note`**) se prependa SOLO-LECTURA al
@@ -695,7 +755,7 @@ Only active when the connected target ships the `codebase-memory-mcp` binary
   (`ownerId`); legacy ownerless projects are admin-only. Paths/instructions no
   longer leak between panel users of the same server.
 - Per-user concurrency cap: `ASSISTANT_MAX_CONCURRENT_RUNS_PER_USER` (default
-  3) live runs across all of a user's conversations → typed 409. Queued turns
+  0, unlimited) live runs across all of a user's conversations → typed 409 when explicitly configured. Queued turns
   on a live conversation don't count (they drain serially).
 - The MiniMax wrapper resolves the sudo user's HOME via `$SUDO_USER` (no
   hardcoded usernames) and the Subscription Key is written once, to the user's
@@ -748,7 +808,14 @@ Only active when the connected target ships the `codebase-memory-mcp` binary
 npx vitest run src/shared/agent-capability src/modules/ai-assistant
 ```
 
-Coverage today: registry (7), modules-service (4), mcp-server (6).
+Market/contexto: agent-market.service.test.ts cubre perfil compartido X/Y,
+herencia, permisos, legado, idempotencia, retirada y carreras de admisión.
+agent-activity.repository.test.ts prueba estado durable per-target/per-user.
+Los tests de module-tools, team-tools, turn-queue, realtime, agent-messages,
+agents.controller y project-workspace cubren los puntos de entrada y despacho.
+Verificar con pnpm run typecheck y pnpm exec vitest run
+src/modules/ai-assistant --pool=threads --maxWorkers=2 --minWorkers=1.
+Build/restart y QA desplegado se realizan en la fase de despliegue autorizada.
 
 ## Approval modes (manual / auto / plan)
 
@@ -773,10 +840,13 @@ all three flags). For the other CLI providers:
 - **codex:** runs through the native `codex app-server` JSON-RPC protocol.
   `plan` selects Codex's built-in Plan collaboration mode with a read-only
   sandbox; its complete `plan` item becomes the chat's expandable plan plus
-  approval question. `manual` uses read-only sandbox + `on-request` and relays
-  Codex command/file approval callbacks through the panel's permission broker.
-  `auto` selects Default mode with `never` approval and full access. Existing
-  Codex threads resume through `thread/resume`.
+  approval question. `manual` uses a `workspace-write` sandbox rooted at the
+  active project, with network disabled and `on-request` for operations outside
+  that workspace. Project file edits therefore work without extra approval.
+  `project.chats.list` and `project.chats.read` expose only the current user's
+  chats attached to the active project. `auto` selects Default mode with
+  `never` approval and full access. Existing Codex threads resume through
+  `thread/resume`.
 - **gemini:** uses `--yolo` (one-shot trust). Same caveat as codex.
 - **grok:** no approval flag. Same caveat.
 
@@ -826,3 +896,28 @@ When the user selects `plan`, the agent should:
 - **Ephemeral / project-less chats** (no `conversationId`): the broker
   falls safe to deny for any tool routed through it. The CLI provider
   itself runs with whatever mode the user has set globally.
+
+### Identidad y presentación de las respuestas
+
+Los mensajes nuevos del asistente añaden `messageId?: string`, compartido por
+la persistencia, el cierre SSE (`done` o `error`) y el historial. Es distinto
+de `runId` y `seq`: una respuesta API recibe su propia identidad y un CLI
+usa el identificador durable de su trabajo, también al recuperarlo. El
+repositorio reconcilia la misma identidad dentro de la conversación y rol;
+una fila pendiente puede completarse en su posición original. No compara el
+texto ni reasigna identidades a filas antiguas.
+
+`presentation?: "full" | "summary"` es una indicación opcional. La ausencia
+significa contenido completo (`textTranslated ?? content`).
+`displaySummary` sigue siendo solo una proyección: nunca sustituye ni recorta
+el contenido canónico o traducido. Solo un paquete de coordinación validado
+de resultado permite `summary`; documentos, código, prosa y formatos no
+reconocidos usan `full`. Preguntas, errores, interrupciones y resultados
+pendientes conservan su presentación completa. Las respuestas estructuradas
+con identidad ya no se reinterpretan como consola por incluir ejemplos de CLI.
+No se migran historiales existentes.
+
+Verificación focalizada: `npm run typecheck` y Vitest de
+`message-presentation`, `turn-finalization`, `agent-run-registry`,
+`agent-stream-cursor`, `conversations.repository`,
+`conversation-message-normalizer` y `cli-run-recovery.service`.

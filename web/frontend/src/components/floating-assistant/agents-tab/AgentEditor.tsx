@@ -1,3 +1,4 @@
+import { profileCopy } from "../agent-profiles/copy";
 import { CredentialsLink } from "../../workspace/credentials/CredentialsLink";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
@@ -156,6 +157,7 @@ export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
             (motion.css): remontado por tab, direccional según el orden. */}
         <ViewTransition viewKey={editorTab} direction={editorTabDirection} className="flex flex-col gap-4">
         {editorTab === "general" && (<>
+        <label className="flex flex-col gap-1 text-sm">{profileCopy(locale).knowledge}<textarea className="rounded border border-input bg-background p-2" rows={4} value={draft.knowledge} maxLength={12000} onChange={e => setDraft({ ...draft, knowledge: e.target.value })} /></label>
         {/* Ayuda de IA: bloque colapsable (colapsado por defecto) que redacta el
             agente con IA a partir de un arquetipo o la descripción actual. */}
         <CollapsibleSection
@@ -265,6 +267,12 @@ export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
           />
         </label>
 
+        <label className="flex flex-col gap-1 text-sm">{vm._i18n.agentMarket.specialty}
+          <input className="min-h-11 rounded-md border border-input bg-background px-3 focus-visible:ring-2 focus-visible:ring-ring" maxLength={200} value={draft.specialty} onChange={event => setDraft({ ...draft, specialty: event.target.value })} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">{vm._i18n.agentMarket.technologies}
+          <input className="min-h-11 rounded-md border border-input bg-background px-3 focus-visible:ring-2 focus-visible:ring-ring" value={draft.technologies} onChange={event => setDraft({ ...draft, technologies: event.target.value })} />
+        </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-foreground">{t.editor.fieldSystemPrompt}</span>
           <textarea
@@ -388,32 +396,32 @@ export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
             </span>
           </label>
 
-          <div className="flex flex-col gap-1 text-xs">
+          {(!vm.editorOnly || vm.privateProjectId) && <div className="flex flex-col gap-1 text-xs">
             <span className="text-muted-foreground">
-              {t.teams.teamSelectorLabel} <span className="text-red-500" aria-hidden>*</span>
+              {t.teams.teamSelectorLabel} {!vm.privateProjectId && <span className="text-red-500" aria-hidden>*</span>}
             </span>
             <div className="flex items-center gap-1.5">
               <select
                 value={draft.teamId ?? ""}
+                disabled={Boolean(vm.projectScope)}
                 onChange={(e) => setDraft({ ...draft, teamId: e.target.value || null })}
-                aria-required="true"
+                aria-required={!vm.privateProjectId}
                 className={`flex-1 rounded-md border bg-background px-2 py-1.5 text-sm focus:outline-none ${draft.teamId ? "border-input focus:border-primary" : "border-red-400/60 focus:border-red-500"}`}
               >
                 {/* Non-selectable placeholder: a group is now mandatory. */}
-                <option value="" disabled>{t.teams.teamSelectorPlaceholder}</option>
+                <option value="" disabled={!vm.privateProjectId}>{t.teams.teamSelectorPlaceholder}</option>
                 {teams.map((tm) => <option key={tm.id} value={tm.id}>{tm.name}</option>)}
               </select>
-              <button
+              {!vm.projectScope && <button
                 type="button"
                 onClick={() => setCreatingTeamForDraft(true)}
                 title={t.teams.newTeamBtn}
                 className="flex shrink-0 items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-1.5 text-[11px] font-medium text-primary hover:bg-primary/10"
               >
                 <i className="ti ti-plus" aria-hidden></i> {t.teams.newTeamBtn}
-              </button>
+              </button>}
             </div>
-          </div>
-
+          </div>}
           <label className="flex flex-col gap-1 text-xs">
             <span className="text-muted-foreground">{t.editor.parentAgent}</span>
             <select
@@ -555,7 +563,8 @@ export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
           <p className="text-[11px] text-muted-foreground">{t.editor.attachedProjectsDesc}</p>
           {projects.length === 0 && <p className="text-[11px] text-muted-foreground">{t.editor.noParentProjects}</p>}
           <div className="flex flex-col gap-1 max-h-56 overflow-y-auto">
-            {projects.filter((p) => !p.parentId).map((p) => renderProjectNode(p, 0))}
+            {!vm.editorOnly && projects.filter((p) => !p.parentId).map((p) => renderProjectNode(p, 0))}
+            {vm.editorOnly && <p className="text-sm text-muted-foreground">{projects.find(p => p.id === vm.privateProjectId)?.title ?? vm._i18n.agentMarket.assignmentHint}</p>}
           </div>
           <label className="flex items-center gap-2 border-t border-border pt-2 text-[11px] font-medium text-foreground">
             <input type="checkbox" checked={draft.autoCapture} onChange={(e) => setDraft({ ...draft, autoCapture: e.target.checked })} />
@@ -679,7 +688,18 @@ export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
         </>)}
         </ViewTransition>
 
-        {error && <p className="text-xs text-red-500">{error}</p>}
+        {vm.creationUncertain && !draft.id && <div role="alert" className="space-y-3 rounded-md border border-border p-3 text-sm">
+          <p>{vm._i18n.agentMarket.creationUncertain}</p>
+          <button type="button" disabled={saving || loading} onClick={() => void reload()} className="min-h-11 rounded border border-border px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">{vm._i18n.agentMarket.reviewProfiles}</button>
+          <label className="grid gap-1">
+            <span>{vm._i18n.agentMarket.recoverProfile}</span>
+            <select data-profile-recovery value="" disabled={saving || loading || !!error} onChange={event => void vm.recoverProfile(event.target.value)} className="min-h-11 rounded border border-input bg-background px-3 focus-visible:ring-2 focus-visible:ring-ring">
+              <option value="">{vm._i18n.agentMarket.recoverProfile}</option>
+              {agents.filter(agent => agent.capabilities?.canEditProfile).map(agent => <option key={agent.id} value={agent.id}>{agent.name} · {agent.providerId} · {agent.id}</option>)}
+            </select>
+          </label>
+        </div>}
+        {error && <p role="alert" className="text-xs text-red-500">{error}</p>}
         {/* Único camino de regreso = la flecha del header del modal (cancela el
             formulario). El guardado principal vive en el footer del modal
             (SettingsFooterContext); este botón es solo un fallback cuando el tab
@@ -687,7 +707,7 @@ export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
         {!setFooterAction && (
           <div className="flex items-center gap-2">
             <button
-              type="button" onClick={() => void save()} disabled={saving || !draft.name.trim() || !draft.teamId}
+              type="button" onClick={() => void save()} disabled={saving || (!draft.id && (!vm.creationReady || vm.creationUncertain)) || !draft.name.trim() || (!vm.editorOnly && !draft.teamId)}
               className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
             >
               {saving ? t.saving : draft.id ? t.saveChanges : t.editor.createAgent}

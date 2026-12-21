@@ -1,3 +1,5 @@
+import { enqueueAgentTurn } from "../services/queued-turn-admission.js";
+import { resolveConversationBinding } from "../services/agent-context.service.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 /**
@@ -20,9 +22,10 @@
  */
 
 import { z } from "zod";
+import { chatAttachmentSchema } from "../models/chat-attachment.js";
 import type { Request, Response } from "express";
 import { agentService } from "../services/agent.service.js";
-import { agentRunRegistry } from "../services/agent-run-registry.js";
+import { agentRunRegistry, type AgentStreamState, type AgentStreamRecoveryError } from "../services/agent-run-registry.js";
 import { permissionBroker } from "../services/permission-broker.js";
 import { cliJobTracker } from "../services/cli-job-tracker.service.js";
 import { cliJobsRepository } from "../repositories/cli-jobs.repository.js";
@@ -36,10 +39,8 @@ import type { Executor } from "../../../shared/executor/index.js";
 import { panelOriginFromRequest } from "../../../shared/http/panel-origin.js";
 import { openSse } from "../../../shared/http/sse.js";
 import { conversationsRepository } from "../repositories/conversations.repository.js";
-import { agentsRepository } from "../repositories/agents.repository.js";
 import { agentQueueRepository } from "../repositories/agent-queue.repository.js";
 import { assistantConfigRepository } from "../repositories/assistant-config.repository.js";
-import { translationService } from "../services/translation.service.js";
 import { slashCommandsService } from "../services/slash-commands.service.js";
 import { assessContext } from "../services/context-window.service.js";
 import { compactConversation } from "../services/compaction.service.js";
@@ -59,8 +60,6 @@ import {
   MAX_MSG_CONTENT,
   type AgentTurnMessage,
   persistUserMessage,
-  resolveTranslation,
-  buildTranslateHooks,
   buildMessagesFromHistory,
   makeUsageRecorder,
   startConversationRun,
@@ -103,18 +102,13 @@ const agentSchema = z.object({
    * sidecar. Contract shared with the frontend track.
    */
   model: z.string().max(64).optional(),
-  effort: z.enum(["low", "medium", "high", "xhigh"]).optional(),
+  effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
   /** Project context (working dir + instructions) for this turn. */
   projectId: z.string().max(64).nullable().optional(),
   /** Custom agent driving this turn (system prompt + tool subset + provider/model). */
   agentId: z.string().max(64).nullable().optional(),
   /** Files attached to the latest user message (base64). */
-  attachments: z
-    .array(z.object({
-      name: z.string().max(256),
-      mimeType: z.string().max(128),
-      dataBase64: z.string().max(15_000_000),
-    }))
+  attachments: z.array(chatAttachmentSchema)
     .max(8)
     .optional(),
   /**
@@ -152,16 +146,11 @@ const enqueueSchema = z.object({
   /** Per-turn model override (in-chat picker), persisted so the background
    *  drain reuses it. Shared contract with the frontend track. */
   model: z.string().max(64).optional(),
-  effort: z.enum(["low", "medium", "high", "xhigh"]).optional(),
+  effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
   projectId: z.string().max(64).nullable().optional(),
   agentId: z.string().max(64).nullable().optional(),
   withContext: z.boolean().default(true),
-  attachments: z
-    .array(z.object({
-      name: z.string().max(256),
-      mimeType: z.string().max(128),
-      dataBase64: z.string().max(15_000_000),
-    }))
+  attachments: z.array(chatAttachmentSchema)
     .max(8)
     .optional(),
   /** Igual que agentSchema.planDecision — el drain re-valida server-side. */
@@ -200,19 +189,9 @@ async function resolveRunTarget(
     if (input.model === undefined && (!input.provider || input.provider === meta?.provider)) model = meta?.model || undefined;
   }
 
-  if (agentId) {
-    try {
-      const agent = await agentsRepository.get(agentId);
-      if (agent) {
-        // The composer sends an explicit provider for each turn. It wins even
-        // with an automatic model; absent a provider, use the agent's slot.
-        provider = resolveAgentRunProvider(input.provider, model, agent.providerId);
-      }
-    } catch (err) {
-      log.warn({ err: (err as Error).message, agentId }, "agent: failed to resolve bound agent target");
-    }
-  }
-
+  const binding = await resolveConversationBinding(executor, input);
+  projectId = binding.projectId; agentId = binding.agentId;
+  if (binding.agent) provider = resolveAgentRunProvider(input.provider, model, binding.agent.providerId);
   return { provider, model, projectId, agentId };
 }
 
@@ -307,7 +286,7 @@ export async function recoverServerRuns(
  * reconnecting client resume via `Last-Event-ID`.
  */
 function setupSse(res: Response): {
-  send: (event: AgentEvent, seq?: number) => void;
+  send: (event: AgentEvent | AgentStreamState | AgentStreamRecoveryError, seq?: number, runId?: string) => void;
   stopHeartbeat: () => void;
 } {
   // CLI-mode runs a single blocking exec that emits nothing for the whole call,
@@ -315,8 +294,8 @@ function setupSse(res: Response): {
   // stops Cloudflare's HTTP/3 layer from killing it (ERR_QUIC_PROTOCOL_ERROR).
   const sse = openSse(res);
   return {
-    send: (event: AgentEvent, seq?: number) =>
-      sse.send(event, seq !== undefined ? { id: seq } : {}),
+    send: (event: AgentEvent | AgentStreamState | AgentStreamRecoveryError, seq?: number, runId?: string) =>
+      sse.send(runId ? { ...event, runId } : event, seq !== undefined ? { id: seq } : {}),
     stopHeartbeat: () => sse.close(),
   };
 }
@@ -331,43 +310,66 @@ async function streamRunToClient(
   req: Request,
   res: Response,
   conversationId: string,
-  fromSeq: number,
+  cursor: { fromSeq: number; runId?: string },
 ): Promise<void> {
-  const { send, stopHeartbeat } = setupSse(res);
-
-  await new Promise<void>((resolve) => {
-    let settled = false;
-    let unsubscribe: (() => void) | null = null;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      unsubscribe?.();
-      resolve();
-    };
-
-    const onEvent = (event: AgentEvent, seq: number) => {
-      send(event, seq);
-      if (event.type === "done" || event.type === "error") finish();
-    };
-
-    unsubscribe = agentRunRegistry.attach(conversationId, fromSeq, onEvent);
-    if (!unsubscribe) {
-      // Run already GC'd / never existed — nothing to stream.
-      send({ type: "done" });
-      finish();
-      return;
-    }
-    req.on("close", finish);
-  });
-
-  stopHeartbeat();
-  if (!res.writableEnded) res.end();
+  // Open headers only once attach confirms a buffer. A GC race must remain
+  // 204 (no buffer), never a synthetic successful terminal.
+  let sse: ReturnType<typeof setupSse> | undefined;
+  const send: ReturnType<typeof setupSse>["send"] = (...args) => {
+    sse ??= setupSse(res);
+    sse.send(...args);
+  };
+  try {
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      let unsubscribe: (() => void) | null = null;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        req.removeListener("close", finish);
+        unsubscribe?.();
+        resolve();
+      };
+      req.once("close", finish);
+      const onEvent = (event: AgentEvent | AgentStreamRecoveryError, seq: number, runId: string) => {
+        if (settled) return;
+        send(event, seq, runId);
+        if (event.type === "done" || event.type === "error") finish();
+      };
+      unsubscribe = agentRunRegistry.attach(conversationId, cursor.fromSeq, onEvent, getExecutor(req).target.id, {
+        ...(cursor.runId !== undefined ? { runId: cursor.runId } : {}),
+        onState: state => {
+          if (settled) return;
+          send(state);
+          // No replayable events remain. Close transport without duplicating
+          // the terminal or declaring a pending/errored run successful.
+          if (state.done && state.replayFromSeq === state.nextSeq) finish();
+        },
+      });
+      if (!unsubscribe) {
+        res.status(204);
+        finish();
+      }
+      // A synchronous replay may settle before attach returns its disposer.
+      if (settled) unsubscribe?.();
+    });
+  } finally {
+    sse?.stopHeartbeat();
+    if (!res.writableEnded) res.end();
+  }
 }
 
-/** Parse `Last-Event-ID` (or `?fromSeq=`) → the next seq to replay from. */
-function resumeFromSeq(req: Request): number {
-  const raw = Number(req.header("Last-Event-ID") ?? req.query["fromSeq"] ?? -1);
-  return Number.isFinite(raw) ? raw + 1 : 0;
+/** Wire cursor is the last applied event; registry cursor is the next event.
+ * Numeric IDs stay compatible; identity travels separately in query/payload.
+ * Invalid values reach the registry's explicit reconciliation path. */
+function resumeFromSeq(req: Request): { fromSeq: number; runId?: string } {
+  const raw = req.header("Last-Event-ID") ?? req.query["fromSeq"];
+  const lastSeq = raw === undefined ? -1 : typeof raw === "string" && /^-?\d+$/.test(raw) ? Number(raw) : NaN;
+  const runId = req.query["runId"];
+  return {
+    fromSeq: Number.isSafeInteger(lastSeq) && lastSeq >= -1 && lastSeq < Number.MAX_SAFE_INTEGER ? lastSeq + 1 : NaN,
+    ...(runId !== undefined ? { runId: typeof runId === "string" ? runId : "" } : {}),
+  };
 }
 
 // Acuñación de tokens MCP por-run: extraída a `services/mcp-run-tokens.ts`
@@ -511,35 +513,7 @@ export const agentController = {
       // No live run → start a fresh one. Persist the user's message up-front so
       // the thread stays non-blank if the client reloads mid-run.
       let outgoingMessages: AgentTurnMessage[] = body.messages;
-      let translate: ReturnType<typeof buildTranslateHooks> | undefined;
-
-      {
-        // Los slash commands (/mod, /clear, …) se interpretan literalmente en
-        // agent.service ANTES del provider: traducirlos los mutila ("/mod
-        // estado" → "/mod status" ya no matchea). Se saltan la traducción.
-        const translationProvider = resolvedTarget.provider ?? body.provider;
-        const plan = slashCommandsService.isSlash(lastUser.content)
-          ? null
-          : await resolveTranslation(executor, conversationId, translationProvider, lastUser.content);
-        if (plan) {
-          // Translate the user's message to English BEFORE it reaches the agent
-          // (cheaper tokens). Persist both: English `content` + original text.
-          const englishInput = await translationService.translate(plan.config, lastUser.content, plan.lang, "en", {
-            executor,
-            conversationId,
-          });
-          await persistUserMessage(executor, conversationId, englishInput, body.provider, body.attachments, {
-            textOriginal: lastUser.content,
-            lang: plan.lang,
-          });
-          // The client sent display-language turns; a translated run must feed
-          // the agent ENGLISH, so rebuild context from persisted (English) history.
-          outgoingMessages = await buildMessagesFromHistory(executor, conversationId);
-          translate = buildTranslateHooks(plan);
-        } else {
-          await persistUserMessage(executor, conversationId, lastUser.content, body.provider, body.attachments);
-        }
-      }
+      await persistUserMessage(executor, conversationId, lastUser.content, body.provider, body.attachments);
 
       // Aprobación de plan: el frontend manda `planDecision:"approve"` al elegir
       // la PRIMERA opción de un ask `askKind:"plan-approval"`. Se valida contra
@@ -603,7 +577,6 @@ export const agentController = {
         ...(crossMcpToken ? { crossMcpToken } : {}),
         ...(graphMcpToken ? { graphMcpToken } : {}),
         ...(approvalModeOverride ? { approvalModeOverride } : {}),
-        translate,
       });
 
       await streamRunToClient(req, res, conversationId, resumeFromSeq(req));
@@ -640,8 +613,8 @@ export const agentController = {
    * GET /api/ai/agent/stream?conversationId=&fromSeq= — attach to an EXISTING
    * run without starting one. Used by the client to resume streaming after a
    * transient disconnect (e.g. mobile app-switch). Responds 204 when no run is
-   * buffered for the conversation, signalling the client to reload history
-   * instead (the answer already finished + persisted).
+   * buffered for the conversation. This is NOT proof of admission or completion:
+   * the client must reconcile history while preserving unresolved requests.
    */
   async attach(req: Request, res: Response): Promise<void> {
     const conversationId = String(req.query["conversationId"] ?? "");
@@ -854,7 +827,7 @@ export const agentController = {
       agentId: body.agentId ?? null,
     });
 
-    const item = await agentQueueRepository.enqueue(executor, {
+    const item = await enqueueAgentTurn(executor, {
       conversationId: body.conversationId,
       provider: resolvedTarget.provider,
       model: resolvedTarget.model,

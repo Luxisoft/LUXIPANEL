@@ -8,17 +8,32 @@
  */
 
 import type { AskQuestion } from "../../models/ask.types.js";
+import type { ApiActivity } from "../../models/api-activity.types.js";
 import type { ConversationSearchMatch } from "./message-search.js";
 
 export interface MessageAttachmentRef {
   id: string;
   name: string;
   mimeType: string;
+  /** Original user recording; only its transcript is sent to the agent. */
+  voice?: { transcript: string };
 }
 
 export interface ConversationMessage {
+  /** Intended recipient of this answer (or the answer to an automatic request). */
+  replyAudience?: "user" | "agent";
+  /** Durable logical message identity; absent on legacy records. Never a stream cursor. */
+  messageId?: string;
+  /** Unknown/absent means render textTranslated ?? content in full. */
+  presentation?: "full" | "summary";
+  /** Bounded display text, independent of canonical model context. */
+  displaySummary?: string;
   error?: string;
   interrupted?: boolean;
+  /** Delegated tasks still require completion/collection; content is not a final answer. */
+  pending?: boolean;
+  /** API activity belongs in the process details, never in the final bubble. */
+  apiActivity?: ApiActivity;
   role: "user" | "assistant";
   /** Provider that handled this turn. Keeps per-bubble branding stable. */
   provider?: string;
@@ -108,8 +123,9 @@ export interface ConversationMessage {
 export interface ConversationMeta {
   /** Durable composer choices owned by this conversation. Empty = automatic. */
   model?: string;
-  effort?: "" | "low" | "medium" | "high" | "xhigh";
+  effort?: "" | "low" | "medium" | "high" | "xhigh" | "max";
   approvalMode?: "manual" | "auto" | "plan";
+  speed?: "normal" | "fast";
 
   id?: string;
   title: string;
@@ -143,6 +159,9 @@ export interface ConversationMeta {
    * after a panel reload (the in-memory engine flag doesn't survive that).
    */
   unreviewed?: boolean;
+  /** Assistant replies received since the conversation was last reviewed. */
+  unreadCount?: number;
+  lastReplyState?: "done" | "failed" | "waiting";
   /**
    * User-pinned conversation. Pinned chats sort to the top of the list (ahead of
    * the normal updatedAt-desc ordering) so important threads stay reachable.
@@ -173,12 +192,16 @@ export interface ConversationDoc {
   messages: ConversationMessage[];
 }
 
+/** Lightweight notification projection; never includes transcript or preview. */
+export type ConversationActivity = Pick<ConversationMeta, "id" | "agentId" | "unreviewed" | "unreadCount" | "lastReplyState" | "updatedAt">;
+
 /** Embedded identity header persisted alongside a conversation's messages. */
 export interface EmbeddedConversationMeta {
   /** Durable composer choices owned by this conversation. Empty = automatic. */
   model?: string;
-  effort?: "" | "low" | "medium" | "high" | "xhigh";
+  effort?: "" | "low" | "medium" | "high" | "xhigh" | "max";
   approvalMode?: "manual" | "auto" | "plan";
+  speed?: "normal" | "fast";
 
   agentId?: string | null;
   provider?: string;

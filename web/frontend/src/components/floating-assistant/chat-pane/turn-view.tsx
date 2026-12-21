@@ -1,3 +1,4 @@
+import { CompactAnswer, answerPresentation } from "./CompactAnswer";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 /**
@@ -14,6 +15,7 @@ import {
   PROVIDER_META,
   type AssistantAgent,
   type AssistantProviderId,
+  type TeamTaskView,
 } from "../assistant-api";
 import { type ChatTurn } from "../chat-engine";
 import { extractCliProgress } from "../chat-engine/cli-lanes";
@@ -25,18 +27,23 @@ import { useBodyPointerEventsWhileOpen } from "@/lib/body-pointer-events";
 import { formatDuration, formatTokens } from "@/lib/format";
 import { extractModifiedFiles } from "./helpers";
 import { type ModifiedFileEntry } from "./types";
-import { ToolDisclosure, CliHistoryView } from "./tool-disclosure";
+import { ToolDisclosure, CliHistoryView, ExecutionDisclosure } from "./tool-disclosure";
+import { isTeamNotice, TeamExecutionContent, TeamExecutionAttention } from "./team-execution";
+import { ExecutionPhases } from "./execution-phases";
 import { AskView, PermissionView } from "./ask-permission";
-import { TranslatingShimmer, PendingDot, CopyButton } from "./message-bits";
+import { TranslatingShimmer, PendingDot, CopyButton, StreamTimer } from "./message-bits";
 import { SpeakButton } from "./voice-controls";
-import ThoughtLine from "./reactbits/ThoughtLine";
+import { VoiceMessage } from "./voice-message";
+import ThoughtLine, { type ThoughtLineEntryStatus } from "./reactbits/ThoughtLine";
+import { apiExecutionStatus, apiToolStatus } from "./api-activity";
 import StatusMark, { type StatusMarkStatus } from "./reactbits/StatusMark";
 
 /** Collapsible list of files the agent touched. Modified/created files open in
  *  the Monaco editor modal; DELETED files are shown (struck through, trash icon)
  *  but are NOT clickable — the file no longer exists to display. */
 export function ModifiedFilesView({ files, onOpen, embedded = false }: { files: ModifiedFileEntry[]; onOpen: (path: string) => void; embedded?: boolean }) {
-  const ct = useAssistantI18n().chatTab as Record<string, any>;
+  const messages = useAssistantI18n();
+  const ct = messages.chatTab as Record<string, any>;
   const [open, setOpen] = useState(false);
   const deletedCount = files.reduce((n, f) => (f.kind === "deleted" ? n + 1 : n), 0);
   return (
@@ -45,14 +52,14 @@ export function ModifiedFilesView({ files, onOpen, embedded = false }: { files: 
       onToggle={(e) => setOpen(e.currentTarget.open)}
       className={cn("group text-xs", embedded ? "bg-background/20" : "mt-2 rounded-md border border-border/60 bg-background/50")}
     >
-      <summary className={cn("flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden", embedded ? "px-3 py-2" : "px-2 py-1")}>
+      <summary className={cn("flex min-h-11 cursor-pointer list-none items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden", embedded ? "px-3 py-2" : "px-2 py-1")}>
         <i className="ti ti-files text-muted-foreground" aria-hidden></i>
-        <span>{ct.showModifiedFiles ?? "Modified files"}</span>
+        <span>{messages.providersTab.showModifiedFiles}</span>
         <span className="rounded-full bg-muted px-1.5 text-[10px] text-muted-foreground">{files.length}</span>
         {deletedCount > 0 && (
           <span
             className="inline-flex items-center gap-0.5 rounded-full bg-red-500/10 px-1.5 text-[10px] text-red-500"
-            title={formatAssistantMessage(ct.deletedFilesBadge ?? "{n} eliminado(s)", { n: deletedCount })}
+            title={formatAssistantMessage(ct.deletedFilesBadge, { n: deletedCount })}
           >
             <i className="ti ti-trash text-[10px]" aria-hidden></i>
             {deletedCount}
@@ -69,7 +76,7 @@ export function ModifiedFilesView({ files, onOpen, embedded = false }: { files: 
             return (
               <div
                 key={f.path}
-                title={`${f.path} · eliminado (no se puede abrir)`}
+                title={`${f.path} · ${ct.deletedFileBadge}`}
                 className="flex w-full min-w-0 items-center gap-1.5 rounded px-1.5 py-1 text-left"
               >
                 <i className="ti ti-trash shrink-0 text-red-500/80" aria-hidden></i>
@@ -77,7 +84,7 @@ export function ModifiedFilesView({ files, onOpen, embedded = false }: { files: 
                   <span className="font-medium text-muted-foreground line-through">{name}</span>
                   {dir && <span className="ml-1 font-mono text-[10px] text-muted-foreground">{dir}</span>}
                 </span>
-                <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wide text-red-500">{ct.deletedFileBadge ?? "eliminado"}</span>
+                <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wide text-red-500">{ct.deletedFileBadge}</span>
               </div>
             );
           }
@@ -86,13 +93,13 @@ export function ModifiedFilesView({ files, onOpen, embedded = false }: { files: 
               key={f.path}
               type="button"
               onClick={() => onOpen(f.path)}
-              title={formatAssistantMessage(ct.openInEditorTitle ?? "Abrir {path} en el editor", { path: f.path })}
-              className="flex w-full min-w-0 items-center gap-1.5 rounded px-1.5 py-1 text-left hover:bg-accent"
+              title={formatAssistantMessage(ct.openInEditorTitle, { path: f.path })}
+              className="flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded px-1.5 py-1 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <i className="ti ti-file-pencil shrink-0 text-primary/80" aria-hidden></i>
               <span className="min-w-0 truncate">
                 <span className="font-medium">{name}</span>
-                {dir && <span className="ml-1 font-mono text-[10px] text-muted-foreground">{dir}</span>}
+                {dir && <span className="ml-1 font-mono text-[10px] text-foreground">{dir}</span>}
               </span>
               <i className="ti ti-external-link ml-auto shrink-0 text-[11px] text-muted-foreground opacity-0 group-hover:opacity-60" aria-hidden></i>
             </button>
@@ -103,12 +110,14 @@ export function ModifiedFilesView({ files, onOpen, embedded = false }: { files: 
   );
 }
 
-export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer, onPermission, onNewChat, onRetry, onEditMessage, onImageClick, attachmentImageUrls, onOpenFile, projectPath, ttsAvailable, voiceName, autoSpeak, conversationId, agent, scrollContainerRef, teamBoards }: { turn: ChatTurn; provider: string; uiMode?: "simple" | "advanced"; isLast?: boolean; onAnswer?: (text: string, opts?: { planDecision?: "approve" }) => Promise<void> | void; onPermission?: (requestId: string, decision: "allow" | "deny" | "always", tool?: string) => void; onNewChat?: () => void; onRetry?: () => void; onEditMessage?: (text: string) => void; onImageClick?: (url: string) => void; attachmentImageUrls?: ReadonlyMap<string, string>; onOpenFile?: (path: string) => void; projectPath?: string; ttsAvailable?: boolean; voiceName?: string; autoSpeak?: boolean; conversationId?: string; agent?: AssistantAgent | null; scrollContainerRef?: RefObject<HTMLDivElement | null>; teamBoards?: ReactNode[] }) {
+export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer, onPermission, onNewChat, onRetry, onEditMessage, onImageClick, attachmentImageUrls, onOpenFile, projectPath, ttsAvailable, voiceName, autoSpeak, conversationId, agent, scrollContainerRef, teamBoards, teamNotices, teamTasks, executionPhases }: { turn: ChatTurn; provider: string; uiMode?: "simple" | "advanced"; isLast?: boolean; onAnswer?: (text: string, opts?: { planDecision?: "approve" }) => Promise<void> | void; onPermission?: (requestId: string, decision: "allow" | "deny" | "always", tool?: string) => void; onNewChat?: () => void; onRetry?: () => void; onEditMessage?: (text: string) => void; onImageClick?: (url: string) => void; attachmentImageUrls?: ReadonlyMap<string, string>; onOpenFile?: (path: string) => void; projectPath?: string; ttsAvailable?: boolean; voiceName?: string; autoSpeak?: boolean; conversationId?: string; agent?: AssistantAgent | null; scrollContainerRef?: RefObject<HTMLDivElement | null>; teamBoards?: ReactNode[]; teamNotices?: ChatTurn[]; teamTasks?: TeamTaskView[]; executionPhases?: ChatTurn[] }) {
   const i18n = useAssistantI18n() as Record<string, any>;
   const ct = i18n.chatTab as Record<string, any>;
   const editLabel = i18n.projectModal?.editChild ?? ct.editResendLabel ?? "Editar";
   const editTitle = editLabel;
   const isUser = turn.role === "user";
+  const recordings = isUser ? (turn.attachments ?? []).filter(a => a.voice && a.mimeType.startsWith("audio/")) : [];
+  const ordinaryAttachments = (turn.attachments ?? []).filter(a => !recordings.includes(a));
   const bubbleProvider = turn.provider ?? provider;
   const [lightbox, setLightbox] = useState<{ url: string; name: string } | null>(null);
   // Lightbox exit animation (200ms ease-out, motion standard) before unmount.
@@ -128,7 +137,8 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
   // CLI activity console and only surface the final result/summary on settle.
   // The CLI console already contains the tool activity. Showing every nested
   // tool again as a JSON disclosure duplicates it and overwhelms the answer.
-  const visibleTools = showTerminal ? turn.tools.filter((tool) => tool.name.endsWith(".cli")) : [];
+  const hasCliConsole = turn.tools.some((tool) => tool.name.endsWith(".cli"));
+  const visibleTools = turn.tools.filter((tool) => tool.name.endsWith(".cli") ? showTerminal : !hasCliConsole);
   const cliRunningHidden = !showTerminal && turn.pending && turn.tools.some((tool) => tool.name.endsWith(".cli"));
   const rawText = turn.raw ?? turn.text;
   // User turns carry the forwarded English (`raw`) only when background
@@ -148,25 +158,48 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
     finishedCliTool?.result?.output && !finishedCliTool.result.output.startsWith("[")
       ? finishedCliTool.result.output
       : "";
-  // `turn.text` is always the clean summary (live: derived from the terminal on
-  // `done`; history: derived from the persisted log in `historyTurn`). The raw
-  // log lives in the collapsed console above, so just show the summary here.
-  const summaryText = turn.text || cliFallbackAnswer;
-  // A plan approval keeps the complete plan in the saved message. When the
-  // agent supplies the requested summary + details format, show a short
-  // preview and let the reader expand the exact text being approved.
-  const planPreview = !isUser && turn.askKind === "plan-approval" && !turn.pending
-    ? /^(?:\*\*)?(?:Resumen|Summary)(?:\*\*)?:\s*(.+?)\n\s*\n((?:Plan completo|Full plan):[\s\S]+)$/i.exec(summaryText.trim())
-    : null;
-  // A CLI run that settled without a separate final answer: never dump the
-  // terminal into the bubble — show a muted note pointing at the process block.
-  const cliNoAnswer =
+  // CLI text holds its answer (live or derived from the saved log).
+  // API text retains all narration for conversation context; the observed
+  // tool boundary below controls presentation without rewriting that text.
+  const summaryText = turn.text || (turn.completionPending || turn.error || turn.stopped || turn.interrupted ? "" : cliFallbackAnswer);
+  const hasApiActivity = !isUser && !turn.cli && !hasCliConsole
+    && Boolean(turn.apiActivity?.events.length || turn.apiActivity?.truncated);
+  const groupApiTools = !isUser && !hasCliConsole && (visibleTools.length > 0 || hasApiActivity);
+  // Use only observed tool boundaries, never paragraph/word heuristics.
+  // Legacy history has no boundary: retain its original text intact.
+  const apiTextOffset = groupApiTools && typeof turn.apiTextOffset === "number"
+    && Number.isInteger(turn.apiTextOffset) && turn.apiTextOffset >= 0 && turn.apiTextOffset <= summaryText.length
+    ? turn.apiTextOffset : 0;
+  const holdApiText = groupApiTools && turn.pending && !turn.stopped && !turn.error
+    && !turn.interrupted && !turn.permission && !turn.ask?.length;
+  // Persisted pending content can carry a necessary notice; keep it readable
+  // alongside the waiting state. Live process narration stays in its history.
+  const answerText = holdApiText ? "" : summaryText.slice(apiTextOffset);
+  const apiProgressText = groupApiTools
+    ? turn.apiActivity
+      ? (holdApiText ? summaryText.slice(apiTextOffset) : "")
+      : (holdApiText ? summaryText : summaryText.slice(0, apiTextOffset))
+    : "";
+  const apiEntries = groupApiTools
+    ? visibleTools.map(tool => ({ id: tool.id, label: tool.name, status: apiToolStatus(tool, turn) }))
+    : undefined;
+  const executionStatus = apiExecutionStatus(turn, teamTasks);
+  const apiStatus = groupApiTools ? executionStatus : undefined;
+  const activityLabels: Record<ThoughtLineEntryStatus, string> = {
+    done: ct.toolTrace.done, failed: ct.toolTrace.error, running: ct.toolTrace.running,
+    waiting: ct.toolTrace.waiting, unconfirmed: ct.toolTrace.unconfirmed, stopped: ct.toolTrace.stopped,
+  };
+  // An execution without a final answer keeps its process available.
+  const noFinalAnswer =
     !isUser &&
     !turn.pending &&
-    !summaryText &&
+    !turn.completionPending &&
+    !answerText.trim() &&
     !turn.error &&
     !turn.stopped &&
-    (!!turn.cli || turn.tools.some((t) => t.name.endsWith(".cli")));
+    !turn.ask?.length &&
+    !turn.permission &&
+    (!!turn.cli || turn.tools.length > 0 || !!turn.apiActivity);
   // Addenda: extra lines the user appended to THIS message while the run was
   // live. Rendered inside the same bubble (so it doesn't look like a new
   // message) and folded into the text for copy / edit-and-resend.
@@ -175,38 +208,45 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
   // Files the agent modified this turn (parsed from the CLI console). Shown in a
   // collapsible list under the console; clicking one opens the editor modal.
   const modifiedFiles = useMemo(
-    () => (!isUser && onOpenFile ? extractModifiedFiles(turn, projectPath) : []),
+    () => (!isUser && onOpenFile ? [...new Map([...(executionPhases ?? []), turn]
+      .flatMap(phase => extractModifiedFiles(phase, projectPath)).map(file => [file.path, file])).values()] : []),
     // Recompute as the live console grows (terminal) and once it settles (log).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isUser, onOpenFile, projectPath, turn.cliHistoryLog, turn.raw, turn.tools],
+    [isUser, onOpenFile, projectPath, turn.cliHistoryLog, turn.raw, turn.tools, executionPhases],
   );
   // The assistant avatar shows the responding provider's brand logo.
   const meta = PROVIDER_META[bubbleProvider as AssistantProviderId];
   // Console, modified files and answer share one assistant message surface.
   // Their disclosure controls and content remain separate sections inside it.
   const showWorkingIndicator = cliRunningHidden && !summaryText;
-  const turnStatus: StatusMarkStatus = turn.error ? "failed" : turn.stopped ? "cancelled" : turn.pending || turn.interrupted || turn.status ? "running" : "done";
+  const turnStatus: StatusMarkStatus = executionStatus === "stopped" ? "cancelled"
+    : executionStatus === "waiting" || executionStatus === "unconfirmed" ? "pending" : executionStatus;
+  const turnStatusLabel = activityLabels[executionStatus];
   const cliTranscript = turn.tools.filter(tool => tool.name.endsWith(".cli"))
     .map(tool => (tool.laneOrder?.length
       ? tool.laneOrder.map(id => tool.lanes?.[id]?.output ?? "").join("\n")
       : tool.terminal ?? ""))
     .join("\n") || historyLog;
   const progressMessages = showTerminal ? extractCliProgress(cliTranscript, turn.pending ? "" : summaryText) : [];
-  const thoughtSteps = turn.pending ? progressMessages.slice(0, -1) : progressMessages;
+  const thoughtSteps = turn.pending ? progressMessages.slice(0, -1) : [];
   const currentThought = turn.pending && progressMessages.length
     ? progressMessages[progressMessages.length - 1]
     : (ct.toolTrace?.running ?? "Ejecutando…");
+  const hasExecutionDetails = !isUser && Boolean(teamBoards?.length || teamNotices?.length);
+  const executionDetails = hasExecutionDetails ? <TeamExecutionContent boards={teamBoards} notices={teamNotices} /> : undefined;
+  const executionAttention = hasExecutionDetails && teamTasks?.length ? <TeamExecutionAttention tasks={teamTasks} /> : undefined;
+  const hasEarlierPhases = !isUser && !!executionPhases?.length;
   const hasConsole =
     !isUser &&
-    (visibleTools.length > 0 || showWorkingIndicator || (showTerminal && isHistoryCli && !!historyLog));
+    (groupApiTools || visibleTools.length > 0 || showWorkingIndicator || (showTerminal && isHistoryCli && !!historyLog) || hasExecutionDetails || hasEarlierPhases);
   const hasModifiedFiles = !isUser && !!onOpenFile && showModifiedFiles && modifiedFiles.length > 0;
   const hasCliTool = turn.tools.some(tool => tool.name.endsWith(".cli"));
-  const hasThought = !isUser && (turn.pending || thoughtSteps.length > 0 || (showTerminal && (isHistoryCli || hasCliTool)));
+  const hasThought = !isUser && (turn.pending || turn.completionPending || thoughtSteps.length > 0 || (showTerminal && (groupApiTools || isHistoryCli || hasCliTool)));
   // Only render the answer bubble when it actually has content. Otherwise a live
   // run (console populated, answer not yet produced) would leave an empty box.
   const hasBubbleContent =
     isUser ||
-    !!summaryText ||
+    !!answerText ||
     !!turn.status ||
     !!(turn.ask && turn.ask.length) ||
     !!turn.permission ||
@@ -216,22 +256,9 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
     !!turn.translationError ||
     !!(turn.attachments && turn.attachments.length) ||
     (!!turn.pending && !visibleTools.length && !cliRunningHidden) ||
-    cliNoAnswer;
-  const hasTeamBoards = !isUser && Boolean(teamBoards?.length);
-  // System-generated user turn (team leader wake-up nudge): render a centered
-  // muted chip instead of a user bubble — the user didn't type it.
-  if (isUser && turn.auto) {
-    return (
-      <div className="flex justify-center">
-        <span
-          className="my-1 inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[10px] text-muted-foreground"
-          title={turn.text}
-        >
-          <i className="ti ti-users-group text-[11px]" aria-hidden />
-          {(i18n.teamBoard?.autoTurn as string) ?? "Aviso automático del equipo"}
-        </span>
-      </div>
-    );
+    noFinalAnswer;
+  if (isTeamNotice(turn)) {
+    return <ExecutionDisclosure><TeamExecutionContent notices={[turn]} /></ExecutionDisclosure>;
   }
   return (
     <div className={`flex min-w-0 flex-col ${isUser ? "items-end" : "items-start"}`}>
@@ -271,45 +298,89 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
               {meta.label}
             </span>
           )}
-          <span role="img" aria-label={turnStatus === "done" ? (ct.toolTrace?.done ?? "Listo") : turnStatus === "failed" ? (ct.toolTrace?.error ?? "Error") : turnStatus === "cancelled" ? (ct.toolTrace?.stopped ?? "Detenido") : (ct.toolTrace?.running ?? "Ejecutando")} className="inline-flex shrink-0" title={turnStatus === "done" ? (ct.toolTrace?.done ?? "Listo") : undefined}>
+          <span role="img" aria-label={turnStatusLabel} className="inline-flex shrink-0" title={turnStatusLabel}>
             <span aria-hidden="true"><StatusMark status={turnStatus} size={16} strokeWidth={2} strike={false} /></span>
           </span>
+          {executionStatus === "running" && (
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] text-emerald-500">
+              {ct.responding ?? "respondiendo…"} <StreamTimer running />
+            </span>
+          )}
           <TurnMeta turn={turn} isUser={false} header />
         </div>
       )}
-      {(isUser || hasThought || hasConsole || hasModifiedFiles || hasBubbleContent || hasTeamBoards) && (
+      {(isUser || hasThought || hasConsole || hasModifiedFiles || hasBubbleContent) && (
       <div data-assistant-message={!isUser ? "" : undefined} className={isUser ? "contents" : "w-full max-w-[48rem] min-w-0 overflow-hidden rounded-2xl rounded-tl-sm border border-border/60 bg-muted/40 shadow-sm"}>
       {hasThought && (
         <div data-message-section="reasoning" className="border-b border-border/60 px-3 py-2 text-muted-foreground">
           <ThoughtLine
-            working={!!turn.pending && !turn.stopped && !turn.error}
-            label={currentThought}
-            doneLabel={turn.error ? (ct.toolTrace?.error ?? "Error") : turn.stopped ? (ct.toolTrace?.stopped ?? "Detenido") : (ct.toolTrace?.done ?? "Listo")}
+            key={groupApiTools ? "api" : "cli"}
+            autoExpand={false}
+            breathDepth={groupApiTools ? 0 : undefined}
+            working={executionStatus === "running"}
+            label={apiStatus ? activityLabels[apiStatus] : currentThought}
+            doneLabel={activityLabels[executionStatus]}
             steps={thoughtSteps}
+            entries={showTerminal ? apiEntries : undefined}
+            entryStatusLabels={activityLabels}
+            collapseOnSettle={false}
+            settleDuration={200}
             showTimer={false}
             shimmer={false}
             fontSize={12}
-            collapsible={thoughtSteps.length > 0}
+            collapsible={(showTerminal && !!apiEntries?.length) || thoughtSteps.length > 0}
             className="lxp-agent-progress"
           />
         </div>
       )}
       {/* Tool disclosures and the CLI console are rows of this message. */}
       {hasConsole && (
-        <div data-message-section="console" className={cn("w-full min-w-0 divide-y divide-border/60", (hasModifiedFiles || hasBubbleContent || hasTeamBoards) && "border-b border-border/60")}>
-          {(() => {
-            const hasHistoryConsole = showTerminal && isHistoryCli && !!historyLog;
-            if (visibleTools.length === 0 && !hasHistoryConsole) return null;
-            return (
-              <>
-                {visibleTools.map((t) => (
-                  <ToolDisclosure key={t.id} t={t} turn={turn} uiMode={uiMode} embedded />
-                ))}
-                {/* Reloaded CLI turn: collapsed "Consola del servidor" from the log. */}
-                {hasHistoryConsole && <CliHistoryView text={historyLog} embedded />}
-              </>
-            );
-          })()}
+        <div data-message-section="console" className={cn("w-full min-w-0 divide-y divide-border/60", (hasModifiedFiles || hasBubbleContent) && "border-b border-border/60")}>
+          <ExecutionDisclosure
+            source={hasCliConsole || isHistoryCli ? "CLI" : groupApiTools ? "API" : undefined}
+            activityStatus={executionStatus}
+            attention={executionAttention}
+            startedAt={typeof turn.tools.find(tool => tool.name.endsWith(".cli"))?.input.startedAt === "number"
+              ? turn.tools.find(tool => tool.name.endsWith(".cli"))!.input.startedAt as number : undefined}
+          >
+            {hasEarlierPhases && <ExecutionPhases phases={executionPhases!} showTerminal={showTerminal} uiMode={uiMode} />}
+            {groupApiTools ? (
+              <div className="divide-y divide-border/60 border-t border-border/60">
+                {turn.apiActivity ? turn.apiActivity.events.map((event, index) => {
+                  if (event.type === "text") return (
+                    <div key={`text-${index}`} data-api-progress className="px-3 py-2 text-foreground">
+                      <MessageContent text={event.delta} scrollContainerRef={scrollContainerRef} />
+                    </div>
+                  );
+                  if (event.type === "tool_use") {
+                    if (turn.apiActivity!.events.findIndex(item => item.type === "tool_use" && item.id === event.id) !== index) return null;
+                    const tool = visibleTools.find(item => item.id === event.id);
+                    return tool ? <ToolDisclosure key={tool.id} t={tool} turn={turn} uiMode={uiMode} embedded /> : null;
+                  }
+                  return visibleTools.some(tool => tool.id === event.id) ? null : (
+                    <div key={`result-${event.id}`} data-api-result className="px-3 py-2">
+                      <span>{event.success ? ct.toolTrace.done : ct.toolTrace.error}</span>
+                      <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words text-[11px]">{event.output}</pre>
+                    </div>
+                  );
+                }) : visibleTools.map(tool => <ToolDisclosure key={tool.id} t={tool} turn={turn} uiMode={uiMode} embedded />)}
+                {apiProgressText.trim() && (
+                  <div data-api-progress className="px-3 py-2 text-foreground">
+                    <MessageContent text={apiProgressText} scrollContainerRef={scrollContainerRef} streaming={!!holdApiText} />
+                  </div>
+                )}
+                {turn.apiActivity?.truncated && (
+                  <p data-api-truncated className="px-3 py-2 text-muted-foreground">{ct.toolTrace.historyTruncated}</p>
+                )}
+              </div>
+            ) : visibleTools.map(tool => (
+              <ToolDisclosure key={tool.id} t={tool} turn={turn} uiMode={uiMode} embedded contentOnly />
+            ))}
+            {showTerminal && isHistoryCli && !!historyLog && (
+              <CliHistoryView text={historyLog} embedded contentOnly activityStatus={executionStatus} />
+            )}
+            {executionDetails}
+          </ExecutionDisclosure>
           {/* Background mode: live console hidden — discreet "working" hint. */}
           {showWorkingIndicator && (
             <div className="flex items-center gap-1.5 px-3 py-2 text-xs text-muted-foreground">
@@ -320,15 +391,15 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
         </div>
       )}
       {hasModifiedFiles && (
-        <div data-message-section="files" className={cn((hasBubbleContent || hasTeamBoards) && "border-b border-border/60")}>
+        <div data-message-section="files" className={cn(hasBubbleContent && "border-b border-border/60")}>
           <ModifiedFilesView files={modifiedFiles} onOpen={onOpenFile!} embedded />
         </div>
       )}
       {hasBubbleContent && (
-      <div data-message-section={!isUser ? "answer" : undefined} className={isUser ? "max-w-[85%] min-w-0 overflow-hidden break-words rounded-2xl rounded-tr-sm bg-indigo-100 px-2.5 py-1.5 text-sm text-indigo-900 dark:bg-[#30343b] dark:text-zinc-100 dark:ring-1 dark:ring-white/10" : cn("min-w-0 break-words px-3.5 py-3 text-sm", hasTeamBoards && "border-b border-border/60")}>
-        {turn.attachments && turn.attachments.length > 0 && (
+      <div data-message-section={!isUser ? "answer" : undefined} className={isUser ? "max-w-[85%] min-w-0 overflow-hidden break-words rounded-2xl rounded-tr-sm bg-indigo-100 px-2.5 py-1.5 text-sm text-indigo-900 dark:bg-[#30343b] dark:text-zinc-100 dark:ring-1 dark:ring-white/10" : "min-w-0 break-words px-3.5 py-3 text-sm"}>
+        {ordinaryAttachments.length > 0 && (
           <div className="mb-1.5 flex flex-wrap gap-1.5">
-            {turn.attachments.map((a, i) =>
+            {ordinaryAttachments.map((a, i) =>
               a.mimeType.startsWith("image/") ? (
                 <button
                   key={i}
@@ -363,7 +434,7 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
             )}
           </div>
         )}
-        {showRaw && rawText && (
+        {showRaw && rawText && !recordings.length && (
           <details className="mt-1.5 rounded-md bg-background/40 border border-border/60 text-xs">
             <summary className="cursor-pointer px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground">
               {isUser ? (userForwardedEnglish ? (ct.rawForwardedEnglish ?? "texto enviado al agente (inglés)") : (ct.rawInput ?? "input crudo")) : (ct.rawOutputBackground ?? "output crudo (background)")}
@@ -374,28 +445,18 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
         {/* Summary/answer of the turn — rendered BELOW the (collapsed) console
             so the user reads the final answer while the full process log stays
             tucked away in the collapsed container above. */}
-        {summaryText
-          ? planPreview
-            ? <>
-                <MessageContent text={planPreview[1]!} scrollContainerRef={scrollContainerRef} />
-                <details className="group mt-2 rounded-lg border border-border/60 bg-background/40 px-2.5 py-2">
-                  <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-primary [&::-webkit-details-marker]:hidden">
-                    <i className="ti ti-list-details" aria-hidden />
-                    <span>{ct.viewFullPlan ?? "Ver plan completo"}</span>
-                    <i className="ti ti-chevron-down ml-auto text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
-                  </summary>
-                  <div className="mt-2 border-t border-border/60 pt-2">
-                    <MessageContent text={planPreview[2]!} scrollContainerRef={scrollContainerRef} />
-                  </div>
-                </details>
-              </>
-            : <MessageContent text={summaryText} scrollContainerRef={scrollContainerRef} streaming={turn.pending} />
+        {recordings.length > 0
+          ? <VoiceMessage recordings={recordings} forwardedText={turn.raw ?? turn.text} />
+          : answerText
+          ? isUser
+            ? <MessageContent text={answerText} scrollContainerRef={scrollContainerRef} streaming={turn.pending} />
+            : <CompactAnswer text={answerText} summary={turn.displaySummary} presentation={answerPresentation(turn)} streaming={turn.pending} scrollContainerRef={scrollContainerRef} />
           : turn.status
             ? <TranslatingShimmer state={turn.status} />
             : turn.pending && !visibleTools.length && !cliRunningHidden
               ? <PendingDot />
-              : cliNoAnswer
-                ? <p className="text-xs italic text-muted-foreground">{ct.noFinalAnswer ?? "El agente terminó sin una respuesta final; revisa el bloque de proceso."}</p>
+              : noFinalAnswer
+                ? <p className="text-xs italic text-muted-foreground">{ct.noFinalAnswer}</p>
                 : null}
         {/* Addenda appended mid-run: extra lines of the SAME message, stacked
             just below the original text so it reads as one continuous message. */}
@@ -425,7 +486,7 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
         )}
         {/* Quick replies — only on the last finished assistant turn. One-tap
             follow-ups; great for non-technical users who don't know what to ask. */}
-        {!isUser && isLast && onAnswer && turn.text && !turn.pending && !turn.stopped && !turn.error && !(turn.ask && turn.ask.length) && (
+        {!isUser && isLast && onAnswer && answerText && !turn.pending && !turn.stopped && !turn.error && !(turn.ask && turn.ask.length) && (
           <>
           {/* Divider between the answer text and the quick-reply buttons. */}
           <div className="mt-2 border-t border-border" />
@@ -534,21 +595,16 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
             <TurnMeta turn={turn} isUser />
           </div>
         )}
-        {!isUser && summaryText && !turn.pending && !turn.error && (
+        {!isUser && answerText && !turn.pending && !turn.error && (
           <div className="mt-1.5 flex items-center gap-1">
-            <CopyButton text={summaryText} />
-            {ttsAvailable && turn.text && (
-              <SpeakButton text={turn.text} voiceName={voiceName} conversationId={conversationId} autoPlay={!!autoSpeak && !!isLast} />
+            <CopyButton text={answerText} />
+            {ttsAvailable && answerText && (
+              <SpeakButton text={answerText} voiceName={voiceName} conversationId={conversationId} autoPlay={!!autoSpeak && !!isLast} />
             )}
           </div>
         )}
       </div>
       )}
-      {hasTeamBoards && teamBoards?.map((board, index) => (
-        <div key={index} data-message-section="team" className={cn("min-w-0", index < teamBoards.length - 1 && "border-b border-border/60")}>
-          {board}
-        </div>
-      ))}
       </div>
       )}
 

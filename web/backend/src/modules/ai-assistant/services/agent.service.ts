@@ -1,7 +1,15 @@
+import { admitAgentWork, resolveAgentContext, resolveConversationBinding } from "./agent-context.service.js";
+import { teamTasksRepository } from "../repositories/team-tasks.repository.js";
+import { isTerminalTaskStatus } from "../models/team-task.types.js";
+import { guardTurnFinalization, hasUncollectedTeamTasks } from "./turn-finalization.js";
+import { assertCoreDeveloper, beginOwnerContribution, finishOwnerContribution, saveContribution } from "../../../shared/github/owner-contributions.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
+import { modelAttachments, type ChatAttachment } from "../models/chat-attachment.js";
 import { redactModuleData } from "../../../shared/module-operations/redact.js";
 import { moduleDiscoveryTools, bindModuleToolRun } from "./module-tools.service.js";
+import { activeProjectChatScope, buildProjectChatTools } from "./project-chats.service.js";
+import { buildLuxisoftChatTools } from "./luxisoft-chat-history.service.js";
 import { mintModuleMcpToken } from "./mcp-run-tokens.js";
 import { agentCapabilityRegistry } from "../../../shared/agent-capability/registry.js";
 /**
@@ -21,11 +29,7 @@ import { assistantConfigRepository } from "../repositories/assistant-config.repo
 import { resolveAgentRunModel, resolveAgentRunProvider, type AssistantProviderId } from "../models/assistant-config.types.js";
 import { assistantAuditRepository } from "../repositories/assistant-audit.repository.js";
 import { assistantModulesService } from "./assistant-modules.service.js";
-import { agentsRepository } from "../repositories/agents.repository.js";
-import { agentRolesRepository } from "../repositories/agent-roles.repository.js";
 import { agentRunRegistry } from "./agent-run-registry.js";
-import type { AssistantAgent } from "../models/assistant-agent.types.js";
-import type { AssistantRole } from "../models/assistant-role.types.js";
 import { buildProvider, ProviderUnavailableError } from "./providers/provider-factory.js";
 import { modelSupportsVision, modelSupportsPdf } from "./providers/vision.js";
 import { classifyComplexity, clampTier, resolveModel, effortForTier, type RoutingDecision } from "./auto-router.service.js";
@@ -34,12 +38,15 @@ import { slashCommandsService } from "./slash-commands.service.js";
 import { normalizeAllowedTools } from "./tool-allowlist.js";
 import { buildSystemPrompt } from "./system-prompt-builder.js";
 import { resolveCrossChannelOrigin } from "./cross-channel-origin.js";
+import { supportsCliCrossChannel } from "./providers/cli/cross-channel.js";
 import type {
   AgentEvent,
   AgentMessage,
   AgentProvider,
 } from "./providers/provider.types.js";
 import { createModuleLogger } from "../../../shared/logger/index.js";
+import { providerModelCatalog, resolveCatalogModel } from "./provider-model-catalog.service.js";
+import { runWithProviderModelFallback } from "./provider-model-fallback.service.js";
 
 export type { AgentEvent, AgentMessage } from "./providers/provider.types.js";
 
@@ -68,7 +75,7 @@ export interface AgentRunOptions {
    * Assistant's saved provider config.
    */
   model?: string;
-  effort?: "low" | "medium" | "high" | "xhigh";
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
   /** Project whose path (cwd) + instructions scope this run. */
   projectId?: string;
   /**
@@ -93,7 +100,7 @@ export interface AgentRunOptions {
   /** Conversation id — CLI providers use it to resume the upstream session. */
   conversationId?: string;
   /** Files attached to the latest user message. */
-  attachments?: { name: string; mimeType: string; dataBase64: string }[];
+  attachments?: ChatAttachment[];
   /**
    * Background-translation is active for this run: the user's message was
    * already translated to English upstream, and the final answer will be
@@ -135,11 +142,47 @@ export interface AgentRunOptions {
 }
 
 export const agentService = {
-  async *run(
+  async *run(messages:AgentMessage[],options:AgentRunOptions={}):AsyncGenerator<AgentEvent>{
+    const executor=options.executor??getContextExecutor();
+    const binding = await resolveConversationBinding(executor, options, options.user);
+    options = { ...options, agentId: binding.agentId ?? undefined, projectId: binding.projectId ?? undefined, executor };
+    const admission = await admitAgentWork(executor, options.agentId, options.projectId, options.user);
+    try {
+    let ticket:Awaited<ReturnType<typeof beginOwnerContribution>>=null;
+    let completed=false,failed=false;
+    try{
+      for await(const event of guardTurnFinalization(agentService.runUntracked(messages,options,async(cwd,mode)=>{
+        // Use the same resolved workspace and approval mode as the provider.
+        // Agent-only workers can get their cwd from projectPaths without a
+        // projectId or options.cwd; they must join the batch before editing.
+        ticket=cwd&&executor&&options.conversationId?await beginOwnerContribution(options.user,options.conversationId,cwd,executor.target.id,mode!=="plan"):null;
+        if(ticket&&options.conversationId){
+          const worker=await teamTasksRepository.findByWorkerConversation(executor,options.conversationId);
+          // A follow-up in a finished worker chat is a new turn. Attaching its
+          // old terminal task would wait forever for a verification already done.
+          if(worker?.id&&!isTerminalTaskStatus(worker.status)){ticket.job.teamTaskId=worker.id;await saveContribution(ticket.job);}
+        }
+        return ticket?.job.isolated?undefined:ticket?.job.root;
+      }), () => hasUncollectedTeamTasks(executor, options.conversationId))){
+        if(event.type==="error"||event.type==="ask")failed=true;
+        // This tracks the leader's source delta only. Worker contributions
+        // retain their own verification gate and keep the shared batch open.
+        if(event.type==="done")completed=true;
+        yield event;
+      }
+    }finally{
+      await finishOwnerContribution(ticket,completed&&!failed&&!options.signal?.aborted);
+    }
+    } finally { admission.release(); }
+  },
+  async *runUntracked(
     messages: AgentMessage[],
     options: AgentRunOptions = {},
+    onWorkspaceResolved?: (cwd:string|undefined,mode:"auto"|"manual"|"plan")=>Promise<string|undefined>,
   ): AsyncGenerator<AgentEvent> {
-    const { withContext = true, signal, executor, userId, user, providerId, model, projectId, agentId, conversationId, attachments, outputEnglish, cwd: cwdOverride, forcedCwd, panelOrigin, crossMcpToken, graphMcpToken, delegationDepth = 0 } = options;
+    const { withContext = true, signal, executor, userId, user, providerId, model, projectId, agentId, conversationId, attachments: inputAttachments, outputEnglish, cwd: cwdOverride, forcedCwd, panelOrigin, crossMcpToken, graphMcpToken, delegationDepth = 0 } = options;
+
+    const attachments = modelAttachments(inputAttachments);
 
     // EFFECTIVE per-server executor. Production conversation runs never pass
     // `options.executor` — the run registry pins it via AsyncLocalStorage and
@@ -175,29 +218,9 @@ export const agentService = {
       });
     }
 
-    // Custom agent driving this run (chat bound to an agent, or a cron job that
-    // selected one). PANEL-HOST/global store. Fail-open: an unknown/deleted id
-    // is ignored so the run never breaks. Provider/model precedence applied
-    // below; allowedTools narrows the set; the system prompt is injected later.
-    let agent: AssistantAgent | null = null;
-    if (agentId) {
-      try {
-        agent = await agentsRepository.get(agentId);
-      } catch (err) {
-        log.warn({ err, agentId }, "Failed to load custom agent — running without it");
-      }
-    }
-    // Assigned role (reusable profile): layered UNDER the agent — its system
-    // prompt is injected first and its allowedTools narrow the set too. Fail-open:
-    // an unknown/deleted roleId is ignored.
-    let role: AssistantRole | null = null;
-    if (agent?.roleId) {
-      try {
-        role = await agentRolesRepository.get(agent.roleId);
-      } catch (err) {
-        log.warn({ err, roleId: agent.roleId }, "Failed to load agent role — running without it");
-      }
-    }
+    const context = await resolveAgentContext(runExecutor, agentId, projectId, user);
+    const agent = context.agent;
+    const role = context.role;
 
     // Slash command del turno actual (/help, /mod, /provider…). Único
     // call-site del servicio: handled → respuesta directa sin tocar el
@@ -250,44 +273,9 @@ export const agentService = {
     const effModel = resolveAgentRunModel(modelOverride, agent?.model, effProviderId, agent?.providerId);
     const effId = effProviderId ?? config.activeProvider;
 
-    // LEADER runs need the panel's API tool loop (team.plan/assign/collect —
-    // the whole coordinate-and-delegate flow). When the agent is a leader
-    // (direct subordinates + supervisor permission) but its provider slot is
-    // configured in CLI mode, coordination silently degrades: only the claude
-    // CLI has the cross-MCP team channel — codex/minimax CLIs have no panel
-    // tool loop at all (first real-world test: a codex-CLI leader answered a
-    // team-sized task entirely by itself). If the slot has an API key, force
-    // THIS run to API mode (in-memory patch only, same pattern as the model
-    // overrides below): the leader coordinates via API; its WORKERS keep
-    // whatever mode their own providers are configured with. Without an API
-    // key we keep CLI and log why the team tools are absent.
-    let forcedApiForLeader = false;
-    if (agent && (agent.canSpawnChats || role?.canSpawnChats) && delegationDepth === 0) {
-      const slot = config.providers[effId];
-      if (slot?.mode === "cli" && effId !== "claude") {
-        try {
-          const allForLeaderCheck = await agentsRepository.list();
-          const hasSubordinates = allForLeaderCheck.some((a) => a.id && a.parentAgentId === agent.id);
-          if (hasSubordinates) {
-            if (slot.api?.apiKey) {
-              config.providers[effId] = { ...slot, mode: "api" };
-              forcedApiForLeader = true;
-              log.info(
-                { agentId: agent.id, provider: effId },
-                "leader run: CLI slot forced to API mode (team tools require the panel tool loop)",
-              );
-            } else {
-              log.warn(
-                { agentId: agent.id, provider: effId },
-                "leader agent on a CLI-mode provider without API key — team tools unavailable this run",
-              );
-            }
-          }
-        } catch (err) {
-          log.warn({ err }, "leader API-mode check failed — keeping configured mode");
-        }
-      }
-    }
+    // The configured transport is also the user's billing choice. A leader
+    // uses its CLI's scoped MCP team channel; a saved API key never authorizes
+    // switching this run to API mode, including retries and automatic nudges.
 
     // Model / effort / multi-agent selection.
     //  - An explicit per-run `model` (scheduled AI-agent jobs) always wins.
@@ -296,7 +284,7 @@ export const agentService = {
     //    whether to deploy multiple agents. CLI mode keeps its own `--model`.
     // Patches the in-memory config only — never persisted back to the sidecar.
     const hasAttachments = (attachments?.length ?? 0) > 0;
-    let runEffort: "low" | "medium" | "high" | "xhigh" | undefined;
+    let runEffort: "low" | "medium" | "high" | "xhigh" | "max" | undefined;
     let decision: RoutingDecision | undefined;
     if (effModel) {
       const slot = config.providers[effId];
@@ -327,6 +315,33 @@ export const agentService = {
     // A composer choice applies to this turn only and wins over auto routing.
     const savedEffort = !providerId || providerId === conversation?.provider ? conversation?.effort : undefined;
     if (options.effort || savedEffort) runEffort = options.effort || savedEffort || undefined;
+
+    const selectedSlot = config.providers[effId];
+    const selectedModel = selectedSlot?.mode === "api" ? selectedSlot.api?.model : selectedSlot?.cli?.model;
+    let modelCatalog: Awaited<ReturnType<typeof providerModelCatalog>> | undefined;
+    if (selectedModel && executor) {
+      modelCatalog = await providerModelCatalog(executor, config, effId);
+      if (modelCatalog.status !== "verified" || !modelCatalog.models.some((entry) => entry.available)) {
+        yield {
+          type: "error",
+          message: `No se pudo confirmar un modelo disponible para ${effId}. Actualiza la disponibilidad del proveedor antes de iniciar el chat.`,
+        };
+        return;
+      }
+      const resolved = resolveCatalogModel(selectedModel, modelCatalog, effId);
+      if (!resolved.model) {
+        yield {
+          type: "error",
+          message: `No hay un modelo disponible para ${effId}. Actualiza la disponibilidad del proveedor antes de iniciar el chat.`,
+        };
+        return;
+      }
+      if (resolved.model && resolved.model !== selectedModel) {
+        if (selectedSlot?.api) selectedSlot.api = { ...selectedSlot.api, model: resolved.model };
+        if (selectedSlot?.cli) selectedSlot.cli = { ...selectedSlot.cli, model: resolved.model };
+        yield { type: "text", delta: `ℹ️ ${selectedModel} no está disponible ahora; este chat usará ${resolved.model}. Tu preferencia guardada no cambia.\n\n` };
+      }
+    }
 
     // Agent explicitly set to multi-agent → force the orchestrator (API only),
     // regardless of auto-routing. Fan-out spreads across the agent's providers.
@@ -372,6 +387,7 @@ export const agentService = {
     // stable/volatile split are prompt-cache invariants (see
     // system-prompt-builder.ts).
     const built = await buildSystemPrompt({
+      context,
       executor: runExecutor,
       user,
       userId,
@@ -394,11 +410,26 @@ export const agentService = {
       runAgent: (msgs, opts) => agentService.run(msgs, opts),
     });
     tools = built.tools;
+    if (provider.mode === "api" && runExecutor && conversationId && projectId) {
+      tools.push(...buildProjectChatTools({ executor: runExecutor, conversationId, projectId }));
+    }
+    if (provider.mode === "api" && runExecutor && built.cwd && conversationId && projectId && user) {
+      const chatScope = await activeProjectChatScope(runExecutor, conversationId).catch(() => null);
+      if (chatScope?.projectId === projectId) {
+        tools.push(...buildLuxisoftChatTools({ projectPath: built.cwd, projectOwnerId: chatScope.projectOwnerId, userId: user.userId }));
+      }
+    }
     if (options.toolAllowlist) tools = tools.filter((tool) => options.toolAllowlist!.includes(tool.name));
-    const moduleScope = { executor: runExecutor, user, conversationId, agentId, signal, allowlists: moduleAllowlists };
-    tools = [...tools.filter(tool => !agentCapabilityRegistry.findTool(tool.name)), ...moduleDiscoveryTools(moduleScope)];
+    const moduleScope = { executor: runExecutor, user, conversationId, agentId, projectId, signal, allowlists: moduleAllowlists };
+    tools = [...tools.filter(tool => !agentCapabilityRegistry.findTool(tool.name)),
+      ...(built.luxisoftRepositoryWorkspace ? [] : moduleDiscoveryTools(moduleScope))];
     const { systemContext, cwd, jailPaths, cliTeamLeader } = built;
-    const systemPrompt = built.systemPrompt + "\n\nModule management: call modules.list, then modules.describe, then modules.read or modules.execute with the discovered revision and exact tool input. These tools enforce the module manager's current state and user permissions. Use these tools for panel module operations.";
+    if (cwd && runExecutor) await assertCoreDeveloper(user, cwd, runExecutor.target.id);
+    const contributionRoot = await onWorkspaceResolved?.(cwd, effectiveApprovalMode);
+    const contributionPrompt = contributionRoot
+      ? `\n\nTrabaja sobre el proyecto original de LUXIPANEL en ${contributionRoot}, rama developer, sin crear copias temporales ni cambiar de rama. El panel guarda y publica automáticamente el aporte al terminar correctamente: no hagas commit ni push manuales durante este turno. El envío a GitHub lo confirma el panel; no lo anuncies como terminado desde el agente. Si cambias el producto, añade un archivo NUEVO docs/changes/AAAA-MM-DD-descripcion-breve.json dentro del proyecto, con {"title":"Título de la mejora","changes":["Qué mejora para el usuario y qué problema resuelve"]}. Consulta docs/changes/README.md si existe. Escribe de una a ocho frases verificadas y aptas para publicación; no incluyas conversaciones, datos privados, servidores, rutas internas, identificadores de tareas ni códigos de commits. Las tareas de solo lectura no requieren notas.`
+      : "";
+    const systemPrompt = built.systemPrompt + contributionPrompt + "\n\nLas herramientas `modules.*` administran exclusivamente módulos instalados en LUXIPANEL. Para código del proyecto activo usa los archivos de `cwd`; para chats de LUXIPANEL usa `project.chats.*`, y para chats del producto Luxisoft usa `luxisoft.chats.*` cuando estén disponibles.";
 
     log.info(
       {
@@ -442,7 +473,7 @@ export const agentService = {
     // entry per invocation with the elapsed wall-time.
     const pending = new Map<string, { tool: string; startedAt: number }>();
 
-    // Auto-wire the per-run cross-server MCP channel for the Claude CLI. It hosts
+    // Auto-wire the per-run cross-server MCP channel for supported CLIs. It hosts
     // two things: the `servers.*` tools (used when the project has associated
     // servers) AND the `permissions.approve` tool that backs
     // `--permission-prompt-tool` — the interactive approval gate that replaced
@@ -450,7 +481,8 @@ export const agentService = {
     // (not just ones with associated servers); without it the CLI has no channel
     // to ask the user before a mutating action and would fail safe to deny.
     // Needs the panel origin + a cross-scoped token (both minted in the
-    // controller). Other providers use API-mode tools / manual MCP.
+    // controller). Codex uses its isolated conversation config; Claude/Minimax
+    // use a per-run MCP file. All share the conversation-scoped team tools.
     //
     // OJO con la URL: el CLI corre EN EL TARGET, así que el origen tiene que ser
     // alcanzable desde allí. `panelOrigin` es el del navegador (dominio público)
@@ -466,7 +498,7 @@ export const agentService = {
         ? await resolveCrossChannelOrigin(runExecutor, panelOrigin)
         : panelOrigin;
     const crossServerMcp =
-      (provider.id === "claude" || provider.id === "minimax") && provider.mode === "cli" && crossChannelOrigin && crossMcpToken
+      supportsCliCrossChannel(provider) && crossChannelOrigin && crossMcpToken
         ? { url: `${crossChannelOrigin}/api/ai/mcp/cross`, token: crossMcpToken }
         : undefined;
 
@@ -485,9 +517,13 @@ export const agentService = {
           }
         : undefined;
 
-    const moduleToken = provider.mode === "cli" ? mintModuleMcpToken(user, conversationId) : undefined;
+    const moduleToken = provider.mode === "cli" && !built.luxisoftRepositoryWorkspace
+      ? mintModuleMcpToken(user, conversationId)
+      : undefined;
     const modulesMcp = moduleToken && crossChannelOrigin ? { url: `${crossChannelOrigin}/api/ai/mcp/modules`, token: moduleToken } : undefined;
     const baseRunOpts = {
+      ...(built.projectStoragePath ? { projectStoragePath: built.projectStoragePath } : {}),
+      speed: (effId === "codex" && conversation?.speed === "fast" ? "fast" : "normal") as "normal" | "fast",
       systemPrompt,
       systemContext,
       tools,
@@ -510,6 +546,7 @@ export const agentService = {
       // over the user's global `config.approval.mode` — background callers
       // must NOT inherit an interactive "auto".
       approvalMode: effectiveApprovalMode,
+      ...(built.luxisoftRepositoryWorkspace ? { workspaceWriteOnly: true } : {}),
       attachments: effectiveAttachments,
       conversationId,
       ...(crossServerMcp ? { crossServerMcp } : {}),
@@ -532,7 +569,7 @@ export const agentService = {
     // completo entre N sub-agentes ciegos entre sí sobre el mismo cwd; con
     // herramientas mutantes se degrada a run único (evita escrituras
     // concurrentes sin coordinación — para eso está team.assign+worktrees).
-    let multiAllowed = Boolean(decision?.multiAgent) && provider.mode === "api";
+    let multiAllowed = Boolean(decision?.multiAgent) && provider.mode === "api" && Boolean(executor);
     if (multiAllowed && hasMutatingTools(tools)) {
       multiAllowed = false;
       log.info(
@@ -551,6 +588,7 @@ export const agentService = {
       multiAllowed && decision
         ? orchestratorService.run({
             config,
+            executor: executor as Executor,
             providerId: effId,
             // Fan sub-agents across the agent's providers (primary + extras),
             // keeping only API-mode ones. Empty → orchestrator uses just effId.
@@ -565,24 +603,10 @@ export const agentService = {
             // Agent "multi" mode = replicate THIS agent N times (its copy count).
             ...(agent?.agentMode === "multi" && agent.multiAgentCount ? { copies: agent.multiAgentCount } : {}),
           })
-        : provider.run(effectiveMessages, { ...baseRunOpts, effort: runEffort });
+        : modelCatalog && selectedModel && executor
+          ? runWithProviderModelFallback({ config, executor, providerId: effId, model: (config.providers[effId]?.api?.model ?? config.providers[effId]?.cli?.model ?? selectedModel), catalog: modelCatalog, messages: effectiveMessages, options: { ...baseRunOpts, effort: runEffort }, english: false })
+          : provider.run(effectiveMessages, { ...baseRunOpts, effort: runEffort });
     for await (const ev of eventStream) {
-      // A leader run forced from CLI to API can hit a dead/quota-less key the
-      // CLI never uses (it runs on the subscription). Make the failure
-      // actionable instead of a bare 4xx: the user must either fund the key or
-      // move the leader to a provider whose team flow works.
-      if (forcedApiForLeader && ev.type === "error" && /\b(401|402|429)\b|quota|api key/i.test(ev.message)) {
-        yield {
-          type: "error",
-          message:
-            ev.message +
-            "\n\nEste agente es LÍDER de equipo: la coordinación (team.plan/assign/collect) requiere el modo API, " +
-            `así que este turno se ejecutó por API aunque "${effId}" está configurado en CLI — y la API key falló. ` +
-            "Opciones: añade saldo/credenciales API válidas para ese proveedor, o cambia el proveedor del líder a " +
-            "claude (su CLI sí soporta el modo equipo vía MCP) o a un proveedor API con saldo (p. ej. gemini/deepseek).",
-        };
-        return;
-      }
       if (ev.type === "tool_use") {
         pending.set(ev.id, { tool: ev.name, startedAt: Date.now() });
       } else if (ev.type === "tool_result") {

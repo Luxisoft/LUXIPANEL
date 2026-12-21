@@ -1,3 +1,6 @@
+import { coordinationTask, prepareCoordinationTask } from "../../models/agent-envelope.js";
+import { visibleSummary } from "../../models/visible-summary.js";
+import { resolveAgentContext, admitAgentWork } from "../agent-context.service.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 /**
@@ -12,11 +15,11 @@ import type { SessionUser } from "../../../../shared/types/index.js";
 import { createModuleLogger } from "../../../../shared/logger/index.js";
 import { agentRunRegistry } from "../agent-run-registry.js";
 import { mintCrossMcpToken, mintGraphMcpToken } from "../mcp-run-tokens.js";
+import { persistAssistantMessage } from "../assistant-message-persistence.js";
 import { makeUsageRecorder } from "../usage-recorder.js";
-import { projectClosure } from "../project-closure.js";
+import { assistantConfigRepository } from "../../repositories/assistant-config.repository.js";
 import { cliJobsRepository } from "../../repositories/cli-jobs.repository.js";
 import { conversationsRepository } from "../../repositories/conversations.repository.js";
-import { projectsRepository } from "../../repositories/projects.repository.js";
 import type { AssistantAgent } from "../../models/assistant-agent.types.js";
 import type { AssistantProviderId } from "../../models/assistant-config.types.js";
 import type { AgentEvent, AgentMessage } from "../providers/provider.types.js";
@@ -59,19 +62,9 @@ export async function validateWorkerProject(
   executor: Executor,
   worker: AssistantAgent,
   wantProject: string,
+  user?: SessionUser,
 ): Promise<string | null> {
-  if (!wantProject) return null;
-  let all: Awaited<ReturnType<typeof projectsRepository.list>>;
-  try {
-    all = await projectsRepository.list(executor);
-  } catch {
-    throw new Error("No se pudieron resolver los proyectos del agente.");
-  }
-  const closure = projectClosure(all, worker.projectIds ?? []);
-  if (!closure.has(wantProject)) {
-    throw new Error(`El proyecto "${wantProject}" no pertenece al agente "${worker.name}".`);
-  }
-  return wantProject;
+  return (await resolveAgentContext(executor, worker.id, wantProject, user)).projectId;
 }
 
 export interface SpawnWorkerInput {
@@ -96,7 +89,7 @@ export interface SpawnWorkerInput {
   ) => Promise<{ forcedCwd?: string } | void> | { forcedCwd?: string } | void;
   /** Extra completion hook (team.assign closes its task here). Runs AFTER the
    *  worker's answer was persisted to its conversation. */
-  onDone?: (result: { assistantText: string; errored: boolean }) => Promise<void> | void;
+  onDone?: (result: { assistantText: string; errored: boolean; interrupted?: boolean }) => Promise<void> | void;
 }
 
 /** Create the worker's persisted chat (optionally appending the user turn —
@@ -109,11 +102,17 @@ export async function createWorkerConversation(
   opts: { appendUserMessage: boolean },
 ): Promise<string> {
   const provider = worker.providerId;
-  const meta = await conversationsRepository.create(executor, provider, task, projectId, worker.id);
+  const config = await assistantConfigRepository.load(executor);
+  // Delegation has no composer to send the configured reasoning choice.
+  // Persist it with the chat so immediate runs, queued tasks and retries use
+  // the same selection even if the default changes before dispatch.
+  const meta = await conversationsRepository.create(executor, provider, task, projectId, worker.id, {
+    ...(config.defaultChatEffort ? { effort: config.defaultChatEffort } : {}),
+  });
   const convId = String(meta.id);
   if (opts.appendUserMessage) {
     await conversationsRepository
-      .appendMessages(executor, convId, [{ role: "user", provider, content: task, ts: new Date().toISOString() }])
+      .appendMessages(executor, convId, [{ role: "user", provider, content: coordinationTask(task), displaySummary: visibleSummary(task), auto: true, replyAudience: "agent", ts: new Date().toISOString() }])
       .catch(() => undefined);
   }
   return convId;
@@ -135,7 +134,7 @@ export function startWorkerRun(args: {
    *  worker CLI arranca SIN canal MCP cross → sin `servers.*` ni
    *  `permissions.approve` ("no están disponibles para los subordinados"). */
   panelOrigin?: string;
-  onDone?: (result: { assistantText: string; errored: boolean }) => Promise<void> | void;
+  onDone?: (result: { assistantText: string; errored: boolean; interrupted?: boolean }) => Promise<void> | void;
 }): void {
   const { executor, user, userId, worker, task, projectId, conversationId: convId, depth, runAgent, forcedCwd, panelOrigin, onDone } = args;
   const provider = worker.providerId;
@@ -156,6 +155,7 @@ export function startWorkerRun(args: {
   // `cliHolder` queda referenciado: onComplete lo consulta para borrar el
   // descriptor cli-job de los runs CLI (paridad con turn-queue).
   const cliHolder = { value: false };
+  const tokensHolder = { input: 0, output: 0, estimated: false };
   const recordUsage = makeUsageRecorder({
     executor,
     provider,
@@ -163,6 +163,7 @@ export function startWorkerRun(args: {
     projectId: projectId ?? null,
     userId: userId ?? null,
     cliHolder,
+    tokensHolder,
   });
   workerRunStarted(userId, convId);
   agentRunRegistry.start({
@@ -175,7 +176,7 @@ export function startWorkerRun(args: {
     isWorker: true,
     ...(user ? { user } : {}),
     makeGen: () =>
-      runAgent([{ role: "user", content: task }], {
+      runAgent([{ role: "user", content: coordinationTask(task) }], {
         executor,
         ...(user ? { user } : {}),
         ...(userId ? { userId } : {}),
@@ -192,32 +193,27 @@ export function startWorkerRun(args: {
         signal: undefined,
       }),
     onEvent: recordUsage,
-    onComplete: async (assistantText: string, errored: boolean) => {
+    onComplete: async (assistantText: string, errored: boolean, ask, translation, durationMs, cliLog, askKind, outcome, apiActivity, messageId) => {
       workerRunEnded(userId, convId);
-      // Un run CLI dejó un descriptor cli-job persistido (cli-bridge lo crea
-      // para todo run con conversationId). Sin este delete el descriptor queda
-      // huérfano (el tracker borra sus artefactos al completar) y el barrido
-      // post-reinicio lo interpreta como run interrumpido → nota falsa
-      // "⚠️ La ejecución se interrumpió…" en el chat del worker y tarea done
-      // reclasificada como failed. Paridad con turn-queue.service.
+      const content = (assistantText ?? "").trim();
+      const total = tokensHolder.input + tokensHolder.output;
+      const tokens = total > 0 ? {
+        input: tokensHolder.input, output: tokensHolder.output, total,
+        ...(tokensHolder.estimated ? { estimated: true } : {}),
+      } : undefined;
+      await persistAssistantMessage(executor, convId, content, provider, cliHolder.value,
+        ask, translation, tokens, durationMs, cliLog, askKind, outcome, apiActivity, messageId, "agent");
+      // Retain recovery evidence until the answer has actually been saved.
       if (cliHolder.value) {
         await cliJobsRepository.delete(executor, convId).catch(() => undefined);
       }
-      const content = (assistantText ?? "").trim();
-      if (content) {
-        await conversationsRepository
-          .appendMessages(
-            executor,
-            convId,
-            [{ role: "assistant", provider, content, ts: new Date().toISOString() }],
-            { unreviewed: true },
-          )
-          .catch(() => undefined);
-      }
+      // A question or a pending delegation ends a provider turn, not the task.
+      if (!errored && !outcome?.interrupted && (ask?.length || outcome?.pending)) return;
       try {
-        await onDone?.({ assistantText: content, errored });
+        await onDone?.({ assistantText: outcome?.error || content, errored, ...(outcome?.interrupted ? { interrupted: true } : {}) });
       } catch (err) {
         log.warn({ err: (err as Error).message }, "team spawnWorker onDone hook failed");
+        throw err;
       }
     },
   });
@@ -230,8 +226,11 @@ export function startWorkerRun(args: {
  * `assignTask`'s own composition of the same pieces — `team.assign`.
  */
 export async function spawnWorker(input: SpawnWorkerInput): Promise<{ conversationId: string }> {
-  const { executor, user, userId, worker, task, projectId, depth, runAgent, panelOrigin, beforeStart, onDone } = input;
-  const convId = await createWorkerConversation(executor, worker, task, projectId, { appendUserMessage: true });
+  const { executor, user, userId, worker, projectId, depth, runAgent, panelOrigin, beforeStart, onDone } = input;
+  const task = prepareCoordinationTask(input.task);
+  const admission = await admitAgentWork(executor, worker.id, projectId, user);
+  try {
+  const convId = await createWorkerConversation(executor, worker, task, admission.projectId, { appendUserMessage: true });
   const pre = await beforeStart?.(convId);
   startWorkerRun({
     executor,
@@ -239,7 +238,7 @@ export async function spawnWorker(input: SpawnWorkerInput): Promise<{ conversati
     userId,
     worker,
     task,
-    projectId,
+    projectId: admission.projectId,
     conversationId: convId,
     depth,
     runAgent,
@@ -248,4 +247,5 @@ export async function spawnWorker(input: SpawnWorkerInput): Promise<{ conversati
     ...(onDone ? { onDone } : {}),
   });
   return { conversationId: convId };
+  } finally { admission.release(); }
 }

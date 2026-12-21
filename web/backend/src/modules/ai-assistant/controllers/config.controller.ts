@@ -17,12 +17,15 @@ import { ValidationError } from "../../../shared/errors/index.js";
 import { assistantNotFound } from "./not-found-i18n.js";
 import { zodIssues } from "../../../shared/validators/index.js";
 import { assistantConfigRepository } from "../repositories/assistant-config.repository.js";
+import { providerModelCatalog } from "../services/provider-model-catalog.service.js";
+import { makeOpenAiVoice } from "../services/voice/openai-voice.js";
 import {
   PROVIDER_IDS,
   COMPLEXITY_TIERS,
   APPROVAL_MODES,
   AGENTS_TABS,
   CONVERSATIONS_TABS,
+  CHAT_REASONING_EFFORTS,
   isAssistantProviderId,
   redactAssistantConfig,
   type AssistantConfig,
@@ -45,14 +48,16 @@ const configPatchSchema = z.object({
   // provider model id — kept as a short free string (models vary per provider).
   defaultChatProvider: z.enum(PROVIDER_IDS).nullable().optional(),
   defaultChatModel: z.string().max(128).nullable().optional(),
+  defaultChatEffort: z.enum(CHAT_REASONING_EFFORTS).nullable().optional(),
   // Voice (audio in/out) settings — merged field-by-field by the repo. The
   // engines reuse provider keys, so there's no secret here to set separately.
   voice: z
     .object({
       enabled: z.boolean().optional(),
-      sttEngine: z.enum(["openai", "gemini", "auto"]).optional(),
-      ttsEngine: z.enum(["openai", "gemini", "auto"]).optional(),
-      ttsProvider: z.enum(["api", "cli", "minimax-cli"]).optional(),
+      realtimeEnabled: z.boolean().optional(),
+      sttEngine: z.enum(["openai", "auto"]).optional(),
+      ttsEngine: z.enum(["openai", "auto"]).optional(),
+      ttsProvider: z.literal("api").optional(),
       autoSpeak: z.boolean().optional(),
       voice: z.string().max(64).optional(),
     })
@@ -80,7 +85,7 @@ const providerPatchSchema = z
     active: z.boolean().optional(),
     api: z
       .object({
-        apiKey: z.string().max(512).optional(),
+        apiKey: z.string().trim().max(512).optional(),
         model: z.string().min(1).max(128).optional(),
         baseUrl: z.string().url().max(512).optional(),
       })
@@ -155,6 +160,8 @@ export const assistantConfigController = {
       next.defaultChatProvider = parsed.data.defaultChatProvider ?? undefined;
     if (parsed.data.defaultChatModel !== undefined)
       next.defaultChatModel = parsed.data.defaultChatModel ?? undefined;
+    if (parsed.data.defaultChatEffort !== undefined)
+      next.defaultChatEffort = parsed.data.defaultChatEffort ?? undefined;
     if (parsed.data.voice !== undefined) next.voice = parsed.data.voice as AssistantConfig["voice"];
     if (parsed.data.approval !== undefined) next.approval = parsed.data.approval as AssistantConfig["approval"];
     const saved = await assistantConfigRepository.patch(next, executor);
@@ -197,9 +204,9 @@ export const assistantConfigController = {
   /**
    * POST /api/ai/config/providers/:id/test
    *
-   * Quick reachability/auth probe per provider. For F2' we ship a stub
-   * that validates "has the field needed for the chosen mode"; F4 plugs in
-   * the actual HTTP ping (API mode) or CLI status check (CLI mode).
+   * OpenAI validates the saved API key against the same endpoint/config used
+   * by voice, including in CLI mode: CLI login does not authenticate audio.
+   * Other providers retain their local configuration/installation checks.
    */
   testProvider: asyncHandler(async (req: Request, res: Response) => {
     const id = req.params["id"];
@@ -207,6 +214,11 @@ export const assistantConfigController = {
     const executor = getExecutor(req);
     const cfg = await assistantConfigRepository.load(executor);
     const provider = cfg.providers[id as AssistantProviderId];
+    if (id === "codex") {
+      const result = await makeOpenAiVoice(cfg).ping();
+      res.json({ ...result, probedAt: new Date().toISOString() });
+      return;
+    }
     if (provider.mode === "api") {
       const hasKey = (provider.api?.apiKey ?? "").length > 0;
       const hasModel = (provider.api?.model ?? "").length > 0;
@@ -217,16 +229,27 @@ export const assistantConfigController = {
       });
       return;
     }
-    // mode === "cli". We trust that if the binary is present, the user
-    // has already authenticated it via the Terminal module's flow. If
-    // not, the CLI itself will surface the error on first chat use.
+    // A binary alone is not a usable provider. Keep this probe aligned with
+    // the model catalogue and chat admission rule: installation + login.
     const cli = provider.cli ?? { installed: false, loggedIn: false };
     res.json({
-      ok: Boolean(cli.installed),
-      detail: cli.installed
-        ? `Listo${cli.version ? ` · ${cli.version}` : ""}`
-        : "CLI no instalado — instálalo desde la terminal flotante",
+      ok: Boolean(cli.installed && cli.loggedIn),
+      detail: !cli.installed
+        ? "CLI no instalado — instálalo desde la terminal flotante"
+        : !cli.loggedIn
+          ? "CLI sin sesión — inicia sesión desde la terminal flotante"
+          : `Listo${cli.version ? ` · ${cli.version}` : ""}`,
       probedAt: new Date().toISOString(),
     });
+  }),
+
+  /** GET /api/ai/config/providers/:id/models — authenticated, target-scoped model catalog. */
+  getProviderModels: asyncHandler(async (req: Request, res: Response) => {
+    const id = req.params["id"];
+    if (!isAssistantProviderId(id)) throw assistantNotFound(res.locals.locale, "provider");
+    const executor = getExecutor(req);
+    const config = await assistantConfigRepository.load(executor);
+    const refresh = req.query["refresh"] === "1" || req.query["refresh"] === "true";
+    res.json({ ok: true, catalog: await providerModelCatalog(executor, config, id, { refresh }) });
   }),
 };

@@ -17,8 +17,8 @@ import {
  * (botón flotante disponible en todas las vistas del panel).
  */
 import PanelLayout from "../module-frame";
-import ViewSettingsModal from "./components_ui_ViewSettingsModal";
-import ModalNavbar from "./components_ui_ModalNavbar";
+import ViewSettingsModal from "./components_files_LegacyViewSettingsModal";
+import ModalNavbar from "./components_files_LegacyModalNavbar";
 import ModuleDepsBanner from "./components_ModuleDepsBanner";
 import { FilesWorkspace } from "@/components/panel-files/FilesWorkspace";
 import { ProjectMapDrawer } from "@/components/panel-files/ProjectMapDrawer";
@@ -655,7 +655,7 @@ export default function pages_panel_files_index(props: any) {
             id="files-tree-pane"
             className="hidden lg:flex min-h-0 w-64 shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-card"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+            <div data-files-header-row="tree" className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <i className="ti ti-folders text-base text-primary"></i>
                 <span className="truncate text-sm font-semibold">

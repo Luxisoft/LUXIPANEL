@@ -534,6 +534,8 @@ const assistantPart3 = {
     "attachFailed": "Could not attach the file to the chat."
   },
   "teamBoard": {
+    "showMoreTasks": "Show more tasks ({count})",
+    "showFewerTasks": "Show fewer tasks",
     "title": "Team at work",
     "progressOf": "{done} of {total} tasks completed",
     "statusPending": "Pending",

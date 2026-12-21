@@ -532,6 +532,8 @@ const assistantPart3 = {
     "attachFailed": "تعذّر إرفاق الملف بالمحادثة."
   },
   "teamBoard": {
+    "showMoreTasks": "عرض المزيد من المهام ({count})",
+    "showFewerTasks": "عرض مهام أقل",
     "title": "الفريق يعمل",
     "progressOf": "اكتملت {done} من {total} مهام",
     "statusPending": "قيد الانتظار",

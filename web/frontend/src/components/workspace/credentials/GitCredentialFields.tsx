@@ -1,16 +1,39 @@
+import { githubCopy } from "@/lib/github-copy";
+import { useViewContext } from "../view-context";
+
 export function GitCredentialFields({ t }: { t: any }) {
-  return (<div className="m-4 overflow-hidden rounded-xl bg-muted/30">
+  const { scope } = useViewContext();
+  const github = githubCopy(scope.document.documentElement.lang || "en");
+  return (<div data-git-credentials className="m-4 overflow-hidden rounded-xl bg-muted/30">
                 <div className="space-y-4 p-5">
                   <h3 className="text-sm font-semibold">{t.files.gitCreds.title}</h3>
                   <p className="text-xs text-muted-foreground">{t.files.gitCreds.securityNote}</p>
+                  {/** Cuenta GitHub del panel (identidad de los aportes): vive aquí,
+             junto al resto de credenciales Git, y no suelta en la rejilla. */}
+                  <div data-github-account className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background p-3">
+                    <span className="flex size-9 flex-none items-center justify-center rounded-lg bg-muted/60" aria-hidden="true">
+                      <i className="ti ti-brand-github text-base text-foreground"></i>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold">{github.title}</p>
+                      <p className="text-xs text-muted-foreground">{github.description}</p>
+                    </div>
+                    <a
+                      href="/connect-github"
+                      className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold hover:bg-accent"
+                    >
+                      <i className="ti ti-plug-connected text-base" aria-hidden="true"></i>
+                      {github.connect}
+                    </a>
+                  </div>
                   {/** Credenciales/identidades git YA configuradas en el servidor
              (solo lectura, sin secretos): se usan automáticamente para
              clonar/actualizar repos. `credentials-script1.ts` lo rellena
              desde GET /api/files/git/detect. */}
-                  <div id="git-detected" className="space-y-2"></div>
+                  <div id="git-detected" className="space-y-2 empty:hidden"></div>
                   <div
                     id="git-creds-list"
-                    className="max-h-56 overflow-y-auto"
+                    className="max-h-56 overflow-y-auto empty:hidden"
                   ></div>
                   <form
                     id="form-git-creds"

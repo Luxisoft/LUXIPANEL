@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import type { AskQuestion, TeamTaskView, AgentMessage, ChatAttachment } from "../assistant-api";
+import type { ApiActivity } from "../assistant-api/api-activity";
 
 /**
  * One terminal "lane" inside a CLI tool. A multi-agent run (opus 4.8) produces
@@ -46,14 +47,28 @@ export interface ToolTrace {
 export interface TurnAttachment {
   name: string;
   mimeType: string;
+  /** Original user recording; only its transcript is sent to the agent. */
+  voice?: { transcript: string };
   /** Renderable src — a data: URL (just sent) or /api/ai/attachments/:id (history). */
   url: string;
 }
 
 export interface ChatTurn {
+  /** Durable response identity; never inferred from text, timestamps or SSE cursors. */
+  messageId?: string;
+  presentation?: "full" | "summary";
+  displaySummary?: string;
   role: "user" | "assistant";
   provider?: string;
   text: string;
+  /** API text received before the latest unique tool call is process narration.
+   *  Display-only boundary: preserve text/raw and the outbound conversation. */
+  apiTextOffset?: number;
+  /** Ordered process events, separate from the final answer, live or restored. */
+  apiActivity?: ApiActivity;
+  /** Server outcome; distinct from pending (the local stream is producing data).
+   *  Historical pending turns must not keep the whole conversation streaming. */
+  completionPending?: boolean;
   tools: ToolTrace[];
   /**
    * User turns only: extra lines the user appended to THIS message while the run
@@ -173,7 +188,11 @@ export interface LiveChat {
    */
   unreviewed?: boolean;
   abort?: AbortController;
-  /** Highest SSE `seq` applied locally — used to resume without replaying. */
+  /** Opaque registry buffer identity; never a persisted message/request id. */
+  runId?: string;
+  /** Transport recovery blocks provider events until history is reconciled. */
+  reconcileRun?: { runId: string; done: boolean };
+  /** Highest SSE `seq` applied within runId, scoped by this chat and target. */
   lastSeq?: number;
   /** CLI mode routes streamed text into the tool's mini-terminal; remembered
    *  so a resume after a disconnect re-applies events the same way. */
@@ -208,7 +227,7 @@ export interface QueuedSend {
   attachments?: ChatAttachment[];
   /** Per-turn model override (in-chat selector); absent → provider default. */
   model?: string;
-  effort?: "low" | "medium" | "high" | "xhigh";
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
   /** Keep the structured plan decision if a prior run is still settling. */
   planDecision?: "approve";
   buildMessages: (priorTurns: ChatTurn[], overrideText?: string) => AgentMessage[];
@@ -233,7 +252,7 @@ export interface PendingAddenda {
   projectId?: string | null;
   agentId?: string | null;
   model?: string;
-  effort?: "low" | "medium" | "high" | "xhigh";
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
   buildMessages: (priorTurns: ChatTurn[], overrideText?: string) => AgentMessage[];
   onClear?: (key: string) => void;
   onSettled?: (key: string) => void;

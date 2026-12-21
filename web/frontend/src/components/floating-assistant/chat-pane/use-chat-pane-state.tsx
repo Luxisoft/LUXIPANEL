@@ -32,7 +32,6 @@ import {
   LOOSE_GROUP_ID,
   accordionToggle,
 } from "../conversation-grouping";
-import { PROVIDER_MODELS, type AssistantProviderId } from "../assistant-api";
 import { useIsMobile } from "./use-is-mobile";
 import { setFabAgentsScopeActive } from "./helpers";
 import { type ChatPaneProps, type ChatPaneActions } from "./vm-types";
@@ -44,6 +43,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   provider,
   mode,
   model,
+  modelOptions: availableModelOptions = [],
   initialModel,
   uiMode = "simple",
   voice,
@@ -216,18 +216,28 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   // shown while the draft starts with "/" and matches catalog commands.
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
-  // In-chat model override (composer selector). "" = Auto (the backend
-  // auto-router picks the model/effort per turn). A non-empty value forces that
-  // model for the next turns. Reset whenever the provider changes, since the
-  // model catalog is per-provider.
-  const modelOptions = PROVIDER_MODELS[provider as AssistantProviderId] ?? [];
+  // In-chat model override (composer selector). The list comes from the
+  // panel-wide availability pass; never substitute a marketing/static list.
+  const modelOptions = availableModelOptions;
   const initialModelFor = (agentId: string | null, convId: string | null) =>
     !agentId && !convId && initialModel && modelOptions.includes(initialModel) ? initialModel : "";
   const conversationOptions = useConversationOptions({
     id: activeId, provider, active: !!active, defaultApproval: approvalMode,
+    defaultEffort: props.initialEffort,
     defaultModel: initialModelFor(currentAgentId, null), onRestoreProvider: props.onRestoreProvider,
   });
   const { selectedModel, setSelectedModel, selectedEffort, setSelectedEffort } = conversationOptions;
+  const availableModelIds = modelOptions.join("\u0000");
+  // A remembered conversation/default can outlive a provider's entitlement.
+  // Reset it once rather than displaying a model the current transport cannot
+  // run, and persist the correction through the existing option path.
+  useEffect(() => {
+    if (!selectedModel || modelOptions.includes(selectedModel)) return;
+    setSelectedModel("");
+    chatUiState.patchConversationChoice(provider, activeId, { model: "" });
+  // `availableModelIds` avoids rerunning solely because ChatTab rebuilt the array.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedModel, availableModelIds, provider, activeId]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -260,7 +270,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   const browseConnector = connectors.find((c) => c.id === browseConnectorId) ?? null;
   // Voice is API-mode only in v1 (CLI keeps its raw terminal). STT records on the
   // mic button → server transcription → composer; TTS plays an assistant reply.
-  const sttAvailable = mode === "api" && !!voice?.capabilities?.stt;
+  const sttAvailable = voice?.capabilities?.stt === "openai";
   // TTS playback ("escuchar respuesta") is offered on any completed assistant
   // reply — CLI included — whenever voice is enabled and a TTS-capable key
   // exists (`capabilities.tts` already encodes the `voice.enabled` master
@@ -283,7 +293,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   // shown — regardless of browser Web Speech support or configured STT keys
   // (`capabilities` is key-derived and independent of this toggle).
   const voiceEnabled = !!voice?.enabled;
-  const canHoldRecord = voiceEnabled && canRecordAudio && (sttAvailable || webSpeechAvailable);
+  const canHoldRecord = voiceEnabled && canRecordAudio;
 
   // Prefill the composer when a seed arrives (e.g. the mail inbox hands off a
   // depuration prompt). We only fill the draft + focus — the user reviews and
@@ -427,6 +437,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assistantRequestNonce]);
 
+  const agentDraftHandoff = useRef(false);
   // The Dashboard requested this conversation be opened in this pane, OR the
   // Agents tab requested a fresh chat bound to a custom agent (no conversation id
   // yet → start new, remember the agent so the first send binds it).
@@ -451,19 +462,24 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
       void openConversation(openConversationId);
     } else if (openAgentId) {
       const agentProjectId = openProjectId !== undefined ? openProjectId : currentProjectId;
+      const agentDraft = props.openAgentDraft;
+      agentDraftHandoff.current = true;
       // Persist the agent-bound draft state BEFORE the provider-pane restore
       // effect runs, otherwise the stale saved snapshot can immediately clobber
       // `currentAgentId` back to null on the same activation edge.
       chatUiState.patchPane(provider, {
         activeId: null,
-        draft: "",
+        draft: agentDraft?.text ?? "",
         currentProjectId: agentProjectId,
         currentAgentId: openAgentId,
-        attachments: [],
+        attachments: agentDraft?.attachments ?? [],
       });
       newConversation({ preserveAgent: false });
       setCurrentProjectId(agentProjectId);
       setCurrentAgentId(openAgentId);
+      setDraft(agentDraft?.text ?? "");
+      setAttachments(agentDraft?.attachments ?? []);
+      conversationOptions.resetNew("");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openNonce]);
@@ -511,6 +527,10 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   useEffect(() => {
     const justActivated = active && !wasActiveRef.current;
     wasActiveRef.current = active;
+    // The open-agent effect just handed a new draft to the provider. This
+    // render still holds the old state; don't overwrite that handoff before
+    // the provider restore effect below consumes it (including initial mount).
+    if (agentDraftHandoff.current) { agentDraftHandoff.current = false; return; }
     if (!active || justActivated) return;
     chatUiState.patchPane(provider, { activeId, draft, currentProjectId, currentAgentId, attachments });
   }, [active, provider, activeId, draft, currentProjectId, currentAgentId, attachments]);
@@ -662,7 +682,11 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     const meta = conversationOptions.meta;
     setActiveConvMeta(meta);
     if (meta?.id === activeId) {
-      setCurrentProjectId(meta.projectId ?? null);
+      // A legacy agent mailbox has no persisted project. Its navigation scope
+      // is inferred by ChatSidebar from the owning team; late metadata must
+      // not erase that selection after the history row already revealed it.
+      // The send path still uses meta.projectId (null), never this UI scope.
+      if (meta.projectId || !meta.agentId) setCurrentProjectId(meta.projectId ?? null);
       setCurrentAgentId(meta.agentId ?? null);
     }
   }, [conversationOptions.meta, activeId]);

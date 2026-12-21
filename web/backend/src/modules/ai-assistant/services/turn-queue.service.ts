@@ -1,3 +1,7 @@
+import { coordinationEnvelope, coordinationTask, budgetCoordinationReports, encodeCoordination } from "../models/agent-envelope.js";
+import { visibleSummary } from "../models/visible-summary.js";
+import { admitAgentWork, resolveConversationBinding, resolveAgentContext } from "./agent-context.service.js";
+import { enqueueAgentTurn } from "./queued-turn-admission.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 /**
@@ -12,9 +16,17 @@
  * SSE/transport layer and calls into this service.
  */
 
+import { workerRunStarted, workerRunEnded } from "./team-tasks/worker-quota.js";
+import { hasWorkerSlot } from "./team-tasks/worker-quota.js";
+import { validExecutionRetry } from "./team-tasks/execution-retry.js";
+import { initTeamApprovalDelivery, validTeamReview } from "./team-approvals.js";
+import { deferQueueDrain } from "./deferred-queue-drain.js";
+import { teamIsolationService } from "./team-isolation.service.js";
+import { finalizeTask } from "./team-tasks/lifecycle.js";
+import { liveVoiceSession } from "./realtime-state.js";
 import { agentService } from "./agent.service.js";
 import { agentRunRegistry } from "./agent-run-registry.js";
-import type { Executor } from "../../../shared/executor/index.js";
+import { getContextUser, runWithExecutor, type Executor } from "../../../shared/executor/index.js";
 import { eventBus, Events } from "../../../shared/events/index.js";
 import { conversationsRepository } from "../repositories/conversations.repository.js";
 import { agentsRepository } from "../repositories/agents.repository.js";
@@ -22,17 +34,14 @@ import type { MessageAttachmentRef } from "../repositories/conversations.reposit
 import { attachmentsRepository } from "../repositories/attachments.repository.js";
 import { agentQueueRepository } from "../repositories/agent-queue.repository.js";
 import { agentMessagesRepository } from "../repositories/agent-messages.repository.js";
-import type { QueuedAttachment } from "../repositories/agent-queue.repository.js";
+import type { QueuedAttachment, QueuedTurn } from "../repositories/agent-queue.repository.js";
 import { cliJobsRepository } from "../repositories/cli-jobs.repository.js";
 import { teamTasksRepository } from "../repositories/team-tasks.repository.js";
 import { teamTasksService } from "./team-tasks.service.js";
 import { cliJobTracker } from "./cli-job-tracker.service.js";
 import { isTerminalTaskStatus } from "../models/team-task.types.js";
 import type { AgentMessage } from "../models/agent-message.types.js";
-import { assistantConfigRepository } from "../repositories/assistant-config.repository.js";
-import { translationService } from "./translation.service.js";
-import { slashCommandsService } from "./slash-commands.service.js";
-import { PROVIDER_IDS, type ApprovalMode, type AssistantConfig, type AssistantProviderId } from "../models/assistant-config.types.js";
+import { PROVIDER_IDS, type ApprovalMode, type AssistantProviderId } from "../models/assistant-config.types.js";
 import type { AskQuestion } from "../models/ask.types.js";
 import { stripAskBlock } from "./ask-protocol.js";
 import { mintCrossMcpToken, mintGraphMcpToken } from "./mcp-run-tokens.js";
@@ -51,7 +60,8 @@ const ANSI_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-~]`, "
 // any conversation that had carried a long CLI answer (→ 400 "Invalid request
 // body", forcing the user to start a new chat). The frontend mirrors this cap
 // (`MAX_MSG_CONTENT` in ChatPane.tsx) and clamps before sending.
-export const MAX_MSG_CONTENT = 32_000;
+import { MAX_MSG_CONTENT, persistAssistantMessage } from "./assistant-message-persistence.js";
+export { MAX_MSG_CONTENT, persistAssistantMessage } from "./assistant-message-persistence.js";
 
 /**
  * Persist the user's message (and any attachments) into the conversation
@@ -70,6 +80,7 @@ export async function persistUserMessage(
   provider: string | undefined,
   attachments: QueuedAttachment[] | undefined,
   translation?: { textOriginal: string; lang: string },
+  queueTurnId?: string,
 ): Promise<void> {
   const now = new Date().toISOString();
 
@@ -83,6 +94,8 @@ export async function persistUserMessage(
       .storeMany(executor, conversationId, attachments)
       .catch((err) => {
         log.warn({ err: (err as Error).message }, "agent: failed to persist attachments");
+        // Never turn a voice message into text-only history after a failed save.
+        if (attachments.some(a => a.voice)) throw err;
         return [];
       });
   }
@@ -94,192 +107,14 @@ export async function persistUserMessage(
         // background translation layer is active; `textOriginal` keeps the
         // user's own-language text for rendering.
         role: "user",
+        replyAudience: "user",
         ...(provider ? { provider } : {}),
         content,
         ts: now,
         ...(attachmentRefs.length ? { attachments: attachmentRefs } : {}),
         ...(translation ? { textOriginal: translation.textOriginal, lang: translation.lang } : {}),
       },
-    ]);
-}
-
-/**
- * Append the assistant's answer once the run finishes. Called exactly once
- * from the registry's `onComplete` (after the user message was already
- * persisted at run start). Empty answers (errored/aborted runs) are skipped so
- * the thread keeps just the user turn, ready for a retry.
- */
-export async function persistAssistantMessage(
-  executor: Executor | null,
-  conversationId: string,
-  assistantText: string,
-  provider: string | undefined,
-  cli: boolean,
-  ask?: AskQuestion[],
-  translation?: { text: string; lang: string; error?: string },
-  tokens?: { input: number; output: number; total: number; estimated?: boolean },
-  durationMs?: number,
-  cliLog?: string,
-  askKind?: "plan-approval",
-  outcome?: { error?: string; interrupted?: boolean },
-): Promise<void> {
-  // Drop the raw ask sentinel block from the persisted text — the question is
-  // stored structurally in `ask` and re-rendered as controls on reload.
-  const content = stripAskBlock(assistantText.replace(ANSI_RE, ""));
-  // CLI runs: persist the full terminal log separately (ANSI-stripped, capped)
-  // so the reloaded console box rebuilds from it while `content` stays the clean
-  // answer. Only when it actually differs from the answer (no point duplicating).
-  const log = cli && cliLog ? stripAskBlock(cliLog.replace(ANSI_RE, "")).slice(0, MAX_MSG_CONTENT) : "";
-  const cliLogField = log.trim() && log.trim() !== content.trim() ? log : "";
-  // Persist when there's text OR a pending question (an ask with no preamble
-  // would otherwise be lost, leaving the thread frozen at the user's turn).
-  if (!content.trim() && !ask?.length && !outcome?.error && !outcome?.interrupted) return;
-  await conversationsRepository
-    .appendMessages(
-      executor,
-      conversationId,
-      [
-        {
-          // `content` stays English (cheap context replay); `textTranslated` is
-          // the user-language answer the chat renders when translation was active.
-          role: "assistant",
-          ...(outcome?.error ? { error: outcome.error } : {}),
-          ...(outcome?.interrupted ? { interrupted: true } : {}),
-          ...(provider ? { provider } : {}),
-          content,
-          ts: new Date().toISOString(),
-          ...(cli ? { cli: true } : {}),
-          ...(cliLogField ? { cliLog: cliLogField } : {}),
-          ...(ask?.length ? { ask } : {}),
-          ...(ask?.length && askKind ? { askKind } : {}),
-          ...(tokens ? { tokens } : {}),
-          ...(typeof durationMs === "number" && durationMs >= 0 ? { durationMs } : {}),
-          ...(translation ? { textTranslated: translation.text, lang: translation.lang } : {}),
-          ...(translation?.error ? { textTranslationError: translation.error } : {}),
-        },
-      ],
-      // The run just finished → mark it for review until the user opens it.
-      // Surfaces "ended but unreviewed" on the Dashboard across panel reloads.
-      { unreviewed: true },
-    )
-    .catch(() => undefined);
-}
-
-// ── Background translation plumbing ─────────────────────────────────────────
-
-export interface TranslationPlan {
-  config: AssistantConfig;
-  /** The user's display language (ISO 639-1). */
-  lang: string;
-  /** Executor + conversation to attribute translation token usage against. */
-  executor: Executor | null;
-  conversationId: string;
-}
-
-export type TranslateHooks = NonNullable<Parameters<typeof startConversationRun>[0]["translate"]>;
-
-/**
- * Decide whether this turn should be translated in the background and, if so,
- * which language. Translation is INDEPENDENT of the agent provider/mode: it runs
- * for API and CLI providers alike. It always uses the SEPARATE translation engine
- * configured in the assistant settings (`translation.ai.providerId` / engine),
- * never the active chat provider — so e.g. a Claude-CLI chat is still translated
- * by the configured Codex/API engine. The detected language is pinned on the
- * conversation so later turns skip detection. Returns `null` when no translation
- * should happen.
- */
-export async function resolveTranslation(
-  executor: Executor | null,
-  conversationId: string,
-  _provider: AssistantProviderId | undefined,
-  lastUserText: string,
-): Promise<TranslationPlan | null> {
-  let config: AssistantConfig;
-  try {
-    config = await assistantConfigRepository.load(executor);
-  } catch {
-    return null;
-  }
-
-  let meta: Awaited<ReturnType<typeof conversationsRepository.getMeta>> = null;
-  try {
-    meta = await conversationsRepository.getMeta(executor, conversationId);
-  } catch {
-    /* ignore — treat as no meta */
-  }
-  // Per-conversation override wins over the global default.
-  const enabled = meta?.translate ?? config.translation.enabled;
-  if (!enabled) return null;
-
-  let lang = meta?.lang || config.translation.targetLanguage || "";
-  if (!lang) {
-    lang = await translationService.detectLanguage(config, lastUserText, { executor, conversationId });
-  }
-  // English (or undetectable) → nothing to translate. Pin "en" so we don't
-  // re-detect on every subsequent turn of this conversation.
-  if (!lang || lang === "en") {
-    if (!meta?.lang) {
-      await conversationsRepository.setTranslation(executor, conversationId, { lang: "en" }).catch(() => undefined);
-    }
-    return null;
-  }
-  if (!meta?.lang) {
-    await conversationsRepository.setTranslation(executor, conversationId, { lang }).catch(() => undefined);
-  }
-  return { config, lang, executor, conversationId };
-}
-
-/** Build the run-registry translation hooks from a resolved plan. */
-export function buildTranslateHooks(plan: TranslationPlan): TranslateHooks {
-  const { config, lang } = plan;
-  const usageCtx = { executor: plan.executor, conversationId: plan.conversationId };
-  return {
-    lang,
-    translateText: (en) =>
-      translationService.translate(config, stripAskBlock(en.replace(ANSI_RE, "")), "en", lang, usageCtx),
-    translateTextDetailed: (en) =>
-      translationService.translateDetailed(config, stripAskBlock(en.replace(ANSI_RE, "")), "en", lang, usageCtx),
-    translateAsk: async (questions) => {
-      // Batch: ONE engine call for every question + option (instead of N+M),
-      // using numbered sentinels the engines already preserve. Falls back to
-      // the per-item path if the translated segment count doesn't line up.
-      const segments: string[] = [];
-      for (const q of questions) {
-        segments.push(q.text);
-        for (const o of q.options ?? []) segments.push(o);
-      }
-      if (segments.length > 1) {
-        const joined = segments.map((s, i) => `⟦${i + 1}⟧ ${s}`).join("\n");
-        try {
-          const translated = await translationService.translate(config, joined, "en", lang, usageCtx);
-          const bySlot = new Map<number, string>();
-          const parts = translated.split(/⟦(\d+)⟧/);
-          for (let i = 1; i < parts.length; i += 2) {
-            bySlot.set(Number(parts[i]), (parts[i + 1] ?? "").trim());
-          }
-          if (segments.every((_, i) => (bySlot.get(i + 1) ?? "").length > 0)) {
-            let slot = 0;
-            return questions.map((q) => ({
-              ...q,
-              text: bySlot.get(++slot)!,
-              options: q.options ? q.options.map(() => bySlot.get(++slot)!) : q.options,
-            }));
-          }
-        } catch {
-          /* fall through to per-item translation */
-        }
-      }
-      return Promise.all(
-        questions.map(async (q) => ({
-          ...q,
-          text: await translationService.translate(config, q.text, "en", lang, usageCtx),
-          options: q.options
-            ? await Promise.all(q.options.map((o) => translationService.translate(config, o, "en", lang, usageCtx)))
-            : q.options,
-        })),
-      );
-    },
-  };
+    ], queueTurnId === undefined ? {} : { queueTurnId });
 }
 
 /** How many trailing conversation messages to replay as context on a drain. */
@@ -321,7 +156,7 @@ export function startConversationRun(args: {
   provider?: AssistantProviderId;
   /** Per-turn model override (in-chat picker). Not persisted by the agent. */
   model?: string;
-  effort?: "low" | "medium" | "high" | "xhigh";
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
   projectId?: string | null;
   /** Custom agent bound to this conversation (system prompt + tools + provider/model). */
   agentId?: string | null;
@@ -334,6 +169,8 @@ export function startConversationRun(args: {
   /** Turno inicial de un worker de equipo diferido: el run se registra con
    *  `isWorker` para no consumir el cap HTTP por usuario. */
   isWorker?: boolean;
+  /** Mailbox replies are internal; leader continuations still answer the user. */
+  replyAudience?: "user" | "agent";
   /** Cross-server MCP inputs (captured from the request that started the run). */
   panelOrigin?: string;
   crossMcpToken?: string;
@@ -376,6 +213,7 @@ export function startConversationRun(args: {
     ...(args.panelOrigin ? { panelOrigin: args.panelOrigin } : {}),
   }).catch(() => undefined);
 
+  if (args.isWorker) workerRunStarted(args.userId, args.conversationId);
   agentRunRegistry.start({
     key: args.conversationId,
     provider: args.provider,
@@ -383,8 +221,8 @@ export function startConversationRun(args: {
     executor: args.executor,
     user: args.user,
     ...(args.isWorker ? { isWorker: true } : {}),
-    makeGen: () =>
-      agentService.run(args.messages, {
+    makeGen: async function* () {
+      yield* agentService.run(args.messages, {
         withContext: args.withContext,
         userId: args.userId,
         user: args.user,
@@ -405,10 +243,12 @@ export function startConversationRun(args: {
         // output is translated back to the user's language downstream).
         outputEnglish: Boolean(args.translate),
         signal: undefined, // the registry owns the AbortController
-      }),
+      });
+    },
     translate: args.translate,
     onEvent: recordUsage,
-    onComplete: async (assistantText, errored, ask, translation, durationMs, cliLog, askKind, outcome) => {
+    onComplete: async (assistantText, errored, ask, translation, durationMs, cliLog, askKind, outcome, apiActivity, messageId) => {
+      if (args.isWorker) workerRunEnded(args.userId, args.conversationId);
       const tokens =
         tokensHolder.input + tokensHolder.output > 0
           ? {
@@ -418,20 +258,14 @@ export function startConversationRun(args: {
               ...(tokensHolder.estimated ? { estimated: true } : {}),
             }
           : undefined;
-      await persistAssistantMessage(args.executor, args.conversationId, assistantText, args.provider, cliHolder.value, ask, translation, tokens, durationMs, cliLog, askKind, outcome);
+      await persistAssistantMessage(args.executor, args.conversationId, assistantText, args.provider, cliHolder.value, ask, translation, tokens, durationMs, cliLog, askKind, outcome, apiActivity, messageId, args.isWorker ? "agent" : args.replyAudience ?? "user");
       // B2 — auto-captura opt-in: avisa al módulo Obsidian que un turno OK
       // terminó (él decide si el proyecto la tiene habilitada). Captura al vault
       // del proyecto del chat (args.projectId) O, en chats ligados a un agente con
       // `autoCapture`, al vault de su primer proyecto adjunto. Best-effort,
       // fail-open: nunca rompe la persistencia ni el drain.
-      let captureProjectId: string | null = args.projectId ?? null;
-      if (!captureProjectId && args.agentId) {
-        try {
-          const ag = await agentsRepository.get(args.agentId);
-          if (ag?.autoCapture && ag.projectIds?.length) captureProjectId = ag.projectIds[0] ?? null;
-        } catch { /* fail-open: sin captura */ }
-      }
-      if (!errored && captureProjectId && assistantText.trim()) {
+      const captureProjectId = args.projectId ?? null;
+      if (!errored && !outcome?.interrupted && !outcome?.pending && !ask?.length && captureProjectId && assistantText.trim()) {
         try {
           // Capture the CLEAN, user-language answer: prefer the translated
           // variant (assistantText is English when translation is active), and
@@ -455,55 +289,100 @@ export function startConversationRun(args: {
       }
       // Chain: kick off the next queued follow-up (if any). Runs inside the
       // executor scope, so it survives the client being gone entirely.
-      await drainConversationQueue(args.executor, args.conversationId);
+      if (!outcome?.interrupted) await drainConversationQueue(args.executor, args.conversationId);
     },
   });
 }
 
 /**
- * If no run is active for the conversation, pop the oldest queued follow-up,
- * persist its user message (ordered AFTER the assistant turn that just landed)
- * and start its run. No-op when a run is already active (its own onComplete
- * will drain) or the queue is empty.
+ * If no run is active, prepare the oldest follow-up while it stays queued.
+ * Persist its user message once, rebuild its context, then consume and start.
+ * The message stays ordered AFTER the assistant turn that just landed.
+ * An active run coalesces a deferred drain after its persistence and terminal.
+ * Returning immediately is essential when its own onComplete awaits us.
+ * An empty queue remains a no-op.
  */
+const drainingConversations = new Map<string, Promise<void>>();
 export async function drainConversationQueue(executor: Executor, conversationId: string): Promise<void> {
-  if (agentRunRegistry.isActive(conversationId, executor.target.id)) return;
-  let next;
-  try {
-    next = await agentQueueRepository.takeNext(executor, conversationId);
-  } catch (err) {
-    log.warn({ err: (err as Error).message }, "agent: queue takeNext failed");
-    return;
+  if (agentRunRegistry.deferQueueDrain(conversationId, () => drainConversationQueue(executor, conversationId), executor.target.id)) return;
+  const key = JSON.stringify([executor.target.id, conversationId]);
+  const previous = drainingConversations.get(key) ?? Promise.resolve();
+  const current = previous.catch(() => undefined).then(() => drainNextTurn(executor, conversationId));
+  drainingConversations.set(key, current);
+  try { await current; }
+  catch (error) {
+    const queued = (await agentQueueRepository.listFor(executor, conversationId))[0];
+    if (!queued || !await recordRetryDispatchFailure(executor, queued, error)) throw error;
   }
-  if (!next) return;
+  finally { if (drainingConversations.get(key) === current) drainingConversations.delete(key); }
+}
+async function recordRetryDispatchFailure(executor: Executor, turn: QueuedTurn, error: unknown): Promise<boolean> {
+  if (!turn.id || !turn.teamRetry) return false;
+  const task = await teamTasksRepository.getTask(executor, turn.teamRetry.taskId);
+  if (!task?.retry) return false;
+  // A synchronous launch failure can happen after the receipt was consumed.
+  // Accept only this exact claimed attempt; a later failure or cancellation
+  // can never be overwritten by a delayed dispatch callback.
+  const candidate = task.retry.state === "running" && task.retry.attempts === turn.teamRetry.attempt
+    ? { ...task, retry: { ...task.retry, state: "waiting" as const, attempts: task.retry.attempts - 1 } } : task;
+  if (!validExecutionRetry(candidate, turn)) return false;
+  await teamTasksRepository.updateTask(executor, task.id!, { retry: { ...task.retry, state: "running", attempts: turn.teamRetry.attempt } });
+  await agentQueueRepository.remove(executor, turn.id);
+  await finalizeTask(executor, task.id!, { status: "failed", error: String(error) }, { retryExecution: true, dispatchFailureId: `dispatch:${turn.id}` });
+  return true;
+}
+async function drainNextTurn(executor: Executor, conversationId: string): Promise<void> {
+  if (liveVoiceSession(conversationId, executor.target.id) || agentRunRegistry.isActive(conversationId, executor.target.id)) return;
+  const candidate = (await agentQueueRepository.listFor(executor, conversationId))[0];
+  if (!candidate?.id) return;
+  const retryTask = candidate.teamRetry ? await teamTasksRepository.getTask(executor, candidate.teamRetry.taskId) : null;
+  const retry = candidate.teamRetry ? validExecutionRetry(retryTask, candidate) : false;
+  const review = candidate.teamReview ? await validTeamReview(executor, candidate) : false;
+  if ((candidate.teamRetry && !retry) || (candidate.teamReview && !review)) {
+    await agentQueueRepository.remove(executor, candidate.id);
+    return drainNextTurn(executor, conversationId);
+  }
+  if (retry && retryTask) {
+    const due = Date.parse(retryTask.retry?.nextAttemptAt ?? "");
+    if (!Number.isFinite(due)) throw new Error("El reintento no tiene una fecha válida.");
+    if (Date.now() < due) {
+      deferQueueDrain(executor, conversationId, due - Date.now(), candidate.user, drainConversationQueue);
+      return;
+    }
+    if (cliJobTracker.hasJobForConversation(conversationId, executor.target.id) || !hasWorkerSlot(candidate.userId)
+      || (retryTask.isolation?.leasePath && !teamIsolationService.tryAcquireLease(retryTask.isolation.leasePath, retryTask.id!, executor.target.id))) {
+      deferQueueDrain(executor, conversationId, 1000, candidate.user, drainConversationQueue);
+      return;
+    }
+  }
+  if (candidate.auto || candidate.teamTaskIds?.length) {
+    const { items } = await conversationsRepository.messages(executor, conversationId, { limit: 1 });
+    const last = items.at(-1);
+    if (retry && last?.interrupted && candidate.teamRetry) {
+      await agentQueueRepository.remove(executor, candidate.id);
+      await finalizeTask(executor, candidate.teamRetry.taskId, { status: "canceled", error: "Cancelada por el usuario." }, { skipVerify: true });
+      return;
+    }
+    if (last?.role === "assistant" && (last.interrupted || (last.error && !retry) || (last.ask?.length && !review))) return;
+  }
+  const queuedIdentity = candidate.user ?? getContextUser() ?? undefined;
+  await runWithExecutor(executor, async () => {
+  const binding = await resolveConversationBinding(executor, candidate, queuedIdentity);
+  const admission = await admitAgentWork(executor, binding.agentId, binding.projectId, queuedIdentity);
+  try {
+  // Keep the turn queued until its history and run context are ready. The
+  // receipt makes a later delivery safe after an interrupted history write.
+  const next = candidate;
 
-  // Translate the queued turn the same way a live send would (API mode only).
-  // Slash commands (/mod, …) nunca se traducen (se interpretan literalmente).
-  // AUTO turns (system nudges, e.g. the team wake-up) skip translation too —
-  // they are internal instructions, not user text — and persist with the
-  // `auto` flag so the UI renders them as a system chip.
-  const plan = slashCommandsService.isSlash(next.userText) || next.auto
-    ? null
-    : await resolveTranslation(executor, conversationId, next.provider, next.userText);
-  let translate: ReturnType<typeof buildTranslateHooks> | undefined;
-  if (plan) {
-    const englishInput = await translationService.translate(plan.config, next.userText, plan.lang, "en", {
-      executor,
-      conversationId,
-    });
-    await persistUserMessage(executor, conversationId, englishInput, next.provider, next.attachments, {
-      textOriginal: next.userText,
-      lang: plan.lang,
-    });
-    translate = buildTranslateHooks(plan);
-  } else if (next.auto) {
+  // Persist queued turns exactly as entered; the agent receives the same text.
+  if (next.auto || next.isWorker) {
     await conversationsRepository
       .appendMessages(executor, conversationId, [
-        { role: "user", provider: next.provider, content: next.userText, ts: new Date().toISOString(), auto: true },
-      ])
-      .catch((err) => log.warn({ err: (err as Error).message }, "agent: auto-turn persist failed"));
+        { role: "user", provider: next.provider, content: next.isWorker ? coordinationTask(next.userText) : next.userText, displaySummary: visibleSummary(next.userText), ts: new Date().toISOString(), auto: true,
+          ...(next.isWorker || next.agentMessageId ? { replyAudience: "agent" as const } : {}) },
+      ], { queueTurnId: next.id });
   } else {
-    await persistUserMessage(executor, conversationId, next.userText, next.provider, next.attachments);
+    await persistUserMessage(executor, conversationId, next.userText, next.provider, next.attachments, undefined, next.id);
   }
 
   const messages = await buildMessagesFromHistory(executor, conversationId);
@@ -539,6 +418,27 @@ export async function drainConversationQueue(executor: Executor, conversationId:
     } catch { /* fail-closed */ }
   }
 
+  // All fallible preparation precedes consumption. No provider/tool is
+  // started when saving or rebuilding history fails.
+  if (agentRunRegistry.isActive(conversationId, executor.target.id)) return;
+  if (next.teamTaskIds?.length) await teamTasksService.markCollected(executor, next.teamTaskIds);
+  try {
+    if (!await agentQueueRepository.takeNext(executor, conversationId, next.id)) return;
+  } catch (err) {
+    if (retry && await recordRetryDispatchFailure(executor, candidate, err)) return;
+    log.warn({ err: (err as Error).message }, "agent: queue takeNext failed");
+    return;
+  }
+  try {
+  if (retry && retryTask?.retry && candidate.teamRetry) {
+    await teamTasksRepository.updateTask(executor, retryTask.id!, {
+      retry: { ...retryTask.retry, state: "running", attempts: candidate.teamRetry.attempt, nextAttemptAt: undefined },
+      pendingPermission: false,
+    });
+  }
+  if (review && candidate.teamReview) {
+    await teamTasksRepository.updateTask(executor, candidate.teamReview.taskId, { pendingPermission: false });
+  }
   startConversationRun({
     executor,
     conversationId,
@@ -546,21 +446,26 @@ export async function drainConversationQueue(executor: Executor, conversationId:
     provider: next.provider,
     model: next.model,
     effort: next.effort,
-    projectId: next.projectId ?? null,
-    agentId: next.agentId ?? null,
+    projectId: binding.projectId,
+    agentId: binding.agentId,
     withContext: next.withContext,
     attachments: next.attachments,
     user: next.user ?? undefined,
     userId: next.userId ?? undefined,
     forcedCwd: next.forcedCwd ?? null,
     ...(next.isWorker ? { isWorker: true } : {}),
+    ...(next.agentMessageId ? { replyAudience: "agent" as const } : {}),
     ...(typeof next.delegationDepth === "number" ? { delegationDepth: next.delegationDepth } : {}),
     ...(approvalModeOverride ? { approvalModeOverride } : {}),
     ...(panelOrigin ? { panelOrigin } : {}),
     ...(crossMcpToken ? { crossMcpToken } : {}),
     ...(graphMcpToken ? { graphMcpToken } : {}),
-    translate,
   });
+  } catch (error) {
+    if (!retry || !await recordRetryDispatchFailure(executor, candidate, error)) throw error;
+  }
+  } finally { admission.release(); }
+  }, queuedIdentity?.userId, queuedIdentity);
 }
 
 // ── Team leader wake-up (nudge) ─────────────────────────────────────────────
@@ -591,8 +496,9 @@ export function initTeamNudgeListener(): void {
       userId?: string;
       user?: SessionUser;
       taskIds: string[];
+      onSettled?: () => void;
     }) => {
-      void (async () => {
+      void runWithExecutor(payload.executor, async () => {
         const { executor, leaderConversationId } = payload;
         const meta = await conversationsRepository.getMeta(executor, leaderConversationId);
         if (!meta) return;
@@ -609,22 +515,21 @@ export function initTeamNudgeListener(): void {
         const tasks = (await teamTasksRepository.listForLeaderConversation(executor, leaderConversationId)).filter(
           (t) => t.id && wanted.has(t.id),
         );
-        const PER_TASK = 3_000;
-        const TOTAL = 12_000;
-        let spent = 0;
-        const lines = tasks.map((t, i) => {
-          const raw = ((t.status === "done" ? t.resultSummary : t.error) ?? "").trim() || "(sin detalle)";
-          const room = Math.max(0, Math.min(PER_TASK, TOTAL - spent));
-          const text = raw.length > room ? raw.slice(0, room) + "…[recortado — detalle completo en el chat del agente]" : raw;
-          spent += text.length;
-          const outcome = t.status === "done" ? "OK" : t.status === "canceled" ? "CANCELADA" : "FALLÓ";
-          return `${i + 1}. «${t.title}» (${t.workerAgentName}) — ${outcome}:\n${text}`;
-        });
-        const userText =
-          "[EQUIPO] Tus subordinados terminaron las tareas delegadas. Resultados:\n\n" +
-          lines.join("\n\n") +
-          "\n\nSintetiza y entrega al usuario la respuesta final consolidada (breve y accionable; NO pegues la salida cruda).";
-        await agentQueueRepository.enqueue(executor, {
+        if (!tasks.length || tasks.some(task => !isTerminalTaskStatus(task.status))) return;
+        const results = budgetCoordinationReports(tasks.map(t => coordinationEnvelope(
+          (t.status === "done" ? t.resultSummary : t.error) ?? "",
+          t.status === "done" ? "result" : "blocked",
+          { taskId: t.id, status: t.status, agent: t.workerAgentName, title: t.title,
+            ...(t.verify ? { verify: t.verify.state } : {}),
+            ...(t.pendingPermission ? { pendingPermission: true } : {}) },
+          { conversationId: t.workerConversationId, taskId: t.id },
+        )), 12000);
+        const userText = encodeCoordination({ protocol: "lxp.agent.v1", kind: "result",
+          summary: `${tasks.length} tareas del equipo actualizaron su resultado.`, results,
+          action: "Consolidate verified results for the user in at most two short sentences (240 characters). Read referenced worker messages before acting when detail.required=true or evidence is missing. Do not repeat raw results or assume deployment success." });
+        const queued = await agentQueueRepository.listFor(executor, leaderConversationId);
+        const alreadyQueued = queued.some(turn => tasks.every(task => turn.teamTaskIds?.includes(task.id ?? "")));
+        if (!alreadyQueued) await enqueueAgentTurn(executor, {
           conversationId: leaderConversationId,
           ...(provider ? { provider } : {}),
           projectId: meta.projectId ?? null,
@@ -634,13 +539,18 @@ export function initTeamNudgeListener(): void {
           userId: payload.userId ?? null,
           user: payload.user ?? null,
           auto: true,
+          teamTaskIds: tasks.map(task => task.id!).filter(Boolean),
         });
+        // Acknowledge only AFTER the turn exists durably. A failed enqueue
+        // remains eligible for recovery; a queued turn prevents duplicate work.
+        for (const task of tasks) if (task.id) await teamTasksRepository.updateTask(executor, task.id, { nudged: true });
         await teamTasksService.markCollected(
           executor,
           tasks.map((t) => t.id ?? "").filter(Boolean),
         );
         await drainConversationQueue(executor, leaderConversationId);
-      })().catch((err) => log.warn({ err: (err as Error).message }, "agent: team leader nudge failed"));
+      }, payload.user?.userId, payload.user).catch((err) => log.warn({ err: (err as Error).message }, "agent: team leader nudge failed"))
+        .finally(() => payload.onSettled?.());
     },
   );
 }
@@ -680,7 +590,11 @@ export async function resolveAgentMessageDelivery(
   executor: Executor,
   message: AgentMessage,
 ): Promise<AgentMessageDeliveryTarget | null> {
-  const metaOf = (id: string) => conversationsRepository.getMeta(executor, id).catch(() => null);
+  const source = message.projectId !== undefined ? message.projectId : message.senderConversationId ? (await conversationsRepository.getMeta(executor, message.senderConversationId))?.projectId ?? null : null;
+  const metaOf = async (id: string) => {
+    const meta = await conversationsRepository.getMeta(executor, id);
+    return meta && (meta.projectId ?? null) === source ? meta : null;
+  };
   const senderConv = message.senderConversationId ?? null;
   if (senderConv) {
     // 1. Worker → leader.
@@ -755,16 +669,21 @@ export function initAgentMessageListener(): void {
         const message = await agentMessagesRepository.get(executor, messageId);
         // Already delivered/read (retry or duplicate emit) → nothing to do.
         if (!message?.id || message.status !== "pending") return;
+        const storedMessageId = message.id;
+        const identity = message.user ?? payload.user ?? getContextUser() ?? undefined;
+        await runWithExecutor(executor, async () => {
 
         const recipient = await agentsRepository.get(message.toAgentId).catch(() => null);
         if (!recipient?.id) {
-          await agentMessagesRepository.update(executor, message.id, {
+          await agentMessagesRepository.update(executor, storedMessageId, {
             status: "failed",
             error: `El agente destinatario "${message.toAgentId}" ya no existe.`,
           });
           return;
         }
 
+        const sourceProject = message.projectId !== undefined ? message.projectId : message.senderConversationId ? (await conversationsRepository.getMeta(executor, message.senderConversationId))?.projectId ?? null : null;
+        const recipientContext = await resolveAgentContext(executor, recipient.id, sourceProject, message.user ?? undefined);
         // 1. Destino: chat de equipo / run activo del destinatario / buzón del
         //    par. Solo se CREA un buzón cuando nada de lo anterior aplica —
         //    nunca un chat nuevo mientras hay relación de equipo o run en curso.
@@ -777,23 +696,18 @@ export function initAgentMessageListener(): void {
             executor,
             recipient.providerId,
             mailboxTitle(message.fromAgentName, message.text),
-            null,
+            recipientContext.projectId,
             recipient.id,
           );
-          target = { conversationId: String(created.id), projectId: null, provider: null, kind: "new-mailbox" };
+          target = { conversationId: String(created.id), projectId: recipientContext.projectId, provider: null, kind: "new-mailbox" };
         }
         const isTeamChat = target.kind === "team-leader" || target.kind === "team-worker";
 
         // 2. Texto del turno para el destinatario (snapshot de usuario del EMISOR).
-        const userText =
-          `[MENSAJE DE ${message.fromAgentName} (agente ${message.fromAgentId})]\n` +
-          `${message.text}\n\n` +
-          (isTeamChat
-            ? `Este mensaje llega a tu chat de equipo; contesta aquí o con ` +
-              `\`agents.send_message\` hacia ${message.fromAgentName} (agentId ${message.fromAgentId}).`
-            : `Atiende este requerimiento en este chat. Si necesitas responderle, usa ` +
-              `\`agents.send_message\` hacia ${message.fromAgentName} (agentId ` +
-              `${message.fromAgentId}) — no asumas que puede ver este chat.`);
+        const userText = encodeCoordination(coordinationEnvelope(message.text, "request",
+          { from: message.fromAgentId, fromName: message.fromAgentName, to: message.toAgentId,
+            replyTool: "agents.send_message", team: isTeamChat },
+          { messageId: storedMessageId, tool: "agents.read_message" }));
         const provider = (PROVIDER_IDS as readonly string[]).includes(target.provider ?? "")
           ? (target.provider as AssistantProviderId)
           : recipient.providerId;
@@ -808,10 +722,10 @@ export function initAgentMessageListener(): void {
           if (steered) {
             await conversationsRepository
               .appendMessages(executor, target.conversationId, [
-                { role: "user", provider, content: userText, ts: new Date().toISOString(), auto: true },
+                { role: "user", provider, content: userText, displaySummary: visibleSummary(userText), ts: new Date().toISOString(), auto: true, replyAudience: "agent" },
               ])
               .catch(() => undefined);
-            await agentMessagesRepository.update(executor, message.id, {
+            await agentMessagesRepository.update(executor, storedMessageId, {
               status: "delivered",
               deliveredAt: new Date().toISOString(),
               deliveryConversationId: target.conversationId,
@@ -827,7 +741,7 @@ export function initAgentMessageListener(): void {
         // 4. Sin steering posible → turno automático en el destino. Si hay run
         //    activo, `drainConversationQueue` no hace nada y el onComplete del
         //    run drena la cola al terminar (agent.controller).
-        await agentQueueRepository.enqueue(executor, {
+        await enqueueAgentTurn(executor, {
           conversationId: target.conversationId,
           provider,
           projectId: target.projectId,
@@ -838,10 +752,11 @@ export function initAgentMessageListener(): void {
           user: message.user ?? payload.user ?? null,
           auto: true,
           delegationDepth: message.hops,
+          agentMessageId: storedMessageId,
         });
 
         // 5. Mark delivered BEFORE the drain (the drain can close it as `read`).
-        await agentMessagesRepository.update(executor, message.id, {
+        await agentMessagesRepository.update(executor, storedMessageId, {
           status: "delivered",
           deliveredAt: new Date().toISOString(),
           deliveryConversationId: target.conversationId,
@@ -853,6 +768,7 @@ export function initAgentMessageListener(): void {
           { messageId: message.id, toAgentId: message.toAgentId, conversationId: target.conversationId, kind: target.kind },
           "agent-message: delivered",
         );
+        }, identity?.userId, identity);
       })().catch(async (err) => {
         log.warn({ err: (err as Error).message, messageId }, "agent-message: delivery failed");
         await agentMessagesRepository
@@ -877,12 +793,13 @@ let teamDispatchListenerWired = false;
 export function initTeamDispatchListener(): void {
   if (teamDispatchListenerWired) return;
   teamDispatchListenerWired = true;
+  initTeamApprovalDelivery(drainConversationQueue);
   eventBus.on(
     Events.AI_TEAM_TASK_DISPATCH,
     (payload: { executor: Executor; taskId: string; workerConversationId: string }) => {
-      void drainConversationQueue(payload.executor, payload.workerConversationId).catch((err) =>
-        log.warn({ err: (err as Error).message, taskId: payload.taskId }, "agent: team task dispatch drain failed"),
-      );
+      void drainConversationQueue(payload.executor, payload.workerConversationId).catch(async (err) => {
+        log.warn({ err: (err as Error).message, taskId: payload.taskId }, "agent: team task dispatch drain failed");
+      }).catch(err => log.warn({ err: String(err) }, "team retry failure could not be recorded"));
     },
   );
 }
@@ -922,15 +839,16 @@ export function initTeamVerifyRetryListener(): void {
       const { executor, workerConversationId } = payload;
       void (async () => {
         const cwdNote = payload.forcedCwd ? `EN ${payload.forcedCwd}` : "en el directorio del proyecto";
-        const userText =
-          `[VERIFICACIÓN AUTOMÁTICA] Tu trabajo no pasó la verificación (intento ${payload.attempt} de ${payload.maxAttempts}).\n` +
-          `Comando fallido: ${payload.failedCommand || "?"}${payload.exitCode !== undefined ? ` (exit ${payload.exitCode})` : ""}\n` +
-          "--- salida (final) ---\n" +
-          payload.logTail +
-          "\n--- fin ---\n" +
-          `Corrige el problema ${cwdNote} y deja el proyecto pasando esos comandos. No repitas trabajo ya hecho; ` +
-          "haz commit de tus correcciones al terminar.";
-        await agentQueueRepository.enqueue(executor, {
+        const task = await teamTasksRepository.getTask(executor, payload.taskId);
+        if (!task || task.workerConversationId !== workerConversationId || isTerminalTaskStatus(task.status)) return;
+        const userText = encodeCoordination(coordinationEnvelope(encodeCoordination({
+          kind: "request",
+          summary: `Verificación fallida (intento ${payload.attempt} de ${payload.maxAttempts}).`,
+          data: { command: payload.failedCommand, exitCode: payload.exitCode, log: payload.logTail,
+            action: `Corrige el problema ${cwdNote}; conserva restricciones y permisos. No repitas trabajo ni hagas commit o push manuales.` },
+          refs: [`task:${payload.taskId}`],
+        }), "request", {}, { taskId: payload.taskId, tool: "agents.read_message" }));
+        await enqueueAgentTurn(executor, {
           conversationId: workerConversationId,
           userText,
           agentId: payload.workerAgentId || null,

@@ -11,6 +11,11 @@ export type ProjectModalMessages = {
   newProject: string;
   tabSettings: string;
   tabStructure: string;
+  tabAgents: string;
+  sectionAgentsDesc: string;
+  agentsSharedTeam: string;
+  agentsMissingTeam: string;
+  agentsChooseProject: string;
   tabGeneral: string;
   tabContext: string;
   tabServers: string;
@@ -31,7 +36,11 @@ export type ProjectModalMessages = {
   workingDirPlaceholder: string;
   browse: string;
   clear: string;
+  projectDataLabel: string;
   workingDirHint: string;
+  contextObsidian: string;
+  contextDocumentHint: string;
+  contextSaveSettings: string;
   instructionsLabel: string;
   instructionsPlaceholder: string;
   associatedServersLabel: string;
@@ -91,6 +100,11 @@ export const projectModalFallback: ProjectModalMessages = {
   newProject: "",
   tabSettings: "",
   tabStructure: "",
+  tabAgents: "Agentes IA",
+  sectionAgentsDesc: "Gestiona el equipo y los agentes de este proyecto.",
+  agentsSharedTeam: "Este subproyecto comparte el equipo de {project}. Los cambios se aplican al equipo compartido.",
+  agentsMissingTeam: "No se pudo localizar el equipo de este proyecto. Actualiza la lista de proyectos y vuelve a abrirlo.",
+  agentsChooseProject: "Selecciona un proyecto para gestionar su equipo de agentes IA.",
   tabGeneral: "",
   tabContext: "",
   tabServers: "",
@@ -111,7 +125,11 @@ export const projectModalFallback: ProjectModalMessages = {
   workingDirPlaceholder: "",
   browse: "",
   clear: "",
-  workingDirHint: "",
+  projectDataLabel: "Datos del proyecto",
+  workingDirHint: "El agente trabaja en esta carpeta. Cambiarla conserva el contexto, las notas y la configuración del proyecto.",
+  contextObsidian: "Abrir en Obsidian",
+  contextDocumentHint: "El documento se guarda en la carpeta permanente del proyecto. Contexto, Estructura y Obsidian editan el mismo archivo.",
+  contextSaveSettings: "Guarda primero el cambio de proveedor y vuelve a abrir el contexto.",
   instructionsLabel: "",
   instructionsPlaceholder: "",
   associatedServersLabel: "",

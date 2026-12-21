@@ -8,10 +8,15 @@ import type { Request, Response, NextFunction } from "express";
 
 /** Authenticated session data attached to res.locals. */
 export interface SessionUser {
+  githubIdentityTargetId?: string;
+  githubIdentityDirect?: boolean;
+  github?: import("../github/user-connection.js").GithubConnectionStatus;
   sessionIssuedAt?: number;
   mfaAuthenticated?: boolean;
   direct?: boolean;
   local?: boolean;
+  /** Server that resolved the live authorization revision; independent of the operation target. */
+  authorizationSourceTargetId?: string;
   authorizationRevision?: string;
   hostingPolicy?: { capabilities?: { php: boolean }; expiresAt?: string | null; revision: number; state: "ready" | "pending"; runtime: boolean; security?: import("../../modules/hosting/models/hosting-template.model.js").HostingSecurity };
   userId: number;

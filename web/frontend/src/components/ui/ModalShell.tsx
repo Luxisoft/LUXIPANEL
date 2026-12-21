@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
-import { type ReactNode, type Ref } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeToClose } from "@/lib/use-escape-to-close";
 import { useBodyPointerEventsWhileOpen } from "@/lib/body-pointer-events";
@@ -17,12 +17,20 @@ export type ModalShellProps = {
   onClose: () => void;
   /** z-index class. Defaults to 9999 (panel-dialog conventions). */
   zIndexClass?: string;
+  /** Numeric layer for drawers opened above another drawer. */
+  zIndex?: number;
+  /** Keep a covered drawer mounted without allowing interaction or focus. */
+  inactive?: boolean;
   /** Background opacity / blur. Defaults to the panel-dialog style. */
   backdropClass?: string;
   /** Wrapping classes for the content card. */
   cardClassName?: string;
   /** Disable the Escape-to-close handler (e.g. while saving). */
   closeOnEscape?: boolean;
+  /** Prevent dismissal before any exit animation, including nested close controls. */
+  closeDisabled?: boolean;
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
   /**
    * Presentation:
    *   * `"drawer"` (default) — anchored to the RIGHT edge, full height, slides
@@ -59,6 +67,8 @@ export type ModalShellProps = {
   footer?: ReactNode;
   /** Extra classes (merged) for the scrollable body wrapper. */
   bodyClassName?: string;
+  /** Module settings retain their own navigation and body spacing. */
+  moduleSettings?: boolean;
 
   /**
    * Ref to the fixed overlay element (e.g. a consumer's document-level focus
@@ -142,9 +152,14 @@ export const DRAWER_CARD = `fixed @container ${DRAWER_CARD_METRICS}`;
 export function ModalShell({
   onClose,
   zIndexClass = "z-[9999]",
+  zIndex,
+  inactive = false,
   backdropClass = "bg-black/50 backdrop-blur-sm",
   cardClassName,
   closeOnEscape = true,
+  closeDisabled = false,
+  ariaLabel,
+  ariaLabelledBy,
   variant = "drawer",
   title,
   icon,
@@ -156,19 +171,25 @@ export function ModalShell({
   hideClose,
   footer,
   bodyClassName,
+  moduleSettings = false,
   overlayRef,
   closeController,
   children,
 }: ModalShellProps) {
+  const titleId = useId();
   useBodyPointerEventsWhileOpen(true);
   // Exit animation: backdrop click / Escape / header ✕ mark the shell as
   // `closing`, play the 200ms ease-out exit, then run the consumer's onClose.
   // (Hook always runs; an external controller simply takes precedence.)
   const ownDeferred = useDeferredClose(onClose);
   const deferred = closeController ?? ownDeferred;
-  const { closing, requestClose } = deferred;
-  const handleClose = () => requestClose();
-  useEscapeToClose(handleClose, closeOnEscape);
+  const { closing } = deferred;
+  const guardedClose: DeferredClose = {
+    closing,
+    requestClose: (fn) => { if (!closeDisabled) deferred.requestClose(fn); },
+  };
+  const handleClose = () => guardedClose.requestClose();
+  useEscapeToClose(handleClose, closeOnEscape && !inactive);
 
   if (typeof document === "undefined") {
     // SSR: render nothing (mirrors the existing per-component `typeof
@@ -184,20 +205,22 @@ export function ModalShell({
       {title != null && (
         <ModalNavbar
           title={title}
+          titleId={titleId}
           icon={icon}
           description={description}
           onBack={onBack}
           backLabel={backLabel}
-          onClose={handleClose}
+          onClose={onClose}
+          closeDisabled={closeDisabled}
           closeLabel={closeLabel}
           hideClose={hideClose}
           actions={headerActions}
           className="shrink-0"
         />
       )}
-      <div className={cn("min-h-0 flex-1 overflow-y-auto", bodyClassName)}>{children}</div>
+      <div data-aux-body className={cn("min-h-0 flex-1 overflow-y-auto", !moduleSettings && "p-4 sm:p-6", bodyClassName)}>{children}</div>
       {footer != null && (
-        <div className="mt-auto flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
+        <div data-aux-footer className="mt-auto flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
           {footer}
         </div>
       )}
@@ -207,9 +230,13 @@ export function ModalShell({
   );
 
   return createPortal(
-    <ModalCloseContext.Provider value={deferred}>
+    <ModalCloseContext.Provider value={guardedClose}>
     <div
+      data-lxp-module-settings={moduleSettings ? "" : undefined}
       ref={overlayRef}
+      style={zIndex === undefined ? undefined : { zIndex }}
+      inert={inactive}
+      aria-hidden={inactive ? true : undefined}
       className={cn(
         "fixed inset-0",
         // Centered variant lays the card out with flex + breathing room; the
@@ -218,13 +245,15 @@ export function ModalShell({
         zIndexClass,
         backdropClass,
         backdropMotionClass(closing),
-        closing && "pointer-events-none",
+        (closing || inactive) && "pointer-events-none",
       )}
       onClick={handleClose}
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       role="dialog"
-      aria-modal="true"
+      aria-modal={inactive ? undefined : "true"}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy ?? (title != null ? titleId : undefined)}
     >
       <div
         className={

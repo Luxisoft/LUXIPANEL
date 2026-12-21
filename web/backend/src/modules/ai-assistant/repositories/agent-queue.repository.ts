@@ -31,6 +31,8 @@ const COLLECTION = "agent-queue";
 export interface QueuedAttachment {
   name: string;
   mimeType: string;
+  /** Original user recording; only its transcript is sent to the agent. */
+  voice?: { transcript: string };
   dataBase64: string;
 }
 
@@ -40,7 +42,7 @@ export interface QueuedTurn {
   provider?: AssistantProviderId;
   /** Per-turn model override (in-chat picker) preserved for the background drain. */
   model?: string;
-  effort?: "low" | "medium" | "high" | "xhigh";
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
   projectId?: string | null;
   /** Custom agent bound to the conversation, preserved for the background drain. */
   agentId?: string | null;
@@ -56,6 +58,17 @@ export interface QueuedTurn {
    * background translation layer (it's an internal instruction).
    */
   auto?: boolean;
+  /** Durable identity of an automatic team-result delivery (dedupe on recovery). */
+  teamTaskIds?: string[];
+  /** Internal retry receipt, validated against the task before starting. */
+  teamRetry?: { taskId: string; failureId: string; attempt: number };
+  notBefore?: string;
+  /** Exact worker approval answered by its authorized leader. */
+  teamReview?: { taskId: string; requestId: string };
+  /** Leader notification dedupe; never grants execution authority. */
+  teamReviewNotice?: string;
+  /** Durable agent message identity; independent of its compact representation. */
+  agentMessageId?: string;
   /**
    * cwd forzado del run drenado (worktree de una tarea de equipo): gana sobre
    * project.path manteniendo el contexto del proyecto. Los turnos de
@@ -90,6 +103,10 @@ function store(executor?: Executor | null) {
 }
 
 export const agentQueueRepository = {
+  async listPending(executor: Executor | null | undefined): Promise<QueuedTurn[]> {
+    return store(executor).list();
+  },
+
   /** Append a follow-up turn. Returns the created record (with id). */
   async enqueue(executor: Executor | null | undefined, item: Omit<QueuedTurn, "id" | "ts">): Promise<QueuedTurn> {
     return store(executor).create({ ...item, ts: new Date().toISOString() });
@@ -117,12 +134,11 @@ export const agentQueueRepository = {
   },
 
   /** Remove and return the oldest pending turn for a conversation (or null). */
-  async takeNext(executor: Executor | null | undefined, conversationId: string): Promise<QueuedTurn | null> {
+  async takeNext(executor: Executor | null | undefined, conversationId: string, expectedId?: string): Promise<QueuedTurn | null> {
     const pending = await this.listFor(executor, conversationId);
     const next = pending[0];
-    if (!next?.id) return null;
-    await store(executor).delete(next.id).catch(() => undefined);
-    return next;
+    if (!next?.id || (expectedId !== undefined && next.id !== expectedId)) return null;
+    return await store(executor).delete(next.id) ? next : null;
   },
 
   /** Cancel a queued turn by id. */

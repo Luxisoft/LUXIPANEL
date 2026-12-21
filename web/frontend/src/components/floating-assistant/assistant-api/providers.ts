@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
+import type { ChatReasoningEffort } from "../reasoning-effort";
 import { api, unwrap } from "@/lib/api-client";
 import type { AgentsTabPref, ConversationsTabPref } from "../ui-prefs";
 import type { VoiceConfigState, VoiceConfigPatch } from "./voice";
@@ -82,12 +83,39 @@ export interface AssistantConfigState {
    *  backend auto-router picks per turn; otherwise a model id of
    *  `defaultChatProvider`. */
   defaultChatModel?: string;
+  /** Initial reasoning for new chats; empty means Auto. */
+  defaultChatEffort?: ChatReasoningEffort;
 }
 
 export interface ProviderProbeResult {
   ok: boolean;
   detail: string;
   probedAt: string;
+}
+
+/** Availability snapshot returned by the target-scoped provider catalogue. */
+export type ProviderModelCatalogStatus = "verified" | "unverified" | "unavailable";
+export type ProviderModelCatalogReason =
+  | "provider_not_configured"
+  | "provider_authorization_failed"
+  | "provider_unavailable";
+
+export interface ProviderModelOption {
+  id: string;
+  label: string;
+  reasoningEfforts?: Array<"low" | "medium" | "high" | "xhigh" | "max">;
+  isDefault?: boolean;
+  available: boolean;
+}
+
+export interface ProviderModelCatalog {
+  providerId: AssistantProviderId;
+  mode: AssistantProviderMode;
+  status: ProviderModelCatalogStatus;
+  source: "provider-api" | "cli" | "curated";
+  checkedAt: string;
+  models: ProviderModelOption[];
+  reason?: ProviderModelCatalogReason;
 }
 
 export interface ProviderPatchPayload {
@@ -107,7 +135,7 @@ export const assistantApi = {
     return unwrap(res, "Failed to load assistant config").config;
   },
 
-  async patchConfig(patch: { enabled?: boolean; activeProvider?: AssistantProviderId; uiMode?: AssistantUiMode; voice?: VoiceConfigPatch; defaultAgentsTab?: AgentsTabPref; defaultConversationsTab?: ConversationsTabPref; defaultChatProvider?: AssistantProviderId; defaultChatModel?: string }): Promise<AssistantConfigState> {
+  async patchConfig(patch: { enabled?: boolean; activeProvider?: AssistantProviderId; uiMode?: AssistantUiMode; voice?: VoiceConfigPatch; defaultAgentsTab?: AgentsTabPref; defaultConversationsTab?: ConversationsTabPref; defaultChatProvider?: AssistantProviderId; defaultChatModel?: string; defaultChatEffort?: ChatReasoningEffort }): Promise<AssistantConfigState> {
     const res = await api.put<ConfigEnvelope>("/api/ai/config", patch);
     return unwrap(res, "Failed to update assistant config").config;
   },
@@ -138,6 +166,23 @@ export const assistantApi = {
     const res = await api.post<ProviderProbeResult>(`/api/ai/config/providers/${id}/test`);
     return unwrap(res, "Probe failed");
   },
+
+  /** Raw provider inventory. Chatbox uses this instead of static marketing lists. */
+  async getProviderModelCatalog(id: AssistantProviderId, refresh = false): Promise<ProviderModelCatalog> {
+    const res = await api.catalog<{ ok: boolean; catalog: ProviderModelCatalog }>(`/api/ai/config/providers/${id}/models${refresh ? "?refresh=1" : ""}`);
+    return unwrap(res, "Failed to load provider models").catalog;
+  },
+
+  /**
+   * Legacy convenience for settings editors. Chatbox must use the raw catalogue
+   * above so unavailable providers never fall back to a hard-coded model list.
+   */
+  async getProviderModels(id: AssistantProviderId, refresh = false): Promise<{ models: string[]; verified: boolean }> {
+    const catalog = await this.getProviderModelCatalog(id, refresh);
+    if (catalog.status !== "verified") return { models: PROVIDER_MODELS[id], verified: false };
+    const models = catalog.models.filter((model) => model.available).map((model) => model.id);
+    return { models, verified: true };
+  },
 };
 
 export const PROVIDER_META: Record<
@@ -151,10 +196,10 @@ export const PROVIDER_META: Record<
     description: "Modo agente nativo con tool_use.",
   },
   codex: {
-    label: "Codex (OpenAI)",
+    label: "OpenAI",
     icon: "ti-brand-openai",
     accent: "text-emerald-500 bg-emerald-500/10",
-    description: "Function calling vía OpenAI o CLI @openai/codex.",
+    description: "API de OpenAI o Codex CLI.",
   },
   gemini: {
     label: "Gemini (Google)",

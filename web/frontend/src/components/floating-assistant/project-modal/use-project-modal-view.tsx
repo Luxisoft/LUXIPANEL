@@ -1,3 +1,4 @@
+import { assistantProjectStructureApi, type ProjectContextDocument } from "../assistant-api/project-structure";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 /**
@@ -9,6 +10,7 @@
  */
 import { useEffect, useRef, useState, useCallback } from "react";
 import { openConfirm } from "@/lib/confirm";
+import { resolveTargetScope } from "@/lib/api-client";
 import {
   assistantProjectsApi,
   fetchAssociatableConnections,
@@ -25,7 +27,6 @@ import {
 } from "../assistant-api";
 import { formatAssistantMessage, mergeNamespaces, useAssistantI18n } from "../i18n";
 import { projectModalFallback, type ProjectModalMessages } from "./messages";
-import { reparentChild, getAncestorIds } from "./helpers";
 import { type ProjectModalViewProps } from "./types";
 import { useDeferredClose } from "@/components/ui/use-deferred-close";
 
@@ -33,6 +34,7 @@ export function useProjectModalView({
   project,
   allProjects = [],
   initialParentId,
+  initialTab = "general",
   onClose: onCloseProp,
   onSaved,
   onDeleted,
@@ -54,10 +56,8 @@ export function useProjectModalView({
     projectModal?: Partial<ProjectModalMessages>;
   };
   const t = mergeNamespaces(projectModalFallback, i18n.projectModal);
-  const [tab, setTab] = useState<"general" | "context" | "servers" | "skills" | "children" | "structure">("general");
+  const [tab, setTab] = useState<"general" | "context" | "skills" | "structure" | "agents">(project ? initialTab : "general");
   const [title, setTitle] = useState(project?.title ?? "");
-  const [teamName, setTeamName] = useState("");
-  const [leaderName, setLeaderName] = useState("");
   const creationKey = useRef(crypto.randomUUID());
   const [icon, setIcon] = useState(project?.icon ?? "Folder");
   const [path, setPath] = useState(project?.path ?? "");
@@ -72,6 +72,24 @@ export function useProjectModalView({
   const [parentId] = useState<string>(project?.parentId ?? initialParentId ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  const [contextDocument, setContextDocument] = useState<ProjectContextDocument | null>(null);
+  const [contextLoading, setContextLoading] = useState(false);
+  const [contextError, setContextError] = useState<string | null>(null);
+  useEffect(() => {
+    if (tab !== "context" || !project?.id || (contextDocument && instructions !== contextDocument.content)) return;
+    let alive = true;
+    setContextLoading(true);
+    setContextDocument(null);
+    setContextError(null);
+    assistantProjectStructureApi.readContext(project.id).then(document => {
+      if (!alive) return;
+      setContextDocument(document);
+      setInstructions(document.content);
+    }).catch(error => alive && setContextError((error as Error).message))
+      .finally(() => alive && setContextLoading(false));
+    return () => { alive = false; setContextLoading(false); };
+  }, [tab, project?.id, project?.path]);
 
   // Working directory is set ONLY via the folder picker (browses the connected
   // server's filesystem) — the field itself is read-only.
@@ -133,13 +151,17 @@ export function useProjectModalView({
   }, []);
 
   // Associated server connections (other servers from the bottom-left selector).
-  const [servers, setServers] = useState<AssistantProjectServer[]>(project?.servers ?? []);
+  const currentTargetId = resolveTargetScope();
+  const [servers, setServers] = useState<AssistantProjectServer[]>(() =>
+    (project?.servers ?? []).filter((server) => server.id !== currentTargetId),
+  );
   const [availableConns, setAvailableConns] = useState<AssistantProjectServer[]>([]);
   const [connsLoading, setConnsLoading] = useState(true);
 
   // Load the connections the user can associate (same list as the sidebar
   // selector). Merge in any already-saved servers so they show even if the
-  // SSO list (which excludes the current target) doesn't return them.
+  // registry doesn't return them. The current target already has access and
+  // must not be reintroduced by a legacy saved association.
   useEffect(() => {
     let alive = true;
     setConnsLoading(true);
@@ -149,25 +171,21 @@ export function useProjectModalView({
         const byId = new Map<string, AssistantProjectServer>();
         for (const c of conns) byId.set(c.id, c);
         for (const s of project?.servers ?? []) if (!byId.has(s.id)) byId.set(s.id, s);
-        setAvailableConns([...byId.values()]);
+        setAvailableConns([...byId.values()].filter((server) => server.id !== currentTargetId));
       })
       .finally(() => alive && setConnsLoading(false));
     return () => {
       alive = false;
     };
-  }, [project?.id]);
+  }, [project?.id, currentTargetId]);
 
   function toggleServer(conn: AssistantProjectServer) {
+    if (conn.id === currentTargetId) return;
     setServers((prev) =>
       prev.some((s) => s.id === conn.id) ? prev.filter((s) => s.id !== conn.id) : [...prev, conn],
     );
   }
 
-  // Children already assigned (edit mode: from allProjects; create mode: local pending list)
-  const [pendingChildIds, setPendingChildIds] = useState<string[]>([]);
-  const [addBusy, setAddBusy] = useState(false);
-  const [removeBusy, setRemoveBusy] = useState<string | null>(null);
-  const selectRef = useRef<HTMLSelectElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
 
   // Defeat the drawer's Radix focus trap (vaul 1.1.2 never forwards `modal={false}`
@@ -204,30 +222,26 @@ export function useProjectModalView({
     };
   }, []);
 
-  // In edit mode children come from allProjects (authoritative after onRefresh).
-  // In create mode they come from local pendingChildIds.
-  const assignedChildren = project
-    ? allProjects.filter((p) => p.parentId === project.id)
-    : allProjects.filter((p) => pendingChildIds.includes(p.id));
-
-  const assignedChildIds = new Set(assignedChildren.map((c) => c.id));
-  const ancestorIds = project ? getAncestorIds(project.id, allProjects) : new Set<string>();
-
   // Parent project (if this is a child) — for the header "open parent" nav button.
   const parentProject = project?.parentId
     ? allProjects.find((p) => p.id === project.parentId) ?? null
     : null;
 
-  // Projects that can still be added as children: not self, not already assigned, not an ancestor.
-  const availableForChild = allProjects.filter(
-    (p) => p.id !== project?.id && !assignedChildIds.has(p.id) && !ancestorIds.has(p.id),
-  );
-
   async function save() {
     if (!title.trim()) { setErr(t.titleRequired); return; }
+    if (contextLoading || (tab === "context" && project?.id && !contextDocument)) return;
     setBusy(true);
     setErr(null);
     try {
+      if (contextDocument && project) {
+        const edited = instructions !== contextDocument.content;
+        const sameSource = provider === contextDocument.provider;
+        if (edited && !sameSource) throw new Error(t.contextSaveSettings);
+        if (sameSource && (edited || contextDocument.needsMigration)) {
+          const savedDocument = await assistantProjectStructureApi.saveContext(project.id, instructions, contextDocument.revision);
+          setContextDocument(savedDocument);
+        }
+      }
       // Verify recipe: one command per line (≤10, ≤400 chars each); empty → null.
       const verifyCommands = verifyText
         .split("\n")
@@ -242,11 +256,11 @@ export function useProjectModalView({
         webPreviewUrl: webPreviewUrl.trim(),
         appPreviewUrl: appPreviewUrl.trim(),
         fileProjectRef,
-        instructions,
+        ...(!project ? { instructions } : { expectedPath: project.path }),
         provider,
-        parentId: parentId || null,
-        ...(!project && !parentId ? { teamName: teamName.trim() || title.trim(), leaderName: leaderName.trim() || `${title.trim()} · Líder`, creationKey: creationKey.current } : {}),
-        servers,
+        ...(!project ? { parentId: parentId || null } : {}),
+        ...(!project && !parentId ? { teamName: title.trim(), leaderName: `${title.trim()} · Líder`, creationKey: creationKey.current } : {}),
+        servers: servers.filter((server) => server.id !== currentTargetId),
         autoCapture,
         skills,
         graphIndexEnabled: graphEnabled,
@@ -260,24 +274,12 @@ export function useProjectModalView({
       };
       const saved = project
         ? await assistantProjectsApi.update(project.id, data)
-        : await assistantProjectsApi.create(data);
+        : await assistantProjectsApi.create({ ...data, instructions });
 
       // CREATE mode with the graph toggle on: kick off the first indexing now
       // that we have the real project id (best-effort; the modal is closing).
       if (!project && graphEnabled && graphAvail && data.path) {
         startProjectGraphIndex(saved.id).catch(() => undefined);
-      }
-
-      // CREATE mode: assign pending children now that we have the real ID.
-      if (!project && pendingChildIds.length > 0) {
-        await Promise.all(
-          pendingChildIds.map((childId) => {
-            const child = allProjects.find((p) => p.id === childId);
-            if (!child) return Promise.resolve();
-            return reparentChild(child, saved.id);
-          }),
-        );
-        onRefresh?.();
       }
 
       onSaved(saved);
@@ -314,70 +316,21 @@ export function useProjectModalView({
     }
   }
 
-  async function doAddChild() {
-    const childId = selectRef.current?.value ?? "";
-    if (!childId) return;
-
-    if (!project) {
-      // CREATE mode: only local state, no API call yet.
-      setPendingChildIds((prev) => [...prev, childId]);
-      if (selectRef.current) selectRef.current.value = "";
-      return;
-    }
-
-    // EDIT mode: persist immediately.
-    const child = allProjects.find((p) => p.id === childId);
-    if (!child) return;
-    setAddBusy(true);
-    setErr(null);
-    try {
-      await reparentChild(child, project.id);
-      if (selectRef.current) selectRef.current.value = "";
-      onRefresh?.();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setAddBusy(false);
-    }
-  }
-
-  async function doRemoveChild(child: AssistantProject) {
-    if (!project) {
-      // CREATE mode: remove from local list.
-      setPendingChildIds((prev) => prev.filter((id) => id !== child.id));
-      return;
-    }
-
-    // EDIT mode: unassign via API.
-    setRemoveBusy(child.id);
-    setErr(null);
-    try {
-      await reparentChild(child, null);
-      onRefresh?.();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setRemoveBusy(null);
-    }
-  }
-
-  const wide = tab === "structure";
+  const wide = tab === "structure" || tab === "skills" || tab === "agents";
 
   return {
     project, allProjects, initialParentId, onClose, closing, deferredClose, onSaved, onDeleted, onRefresh,
     canGoBack, loading, onBack, onNavigate, t, i18n,
-    tab, setTab, title, setTitle, teamName, setTeamName, leaderName, setLeaderName, icon, setIcon, path, setPath,
+    tab, setTab, title, setTitle, icon, setIcon, path, setPath,
     webPreviewUrl, setWebPreviewUrl, appPreviewUrl, setAppPreviewUrl, fileProjectRef, setFileProjectRef,
-    instructions, setInstructions, provider, setProvider, autoCapture, setAutoCapture,
+    instructions, setInstructions, provider, setProvider, autoCapture, setAutoCapture, contextDocument, contextLoading, contextError,
     verifyText, setVerifyText, parentId, busy, setBusy, err, setErr,
     pickingDir, setPickingDir, graphAvail, setGraphAvail, graphEnabled, setGraphEnabled,
     graphState, setGraphState, graphBusy, setGraphBusy, indexNow,
     skills, setSkills, snippetCategory, setSnippetCategory, snippetTags, setSnippetTags,
     snippetOpts, setSnippetOpts, servers, setServers, availableConns, setAvailableConns,
     connsLoading, setConnsLoading, toggleServer,
-    pendingChildIds, setPendingChildIds, addBusy, setAddBusy, removeBusy, setRemoveBusy,
-    selectRef, overlayRef, assignedChildren, assignedChildIds, ancestorIds,
-    parentProject, availableForChild, save, del, doAddChild, doRemoveChild, wide,
+    overlayRef, parentProject, save, del, wide,
   };
 }
 

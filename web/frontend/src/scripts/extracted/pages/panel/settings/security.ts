@@ -3,6 +3,7 @@
 // CAN_MANAGE_LOCAL_AUTH; managed sessions get read-only UI.
 import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm, openPrompt } from "/scripts/extracted/lib/confirm.js?v=3";
+import { ensurePlatformAuthenticatorOrGuide } from "/scripts/extracted/lib/webauthn-guide.js";
 import QRCode from "/scripts/extracted/vendor/qrcode-browser.js?v=2";
 import { t, fmt, showToast } from "./dom";
 import { CAN_MANAGE_LOCAL_AUTH, S } from "./state";
@@ -110,25 +111,21 @@ export function applyManaged2faUi() {
   });
 }
 
-export function enforceAtLeastOneMethod() {
+export function enforceAtLeastOneMethod(event?: Event) {
   const checks = Array.from(document.querySelectorAll<HTMLInputElement>(".login-method-check"));
+  if (!checks.length) return;
+  const empty = !checks.some((c) => c.checked);
+  if (empty) {
+    // Restore only the method just unchecked; never enable unrelated methods.
+    const changed = event?.target;
+    const restore = changed instanceof HTMLInputElement && checks.includes(changed)
+      ? changed
+      : checks.find((c) => c.id === "s-login-allow-password") ?? checks[0];
+    restore.checked = true;
+  }
   const enabled = checks.filter((c) => c.checked);
-  const warning = document.getElementById("login-methods-warning")!;
-
-  if (enabled.length === 1) {
-    enabled[0].disabled = true;
-    warning.classList.add("hidden");
-  } else {
-    checks.forEach((c) => (c.disabled = false));
-    warning.classList.add("hidden");
-  }
-
-  if (enabled.length === 0) {
-    checks.forEach((c) => {
-      if (!c.disabled) c.checked = true;
-    });
-    warning.classList.remove("hidden");
-  }
+  checks.forEach((c) => { c.disabled = enabled.length === 1 && c.checked; });
+  document.getElementById("login-methods-warning")?.classList.toggle("hidden", !empty);
 }
 
 export function updateAuditLogButtonVisibility() {
@@ -408,6 +405,16 @@ export async function registerPasskeyFromSettings() {
 
   try {
     const scope = resolveTargetScope();
+    const proceed = await ensurePlatformAuthenticatorOrGuide({
+      title: t("passkeyGuide.title", "Este dispositivo no tiene autenticador integrado"),
+      body: t(
+        "passkeyGuide.body",
+        "Tu sistema no tiene un autenticador de plataforma (como Windows Hello o Touch ID), así que el navegador solo mostrará «inserta tu llave de seguridad». Para registrar una passkey puedes:\n\n• Usar tu teléfono: con Bluetooth activado, elige «usar otro dispositivo» y escanea el código QR.\n• Usar un gestor de contraseñas con passkeys (Bitwarden, 1Password, KeePassXC) y su extensión.\n• Usar una llave de seguridad física (p. ej. YubiKey).\n\nPulsa Continuar para abrir el diálogo del navegador.",
+      ),
+      continueText: t("passkeyGuide.continue", "Continuar"),
+      cancelText: t("passkeyGuide.cancel", "Cancelar"),
+    });
+    if (!proceed || scope !== resolveTargetScope()) return;
     const label = await requestPasskeyName();
     if (label === null || scope !== resolveTargetScope()) return;
     const initRes = await api.post<any>("/api/auth/passkeys/register-options", {});

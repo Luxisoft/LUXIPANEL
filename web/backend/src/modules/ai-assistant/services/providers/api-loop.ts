@@ -57,6 +57,8 @@ export interface ToolCallOutcome {
   success: boolean;
   /** True when the resolved tool is the `lxp_ask` protocol tool. */
   isAsk: boolean;
+  /** A failed operation may have applied changes. End this loop without retry. */
+  unconfirmed?: string;
 }
 
 /**
@@ -81,6 +83,7 @@ export async function runToolHandler(
   const isAsk = isAskToolName(name) && Boolean(toolObj);
   let output = "";
   let success = false;
+  let unconfirmed: string | undefined;
   try {
     if (!toolObj) {
       output = `Tool no permitida o desconocida: ${name}`;
@@ -93,7 +96,9 @@ export async function runToolHandler(
       }
       // modules.execute applies its own per-operation approval after resolving
       // the actual module tool. Asking here too would show two prompts.
-      if (mutating && mode === "manual" && name !== "modules.execute" && !approval?.autoApprove.has(name)) {
+      // team.review is itself a scoped approval decision with live authority
+      // checks; asking the human to approve that decision recreates the deadlock.
+      if (mutating && mode === "manual" && name !== "modules.execute" && name !== "team.review" && !approval?.autoApprove.has(name)) {
         if (!opts?.conversationId) return { output: "Esta acción requiere una conversación activa para aprobarla.", success: false, isAsk };
         const decision = await permissionBroker.request({
           conversationId: opts.conversationId,
@@ -104,6 +109,11 @@ export async function runToolHandler(
       }
       const r = await toolObj.handler(input);
       success = r.ok;
+      if (!r.ok && r.output && typeof r.output === "object" && "operationStatus" in r.output && r.output.operationStatus === "unconfirmed") {
+        const detail = r.output as Record<string, unknown>;
+        unconfirmed = [detail.message, detail.nextStep].filter(value => typeof value === "string").join(" ") ||
+          "No se pudo confirmar el resultado de la operación. Comprueba su estado antes de repetir cambios.";
+      }
       output =
         typeof r.output === "string"
           ? r.output
@@ -114,7 +124,7 @@ export async function runToolHandler(
   } catch (err) {
     output = (err as Error).message;
   }
-  return { output, success, isAsk };
+  return { output, success, isAsk, ...(unconfirmed ? { unconfirmed } : {}) };
 }
 
 export interface CompressedToolOutput {

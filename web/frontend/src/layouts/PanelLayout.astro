@@ -15,7 +15,7 @@ import "@/styles/motion.css";
 import "@/styles/modal-drawer.css";
 import "@/styles/reactbits-kit.css";
 import DbLogo from "@/components/layout/DbLogo.astro";
-import { getInitials, canSeeSidebar as canSeeSidebarItem, hasAction } from "@/lib/auth";
+import { getInitials, canSeeSidebar as canSeeSidebarItem, hasAction, hasView } from "@/lib/auth";
 import { getMessages } from '@/i18n';
 import { localeFromRequest } from '@/i18n/server';
 import { LOCALES } from '@/i18n/config';
@@ -136,7 +136,9 @@ if (!hasTitleActionsSlot) {
 const t = await getMessages(locale, ['panelLayout', 'common', 'components']);
 // LUXIPANEL is standalone: logout always returns to this panel's own /login.
 const directSession = Boolean(user?.direct);
-const canUseAssistant = canSee("assistant");
+// Keep the permitted assistant mounted across Market/chat routes even when
+// its menu is hidden. A visible menu alone does not grant view access.
+const canUseAssistant = Boolean(user && hasView(user, "panel.assistant"));
 // One panel shell for every user. Groups decide which content can be opened.
 const workspaceShell = !embed;
 const moduleDrawerOpen = false;
@@ -269,10 +271,11 @@ const workspaceToolGroups = navGroups.map((group) => ({
               {group.items.map((item) => (
                 <a
                   href={item.href}
-                  aria-current={activeModule === item.module ? "page" : undefined}
+                  data-module={item.module}
+                  aria-current={!workspaceShell && activeModule === item.module ? "page" : undefined}
                   class:list={[
                     "sidebar-mod-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150",
-                    activeModule === item.module
+                    !workspaceShell && activeModule === item.module
                       ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:bg-accent hover:text-foreground",
                   ]}
@@ -296,7 +299,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
         <section class="lxp-workspace-tools" aria-label={group.label}>
           <div class="space-y-0.5">
             {group.items.map((item) => (
-              <a href={item.href} data-module={item.module} aria-current={activeModule === item.module ? "page" : undefined} title={item.label} class:list={["sidebar-mod-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150", activeModule === item.module ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"]}>
+              <a href={item.href} data-module={item.module} aria-current={!workspaceShell && activeModule === item.module ? "page" : undefined} title={item.label} class:list={["sidebar-mod-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150", !workspaceShell && activeModule === item.module ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"]}>
                 <span class="lxp-workspace-nav-icon"><i class={`ti ${item.icon} text-base`}></i></span>
                 <span>{item.label}</span>
               </a>
@@ -499,6 +502,8 @@ const workspaceToolGroups = navGroups.map((group) => ({
         </div>
         {moduleDrawerOpen && <span class="lxp-workspace-drawer-settings" data-module-header-settings></span>}
 
+        {workspaceShell && !moduleDrawerOpen && <span id="workspace-chat-plus-control" class="lxp-chat-plus-control"></span>}
+
         {workspaceShell && !moduleDrawerOpen && <button
           id="workspace-history-toggle"
           type="button"
@@ -511,7 +516,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
         ><i class="ti ti-history text-xl" aria-hidden="true"></i></button>}
 
         {workspaceShell && !moduleDrawerOpen && <span id="workspace-chat-navbar-controls" class="lxp-chat-navbar-controls"></span>}
-        {workspaceShell && !moduleDrawerOpen && <ReleaseBanner client:load isAdmin={isAdminUser} labels={t.panelLayout.community} />}
+        {workspaceShell && !moduleDrawerOpen && <ReleaseBanner client:load isAdmin={isAdminUser} labels={t.panelLayout.community} locale={locale} />}
         {workspaceShell && !moduleDrawerOpen && <span id="workspace-chat-server-controls" class="lxp-chat-server-controls"></span>}
         {workspaceShell && !moduleDrawerOpen && <div id="workspace-chat-cli" class="lxp-chat-cli"></div>}
 
@@ -817,10 +822,10 @@ const workspaceToolGroups = navGroups.map((group) => ({
             {group.items.map((item) => (
               <a
                 href={item.href}
-                aria-current={activeModule === item.module ? "page" : undefined}
+                aria-current={!workspaceShell && activeModule === item.module ? "page" : undefined}
                 class:list={[
                   "sidebar-mod-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all",
-                  activeModule === item.module
+                  !workspaceShell && activeModule === item.module
                     ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:bg-accent hover:text-foreground",
                 ]}
@@ -866,16 +871,16 @@ const workspaceToolGroups = navGroups.map((group) => ({
       </div>
     </div>
   </div>}
-  {!embed && <script type="module" src="/scripts/extracted/lib/reactbits-kit.js?v=20260826a"></script>}
+  {!embed && <script type="module" src="/scripts/extracted/lib/reactbits-kit.js?v=20261015c"></script>}
 </BaseLayout>
 
 {!embed && <script
   type="module"
   define:vars={{ locale, canLoadInstalledModules, canAccessSettings, canAccessUsers, sidebarPermissions, isAdminUser, directSession, workspaceShell }}
 >
-  import initScript from "/scripts/extracted/layouts/PanelLayout-define-vars-script1.js?v=dev-fixed-20261013";
+  import initScript from "/scripts/extracted/layouts/PanelLayout-define-vars-script1.js?v=20261112-files-single-entry";
   if (workspaceShell) await Promise.all([
-    import("/scripts/extracted/layouts/workspace-module-nav.js?v=20260929-drawer-speed-v2"),
+    import("/scripts/extracted/layouts/workspace-module-nav.js?v=20261112-firewall-tabs"),
   ]);
   void initScript({ locale, canLoadInstalledModules, canAccessSettings, canAccessUsers, sidebarPermissions, isAdminUser, directSession });
 </script>}
@@ -940,10 +945,10 @@ const workspaceToolGroups = navGroups.map((group) => ({
   })();
 </script>}
 <!-- Cierre animado de todos los <dialog> nativos (modal-drawer.css + motion.css). -->
-{!embed && <script type="module" src="/scripts/chat-mobile-refine.20261004-1.js"></script>}
+{!embed && <script type="module" src="/scripts/chat-mobile-refine.20261015-1.js"></script>}
 {!embed && <script type="module" src="/scripts/terminal-mobile-fullwidth.20261004-2.js"></script>}
 <script type="module" src="/scripts/extracted/layouts/dialog-motion.js?v=20260930-fast-close"></script>
-{!embed && <script type="module" src="/scripts/extracted/layouts/super-search.js?v=20260928-prompt-create"></script>}
+{!embed && <script type="module" src="/scripts/extracted/layouts/super-search.js?v=20261016-branches"></script>}
 
 <!-- En la app nativa (WebView RN) los FAB suben para librar la barra inferior
      del contenedor nativo. La clase la marca el script de detección de abajo. -->

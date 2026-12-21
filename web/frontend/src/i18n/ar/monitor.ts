@@ -1,4 +1,22 @@
 const monitor = {
+  "overview": {
+    "recent": "آخر 5 دقائق · مباشر",
+    "collecting": "جارٍ جمع العينات",
+    "received": "استقبال",
+    "sent": "إرسال",
+    "available": "متاح",
+    "emptyProcesses": "لا توجد عمليات مسجلة"
+},
+  "assistantAdmission": {
+    "title": "AI agent admission",
+    "hint": "Allow multiple agents while server RAM stays below the limit. Builds and deployments remain serial.",
+    "label": "RAM limit for new agents (%)",
+    "current": "Current RAM",
+    "save": "Save limit",
+    "saved": "Agent limit saved",
+    "error": "Could not save the limit",
+    "invalid": "Enter a whole number from 50 to 90.",
+  },
   "pageTitle": "مراقب النظام",
   "header": {
     "title": "مراقب النظام",
@@ -101,6 +119,10 @@ const monitor = {
     "confirmButton": "إنهاء"
   },
   "history": {
+    "gapLegend": "الأحمر: لا توجد بيانات",
+    "gapLabel": "لا توجد بيانات",
+    "gapDuration": "المدة: {duration}",
+
     "workspaceLabel": "المراقبة",
     "coverageLabel": "تغطية السجل",
     "availableSince": "البيانات متاحة منذ",
@@ -274,6 +296,8 @@ const monitor = {
     "installError": "تعذّر تثبيت {name}."
   },
   "topFolders": {
+    "retry": "إعادة المحاولة",
+    "loading": "جارٍ قياس المجلدات…",
     "measureError": "تعذّر قياس الاستهلاك حسب المجلد.",
     "empty": "لا توجد مجلدات ذات استهلاك مسجّل."
   },

@@ -46,6 +46,30 @@ vi.mock("./team-tools.js", () => ({
   buildTeamToolsForConversation: (...args: unknown[]) => mockBuildTeamTools(...args),
 }));
 
+const mockBuildMessages = vi.hoisted(() => vi.fn(async (_args: any): Promise<any> => null));
+vi.mock("./agent-messages.service.js", () => ({
+  SEND_MESSAGE_TOOL: "agents.send_message", READ_MESSAGE_TOOL: "agents.read_message",
+  buildSendMessageToolForConversation: (args: unknown) => mockBuildMessages(args),
+}));
+
+const mockProjectChatScope = vi.hoisted(() => vi.fn(async (..._args: unknown[]): Promise<any> => null));
+const mockBuildProjectChatTools = vi.hoisted(() => vi.fn((..._args: unknown[]) => [] as any[]));
+vi.mock("./project-chats.service.js", () => ({
+  PROJECT_CHAT_LIST_TOOL: "project.chats.list",
+  PROJECT_CHAT_READ_TOOL: "project.chats.read",
+  activeProjectChatScope: (...args: unknown[]) => mockProjectChatScope(...args),
+  buildProjectChatTools: (...args: unknown[]) => mockBuildProjectChatTools(...args),
+}));
+
+const mockBuildLuxisoftChatTools = vi.hoisted(() => vi.fn((..._args: unknown[]) => [] as any[]));
+const mockIsLuxisoftWorkspacePath = vi.hoisted(() => vi.fn((value: string) => value === "/var/www/luxisoft"));
+vi.mock("./luxisoft-chat-history.service.js", () => ({
+  LUXISOFT_CHAT_LIST_TOOL: "luxisoft.chats.list",
+  LUXISOFT_CHAT_READ_TOOL: "luxisoft.chats.read",
+  isLuxisoftWorkspacePath: (value: string) => mockIsLuxisoftWorkspacePath(value),
+  buildLuxisoftChatTools: (...args: unknown[]) => mockBuildLuxisoftChatTools(...args),
+}));
+
 import { mcpServerService as rawMcpServerService } from "./mcp-server.service.js";
 
 const mcpServerService = {
@@ -55,6 +79,9 @@ const mcpServerService = {
   },
 };
 vi.mock("../../auth/services/live-authorization.service.js", () => ({ resolveLiveAuthorization: async (user: SessionUser) => user }));
+// Identity entitlements have their own tests; wire dispatch must not read the
+// host's GitHub credentials while exercising these synthetic capabilities.
+vi.mock("../../../shared/github/user-connection.js", () => ({ requireGithub: async () => {} }));
 
 function mkCap(): AgentCapability {
   return {
@@ -118,6 +145,11 @@ function registerPreviewCap(ownerUserId: string): void {
 
 describe("mcpServerService", () => {
   beforeEach(() => {
+    mockBuildMessages.mockReset().mockResolvedValue(null);
+    mockProjectChatScope.mockReset().mockResolvedValue(null);
+    mockBuildProjectChatTools.mockReset().mockReturnValue([]);
+    mockBuildLuxisoftChatTools.mockReset().mockReturnValue([]);
+    mockIsLuxisoftWorkspacePath.mockReset().mockImplementation(value => value === "/var/www/luxisoft");
     agentCapabilityRegistry._resetForTest();
     communityPreviewRegistry._resetForTest();
     agentCapabilityRegistry.register(mkCap());
@@ -146,6 +178,24 @@ describe("mcpServerService", () => {
     expect(r).toBeNull();
   });
 
+  it("exposes and dispatches JSON message details through CLI without sharing cached authority", async () => {
+    mockBuildMessages.mockImplementation(async ({ executor, userId }) => ({
+      tool: { name: "agents.send_message", description: "send", inputSchema: { type: "object" }, handler: async () => ({ ok: true, output: "sent" }) },
+      readTool: { name: "agents.read_message", description: "read", inputSchema: { type: "object" }, handler: async () => ({ ok: true, output: { target: executor.target.id, userId } }) },
+    }));
+    const channel = { ...ctx, user: mkUser(1), toolNamePrefix: "servers.", permissionConversationId: "json-details-scope" };
+    const list = await mcpServerService.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" }, channel);
+    expect((list?.result as any).tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: "agents__read_message" })]));
+    for (const context of [channel, { ...channel, userId: "2", user: mkUser(2) },
+      { ...channel, executor: { ...localExecutor, target: { ...localExecutor.target, id: "other-target" } } }]) {
+      const result = await mcpServerService.handle({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "agents__read_message", arguments: { messageId: "message" } } }, context);
+      const payload = result?.result as any;
+      expect(payload.isError).not.toBe(true);
+      expect(JSON.parse(payload.content[0].text)).toEqual({ target: context.executor.target.id, userId: context.userId });
+    }
+    expect(mockBuildMessages).toHaveBeenCalledTimes(3);
+  });
+
   it("tools/list maps capability names with `.` → `__`", async () => {
     const r = await mcpServerService.handle(
       { jsonrpc: "2.0", id: 2, method: "tools/list" },
@@ -153,6 +203,55 @@ describe("mcpServerService", () => {
     );
     const result = r?.result as { tools: Array<{ name: string }> };
     expect(result.tools.map((t) => t.name)).toEqual(["ping__echo"]);
+  });
+
+  it("advertises project chat history as read-only so Codex does not request approval", async () => {
+    mockProjectChatScope.mockResolvedValue({ projectId: "luxisoft", conversationId: "current-chat" });
+    mockBuildProjectChatTools.mockReturnValue([
+      { name: "project.chats.list", description: "List project chats", inputSchema: { type: "object", properties: {}, required: [] } },
+      { name: "project.chats.read", description: "Read a project chat", inputSchema: { type: "object", properties: { conversationId: { type: "string" } }, required: ["conversationId"] } },
+    ]);
+    const channel = { ...ctx, user: mkUser(1), toolNamePrefix: "servers.", permissionConversationId: "current-chat" };
+    const r = await mcpServerService.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" }, channel);
+    const tools = (r?.result as { tools: Array<{ name: string; annotations?: object }> }).tools;
+    for (const name of ["project__chats__list", "project__chats__read"]) {
+      expect(tools.find(tool => tool.name === name)?.annotations).toEqual({
+        readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true,
+      });
+    }
+  });
+
+  it("advertises Luxisoft product chat tools only inside its local workspace", async () => {
+    mockProjectChatScope.mockResolvedValue({ projectId: "luxisoft", conversationId: "current-chat", projectPath: "/var/www/luxisoft", projectOwnerId: 1 });
+    mockBuildLuxisoftChatTools.mockReturnValue([
+      { name: "luxisoft.chats.list", description: "List Luxisoft chats", inputSchema: { type: "object", properties: {}, required: [] } },
+      { name: "luxisoft.chats.read", description: "Read a Luxisoft chat", inputSchema: { type: "object", properties: { conversationId: { type: "string" } }, required: ["conversationId"] } },
+    ]);
+    const channel = { ...ctx, user: mkUser(1), toolNamePrefix: "servers.", permissionConversationId: "current-chat" };
+    const r = await mcpServerService.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" }, channel);
+    const tools = (r?.result as { tools: Array<{ name: string; annotations?: object }> }).tools;
+    for (const name of ["luxisoft__chats__list", "luxisoft__chats__read"]) {
+      expect(tools.find(tool => tool.name === name)?.annotations).toEqual({
+        readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+      });
+    }
+    expect(mockBuildLuxisoftChatTools).toHaveBeenCalledWith({ projectPath: "/var/www/luxisoft", projectOwnerId: 1, userId: 1 });
+  });
+
+  it("dispatches Luxisoft chat reads through the local workspace scope", async () => {
+    mockProjectChatScope.mockResolvedValue({ projectId: "luxisoft", conversationId: "current-chat", projectPath: "/var/www/luxisoft", projectOwnerId: 1 });
+    const handler = vi.fn(async () => ({ ok: true, output: { chats: [{ id: "chat-1" }] } }));
+    mockBuildLuxisoftChatTools.mockReturnValue([
+      { name: "luxisoft.chats.list", description: "List Luxisoft chats", inputSchema: { type: "object", properties: {}, required: [] }, handler },
+    ]);
+    const channel = { ...ctx, user: mkUser(1), toolNamePrefix: "servers.", permissionConversationId: "current-chat" };
+    const r = await mcpServerService.handle({
+      jsonrpc: "2.0", id: 1, method: "tools/call",
+      params: { name: "luxisoft__chats__list", arguments: { projectUrl: "https://luxisoft.com/?project=project-id", ownerEmail: "owner@example.com" } },
+    }, channel);
+    expect(handler).toHaveBeenCalledWith({ projectUrl: "https://luxisoft.com/?project=project-id", ownerEmail: "owner@example.com" });
+    expect((r?.result as any).content[0].text).toContain("chat-1");
+    expect((r?.result as any).isError).toBe(false);
   });
 
   it("tools/call invokes handler by wire name and returns text content", async () => {
@@ -166,7 +265,7 @@ describe("mcpServerService", () => {
       ctx,
     );
     const result = r?.result as { content: Array<{ type: string; text: string }>; isError: boolean };
-    expect(result.isError).toBe(false);
+    expect(result.isError, result.content[0]?.text).toBe(false);
     expect(result.content[0]?.text).toBe("pong: hola");
   });
 
@@ -220,7 +319,7 @@ describe("mcpServerService", () => {
           { executor: localExecutor, userId: user ? String(user.userId) : undefined, user },
         );
       const owner = (await call(mkUser(7)))?.result as { isError: boolean; content: Array<{ text: string }> };
-      expect(owner.isError).toBe(false);
+      expect(owner.isError, owner.content[0]?.text).toBe(false);
       expect(owner.content[0]?.text).toBe("hi");
       const intruder = (await call(mkUser(8)))?.result as { isError: boolean };
       expect(intruder.isError).toBe(true);
@@ -348,6 +447,20 @@ describe("mcpServerService", () => {
       const payload = JSON.parse((r?.result as { content: Array<{ text: string }> }).content[0]!.text) as { behavior: string };
       expect(payload.behavior).toBe("allow");
       expect(mockBrokerRequest).toHaveBeenCalledOnce();
+    });
+    it.each([
+      [true, "manual", "allow"],
+      [true, "plan", "deny"],
+      [false, "manual", "deny"],
+    ])("leader decision permission: leader=%s mode=%s → %s without recursive human approval", async (leader, mode, expected) => {
+      mockBuildTeamTools.mockResolvedValueOnce(leader ? { tools: [], promptBlock: "" } : null);
+      mockGetApproval.mockReturnValue({ mode, autoApprove: new Set<string>() });
+      const r = await mcpServerService.handle({ jsonrpc: "2.0", id: 202, method: "tools/call", params: {
+        name: "permissions__approve", arguments: { tool_name: "mcp__luxipanel-servers__team__review", input: {} },
+      } }, crossCtx);
+      const payload = JSON.parse((r?.result as { content: Array<{ text: string }> }).content[0]!.text);
+      expect(payload.behavior).toBe(expected);
+      expect(mockBrokerRequest).not.toHaveBeenCalled();
     });
   });
 

@@ -1,5 +1,8 @@
+import { profilesApi } from "../agent-profiles/api";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
+import { AgentRequestError } from "../assistant-api/agents";
+import { profileCreationScope, profileCreationKey, hasUnconfirmedCreation, markUnconfirmedCreation } from "./profile-create-recovery";
 import { useModuleCatalog } from "../use-module-catalog";
 /**
  * AgentsTab orchestrator hook. Holds the ENTIRE stateful body of the original
@@ -22,6 +25,7 @@ import {
   type TeamTemplateResyncResult,
   fetchAssociatableConnections,
   fetchTerminalSnippetFilterOptions,
+  assistantApi,
   type TerminalSnippetFilterOptions,
   PROVIDER_MODELS,
   type AgentTeam,
@@ -38,9 +42,17 @@ import { useSettingsFooterAction, useSettingsHeaderOverride } from "../settings-
 import { openConfirm } from "@/lib/confirm";
 import { formatAssistantMessage, useAssistantI18n } from "../i18n";
 import { agentsTabFallback, type AgentsTabMessages } from "./messages";
-import { type DraftAgent, type DraftRole, toDraft, toPayload, roleToPayload } from "./draft";
+import { type DraftAgent, type DraftRole, emptyDraft, toDraft, toPayload, roleToPayload } from "./draft";
+
+import type { ProjectAgentScope } from "../project-modal/agent-scope";
 
 export type AgentsTabProps = {
+  editorOnly?: boolean;
+  privateProjectId?: string;
+  privateRevision?: number;
+  initialAgent?: AssistantAgent;
+  onEditorDone?: () => void;
+  projectScope?: ProjectAgentScope;
   onLaunchAgent: (agent: AssistantAgent) => void;
   /** Active platform locale — forwarded to TeamTemplatesModal so template
    *  names/descriptions/systemPrompts render in the user's language. */
@@ -50,7 +62,11 @@ export type AgentsTabProps = {
   initialEditAgentId?: string | null;
 };
 
-export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: AgentsTabProps) {
+export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId, projectScope, editorOnly, onEditorDone, initialAgent, privateProjectId, privateRevision }: AgentsTabProps) {
+  const initialScope = useRef(profileCreationScope());
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const isCurrent = () => alive.current && initialScope.current === profileCreationScope();
   const _i18n = useAssistantI18n() as ReturnType<typeof useAssistantI18n> & { agentsTab?: Partial<AgentsTabMessages> };
   const _over = _i18n.agentsTab ?? {};
   const t: AgentsTabMessages = {
@@ -71,10 +87,23 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
   const [agents, setAgents] = useState<AssistantAgent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<DraftAgent | null>(null);
+  const [draft, setDraft] = useState<DraftAgent | null>(() => initialAgent ? toDraft(initialAgent) : editorOnly && !initialEditAgentId ? emptyDraft() : null);
   // Active tab in the agent editor — the create/edit form is split into focused tabs.
   const [editorTab, setEditorTab] = useState<"general" | "model" | "hierarchy" | "tools" | "resources" | "access">("general");
   const [saving, setSaving] = useState(false);
+  const savingProfile = useRef(false);
+  const [creationKey] = useState(() => profileCreationKey(initialScope.current));
+  const [creationReady, setCreationReady] = useState(false);
+  const [creationUncertain, setCreationUncertain] = useState(false);
+  useEffect(() => {
+    let current = true;
+    void creationKey.then(key => {
+      if (!current || !isCurrent()) return;
+      setCreationUncertain(hasUnconfirmedCreation(key));
+      setCreationReady(true);
+    });
+    return () => { current = false; };
+  }, [creationKey]);
   const [modules, setModules] = useState<ResolvedModule[]>([]);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestArchetype, setSuggestArchetype] = useState("");
@@ -141,21 +170,23 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
   }
 
   async function reload() {
+    if (!isCurrent()) return;
     setLoading(true);
     try {
       const [ags, rls, tms] = await Promise.all([
-        assistantAgentsApi.list(),
+        assistantAgentsApi.list(privateProjectId ? { projectId: privateProjectId } : projectScope ? { projectId: projectScope.project.id } : {}),
         assistantAgentRolesApi.list().catch(() => [] as AssistantAgentRole[]),
         assistantAgentTeamsApi.list().catch(() => [] as AgentTeam[]),
       ]);
+      if (!isCurrent()) return;
       setAgents(ags);
       setRoles(rls);
-      setTeams(tms);
+      setTeams(projectScope ? tms.filter((team) => team.id === projectScope.teamId) : tms);
       setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      if (isCurrent()) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }
 
@@ -204,12 +235,12 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
   // Deep-link from the chat header chip: once the agents list is in, jump
   // straight into the editor for the requested agent (same view the list's
   // "Editar" button opens). Consumed once so in-modal navigation stays free.
-  const initialEditConsumed = useRef(false);
+  const initialEditConsumed = useRef(!!initialAgent);
   useEffect(() => {
     if (!initialEditAgentId || initialEditConsumed.current || loading) return;
     initialEditConsumed.current = true;
     const target = agents.find((a) => a.id === initialEditAgentId);
-    if (target) {
+    if (target && target.capabilities?.canEditProfile === true) {
       setEditorTab("general");
       setDraft(toDraft(target));
     }
@@ -220,7 +251,8 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
 
     // ALL projects: the "attach projects" picker renders the nested tree and
     // the graph-index picker lists any project with a ready index.
-    void assistantProjectsApi.list().then(setProjects).catch(() => { /* ignore */ });
+    if (projectScope) setProjects(projectScope.projects);
+    else void assistantProjectsApi.list().then(setProjects).catch(() => { /* ignore */ });
     // Registered servers the agent can be associated with.
     void fetchAssociatableConnections().then(setConns).catch(() => { /* ignore */ });
     // Terminal snippet categories/tags for the pre-filter (never throws; ok:false
@@ -228,15 +260,18 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
     void fetchTerminalSnippetFilterOptions().then(setSnippetOpts);
   }, []);
 
-  const modelOptions = useMemo(
-    // Dep on `providerId` (a primitive string), not the whole `draft` object —
-    // otherwise this re-runs on every keystroke and produces a new array
-    // reference, which the MermaidDiagram and other downstream consumers
-    // would treat as a fresh dep and could trigger a re-render → re-fetch → re-merge
-    // loop into React #300.
-    () => (draft ? PROVIDER_MODELS[draft.providerId] ?? [] : []),
-    [draft?.providerId],
-  );
+  const [verifiedModelOptions, setVerifiedModelOptions] = useState<string[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    setVerifiedModelOptions(null);
+    const providerId = draft?.providerId;
+    if (!providerId) return;
+    void assistantApi.getProviderModels(providerId)
+      .then((catalog) => { if (live && catalog.verified) setVerifiedModelOptions(catalog.models); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [draft?.providerId]);
+  const modelOptions = verifiedModelOptions ?? (draft ? PROVIDER_MODELS[draft.providerId] ?? [] : []);
 
   // Hierarchy tree diagram (Mermaid) + per-node avatar images, memoized so the
   // diagram only re-renders when the agents change. Scoped to ONE work group:
@@ -314,27 +349,80 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
   }
 
   async function save() {
-    if (!draft || !draft.name.trim()) return;
+    if (!draft || !draft.name.trim() || saving || savingProfile.current || !isCurrent()) return;
     // Group (team) is now mandatory: bounce to the Hierarchy tab if missing so
     // the required selector is in view. (UI-only guard — programmatic agent
     // creation paths still allow a null teamId; see the multi-agent/template flows.)
-    if (!draft.teamId) {
+    if (!editorOnly && (!draft.teamId || (projectScope && draft.teamId !== projectScope.teamId))) {
       setError(t.teams.groupRequired);
       setEditorTab("hierarchy");
       return;
     }
+    const creating = !draft.id;
+    savingProfile.current = true;
     setSaving(true);
+    let key: string | undefined;
     try {
-      if (draft.id) await assistantAgentsApi.update(draft.id, toPayload(draft));
-      else await assistantAgentsApi.create(toPayload(draft));
+      key = await creationKey;
+      if (!isCurrent()) return;
+      if (creating && hasUnconfirmedCreation(key)) {
+        setCreationUncertain(true);
+        return;
+      }
+      const payload = toPayload(draft);
+      if (editorOnly && !privateProjectId) { delete payload.projectIds; delete payload.teamId; }
+      if (projectScope && !draft.id) {
+        payload.projectIds = [...new Set([projectScope.project.id, ...(payload.projectIds ?? [])])];
+      }
+      if (draft.id && (privateProjectId || projectScope)) {
+        const pid = privateProjectId ?? projectScope!.project.id;
+        const rev = privateRevision ?? agents.find(a => a.id === draft.id)?.context?.effectiveAssignment?.revision ?? 1;
+        await profilesApi.privateSave(draft.id, pid, rev, payload);
+      } else if (draft.id) await assistantAgentsApi.update(draft.id, payload);
+      else {
+        if (privateProjectId) payload.projectIds = [privateProjectId];
+        markUnconfirmedCreation(key, true);
+        await assistantAgentsApi.create(payload);
+        markUnconfirmedCreation(key, false);
+      }
+      if (!isCurrent()) return;
       setDraft(null);
       await reload();
+      if (!isCurrent()) return;
       window.dispatchEvent(new CustomEvent("lxp:assistant:agents-updated"));
+      onEditorDone?.();
     } catch (e) {
-      setError((e as Error).message);
+      // A transport/5xx/malformed success may follow a persisted POST. The v1
+      // contract has no operation identity with which to safely replay it.
+      const rejected = e instanceof AgentRequestError && e.status >= 400 && e.status < 500
+        && e.status !== 408 && e.code !== "TARGET_SCOPE_CHANGED";
+      if (creating && rejected && key) markUnconfirmedCreation(key, false);
+      if (isCurrent()) {
+        setCreationUncertain(creating && !rejected);
+        setError(creating && !rejected ? null : (e as Error).message);
+      }
     } finally {
-      setSaving(false);
+      savingProfile.current = false;
+      if (isCurrent()) setSaving(false);
     }
+  }
+
+  async function recoverProfile(id: string) {
+    if (!id || !creationUncertain || savingProfile.current || !isCurrent()) return;
+    savingProfile.current = true; setSaving(true);
+    try {
+      const key = await creationKey;
+      if (!isCurrent()) return;
+      // The user chooses a concrete server id. Never infer identity by name,
+      // timestamps or catalog differences, which can include concurrent creates.
+      const items = await assistantAgentsApi.list();
+      if (!isCurrent()) return;
+      const existing = items.find(item => item.id === id && item.capabilities?.canEditProfile === true);
+      if (!existing) { setError(_i18n.agentMarket.forbidden); return; }
+      setAgents(items); setDraft(toDraft(existing)); setError(null);
+      markUnconfirmedCreation(key, false); setCreationUncertain(false);
+    } catch { if (isCurrent()) setError(_i18n.agentMarket.error); }
+    finally { savingProfile.current = false; if (isCurrent()) setSaving(false); }
   }
 
   async function remove(a: AssistantAgent) {
@@ -423,6 +511,19 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
     }
   }
 
+  function newAgent() {
+    setEditorTab("general");
+    setDraft({
+      ...emptyDraft(),
+      ...(projectScope ? {
+        teamId: projectScope.teamId,
+        projectIds: [projectScope.project.id],
+        providerId: projectScope.project.provider,
+        parentAgentId: agents.some((a) => a.id === projectScope.root.leaderAgentId) ? projectScope.root.leaderAgentId ?? null : null,
+      } : {}),
+    });
+  }
+
   function duplicate(a: AssistantAgent) {
     setEditorTab("general");
     setDraft({ ...toDraft(a), id: undefined, name: formatAssistantMessage(t.duplicateName, { name: a.name }) });
@@ -432,7 +533,7 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
   // here (controlled CollapsibleSection) so they can span the full row. Acordeón:
   // solo una tarjeta de grupo abierta a la vez (openGroupKey único), abrir una
   // cierra la anterior.
-  const [openGroupKey, setOpenGroupKey] = useState<string | null>(null);
+  const [openGroupKey, setOpenGroupKey] = useState<string | null>(projectScope ? `team:${projectScope.teamId}` : null);
 
   // While the agent editor is open, its primary action (save/create) lives in
   // the settings-modal footer next to "Close". Re-published on each draft/state
@@ -446,10 +547,10 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
     }
     setFooterAction({
       label: saving ? t.saving : draft.id ? t.saveChanges : t.editor.createAgent,
-      disabled: saving || !draft.name.trim() || !draft.teamId,
+      disabled: saving || (!draft.id && (!creationReady || creationUncertain)) || !draft.name.trim() || (!editorOnly && !draft.teamId),
       onClick: () => { void save(); },
     });
-  }, [setFooterAction, draft, saving, t.saving, t.saveChanges, t.editor.createAgent]);
+  }, [setFooterAction, draft, saving, creationReady, creationUncertain, t.saving, t.saveChanges, t.editor.createAgent]);
   useEffect(() => () => setFooterAction?.(null), [setFooterAction]);
 
   // While the agent editor is open, take over the settings-modal header: the
@@ -473,9 +574,9 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId }: Agen
   useEffect(() => () => setHeaderOverride?.(null), [setHeaderOverride]);
 
   return {
-    onLaunchAgent, locale, initialEditAgentId, t, _i18n,
+    onLaunchAgent, locale, initialEditAgentId, projectScope, privateProjectId, editorOnly, onEditorDone, newAgent, t, _i18n,
     agents, setAgents, loading, setLoading, error, setError, draft, setDraft,
-    editorTab, setEditorTab, saving, setSaving, modules, setModules,
+    editorTab, setEditorTab, saving, setSaving, creationReady, creationUncertain, recoverProfile, modules, setModules,
     suggesting, setSuggesting, suggestArchetype, setSuggestArchetype,
     projects, setProjects, conns, setConns, snippetOpts, setSnippetOpts,
     roles, setRoles, teams, setTeams, teamDraft, setTeamDraft,

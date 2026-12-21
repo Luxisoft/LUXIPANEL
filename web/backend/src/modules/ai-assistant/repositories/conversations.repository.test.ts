@@ -6,6 +6,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Keep the assistant config dir deterministic and env-free.
 vi.mock("@config/paths.js", () => ({ CONFIG_DIR: "/etc/luxipanel" }));
+vi.mock("@config/env.js", () => ({ env: {
+  ASSISTANT_CONTEXT_GUARD_ENABLED: false,
+  ASSISTANT_CONTEXT_WINDOW_TOKENS: 200_000,
+  ASSISTANT_CONTEXT_COMPACT_KEEP: 6,
+  ASSISTANT_CONTEXT_WARN_RATIO: 0.8,
+  ASSISTANT_CONTEXT_AUTOCOMPACT_RATIO: 0.9,
+  ASSISTANT_CONTEXT_AUTOCOMPACT_RATIO_CLI: 0.8,
+} }));
+vi.mock("../../../shared/logger/index.js", () => ({
+  createModuleLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+}));
 
 // Pin the context user so `userSuffix()` = "-u1" and the store scope is "user"
 // (mirrors the real incident: the visible list is `conversations-u1.json`).
@@ -82,7 +93,7 @@ vi.mock("../../../shared/data-store/index.js", () => ({
   },
 }));
 
-import { conversationsRepository } from "./conversations.repository.js";
+import { conversationsRepository, type ConversationMessage } from "./conversations.repository.js";
 import { reconstructMissingIndex } from "./conversations/reconstruction.js";
 import type { Executor } from "../../../shared/executor/index.js";
 
@@ -685,13 +696,253 @@ describe("conversation history and options isolation", () => {
 
   it("persists each chat's options without altering another chat or its project", async () => {
     const ex = makeExecutor([]);
-    const a = await conversationsRepository.create(ex, "codex", "A", "project-a", null, { model: "model-a", effort: "high", approvalMode: "plan" });
+    const a = await conversationsRepository.create(ex, "codex", "A", "project-a", null, { model: "model-a", effort: "high", approvalMode: "plan", speed: "fast" });
     const b = await conversationsRepository.create(ex, "claude", "B", null, null, { model: "model-b", approvalMode: "manual" });
-    await conversationsRepository.patchMeta(ex, a.id!, { approvalMode: "auto", effort: "", model: "" });
+    await conversationsRepository.patchMeta(ex, a.id!, { approvalMode: "auto", effort: "", model: "", speed: "normal" });
     expect(await conversationsRepository.getMeta(ex, a.id!)).toMatchObject({ projectId: "project-a", model: "", effort: "", approvalMode: "auto" });
     expect(await conversationsRepository.getMeta(ex, b.id!)).toMatchObject({ projectId: null, model: "model-b", approvalMode: "manual" });
     await conversationsRepository.patchRuntime(ex, b.id!, { provider: "codex" });
     expect((await conversationsRepository.getMeta(ex, b.id!))?.provider).toBe("claude");
-    expect(col("assistant", `conv-u1-${a.id}`).get("__meta")).toMatchObject({ approvalMode: "auto", effort: "", model: "" });
+    expect(col("assistant", `conv-u1-${a.id}`).get("__meta")).toMatchObject({ approvalMode: "auto", effort: "", model: "", speed: "normal" });
+  });
+});
+
+
+describe("project team history summaries", () => {
+  it("excludes assigned agent chats from loose search, counts and cursor pages before pagination", async () => {
+    const executor = makeExecutor([], "loose-without-agents");
+    for (const [id, projectId, agentId] of [
+      ["normal-a", null, null], ["normal-b", null, null],
+      ["legacy-a", null, "agent-a"], ["legacy-b", null, "agent-b"],
+      ["project-normal", "other", null], ["project-agent", "other", "agent-b"],
+    ]) seedMeta("conversations-u1", id!, { projectId, agentId, title: "needle", preview: "", messageCount: 0 });
+    seedMeta("conversations-u2", "private", { projectId: null, agentId: null, title: "needle", preview: "" });
+    const options = { projectIds: ["none"], withAgent: false, q: "needle", paged: true, limit: 1, includeSummary: true, summaryScope: "filtered" as const };
+    const first = await conversationsRepository.list(executor, options);
+    expect(first.total).toBe(2);
+    expect(first.items.map(c => c.id)).toEqual(["normal-a"]);
+    expect(first.summary).toEqual({ projects: { none: 2 }, agents: { none: 2 } });
+    expect(first.nextCursor).toBeTruthy();
+    const next = await conversationsRepository.list(executor, { ...options, cursor: first.nextCursor! });
+    expect(next.items.map(c => c.id)).toEqual(["normal-b"]);
+    expect(next.hasMore).toBe(false);
+    expect(next.summary).toEqual(first.summary);
+    const team = await conversationsRepository.list(executor, { projectIds: ["none"], agentIds: ["agent-a"] });
+    expect(team.items.map(c => c.id)).toEqual(["legacy-a"]);
+  });
+
+  it("counts the same search and project scope before pagination, while preserving legacy global counts", async () => {
+    const executor = makeExecutor([], "filtered-summary");
+    const rows = [
+      { id: "a1", projectId: "root", agentId: "a", title: "needle" },
+      { id: "a2", projectId: "child", agentId: "a", title: "needle second" },
+      { id: "b", projectId: "other", agentId: "b", title: "needle" },
+      { id: "old", projectId: "root", agentId: "a", title: "irrelevant" },
+    ];
+    for (const { id, ...row } of rows) seedMeta("conversations-u1", id, { ...row, preview: "", provider: "codex", messageCount: 0 });
+    const result = await conversationsRepository.list(executor, { projectIds: ["root", "child"], q: "needle", includeSummary: true, summaryScope: "filtered", limit: 1 });
+    expect(result.total).toBe(2);
+    expect(result.items).toHaveLength(1);
+    expect(result.summary).toEqual({ projects: { root: 1, child: 1 }, agents: { a: 2 } });
+    const global = await conversationsRepository.list(executor, { projectIds: ["root"], includeSummary: true });
+    expect(global.summary?.agents).toEqual({ a: 3, b: 1 });
+  });
+  it("restricts legacy mailboxes by agent and keeps other users out", async () => {
+    const executor = makeExecutor([], "legacy-summary");
+    seedMeta("conversations-u1", "own", { projectId: null, agentId: "a", title: "Own", preview: "" });
+    seedMeta("conversations-u1", "other-team", { projectId: null, agentId: "b", title: "Other", preview: "" });
+    seedMeta("conversations-u2", "other-user", { projectId: null, agentId: "a", title: "Private", preview: "" });
+    const result = await conversationsRepository.list(executor, { projectIds: ["none"], agentIds: ["a"], includeSummary: true, summaryScope: "filtered" });
+    expect(result.items.map(c => c.id)).toEqual(["own"]);
+    expect(result.summary?.agents).toEqual({ a: 1 });
+  });
+});
+
+describe("queued history receipts", () => {
+  it("keeps one message when a saved queued turn is delivered again after recovery", async () => {
+    const executor = makeExecutor([]);
+    const conversation = await conversationsRepository.create(executor, "claude", "Inicio");
+    const queued = msg("user", "Resultados del equipo", "2026-10-17T12:00:00Z");
+    await conversationsRepository.appendMessages(executor, String(conversation.id), [queued], { queueTurnId: "turn-1" });
+    await conversationsRepository.appendMessages(executor, String(conversation.id), [queued], { queueTurnId: "turn-1" });
+    expect((await conversationsRepository.allMessages(executor, String(conversation.id))).filter(item => item.content === queued.content)).toEqual([queued]);
+    // A distinct follow-up with identical prose is still a distinct request.
+    await conversationsRepository.appendMessages(executor, String(conversation.id), [queued], { queueTurnId: "turn-2" });
+    expect((await conversationsRepository.allMessages(executor, String(conversation.id))).filter(item => item.content === queued.content)).toHaveLength(2);
+  });
+});
+
+describe("agent shortcut notifications", () => {
+  it.each(["root", "none"])("filters legacy delegated replies in %s without changing history or hiding direct human replies", async projectId => {
+    const executor = makeExecutor([], `legacy-notifications-${projectId}`);
+    for (const id of ["worker", "human", "worker-with-human"]) {
+      seedMeta("conversations-u1", id, { projectId: projectId === "none" ? null : projectId,
+        agentId: "a", unreadCount: 2, unreviewed: true });
+      seedTranscript(`conv-u1-${id}`, [msg("user", "Solicitud inicial", "1"), msg("assistant", "Respuesta", "2"),
+        { ...msg("user", "Continuar", "3"), ...(id === "worker-with-human" ? {} : { auto: true }) },
+        msg("assistant", "Continuación", "4")]);
+      if (id !== "human") seedTeamTask(id, { workerConversationId: id, workerAgentId: "a", userId: 1, status: "done" });
+    }
+    const histories = ["worker", "human", "worker-with-human"].map(id => structuredClone(col("assistant", `conv-u1-${id}`).get("messages")));
+    const result = await conversationsRepository.list(executor, { projectIds: [projectId], agentIds: ["a"], includeActivity: true, limit: 1 });
+    expect(result.items).toHaveLength(1);
+    expect(Object.fromEntries(result.activity!.map(row => [row.id, row.unreadCount])))
+      .toEqual({ worker: 0, human: 2, "worker-with-human": 1 });
+    expect(["worker", "human", "worker-with-human"].map(id => col("assistant", `conv-u1-${id}`).get("messages"))).toEqual(histories);
+    expect(["worker", "human", "worker-with-human"].map(id => col("assistant", "conversations-u1").get(id)?.unreadCount)).toEqual([2, 2, 2]);
+  });
+
+  it("counts assistant replies, preserves them through user turns and compaction, and clears only on review", async () => {
+    const executor = makeExecutor([]);
+    const conversation = await conversationsRepository.create(executor, "codex", "Inicio", "project", "agent");
+    const id = String(conversation.id);
+    await conversationsRepository.appendMessages(executor, id, [msg("assistant", "Primera respuesta", "1"), msg("assistant", "Segunda respuesta", "2")], { unreviewed: true });
+    await conversationsRepository.appendMessages(executor, id, [msg("user", "Continuar", "3")]);
+    expect(await conversationsRepository.getMeta(executor, id)).toMatchObject({ unreadCount: 2, unreviewed: true, lastReplyState: "done" });
+    await conversationsRepository.replaceMessages(executor, id, [{ ...msg("assistant", "Resumen", "4"), compacted: true }]);
+    expect(await conversationsRepository.getMeta(executor, id)).toMatchObject({ unreadCount: 2 });
+    const before = await conversationsRepository.getMeta(executor, id);
+    expect(await conversationsRepository.markReviewed(executor, id)).toMatchObject({ unreadCount: 0, unreviewed: false, updatedAt: before?.updatedAt });
+    await conversationsRepository.appendMessages(executor, id, [{ ...msg("assistant", "Error", "5"), error: "Falló" }], { unreviewed: true });
+    expect(await conversationsRepository.getMeta(executor, id)).toMatchObject({ unreadCount: 1, lastReplyState: "failed" });
+  });
+
+  it("does not count duplicate saved replies or maintenance summaries", async () => {
+    const executor = makeExecutor([]);
+    const conversation = await conversationsRepository.create(executor, "codex");
+    const id = String(conversation.id), reply = msg("assistant", "Respuesta", "1");
+    await conversationsRepository.appendMessages(executor, id, [reply], { unreviewed: true, queueTurnId: "reply-1" });
+    await conversationsRepository.appendMessages(executor, id, [reply], { unreviewed: true, queueTurnId: "reply-1" });
+    await conversationsRepository.appendMessages(executor, id, [{ ...reply, compacted: true }], { unreviewed: true });
+    expect(await conversationsRepository.getMeta(executor, id)).toMatchObject({ unreadCount: 1, unreviewed: true });
+  });
+
+  it("returns all scoped notification rows beyond pagination, without message content or other users", async () => {
+    const executor = makeExecutor([], "agent-notifications");
+    for (let i = 0; i < 205; i++) {
+      seedMeta("conversations-u1", `c-${i}`, { title: "Private title", preview: "Private preview", projectId: i % 2 ? "child" : "root", agentId: "a", unreadCount: 2, unreviewed: true });
+      col("assistant", `conv-u1-c-${i}`).set("messages", { messages: [msg("user", "Consulta", "0"), msg("assistant", "Respuesta", "1"), msg("assistant", "Seguimiento", "2")] });
+    }
+    seedMeta("conversations-u1", "elsewhere", { projectId: "other", agentId: "a" });
+    seedMeta("conversations-u1", "other-agent", { projectId: "root", agentId: "b" });
+    seedMeta("conversations-u2", "other-user", { projectId: "root", agentId: "a" });
+    const result = await conversationsRepository.list(executor, { projectIds: ["root", "child"], agentIds: ["a"], includeActivity: true, limit: 1 });
+    expect(result.items).toHaveLength(1);
+    expect(result.activity).toHaveLength(205);
+    expect(result.activity?.reduce((sum, row) => sum + (row.unreadCount ?? 0), 0)).toBe(410);
+    expect(result.activity?.every(row => !('preview' in row) && !('title' in row))).toBe(true);
+  });
+});
+
+describe("durable logical message identities", () => {
+  it("deduplicates a replay after intervening messages without merging equal text", async () => {
+    const executor = makeExecutor([]);
+    const conversation = await conversationsRepository.create(executor, "codex");
+    const id = String(conversation.id);
+    const first = { ...msg("assistant", "Mismo resultado", "1"), messageId: "answer-1", presentation: "full" as const };
+    const second = { ...first, messageId: "answer-2", ts: "2" };
+    await conversationsRepository.appendMessages(executor, id, [first], { unreviewed: true });
+    await conversationsRepository.appendMessages(executor, id, [second], { unreviewed: true });
+    await conversationsRepository.appendMessages(executor, id, [first], { unreviewed: true });
+    expect(await conversationsRepository.allMessages(executor, id)).toEqual([first, second]);
+    expect(await conversationsRepository.getMeta(executor, id)).toMatchObject({ messageCount: 2, unreadCount: 2 });
+  });
+
+  it("settles a provisional row in place and never downgrades it on stale replay", async () => {
+    const executor = makeExecutor([]);
+    const conversation = await conversationsRepository.create(executor, "codex");
+    const id = String(conversation.id);
+    const pending = { ...msg("assistant", "", "1"), messageId: "cli:job", pending: true };
+    const finished = { ...msg("assistant", "Resultado íntegro", "2"), messageId: "cli:job", presentation: "full" as const };
+    await conversationsRepository.appendMessages(executor, id, [pending], { unreviewed: true });
+    await conversationsRepository.appendMessages(executor, id, [finished], { unreviewed: true });
+    await conversationsRepository.appendMessages(executor, id, [pending, finished], { unreviewed: true });
+    expect(await conversationsRepository.allMessages(executor, id)).toEqual([{ ...finished, ts: "1" }]);
+    expect(await conversationsRepository.getMeta(executor, id)).toMatchObject({ messageCount: 1, unreadCount: 1, lastReplyState: "done" });
+  });
+
+  it("keeps legacy rows and separate conversation/role identities", async () => {
+    const executor = makeExecutor([]);
+    const left = String((await conversationsRepository.create(executor, "codex")).id);
+    const right = String((await conversationsRepository.create(executor, "codex")).id);
+    const legacy = msg("assistant", "Repetido", "1");
+    const identified = { ...legacy, messageId: "same-id" };
+    await conversationsRepository.appendMessages(executor, left, [legacy, legacy, identified, { ...identified, role: "user" }]);
+    await conversationsRepository.appendMessages(executor, right, [identified]);
+    expect(await conversationsRepository.allMessages(executor, left)).toHaveLength(4);
+    expect(await conversationsRepository.allMessages(executor, right)).toEqual([identified]);
+  });
+
+  it("keeps canonical and translated documents byte-for-byte through reload", async () => {
+    const executor = makeExecutor([]);
+    const id = String((await conversationsRepository.create(executor, "codex")).id);
+    const document = "# Plan\n\n" + "Paso y evidencia. ".repeat(2000) + "\n\n```sh\n$ codex exec\n⏺ salida de ejemplo\n```";
+    const answer = { ...msg("assistant", document, "1"), messageId: "document", presentation: "full" as const,
+      textTranslated: "翻訳\n" + document, displaySummary: "Resumen.", cli: true, cliLog: "$ codex\nProgreso" };
+    await conversationsRepository.appendMessages(executor, id, [answer]);
+    expect(await conversationsRepository.allMessages(executor, id)).toEqual([answer]);
+  });
+});
+
+describe("legacy documents survive persistence without message identities", () => {
+  const document = "# Documento solicitado\n\nPaso 1: conserva este ejemplo completo.\n\n```sh\n$ codex exec\n  echo ejemplo\n```\n\nPaso 2: revisa el resultado.";
+  const variants: Array<[string, Partial<ConversationMessage>]> = [
+    ["absent presentation", {}],
+    ["CLI without presentation", { cli: true }],
+    ["explicit full", { cli: true, presentation: "full", displaySummary: "Documento listo." }],
+  ];
+
+  it.each(variants)("appends and reloads %s without trimming or deduplicating equal documents", async (_label, metadata) => {
+    const executor = makeExecutor([]);
+    const id = String((await conversationsRepository.create(executor, "codex")).id);
+    const reply: ConversationMessage = { ...msg("assistant", document, "2026-10-17T00:00:00Z"), ...metadata };
+    await conversationsRepository.appendMessages(executor, id, [reply]);
+    await conversationsRepository.appendMessages(executor, id, [reply]);
+    const persisted = col("assistant", `conv-u1-${id}`).get("messages");
+    expect(persisted?.messages).toEqual([reply, reply]);
+    // Reload serialized data, not object references returned by appendMessages.
+    seedTranscript(`conv-u1-${id}`, JSON.parse(JSON.stringify(persisted?.messages)));
+    const writes = { set: calls.set, transaction: calls.transaction };
+    expect(await conversationsRepository.allMessages(executor, id)).toEqual([reply, reply]);
+    expect(await conversationsRepository.messages(executor, id)).toMatchObject({ items: [reply, reply], total: 2 });
+    expect({ set: calls.set, transaction: calls.transaction }).toEqual(writes);
+  });
+
+  it.each(["user", "shared"] as const)("reads preexisting documents from %s storage without rewriting them", async (scope) => {
+    const executor = makeExecutor([]);
+    const id = `legacy-documents-${scope}`;
+    seedMeta("conversations-u1", id, { provider: "codex", messageCount: variants.length });
+    const collection = scope === "user" ? `conv-u1-${id}` : `conv-${id}`;
+    const replies = variants.map(([, metadata]) => ({
+      ...msg("assistant", document, "2026-10-17T00:00:00Z"),
+      ...metadata,
+    }));
+    seedTranscript(collection, JSON.parse(JSON.stringify(replies)));
+    const writes = { set: calls.set, transaction: calls.transaction };
+    expect(await conversationsRepository.allMessages(executor, id)).toEqual(replies);
+    expect(await conversationsRepository.messages(executor, id)).toMatchObject({ items: replies, total: 3 });
+    expect(col("assistant", collection).get("messages")?.messages).toEqual(replies);
+    expect({ set: calls.set, transaction: calls.transaction }).toEqual(writes);
+  });
+
+  it.each(variants)("preserves canonical and translated bytes through append, reload and replace for %s", async (_label, metadata) => {
+    const executor = makeExecutor([]);
+    const id = String((await conversationsRepository.create(executor, "codex")).id);
+    const reply: ConversationMessage = {
+      ...msg("assistant", "\n# Requested document\r\n\r\n```sh\r\n$ codex exec\r\n  echo example\r\n```\r\n\r\nReview the result.  \r\n", "2026-10-17T00:00:00Z"),
+      ...metadata,
+      textTranslated: "\n" + document + "\n\nTraducción: áéíóú 日本語.  \n",
+      lang: "es",
+    };
+    await conversationsRepository.appendMessages(executor, id, [reply]);
+    const persisted = col("assistant", `conv-u1-${id}`).get("messages");
+    expect(persisted?.messages).toEqual([reply]);
+    seedTranscript(`conv-u1-${id}`, JSON.parse(JSON.stringify(persisted?.messages)));
+    const reloaded = await conversationsRepository.allMessages(executor, id);
+    expect(reloaded).toEqual([reply]);
+    expect(reloaded[0]).not.toHaveProperty("messageId");
+    await conversationsRepository.replaceMessages(executor, id, reloaded, reloaded);
+    expect(col("assistant", `conv-u1-${id}`).get("messages")?.messages).toEqual([reply]);
+    expect(await conversationsRepository.allMessages(executor, id)).toEqual([reply]);
   });
 });

@@ -1,4 +1,22 @@
 const monitor = {
+  "overview": {
+    "recent": "Letzte 5 Minuten · live",
+    "collecting": "Messwerte werden gesammelt",
+    "received": "Empfang",
+    "sent": "Versand",
+    "available": "Verfügbar",
+    "emptyProcesses": "Keine Prozesse erfasst"
+},
+  "assistantAdmission": {
+    "title": "AI agent admission",
+    "hint": "Allow multiple agents while server RAM stays below the limit. Builds and deployments remain serial.",
+    "label": "RAM limit for new agents (%)",
+    "current": "Current RAM",
+    "save": "Save limit",
+    "saved": "Agent limit saved",
+    "error": "Could not save the limit",
+    "invalid": "Enter a whole number from 50 to 90.",
+  },
   "pageTitle": "Systemmonitor",
   "header": {
     "title": "Systemmonitor",
@@ -101,6 +119,10 @@ const monitor = {
     "confirmButton": "Beenden"
   },
   "history": {
+    "gapLegend": "Rot: keine Daten",
+    "gapLabel": "Keine Daten",
+    "gapDuration": "Dauer: {duration}",
+
     "workspaceLabel": "Monitor",
     "coverageLabel": "Verlaufsabdeckung",
     "availableSince": "Daten verfügbar seit",
@@ -274,6 +296,8 @@ const monitor = {
     "installError": "{name} konnte nicht installiert werden."
   },
   "topFolders": {
+    "retry": "Erneut versuchen",
+    "loading": "Ordner werden gemessen…",
     "measureError": "Die Belegung pro Ordner konnte nicht ermittelt werden.",
     "empty": "Keine Ordner mit erfasstem Verbrauch."
   },

@@ -1,3 +1,5 @@
+import { coordinationEnvelope, budgetCoordinationReports, encodeCoordination } from "../models/agent-envelope.js";
+import { resolveAgentContext, scopedAgents } from "./agent-context.service.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 /**
@@ -32,6 +34,7 @@ import { assistantAuditRepository } from "../repositories/assistant-audit.reposi
 import { conversationsRepository } from "../repositories/conversations.repository.js";
 import { agentsRepository } from "../repositories/agents.repository.js";
 import { agentRolesRepository } from "../repositories/agent-roles.repository.js";
+import { listTeamApprovals, reviewTeamApproval } from "./team-approvals.js";
 
 const log = createModuleLogger("assistant-team-tools");
 
@@ -48,6 +51,7 @@ const COLLECT_MAX_WAIT_S = 1800;
 const COLLECT_TOTAL_BUDGET = 16_000;
 
 export interface TeamToolsCtx {
+  projectId?: string | null;
   agent: AssistantAgent;
   allAgents: AssistantAgent[];
   roles: AssistantRole[];
@@ -76,7 +80,7 @@ export interface TeamToolsCtx {
    * (`mcp__luxipanel-servers__team__assign`, …) because that's how the Claude
    * CLI addresses tools served over the cross channel.
    */
-  promptToolNames?: { plan: string; assign: string; status: string; collect: string; integrate: string; note: string };
+  promptToolNames?: { plan: string; assign: string; status: string; collect: string; integrate: string; note: string; approvals?: string; review?: string };
   /** True when rendering the prompt for a CLI leader: omits the notes about
    *  `agents.delegate`/`chats.create` (not available over the MCP channel). */
   cliPrompt?: boolean;
@@ -91,7 +95,7 @@ export interface BuiltTeamTools {
 function statusEs(t: TeamTask): string {
   switch (t.status) {
     case "pending": return "pendiente";
-    case "running": return t.pendingPermission ? "en curso (esperando aprobación del usuario)" : "en curso";
+    case "running": return t.pendingPermission ? "en curso (requiere decisión del líder)" : t.retry?.state === "waiting" ? "esperando reintento automático" : "en curso";
     case "done": return "hecha";
     case "failed": return "fallida";
     case "canceled": return "cancelada";
@@ -120,8 +124,12 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
     collect: "team.collect",
     integrate: "team.integrate",
     note: "team.note",
+    approvals: "team.approvals",
+    review: "team.review",
   };
-  const subordinates = allAgents.filter((a) => a.id && a.parentAgentId === agent.id);
+  const scopeProjectId = ctx.projectId ?? (await conversationsRepository.getMeta(executor, conversationId))?.projectId ?? null;
+  const members = await scopedAgents(executor, allAgents, scopeProjectId, user);
+  const subordinates = members.filter((a) => a.id && a.parentAgentId === agent.id);
   if (subordinates.length === 0) return null;
   const byId = new Map(subordinates.map((a) => [a.id ?? "", a] as const));
   const roleById = new Map(roles.map((r) => [r.id ?? "", r] as const));
@@ -151,7 +159,7 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
       type: "object",
       properties: {
         agentId: { type: "string", description: "Id of the subordinate agent (from the roster in your prompt)." },
-        task: { type: "string", description: "Complete, self-contained instruction for the worker." },
+        task: { type: "string", maxLength: 2000, description: "Compact TOON: kind=request, summary, essential data and refs as a list. Task plus shared notes must fit 2000 chars. Reference existing evidence; never repeat history or drop constraints. Compact legacy prose is normalized." },
         title: { type: "string", description: "Short card title for the progress board (≤120 chars). Optional." },
         projectId: { type: "string", description: "Optional project id belonging to that subordinate. Omit for a loose chat." },
         planId: { type: "string", description: "Optional plan id (from team.plan) this task belongs to." },
@@ -172,6 +180,7 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
       const targetId = typeof obj.agentId === "string" ? obj.agentId.trim() : "";
       const task = typeof obj.task === "string" ? obj.task.trim() : "";
       const wantProject = typeof obj.projectId === "string" ? obj.projectId.trim() : "";
+      if (scopeProjectId && wantProject && wantProject !== scopeProjectId) return { ok: false, output: "La tarea debe conservar el proyecto activo." };
       const planId = typeof obj.planId === "string" && obj.planId.trim() ? obj.planId.trim() : null;
       const stepIndex =
         typeof obj.stepIndex === "number" && Number.isInteger(obj.stepIndex) && obj.stepIndex >= 0
@@ -184,7 +193,7 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
       if (assigned >= MAX_ASSIGN_PER_RUN) return { ok: false, output: `Límite de ${MAX_ASSIGN_PER_RUN} tareas por ejecución alcanzado.` };
       let projectId: string | null = null;
       try {
-        projectId = await validateWorkerProject(executor, worker, wantProject);
+        projectId = await validateWorkerProject(executor, worker, wantProject || scopeProjectId || "", user);
       } catch (err) {
         return { ok: false, output: (err as Error).message };
       }
@@ -302,7 +311,7 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
           type: "string",
           description:
             "Optional SHARED NOTES for the whole plan (contracts, decisions, conventions every worker must know). " +
-            "Prepended read-only to each worker's task. Update later with team.note.",
+            "Compact TOON, included as structured data in each task within the same 2000-character budget. Update later with team.note.",
         },
       },
       required: ["title", "goal", "steps"],
@@ -351,7 +360,7 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
     title: "Estado de las tareas del equipo",
     description:
       "Snapshot of the tasks you assigned in THIS conversation: id, title, worker, state (pendiente/en curso/hecha/" +
-      "fallida/cancelada), elapsed seconds and whether the worker is waiting for a user permission approval. " +
+      "fallida/cancelada), elapsed seconds and whether the worker needs YOUR approval (team.approvals / team.review). " +
       "Does NOT wait — use team.collect to wait for results.",
     kind: "read",
     dangerous: false,
@@ -364,12 +373,14 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
           ok: true,
           output: tasks.map((t) => ({
             taskId: t.id,
+            detail: { conversationId: t.workerConversationId, taskId: t.id },
             title: t.title,
             agent: t.workerAgentName,
             status: statusEs(t),
             elapsedSeconds: elapsedS(t),
             collected: Boolean(t.collected),
             ...(t.pendingPermission ? { pendingPermission: true } : {}),
+            ...(t.retry ? { retry: t.retry } : {}),
             ...(t.error ? { error: t.error.slice(0, 200) } : {}),
           })),
         };
@@ -388,7 +399,8 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
       "whatever is already finished. Returns each task's result (trimmed). If some tasks are still running when the " +
       "wait expires, you get partial results plus the pending list — in that case inform the user what is still in " +
       "progress and END your turn; you will be woken up automatically when the remaining work finishes. " +
-      "NEVER paste raw worker output to the user: synthesize a consolidated answer.",
+      "Read the referenced worker conversation before acting when detail.required=true. " +
+      "NEVER paste raw worker output to the user: synthesize at most two short sentences.",
     kind: "read",
     dangerous: false,
     inputSchema: {
@@ -418,6 +430,7 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
         const boardSnapshot = () =>
           all.slice(-12).map((t) => ({
             taskId: t.id,
+            detail: { conversationId: t.workerConversationId, taskId: t.id },
             title: t.title,
             agent: t.workerAgentName,
             status: statusEs(t),
@@ -450,15 +463,14 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
         const finished = tasks.filter((t) => isTerminalTaskStatus(t.status));
         const pending = tasks.filter((t) => !isTerminalTaskStatus(t.status));
 
-        // Budgeted result payload: per-task summaries are ≤4000 chars already;
-        // cap the TOTAL so a big fan-out can't flood the leader's context.
-        let spent = 0;
-        const results = finished.map((t) => {
-          const raw = (t.status === "done" ? t.resultSummary : t.error) ?? "";
-          const room = Math.max(0, COLLECT_TOTAL_BUDGET - spent);
-          const text = raw.length > room ? raw.slice(0, room) + "\n…[truncado — resultado completo en el chat del agente]" : raw;
-          spent += text.length;
+        // Bound evidence without ever cutting serialized TOON or losing the
+        // task's status and reference to the complete persisted worker answer.
+        const results = budgetCoordinationReports(finished.map((t) => {
+          const report = coordinationEnvelope((t.status === "done" ? t.resultSummary : t.error) ?? "",
+            t.status === "done" ? "result" : "blocked", {},
+            { conversationId: t.workerConversationId, taskId: t.id });
           return {
+            ...report,
             taskId: t.id,
             title: t.title,
             agent: t.workerAgentName,
@@ -468,7 +480,7 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
             // señales dejan distinguir lo viejo sin inflar el resultado.
             ...(t.planId ? { planId: t.planId } : {}),
             assignedAt: t.createdAt,
-            ...(t.status === "done" ? { result: text } : { error: text || "Sin detalle." }),
+            ...(t.status === "done" ? { result: report.summary } : { error: report.summary || "Sin detalle." }),
             // Señales compactas para el paso de integración/qa del líder.
             ...(t.isolation?.branch && !t.isolation.integrated ? { branch: t.isolation.branch } : {}),
             ...(t.artifacts?.filesChangedTotal
@@ -476,12 +488,12 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
               : {}),
             ...(t.verify ? { verify: `${t.verify.state} (intentos: ${t.verify.attempts})` } : {}),
           };
-        });
+        }), COLLECT_TOTAL_BUDGET);
         await teamTasksService.markCollected(
           executor,
           finished.map((t) => t.id ?? "").filter(Boolean),
         );
-        const output: Record<string, unknown> = { results };
+        const output: Record<string, unknown> = { protocol: "lxp.agent.v1", kind: "result", summary: `${finished.length} tareas con resultado; ${pending.length} pendientes.`, results };
         if (unknownIds.length > 0) {
           // Recogida PARCIAL: algunos ids pedidos no existen (uuid mal
           // transcrito). Avisar aunque haya resultados, o el líder asumirá
@@ -493,17 +505,23 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
         if (pending.length > 0) {
           output["pending"] = pending.map((t) => ({
             taskId: t.id,
+            detail: { conversationId: t.workerConversationId, taskId: t.id },
             title: t.title,
             agent: t.workerAgentName,
             status: statusEs(t),
             elapsedSeconds: elapsedS(t),
             ...(t.pendingPermission ? { pendingPermission: true } : {}),
+            ...(t.retry ? { retry: t.retry } : {}),
           }));
-          output["note"] = timedOut
+          output["note"] = pending.some(t => t.pendingPermission)
+            ? "Hay solicitudes pendientes: consulta team.approvals y decide con team.review antes de volver a esperar."
+            : finished.some(t => t.status === "failed")
+              ? "Una tarea falló; revisa el error y sus reintentos, aunque otras tareas sigan activas."
+              : timedOut
             ? "Tareas aún en curso. Puedes terminar tu turno informando al usuario qué sigue pendiente; serás despertado automáticamente cuando terminen."
             : "Espera liberada antes de terminar (stop del usuario). Las tareas siguen corriendo en background.";
         }
-        return { ok: true, output };
+        return { ok: true, output: encodeCoordination(output) };
       } catch (err) {
         log.warn({ err: (err as Error).message }, "team.collect failed");
         return { ok: false, output: `No se pudieron recoger los resultados: ${(err as Error).message}` };
@@ -524,7 +542,7 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
       type: "object",
       properties: {
         planId: { type: "string", description: "Plan id (from team.plan)." },
-        notes: { type: "string", description: "Full new shared-notes text (≤4000 chars; replaces the previous)." },
+        notes: { type: "string", description: "Compact TOON notes (≤2000 chars; replaces the previous). Notes plus each task share a 2000-character budget; keep common constraints brief and reference evidence." },
       },
       required: ["planId", "notes"],
     },
@@ -539,6 +557,32 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
       } catch (err) {
         return { ok: false, output: `No se pudieron actualizar las notas: ${(err as Error).message}` };
       }
+    },
+  };
+
+  const approvalsTool: AgentTool = {
+    name: "team.approvals", title: "Leer solicitudes de aprobación del equipo", kind: "read", dangerous: false,
+    description: "Read the exact pending tool requests and complete plans from YOUR workers in THIS conversation. Use team.review to allow or deny with a reason; do not guess request ids.",
+    inputSchema: { type: "object", properties: {} },
+    handler: async () => {
+      try { return { ok: true, output: encodeCoordination({ kind: "request", summary: "Solicitudes pendientes del equipo.", data: { requests: await listTeamApprovals(executor, conversationId, user) }, refs: [`conversation:${conversationId}`] }) }; }
+      catch (err) { return { ok: false, output: (err as Error).message }; }
+    },
+  };
+  const reviewTool: AgentTool = {
+    name: "team.review", title: "Decidir una solicitud del trabajador", kind: "action", dangerous: false,
+    description: "Allow or deny one exact pending request from YOUR worker after reading team.approvals. Decide within the user's task and current permissions. This never grants permanent permissions or approves unrelated work.",
+    inputSchema: { type: "object", properties: {
+      taskId: { type: "string" }, requestId: { type: "string" }, decision: { type: "string", enum: ["allow", "deny"] },
+      reason: { type: "string", description: "Brief reason based on the user's authorized scope and the request evidence." },
+    }, required: ["taskId", "requestId", "decision", "reason"] },
+    handler: async input => {
+      const value = input as Record<string, unknown> | null;
+      if (!value || typeof value.taskId !== "string" || typeof value.requestId !== "string"
+        || !["allow", "deny"].includes(String(value.decision)) || typeof value.reason !== "string" || !value.reason.trim()) return { ok: false, output: "Faltan taskId, requestId, decision o reason." };
+      try { return { ok: true, output: await reviewTeamApproval({ executor, conversationId, user, taskId: value.taskId,
+        requestId: value.requestId, decision: value.decision as "allow" | "deny", reason: value.reason }) }; }
+      catch (err) { return { ok: false, output: (err as Error).message }; }
     },
   };
 
@@ -648,6 +692,9 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
     `proyecto con \`${names.integrate}\` — una por una, en orden. Si hay conflicto, reasigna una tarea de resolución.\n` +
     `6. Si \`${names.collect}\` expira con tareas en curso, informa al usuario qué sigue pendiente y TERMINA tu turno: ` +
     "serás despertado automáticamente cuando terminen.\n" +
+    `Si un trabajador necesita aprobación, lee \`${names.approvals ?? "team.approvals"}\` y decide con \`${names.review ?? "team.review"}\` (allow/deny y motivo). ` +
+    "Resuelve dentro del alcance autorizado; no apruebes cambios ajenos ni inventes decisiones del usuario. collect devuelve el control cuando hay solicitudes. " +
+    "Los errores de ejecución tienen hasta 3 reintentos cada 30 segundos; consulta su historial y no crees otra tarea duplicada mientras esperan.\n" +
     (ctx.cliPrompt
       ? ""
       : "7. Usa `agents.delegate` solo para consultas cortas que necesitas responder YA dentro de tu turno; " +
@@ -663,11 +710,13 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
     "Astro con `rm -rf dist` previo + `NODE_OPTIONS=--max-old-space-size=2560`; si cambió un `.env` bajo pm2, restart " +
     "re-evaluando el ecosystem (`--update-env` con la ruta al ecosystem.config, no un restart simple); y verificación " +
     "post-restart (proceso online + servicio responde) antes de reportar éxito. Coordina para que dos tareas no compilen " +
-    "a la vez en la misma máquina. Si el usuario pidió explícitamente no compilar/reiniciar, respétalo.\n" +
+    "a la vez en la misma máquina. En shell directo, reserva durante toda la operación el lock " +
+    "`/run/lock/luxipanel-assistant-build.lock` con `flock -x -w 60`; `admin.bash` y `servers.exec` lo hacen automáticamente. " +
+    "Si el usuario pidió explícitamente no compilar/reiniciar, respétalo.\n" +
     `RECUERDA: ante un pedido de trabajo/análisis, tu PRIMERA acción debe ser registrar el plan con \`${names.plan}\` ` +
     "y delegar — no investigar por tu cuenta.";
 
-  return { tools: [planTool, assignTool, statusTool, collectTool, integrateTool, noteTool], promptBlock };
+  return { tools: [planTool, assignTool, statusTool, collectTool, integrateTool, noteTool, approvalsTool, reviewTool], promptBlock };
 }
 
 /**
@@ -682,6 +731,8 @@ export const TEAM_TOOL_WIRE_NAMES = {
   collect: "mcp__luxipanel-servers__team__collect",
   integrate: "mcp__luxipanel-servers__team__integrate",
   note: "mcp__luxipanel-servers__team__note",
+  approvals: "mcp__luxipanel-servers__team__approvals",
+  review: "mcp__luxipanel-servers__team__review",
 } as const;
 
 /**
@@ -709,13 +760,13 @@ export async function buildTeamToolsForConversation(args: {
   const meta = await conversationsRepository.getMeta(executor, conversationId);
   const agentId = meta?.agentId ?? null;
   if (!agentId) return null;
-  const [agent, allAgents, roles] = await Promise.all([
-    agentsRepository.get(agentId).catch(() => null),
+  const [context, allAgents, roles] = await Promise.all([
+    resolveAgentContext(executor, agentId, meta?.projectId, user),
     agentsRepository.list().catch(() => [] as AssistantAgent[]),
     agentRolesRepository.list().catch(() => [] as AssistantRole[]),
   ]);
+  const { agent, role } = context;
   if (!agent?.id) return null;
-  const role = agent.roleId ? roles.find((r) => r.id === agent.roleId) : undefined;
   if (!agent.canSpawnChats && !role?.canSpawnChats) return null;
   return buildTeamTools({
     agent,
@@ -727,6 +778,7 @@ export async function buildTeamToolsForConversation(args: {
     depth: 0,
     maxDepth: 3,
     conversationId,
+    projectId: context.projectId,
     // Líder CLI (canal MCP): su meta guarda el último panelOrigin visto —
     // heredado por los workers de team.assign para su propio canal cross.
     ...(meta?.panelOrigin ? { panelOrigin: meta.panelOrigin } : {}),

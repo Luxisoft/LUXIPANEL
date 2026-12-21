@@ -26,6 +26,7 @@ export interface AssistantProjectServer {
 }
 
 export interface AssistantProject {
+  storagePath?: string;
   id: string;
   title: string;
   icon: string;
@@ -36,6 +37,7 @@ export interface AssistantProject {
   fileProjectRef?: { targetId: string; path: string } | null;
   provider: StructureProviderId;
   parentId?: string | null;
+  sortOrder?: number;
   teamId?: string | null;
   leaderAgentId?: string | null;
   /** Other server connections this project's chats may act on (servers.* tools). */
@@ -92,6 +94,7 @@ type ProjectPayload = {
   fileProjectRef?: { targetId: string; path: string } | null;
   provider: StructureProviderId;
   parentId?: string | null;
+  sortOrder?: number;
   teamName?: string;
   leaderName?: string;
   creationKey?: string;
@@ -113,6 +116,7 @@ interface VaultTargetView {
   id: string;
   name: string;
   host: string;
+  active?: boolean;
 }
 
 /**
@@ -127,7 +131,7 @@ export async function fetchAssociatableConnections(): Promise<AssistantProjectSe
   // so for GET /api/servers `res.data` IS the TargetView[] array.
   const res = await api.get<VaultTargetView[]>(SERVERS_PATH);
   if (!res.ok || !Array.isArray(res.data)) return [];
-  return res.data.map((s) => ({ id: s.id, name: s.name, host: s.host }));
+  return res.data.filter((s) => !s.active).map((s) => ({ id: s.id, name: s.name, host: s.host }));
 }
 
 // ── Terminal snippets (pre-filter selects for agents/projects) ──────────────
@@ -159,14 +163,15 @@ export interface TerminalSnippetFilterOptions {
 export async function fetchTerminalSnippetFilterOptions(): Promise<TerminalSnippetFilterOptions> {
   try {
     const res = await api.get<{
-      ok: boolean;
-      data?: { categories?: TerminalSnippetCategoryRef[]; tags?: TerminalSnippetTagRef[] };
+      categories: TerminalSnippetCategoryRef[];
+      tags: TerminalSnippetTagRef[];
     }>("/api/terminal/snippets");
-    if (!res.ok || !res.data?.data) return { ok: false, categories: [], tags: [] };
+    // api.get already unwraps the server envelope. Validate the catalog itself.
+    if (!res.ok || !Array.isArray(res.data?.categories) || !Array.isArray(res.data?.tags)) return { ok: false, categories: [], tags: [] };
     return {
       ok: true,
-      categories: res.data.data.categories ?? [],
-      tags: res.data.data.tags ?? [],
+      categories: res.data.categories,
+      tags: res.data.tags,
     };
   } catch {
     return { ok: false, categories: [], tags: [] };
@@ -191,6 +196,12 @@ export const assistantProjectsApi = {
   async update(id: string, data: Partial<ProjectPayload>): Promise<AssistantProject> {
     const res = await api.patch<{ ok: boolean; project: AssistantProject }>(`/api/ai/projects/${id}`, data);
     return unwrap(res, "Failed to update project").project;
+  },
+  /** Makes the root workspace available to every panel administrator. The
+   * backend transfers its exclusive default team and leader as one unit. */
+  async shareWithAdministrators(id: string): Promise<AssistantProject> {
+    const res = await api.post<{ ok: boolean; project: AssistantProject }>(`/api/ai/projects/${id}/share-with-admins`, {});
+    return unwrap(res, "Failed to share project with administrators").project;
   },
   async remove(id: string): Promise<void> {
     const res = await api.delete(`/api/ai/projects/${id}`);

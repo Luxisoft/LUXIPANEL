@@ -43,6 +43,20 @@ src/
   `dashboard-v2.js`, namespace i18n `dashboard`) se eliminó el 2026-08-25;
   `pages/panel/assistant/index.astro` redirige a `/`. `lib/panel-routes.ts`
   `pathIsAssistantView` incluye `/` para que los FABs se oculten en la home.
+- **`pages/panel/assistant/market.astro`** — entrada directa al Market. El
+  middleware conserva la normalización `/panel/assistant/market` →
+  `/assistant/market`, exige sesión y permiso `panel.assistant`, y reescribe
+  internamente a la página Astro. Reutiliza el `AssistantView` persistente del
+  layout. La vista escucha `astro:page-load`, `popstate` y
+  `lxp:internal-modules:route-changed` (apertura/cierre de módulos sin swap);
+  las acciones Market / volver usan `astro:transitions/client`, conservando
+  chat, borrador y proyecto.
+  El drawer mantiene su navegación local. No se monta otra instancia del catálogo.
+  El montaje del asistente depende de `hasView(user, "panel.assistant")`,
+  separado de la visibilidad del menú. La home admite ese permiso además del
+  legado `panel.dashboard`, evitando el bucle `/assistant` → `/` al volver
+  desde Market con permiso de asistente únicamente. Sesión y permisos de las
+  operaciones siguen validándose por los mecanismos existentes.
 - **`pages/panel/<feature>/`** — una carpeta por módulo del backend:
   `files`, `terminal`, `dns`, `ssl`, `mail`, `firewall`, `backups`, `cron`,
   `monitor`, `clamav`, `hosting`, `webhooks`, `users`, `assistant`,
@@ -56,7 +70,124 @@ src/
 
 ## Modelo actual: panel autohospedado y cuenta separada
 
+Firewall conserva Auditoría, Reglas UFW y Fail2ban montados bajo su controlador,
+pero muestra solo la pestaña seleccionada. La navegación lateral activa esas
+pestañas, conservando permisos y preferencias por usuario y target. Las reglas
+y los bloqueos se paginan de diez en diez; Fail2ban agrupa las IP de la página
+por jail sin truncarlas. El topbar refleja el estado UFW y las acciones de la
+pestaña activa, manteniendo los controles originales dentro de su scope. Sus
+acciones usan una fila de ancho completo que se adapta sin scroll horizontal.
+
 El frontend sirve el login y workspace del panel instalado. El backend autentica Linux y ejecuta operaciones locales o SSH directo. No configurar MANAGED_BY_LICENSE_SERVER ni un bridge central de LP. El control API KEY vincula servicios de cuenta mediante una clave con nombre; las funciones protegidas pueden exigir validación online. App móvil consume APIs directas; Desktop abre esta interfaz web en una vista aislada.
+
+## Drawers de módulos: tablas y navegación
+
+Todas las vistas del registro y sus componentes internos omiten títulos de presentación que repiten el módulo o la
+pestaña seleccionada, junto con sus subtítulos genéricos. El nombre accesible se
+mantiene en `ModuleTopbar`; controles, avisos, instrucciones operativas y títulos
+de tarjetas que distinguen funciones se conservan. Los contenedores sin título
+no reservan una fila vacía cuando sus acciones pasan al topbar. Esto incluye
+cabeceras h3/h4 y textos introductorios anidados en las pestañas; las etiquetas
+interactivas y el contenido funcional mantienen su significado.
+
+
+`ModuleTopbar`, compartido por `InternalModuleHost` y la revisión visual, mantiene
+una fila de 56 px con tres bloques permanentes: navegación 25%, búsqueda/filtros
+45% y acciones/estado/herramientas 30%. Los separadores y espacios vacíos se
+conservan al cambiar de pestaña. Cada bloque se mide de forma independiente y
+mantiene visibles los controles que caben; solo los sobrantes pasan al dropdown.
+El buscador se expande hasta los filtros o el botón de desbordamiento; sin buscador,
+los filtros de un campo reparten el ancho disponible del centro.
+Los hosts independientes conservan los nodos React/nativos y sus valores.
+El dropdown ordena los controles en una lista vertical con etiquetas y separadores.
+Los grupos visibles y el desplegable de navegación conservan Rubber Segment
+de React Bits. Los slots con `display:contents` no reciben indicadores propios;
+el indicador decorativo no participa en el cálculo del espacio.
+Cerrar permanece visible dentro del bloque derecho. En móvil sigue una sola fila.
+`DataTable.toolbarTargets` mantiene los destinos separados y el toolbar legado.
+Los controles nativos conservan su propiedad de scope y se restauran al ocultar
+el módulo.
+
+Los drawers mantienen las suscripciones de datos en vivo sin mostrar la fila
+genérica «Actualizado · hora / Actualizar» de `watchModuleData`.
+
+
+`ModuleDataTable` comparte filtros y herramientas de la tabla visible con el topbar.
+El modo `DataTable.layout="fill"` mantiene la cabecera y paginación visibles y da
+scroll propio a las filas. `module-table-layout` marca únicamente los ancestros
+de la tabla activa para quitar rellenos; los formularios y diálogos conservan su
+espaciado. Los slots de estado, tabla y controles nativos son independientes.
+
+`ModuleSection` conserva montadas las secciones y alterna su visibilidad desde
+`ModuleFrame`: Respaldos, Expo y Monitor utilizan pestañas, y Recibir en Webhooks
+separa endpoints de receptores. El menú derecho ofrece submenús solo para rutas
+que abren drawers independientes; el catálogo de `workspaceView` sigue disponible.
+
+Las acciones de fila se abren con `contextmenu` (clic derecho o Shift+F10), sin
+columna `_actions`. `lib/context-menu` comparte posicionamiento y popover con
+Files. `DataTable` conserva `ROW_ACTION`, permisos y filtros por fila; cierra el
+menú al cambiar datos, orden, página o visibilidad. Las tablas nativas conservan
+sus botones originales conectados al controlador mediante
+`native-row-context-menu`; el menú se monta dentro del diálogo propietario.
+Verificación: `node scripts/qa-row-context-menus.mjs`.
+
+Los controles nativos trasladados al header se registran con
+`ControllerScope.registerOwnedRoot`; consultas DOM y eventos conservan el ámbito
+propietario, y al ocultar o desmontar el módulo se restauran los controles.
+Revisión visual reproducible: `node scripts/qa-module-drawers.mjs` (datos de
+contexto simulados, sin operaciones en el backend).
+
+La bandeja comparte medidas entre el topbar y sus tres paneles. El host monta el
+topbar del scope activo en el mismo ciclo de layout que los demás módulos: su
+limpieza restaura los controles antes de reutilizar los slots. Esto conserva
+Redactar/Herramientas al volver a una cuenta guardada. El header mantiene una
+sola fila centrada y mueve acciones secundarias al popover en anchos pequeños.
+Las carpetas se ordenan por función, independientemente de su protección:
+INBOX, Drafts, Sent, Archive, personales, Trash, Junk/Spam y Cuarentena.
+El lector tiene estados vacío/cargando/listo/error. Cada selección tiene su
+petición cancelable y su iframe propio, con spinner inmediato, límite de 60 s
+para HTTP y 10 s para recursos del documento. Solo la generación activa puede
+mostrar contenido o terminar la carga; errores ofrecen Reintentar. El refresco
+de la lista no reinicia un mensaje ya abierto. `htmlDocument` contiene HTML/CSS
+saneado para un iframe opaco, sin scripts y con CSP; `html` conserva el fragmento
+compatible. El iframe ocupa el alto del lector y mantiene su scroll, evitando
+ciclos de crecimiento con estilos `100vh`.
+Al abrir una cuenta se solicita la normalización de cuarentena por lotes mediante
+un POST; un backend anterior sin ese endpoint conserva su comportamiento.
+Verificación con cuenta simulada: `node scripts/qa-mail-inbox.mjs`.
+Presentación y reglas responsivas: desde backend,
+`pnpm exec tsx ../frontend/scripts/qa-mail-message-render.mjs` (sin recursos remotos).
+
+La primera pestaña de Monitor distribuye CPU, RAM, disco, red, actividad y
+procesos destacados en seis tarjetas que llenan el drawer. Las columnas se
+adaptan al contenedor (1/2/3); el contenido conserva scroll vertical en anchos
+o alturas pequeños. CPU, RAM y red muestran una ventana de cinco minutos de
+muestras de la sesión mediante el evento interno `lxp:monitor:snapshot`, cuyo
+`detail` conserva `ts` y añade `snapshot`. No hay polling adicional; el buffer
+rechaza duplicados y muestras anteriores, marca huecos tras desconexiones y se
+limpia al desmontar el scope. «Ver procesos» activa también la sección React.
+Las columnas de procesos muestran las filas completas que quepan (26 px por fila,
+hasta 25 por columna), recalculadas con ResizeObserver sin scroll interno.
+Top carpetas se carga al mostrar su sección y al reabrir el módulo; comparte una
+petición, limita refrescos a 60 s y ofrece Reintentar conservando datos previos.
+Las secciones notifican `lxp:module:section-changed` dentro de su scope.
+Procesos mantiene CPU/RAM, actualizar, modo en vivo e intervalo histórico en una
+sola fila debajo del topbar, sin título ni hora de actualización visibles. Los
+controles permanecen dentro de su sección y no se trasladan al header.
+Monitor carga historial y servicios al activarlos, pausa sus refrescos al ocultarlos
+y conserva la sección al pulsar contenido sin id de botón. El historial se renueva
+al volver y el sondeo HTTP guarda muestras locales mediante el colector por target.
+Historial mantiene un contenedor de canvas con altura explícita y etiquetas de
+fecha adaptadas al ancho; los puntos aislados y los extremos de las series son
+visibles. En el rango de una hora se unen observaciones separadas hasta tres
+minutos para tolerar el muestreo bajo demanda; ausencias mayores y los buckets
+faltantes en resoluciones superiores se señalan con puentes rojos discontinuos.
+El tramo rojo muestra «Sin datos», inicio, fin y duración; no es una medición ni
+abre procesos. En periodos vacíos y extremos sin dos anclas, se usa la base
+temporal roja. La comparación conserva las fechas originales del periodo previo. No se crean muestras
+ni se cambian los promedios, contadores o cobertura. Servicios muestra todo el inventario en una cuadrícula y reserva un
+lateral compacto para el watchdog, con disposición vertical en móvil.
+Verificación con API y WebSocket simulados: `node scripts/qa-monitor-overview.mjs`.
 
 ## Scripts extraídos por módulo (`scripts/extracted/pages/panel/<mod>/`)
 
@@ -231,6 +362,14 @@ Invariante: un namespace nuevo entra cambiando solo `locales/<lang>.ts`; el
 rebuild regenera chunks + JSON + hash. No edites a mano `namespaces/` ni
 `public/i18n/` (son generados).
 
+Los controladores internos conservan los `import()` públicos de `/scripts/`
+como cargas diferidas: Monaco se descarga al abrir el editor, nunca al iniciar
+el explorador de Archivos. Nginx comprime únicamente los JS/CSS públicos de
+`/_luxi/` y `/scripts/extracted/`; no cambia los streams de descarga ni las API.
+El instalador conserva además los chunks hasheados propios de la versión
+anterior para que las pestañas abiertas sigan cargando módulos tras actualizar,
+sin acumular generaciones antiguas.
+
 ## Asistente IA — contrato de comunicación
 
 El Asistente IA del panel se integra con el resto de módulos vía un **bus
@@ -248,7 +387,13 @@ completos en `frontend/src/components/floating-assistant/README.md` y
     (`"auto"` envía, `"prefill"` deja el texto cargado sin enviar),
     `providerId?`, `origin`, `conversation:"new"`.
   - `"navigate"` — salta a una pestaña del Asistente (`tab` ∈
-    `chat | agentes | providers | modules | stats | servers | access`).
+    `chat | market | agentes | providers | modules | stats | access`).
+  - **Agentes IA → Market** presenta los perfiles reutilizables y sus asignaciones
+    al proyecto seleccionado. `ProjectModal` monta el mismo catálogo con su proyecto
+    o subproyecto fijado. El alias `agentes` abre Market; un enlace con `agentId`
+    abre exclusivamente el perfil global mediante `AgentProfileDialog`.
+    Incorporar/configurar/retirar usa los endpoints de asignaciones y nunca mueve
+    `teamId` global ni escribe `projectIds` desde el editor del perfil.
 - FIFO cap 20 con dedupe por `requestId`. Versión del contrato: 1
   (`REQUEST_VERSION`). Reset del bus en `luxipanel:target-changed` para no
   arrastrar prompts entre servidores conectados.
@@ -409,6 +554,7 @@ por el proxy de Astro ni por el backend del panel.
 ## Reglas
 
 - Astro `output: server`; React solo en islas interactivas.
+
 - Toda red al backend pasa por el proxy `pages/api/[...path].ts` (salvo WS).
 - Nueva feature de panel → carpeta en `pages/panel/<feature>/` alineada con
   el módulo backend homónimo + script extraído con el patrón canónico de
@@ -417,3 +563,198 @@ por el proxy de Astro ni por el backend del panel.
 - E2E Playwright (`e2e/`). i18n en `lib/i18n` + `lib/locales.ts`.
 - El hook `predev` es PowerShell (inocuo en Linux). pnpm v11:
   `pnpm-workspace.yaml`.
+
+
+### Voz en tiempo real en el chat (2026-10-15)
+`VoiceSettings` activa el modo en el botón de audio existente de `PromptBar`. `useRealtimeVoice` inicia directamente con el micrófono del chat, sin selector adicional de proyectos/equipos ni confirmación intermedia. El backend obtiene el proyecto de la conversación; transcripción y tareas siguen dentro del chat. Web y escritorio Electron comparten esta implementación WebRTC. Los permisos del micrófono se solicitan al iniciar explícitamente.
+Una nota en grabación/transcripción/envío y una sesión en conexión/activa/silenciada bloquean Enter, envío y cola textual. El bloqueo también se comprueba en las acciones y el motor; borrador y adjuntos preparados se conservan separados del audio. Terminar la voz libera la entrada; no cancela tareas. Las aprobaciones permanecen como botones con el detalle de la solicitud. Una sesión anterior se consulta antes de crear otra; su cierre debe confirmarse.
+
+### Voz general y limpieza del clic (2026-10-15)
+El micrófono de tiempo real funciona también en chats sin proyecto; el contexto y los permisos se resuelven en el backend, sin selectores adicionales. La marca decorativa de clic vive en `lib/click-sparks.ts`: su borrado tiene un plazo independiente de requestAnimationFrame, se limpia al perder foco/ocultar la pestaña o navegar, y la instalación evita listeners duplicados. El script extraído de PanelLayout cambia de versión de caché. Verificación: voz general WebRTC/PCM, delegación y botones con proveedor simulado; prueba en Chromium de píxeles del clic tras detener frames y del bloqueo de envío de texto.
+
+### Voz integrada en el historial (2026-10-15)
+Se retiró el panel independiente de voz de todos los chats. El botón existente del compositor indica conexión/voz/cierre; su menú de audio permite silenciar y los errores aparecen como avisos breves. Las transcripciones se refrescan en el historial normal después de persistirse, sin llamar a openConversation ni cambiar de hilo. Las tareas usan TeamTaskBoard; las solicitudes del trabajador se muestran en el historial con botones y conservan su destino aun después de cerrar el micrófono.
+La sesión se vincula al target y al chat de origen. Navegar también hacia un chat nuevo cancela la captura y descarta respuestas tardías. La creación inicial adopta su identificador sin cancelar la sesión; una respuesta de creación que llega después de navegar no puede abrir el chat anterior. La limpieza local nunca envía el id de una sesión a otro target.
+
+### Limpieza del efecto de clic con zoom reducido (2026-10-15)
+La limpieza anterior usaba las dimensiones físicas del canvas mientras seguía activo el transform de devicePixelRatio. Con DPR inferior a 1 no borraba la franja inferior/derecha: los píxeles reaparecían al siguiente clic. click-sparks.ts borra ahora con transform identidad y restaura la escala de dibujo tanto en cada frame como al vencer el plazo. La regla [hidden] fuerza ocultar la capa y PanelLayout carga reactbits-kit con una nueva versión de caché. La regresión cubre DPR 0.5, 0.75, 1, 1.25 y 2, además de navegación, pérdida de foco y frames detenidos.
+
+
+### Selector de agente e historial por proyecto (2026-10-16)
+La barra de mensajes (`ChatMain` / `PromptBar`) ofrece los miembros efectivos ejecutables del proyecto seleccionado con el formato `[Puesto] Nombre`, usando cargo/rol contextual cuando existe. Seleccionar un miembro inicia un chat nuevo con su proveedor/configuración, conserva el proyecto o subproyecto y el borrador sin enviar (incluidos adjuntos en memoria), y filtra el historial por ese agente. La opción «Todos los agentes» conserva su etiqueta, inicia un chat sin agente y muestra únicamente conversaciones sin agente asignado. Abrir una conversación existente conserva su agente y contexto; los botones de nuevo chat del lateral verifican la pertenencia y capacidad en el proyecto de destino antes de conservar el miembro seleccionado.
+`ChatSidebar` conserva `SelectedProjectConvos`: carpetas de subproyectos y conversaciones anidadas, sin desplegables por agente. `project-history` aplica proyecto, agente y búsqueda a todos los cursores y contadores, en todos los proveedores; sin miembro seleccionado envía `withAgent=false`, también dentro de proyectos. Con un filtro, solo aparecen ramas con coincidencias (también las pendientes de paginar); sin filtro se conserva el árbol completo. Los buzones antiguos sin proyecto solo se muestran para el agente seleccionado bajo la única raíz propietaria del equipo, sin modificar los datos guardados. Un cambio de servidor, sesión, equipo o filtro invalida resultados y respuestas pendientes; tampoco se reinsertan metadatos de un chat abierto fuera del ámbito.
+`TurnView` conserva las tareas, identidad y aprobaciones del chat. Las herramientas API comparten una única consola plegada, con el mismo bloque compacto de progreso que las ejecuciones CLI. Mientras trabaja, los mensajes públicos de avance se muestran en `ThoughtLine`; al terminar se conserva la respuesta completa. Los detalles de herramientas y avisos automáticos se pueden desplegar, y los errores y permisos siguen accesibles. La etiqueta API/CLI refleja el modo real de ejecución. Las herramientas anidadas de una consola CLI no se duplican. La misma vista se utiliza en el chat principal y en el asistente flotante.
+
+`groupExecutionTurns` agrupa únicamente en la presentación las respuestas consecutivas y sus continuaciones automáticas en una burbuja estable por petición humana. Una petición humana, un aviso que requiere atención o un resumen de compactación delimitan otra entrada; no se deduce el origen a partir del texto. La última fase mantiene el estado, la respuesta y los controles activos; `ExecutionPhases` conserva las fases anteriores dentro del historial desplegable, sin repetir burbujas ni controles de aprobación. Las tareas y avisos de todas las fases se reúnen una vez, y los archivos modificados, duración y consumo abarcan la ejecución. Los índices originales siguen disponibles para asociar tareas y reintentar la petición humana. El historial persistido, la identidad del transporte y el contexto enviado al modelo no se reescriben. La agrupación funciona también al recargar o paginar mensajes. Verificación visual con datos simulados: `scripts/qa-continuous-execution.mjs`.
+
+`PromptBar` prioriza Parar mientras una respuesta está en curso, aunque la voz en tiempo real esté habilitada e inactiva y el borrador esté vacío. `ChatMain` incluye las ejecuciones que siguen en el servidor en el estado ocupado del compositor. Una sesión de voz activa conserva su control de cierre.
+
+### Selector de ramas en Versiones (2026-10-16)
+`CommunityActivity` conserva el drawer de versiones e incorpora un selector de rama. `BranchChanges` muestra la revisión seleccionada, la instalada y el historial; cambiar de rama solo consulta. El botón de actualización manual envía el SHA visible mediante `ReleaseBanner`, que descarta respuestas de targets anteriores y bloquea envíos repetidos. Las ramas que solo contienen un componente no ofrecen instalación del panel.
+Cada intento consulta el preflight sin caché. `ReleaseBanner` diferencia tareas activas, aportes pendientes de envío, cambios que necesitan revisión y sincronización del checkout, con mensajes en los doce idiomas; conserva la posibilidad de reintentar y descarta respuestas de un target anterior.
+Abrir el drawer y actualizar una rama renueva el catálogo sin caché de navegador ni de cabeceras de GitHub. Si cambió el SHA, se muestran las nuevas notas y el siguiente clic utiliza esa revisión; nunca se instala automáticamente una revisión que no se mostró. Un conflicto `RELEASE_BRANCH_CHANGED` entre la comprobación y el envío también renueva las notas. Las lecturas periódicas no reemplazan una consulta explícita pendiente y sus respuestas tardías se descartan.
+El badge verde indica una versión publicada; amarillo identifica cambios de `developer`; las demás ramas tienen colores propios y una leyenda accesible desde el icono de ayuda del header. Los avisos enlazan a `/panel?updates=<rama>` y al evento permitido `luxipanel:releases-open`, con confirmación de recepción para abrir directamente el drawer en la página actual; abrirlos selecciona la rama sin instalarla. Los textos se mantienen en los doce locales. Las verificaciones visuales usan el componente real con API simulada, sin publicar ni activar una versión en producción.
+
+### Paridad del chat con agente (2026-10-16)
+`ChatMain` comparte la bienvenida y las sugerencias del chat general con los chats de agente. El agente sustituye la marca central por su avatar; se elimina la franja redundante superior y se conservan el selector, el chip del compositor y el tablero incrustado en `TurnView`.
+
+### Accesos a agentes del proyecto (2026-10-17)
+La bienvenida de proyecto sin agente ni conversación abierta sustituye las sugerencias por `ProjectAgentShortcuts` y comparte su acción con el selector de `PromptBar`: conserva borrador, adjuntos y subproyecto, también al cambiar de proveedor. Al elegir un agente, la cuadrícula se oculta y vuelve la bienvenida habitual con avatar y sugerencias; al abrir un chat se muestra su historial. Volver a «Todos los agentes» recupera los accesos. La cuadrícula muestra todos los miembros del equipo en móvil.
+`useAgentShortcutActivity` consulta una proyección compacta del historial de todos los agentes del proyecto raíz y sus hijos, independiente de la paginación y del agente seleccionado. Incluye buzones antiguos solo cuando el equipo pertenece a una única raíz, igual que el historial. Renueva cada diez segundos mientras las tarjetas están visibles, al recuperar foco y al marcar conversaciones leídas; descarta respuestas de proyectos, usuarios y targets anteriores. Si falla la consulta muestra estado no disponible, sin afirmar que los agentes están libres. `unreadCount` cuenta respuestas persistidas, excluye resúmenes de mantenimiento y se limpia en `markReviewed`; el indicador anterior se interpreta como una respuesta conocida pendiente en historiales sin contador. Marcar como leído emite `lxp:assistant:conversation-reviewed`, que actualiza los contadores sin invalidar la lectura del historial que se está abriendo. Los estados activos usan el registro del target y el motor local. Verificación visual reproducible: `scripts/qa-agent-shortcuts.mjs`, con la vista real y datos simulados; `?history=1` incluye la lista de chats y retrasa sus mensajes para reproducir la carrera con el aviso de lectura.
+
+### Market contextual de agentes (2026-10-17)
+`AgentMarket` consume el contrato v1 de `../backend/src/modules/ai-assistant/docs/agent-market-contract.md`: `GET /api/ai/agents?contextProjectId=P` devuelve el catálogo completo con pertenencia y capacidades para P; `?projectId=P` devuelve solo miembros efectivos. La búsqueda local incluye nombre, descripción, especialidad y tecnologías; los filtros combinan proveedor, rol efectivo y pertenencia. Las acciones se habilitan por `capabilities`, sin deducir permisos por `relation`, `teamId` o el primer elemento de `projectIds`.
+`AgentAssignmentEditor` envía únicamente campos modificados a `PUT /agents/:id/assignments/:projectId`, con null para heredar y listas vacías para ninguna concesión. El perfil global tiene un editor separado. PUT/DELETE son síncronos (200, sin jobs): se espera su confirmación, se emite `lxp:assistant:agents-updated` y se recarga el catálogo. La retirada requiere confirmación y conserva perfil e historial. Una respuesta de resultado desconocido bloquea repetir la acción hasta revisar el catálogo; target, sesión y permisos invalidan formularios y respuestas pendientes.
+El selector distingue agentes disponibles de históricos y deja estos últimos en lectura. Mientras no se confirma el catálogo se bloquean nuevos envíos del agente, con error/reintento si falla la lectura. Un chat persistido conserva su proyecto, incluido null; ninguna elección visual lo reasigna. La compatibilidad de historial legado por equipo se limita a presentación: la actividad consulta sus agentes propietarios por separado y deduplica conversaciones, evitando sumar buzones libres de perfiles compartidos con otras raíces.
+
+### Razonamiento Max en Codex (2026-10-16)
+Los ajustes generales y el compositor de Codex admiten `max` como nivel independiente de `xhigh` (Extra). La normalización, los metadatos del chat y los envíos inmediatos o en cola conservan el valor exacto. No se modifica la elección guardada en conversaciones anteriores.
+
+### Scroll continuo de Files
+
+Las descargas de Files leen la respuesta por bloques y muestran bytes y porcentaje
+cuando existe Content-Length. El límite de 60 segundos mide inactividad, no la
+duración total; un fallo o una respuesta incompleta nunca guarda un archivo parcial.
+Una barra persistente sobre la lista muestra nombre, porcentaje, bytes y velocidad;
+permite cancelar la transferencia y conserva el resultado o error hasta cerrarlo.
+Los reintentos tienen estado visible y la barra respeta los temas, móvil y movimiento
+reducido. La regresión DOM está en `files/download-progress.test.ts`.
+Las descargas mantienen flujos continuos sin límite de velocidad. Un rango de
+un byte descubre tamaño, ETag y soporte de rangos; los archivos de al menos
+16 MiB reparten el resto en cuatro conexiones simultáneas, con progreso conjunto
+y ensamblado en orden. Los archivos pequeños continúan en una conexión. Si el
+target ignora Range, la respuesta completa se consume sin duplicar la descarga;
+los ZIP generados conservan un único flujo. Cada conexión puede reanudar desde
+su último byte hasta tres veces. ETag e If-Range impiden mezclar compilaciones;
+un cambio de archivo o cancelación cierra todos los flujos. Las verificaciones
+HTTP y Chromium comprueban SHA-256, cortes y el orden de los bytes.
+La versión `luxipanel-v37-20261103-parallel-download` del service worker
+invalida los assets anteriores para que las pestañas actualicen el descargador.
+Se conservan las cabeceras de sesión por pestaña, se deduplican clics sobre la
+misma descarga y se descartan resultados de otro target. La URL del blob se libera
+con demora para permitir que el navegador inicie el guardado de archivos grandes.
+Regresiones: `files/download.test.ts` junto a los scripts extraídos.
+
+La tabla y cuadrícula de `FilesWorkspace` cargan bloques de 50 entradas mediante
+`/api/files/list` al acercarse al final de su contenedor. `file-pages.ts` conserva
+las filas cargadas al añadir otro bloque o reintentar un fallo y descarta respuestas
+de otra carpeta, target, pestaña, orden o filtro. `listing.ts` añade nodos sin
+reemplazar los anteriores, conserva la selección y llena automáticamente vistas
+altas; elimina listeners al cerrar el módulo. La tabla declara `data-infinite-files`
+para excluirse del paginador de tablas heredadas. Orden y ocultos se aplican en el
+servidor antes de dividir el directorio; los resultados de búsqueda ya recibidos
+se incorporan por bloques al mismo scroll.
+
+### Respuestas compactas (2026-10-17)
+
+`CompactAnswer` muestra el cuerpo completo por defecto. Solo `presentation: "summary"`, emitido por el backend para paquetes internos validados, habilita una síntesis de dos líneas y 240 caracteres con el cuerpo intacto en «Ver detalle». `displaySummary` es únicamente una proyección: su presencia o el aspecto TOON del texto no autorizan truncar la respuesta. Los estados de error, pregunta, permiso, espera, interrupción o streaming fuerzan contenido completo; los planes para aprobación se muestran íntegros junto a sus controles. Copiar y el contexto del modelo conservan el cuerpo original. La misma regla se aplica a API/CLI, avisos, fases anteriores y mensajes antiguos sin señal de presentación.
+
+
+### Historial único y lista compacta del turno (2026-10-17)
+
+`TurnView` mantiene un único `ExecutionDisclosure` durante el turno, sus continuaciones y la recuperación del historial. Las consolas CLI en vivo y guardadas aportan solo su contenido dentro de ese control; las llamadas API conservan sus detalles individuales. Añadir fases no remonta el control ni reemplaza la elección de apertura del usuario. Los fallos, resultados inciertos y aprobaciones mantienen su estado visible.
+
+`ChatMain` conserva la identidad visual de cada ejecución por sus mensajes y fases, independientemente de su posición en la página. Cargar mensajes anteriores, renovar el historial o desplazar su ventana no cierra la consola ni transfiere su apertura a otra respuesta. Los mensajes antiguos admiten una coincidencia temporal única; identidades contradictorias o divisiones ambiguas no comparten estado. Cambiar de target o conversación reinicia estos controles. `scripts/qa-continuous-execution.mjs` permite reproducir las renovaciones y la paginación con datos simulados, incluidos mensajes sin identificador mediante `?legacy`.
+
+`TeamTaskBoard` muestra tres tareas al abrir el proceso y ofrece el resto mediante un botón con contador, `aria-expanded` y `aria-controls`; su estado de apertura pertenece a la conversación. Las alertas del equipo siguen visibles en el resumen del proceso aunque su tarea quede fuera de esas tres filas. Los estados y acciones se asocian al id original de cada tarea.
+
+Al terminar una ejecución CLI, la narración permanece en el historial y deja de repetirse en la fila de progreso. `CompactAnswer`, cuando el backend autoriza una síntesis, solo oculta el acceso al detalle si la respuesta coincide con la síntesis y cabe visualmente sin recorte; si existe recorte, el texto completo sigue accesible en «Ver detalle». Al abrir un contenido extenso, reemplaza la síntesis visible por el texto íntegro y la recupera al cerrar; no modifica el contenido guardado ni el que se copia. Las regresiones de estos comportamientos están en `chat-pane/team-execution.render.test.ts`.
+
+### Identidad de respuestas y presentación conservadora (2026-10-17)
+
+Los tipos de historial, turno y eventos SSE de cierre incorporan `messageId?: string` y `presentation?: "full" | "summary"`, acordados con el backend. `messageId` identifica la respuesta lógica; `runId/seq` siguen identificando únicamente el transporte. Historial, páginas solapadas y cierres repetidos reconcilian solo ids explícitos dentro de la misma conversación. Una respuesta pendiente puede completarse con el mismo id y un snapshot pendiente tardío no revierte el resultado confirmado. Los mensajes sin id o con ids distintos permanecen separados aunque tengan el mismo texto y fecha.
+
+La correlación por id precede a las guardas de contexto del historial legado; no hay migración ni ids inferidos. Se conservan los controles de target, conversación y respuesta tardía. Los cuerpos nuevos mantienen `textTranslated ?? content` sin extraer una síntesis de la consola. Las regresiones de identidad están en `chat-engine/message-identity.test.ts`; el render comprueba documentos, código, planes completos, aprobaciones y apertura/cierre de síntesis explícitas.
+
+### Auxiliares de módulos
+
+Los diálogos auxiliares de las vistas declaran `data-aux-drawer` y regiones
+explícitas `data-aux-header`, `data-aux-body`, `data-aux-footer` y, cuando corresponde,
+`data-aux-form`. El formulario conserva sus controles y botones; solo su cuerpo
+se desplaza. `ModalNavbar` y `ModalShell` comparten las regiones de presentación.
+Los anchos originales y las excepciones de editores/visores se conservan.
+Mover mensaje captura cuenta/UID/origen, permite buscar destinos y exige
+confirmación. Un fallo conserva la selección; ocultar o desmontar el módulo
+invalida la petición de interfaz sin repetir movimientos. No cambia la API.
+QA reproducible con datos simulados: `scripts/qa-auxiliary-drawers.mjs` y
+`scripts/qa-auxiliary-modules.mjs`.
+
+El catálogo GitHub inicia su búsqueda pública sin esperar al estado de copias y
+preferencias del target; un fallo de estado se informa sin bloquear resultados.
+Las categorías se leen del JSON de la propia vista, sin depender del orden de
+inicialización de globals. QA con controlador real y API simulada:
+`node scripts/qa-module-drawers.mjs --repository-controller`.
+
+NGINX reúne servicio, rendimiento, diagnóstico de sitio y renovación HTTPS en
+Resumen. Sitios conserva su tabla; Tráfico sigue reservado a administradores.
+Las entradas antiguas de Servicio/Rendimiento abren Resumen. El diagnóstico
+general se registra en herramientas del topbar, inmediatamente antes de Configuración.
+Resumen alinea las columnas de servicio/sitios/HTTPS y rendimiento; nginx.conf
+ocupa una fila de ancho completo debajo, con separación uniforme entre tarjetas;
+las acciones de sitios y el envío de rendimiento pertenecen a sus tarjetas. Logs ocupa el alto restante
+y suspende su refresco al salir de la pestaña o esconder el módulo. Rendimiento
+conserva los valores editados entre pestañas y vuelve a leerse tras aplicar.
+QA con controlador real y API simulada: `node scripts/qa-module-drawers.mjs --nginx-controller`.
+
+### Superficies de contenido de módulos
+
+`ModuleContent` aplica a las vistas del registro el patrón de Correo → Filtros de
+spam: margen exterior único de 40 px (>=1024 px) / 32 px, tarjeta exterior con
+16 px de relleno y tarjetas interiores con 12 px; separación entre grupos de
+12 px. Bordes, fondos y radios pertenecen al tema. `ModuleCard` permite declarar
+nuevos grupos sin títulos automáticos. Las vistas heredadas conservan sus nodos,
+IDs y eventos y reciben las mismas superficies mediante atributos de layout.
+Las pestañas mixtas limitan el modo de tabla a su propio viewport; las tarjetas y
+formularios hermanos conservan borde y relleno. Las pestañas puramente tabulares
+siguen a ancho completo. QA con cuerpo real: `--spacing-audit`.
+
+Archivos conserva su presentación anterior completa: topbar propio, buscador en
+el cuerpo, árbol, pestañas y diálogos originales. No participa en los tres bloques
+del topbar ni en `ModuleContent` y la normalización de tarjetas y espacios.
+
+La revisión de contenido `--content-review` recorre todas las vistas y paneles
+semánticos del cuerpo, guarda capturas y un informe en `.cache`, y comprueba
+campos fuera de formularios, contenedores, margen exterior real, desbordamiento y
+formato nativo de tablas. La fixture monta también el footer IA del host.
+`--mail-controller` prueba navegación, consulta de entregas, filtros y columnas
+con el controlador real y API simulada. Los campos fuera de `<form>` y los bloques
+de código junto a tablas también determinan una pestaña mixta; los grupos de
+botones no se usan como tarjeta exterior. Los wrappers de pestañas trasladadas al
+topbar se colapsan sin alterar los nodos ni sus listeners.
+
+Module configuration drawers are separate from main module drawers. Preserve
+their original navigation, responsive menu labels, titles and spacing. Main
+topbar/content normalization must exclude `dialog`, `[data-lxp-module-settings]`
+and `[data-view-settings-modal]`, including portalled React settings. Shared
+auxiliary drawer padding must not affect module settings. Validate settings
+separately with `scripts/qa-module-drawers.mjs --settings-audit` and
+`--react-settings-audit` for Chat/Assistant portal navigation.
+
+El menú lateral de módulos del workspace actúa como lanzador: ningún módulo ni
+submenú mantiene estado seleccionado o `aria-current`, aunque su drawer esté
+abierto. La carga inicial SSR y la reconstrucción de módulos instalados conservan
+este comportamiento en escritorio y móvil; hover y foco siguen disponibles.
+
+Files and Terminal have their own complete presentation. Keep their original
+headers, edge-to-edge workspaces, live tab controls and mobile navigation. They
+must never use the three shared topbar blocks, ModuleContent cards, spacing
+normalization or individual native-control extraction. Use hasOwnModuleLayout
+for these exclusions; preserve configuration drawer isolation as well.
+
+Las nuevas sesiones de Terminal usan el directorio predeterminado del servidor,
+sin heredar la carpeta activa ni rutas guardadas de Files. Navegar por Files no
+envía comandos `cd` a terminales abiertas. La reconexión conserva únicamente el
+directorio propio conocido de la sesión; las peticiones explícitas de directorio
+siguen disponibles para los flujos que las necesitan.
+
+Terminal muestra un spinner accesible centrado dentro de `terminal-container`
+desde el montaje React, durante la carga diferida, preflight y conexión de PTY.
+El controlador comparte ese indicador y lo retira al estar listo, re-adjuntar o
+fallar. Reintentos vuelven a mostrarlo; no ocupa el topbar ni el panel lateral,
+y respeta movimiento reducido sin añadir contenedores de presentación.
+
+Terminal presenta los snippets como «Comandos guardados», conservando IDs,
+almacenamiento y acciones. Editar/eliminar pertenecen a la fila del título;
+el filtro de etiquetas no reserva texto ni espacio sin categoría. Historial
+usa su propio layout de tabla a alto completo, con scroll de filas y paginación
+visible para comandos, Codex y Claude; no activa el layout común del módulo.

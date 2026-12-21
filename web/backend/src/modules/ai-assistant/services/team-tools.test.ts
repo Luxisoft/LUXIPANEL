@@ -1,3 +1,4 @@
+import { decodeCoordination } from "../models/agent-envelope.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -35,17 +36,24 @@ vi.mock("../repositories/agents.repository.js", () => ({
   agentsRepository: { get: repoMocks.agentGet, list: repoMocks.agentList },
 }));
 vi.mock("../repositories/agent-roles.repository.js", () => ({
-  agentRolesRepository: { list: repoMocks.rolesList },
+  agentRolesRepository: { list: repoMocks.rolesList, get: async (id: string) => (await repoMocks.rolesList())?.find((r: { id: string }) => r.id === id) ?? null },
 }));
+
+vi.mock("../../../shared/executor/index.js", async importOriginal => {
+  const actual = await importOriginal<typeof import("../../../shared/executor/index.js")>();
+  return { ...actual, getContextUser: () => ({ userId: 7, role: "admin" }), getContextUserId: () => 7,
+    getContextExecutor: () => ({ target: { id: "target" } }) };
+});
 
 import { buildTeamTools, buildTeamToolsForConversation, TEAM_TOOL_WIRE_NAMES } from "./team-tools.js";
 import type { AssistantAgent } from "../models/assistant-agent.types.js";
 
-const executor = {} as Executor;
+const executor = { target: { id: "target" } } as Executor;
 
 const leader: AssistantAgent = {
   id: "lead-1",
   name: "Líder",
+  projectIds: ["proj-ok"],
   description: "coordina",
   systemPrompt: "",
   providerId: "claude",
@@ -68,6 +76,7 @@ const workerA: AssistantAgent = {
 const workerB: AssistantAgent = {
   id: "w-b",
   name: "Frontend",
+  projectIds: ["proj-ok"],
   description: "UI",
   systemPrompt: "",
   providerId: "gemini",
@@ -121,6 +130,9 @@ async function build() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  repoMocks.convMeta.mockResolvedValue({ id: "conv-leader", projectId: "proj-ok" });
+  repoMocks.agentGet.mockImplementation(async (id: string) => [leader, workerA, workerB, stranger].find(a => a.id === id) ?? null);
+  repoMocks.rolesList.mockResolvedValue([{ id: "r-1", name: "Ingeniero Backend", description: "", systemPrompt: "", allowedTools: null }]);
 });
 
 describe("buildTeamTools", () => {
@@ -141,9 +153,9 @@ describe("buildTeamTools", () => {
     expect(built).toBeNull();
   });
 
-  it("exposes the 6 tools and an enriched roster + protocol block", async () => {
+  it("exposes the 8 tools and an enriched roster + protocol block", async () => {
     const { tools, promptBlock } = await build();
-    expect(tools.map((t) => t.name).sort()).toEqual(["team.assign", "team.collect", "team.integrate", "team.note", "team.plan", "team.status"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["team.approvals", "team.assign", "team.collect", "team.integrate", "team.note", "team.plan", "team.review", "team.status"]);
     // Roster is enriched: role name, provider/model, tools, project titles.
     expect(promptBlock).toContain("Ingeniero Backend");
     expect(promptBlock).toContain("claude/default");
@@ -168,7 +180,7 @@ describe("team.assign", () => {
     const assign = tools.find((t) => t.name === "team.assign")!;
     const res = await assign.handler({ agentId: "w-a", task: "algo", projectId: "proj-ajeno" });
     expect(res.ok).toBe(false);
-    expect(String(res.output)).toContain("proj-ajeno");
+    expect(String(res.output)).toContain("proyecto activo");
     expect(svc.assignTask).not.toHaveBeenCalled();
   });
 
@@ -208,7 +220,7 @@ describe("team.collect", () => {
     const collect = tools.find((t) => t.name === "team.collect")!;
     const res = await collect.handler({ waitSeconds: 0 });
     expect(res.ok).toBe(true);
-    const out = res.output as { results: Array<{ taskId?: string; result?: string }>; pending: unknown[]; note: string };
+    const out = (typeof res.output === "string" ? decodeCoordination(res.output) : res.output) as { results: Array<{ taskId?: string; result?: string }>; pending: unknown[]; note: string };
     expect(out.results).toHaveLength(1);
     expect(out.results[0]?.result).toBe("hecho A");
     expect(out.pending).toHaveLength(1);
@@ -225,7 +237,7 @@ describe("team.collect", () => {
     const collect = tools.find((t) => t.name === "team.collect")!;
     const res = await collect.handler({ taskIds: ["18d9f468-f7f2"] });
     expect(res.ok).toBe(false);
-    const out = res.output as { error: string; board: Array<{ taskId?: string; status?: string }> };
+    const out = (typeof res.output === "string" ? decodeCoordination(res.output) : res.output) as { error: string; board: Array<{ taskId?: string; status?: string }> };
     expect(out.error).toContain("18d9f468-f7f2");
     expect(out.error).toContain("desconocidos");
     expect(out.board.some((b) => b.taskId === "18d9f468-f7be")).toBe(true);
@@ -240,7 +252,7 @@ describe("team.collect", () => {
     const collect = tools.find((t) => t.name === "team.collect")!;
     const res = await collect.handler({ taskIds: ["t-ok", "t-typo"] });
     expect(res.ok).toBe(true);
-    const out = res.output as { results: unknown[]; unknownTaskIds?: string[]; unknownNote?: string };
+    const out = (typeof res.output === "string" ? decodeCoordination(res.output) : res.output) as { results: unknown[]; unknownTaskIds?: string[]; unknownNote?: string };
     expect(out.results).toHaveLength(1);
     expect(out.unknownTaskIds).toEqual(["t-typo"]);
     expect(out.unknownNote).toContain("no existen");
@@ -253,7 +265,7 @@ describe("team.collect", () => {
     const { tools } = await build();
     const collect = tools.find((t) => t.name === "team.collect")!;
     const res = await collect.handler({});
-    const out = res.output as { results: Array<{ planId?: string; assignedAt?: string }> };
+    const out = (typeof res.output === "string" ? decodeCoordination(res.output) : res.output) as { results: Array<{ planId?: string; assignedAt?: string }> };
     expect(out.results[0]?.planId).toBe("plan-antiguo");
     expect(out.results[0]?.assignedAt).toBeTruthy();
   });
@@ -266,20 +278,28 @@ describe("team.collect", () => {
     const { tools } = await build();
     const collect = tools.find((t) => t.name === "team.collect")!;
     const res = await collect.handler({});
-    const out = res.output as { results: Array<{ result?: string; error?: string }> };
+    const out = (typeof res.output === "string" ? decodeCoordination(res.output) : res.output) as { results: Array<{ result?: string; error?: string; detail?: { required: boolean; conversationId: string } }> };
     const total = out.results.reduce((n, r) => n + (r.result ?? r.error ?? "").length, 0);
     // 6 × 4000 = 24000 raw → capped near 16000 (+ truncation markers).
     expect(total).toBeLessThan(17_000);
-    expect(out.results.some((r) => (r.result ?? "").includes("…[truncado"))).toBe(true);
+    expect(out.results.every(r => (r.result ?? "").length <= 240 && r.detail?.required === true)).toBe(true);
+  });
+
+  it("collects compact structured findings and keeps blocked verification distinct from success", async () => {
+    const packet = { kind: "result", summary: "Cambio preparado; falta desplegar.", data: { deployed: false, tests: ["unit passed"] }, refs: ["report.txt"] };
+    const done = task("json-result", "done", { resultSummary: JSON.stringify(packet), verify: { state: "failed", attempts: 1 } as never });
+    svc.listForLeaderConversation.mockResolvedValue([done]);
+    svc.waitForTasks.mockResolvedValue({ tasks: [done], timedOut: false });
+    const { tools } = await build();
+    const response = await tools.find(t => t.name === "team.collect")!.handler({});
+    expect(decodeCoordination(String(response.output))).toMatchObject({ protocol: "lxp.agent.v1", results: [{ data: packet.data, refs: packet.refs, detail: { required: false }, verify: "failed (intentos: 1)" }] });
   });
 });
 
 describe("buildTeamToolsForConversation (per-run cross MCP channel / CLI leaders)", () => {
   it("resolves the toolkit for a conversation bound to a leader agent", async () => {
     repoMocks.convMeta.mockResolvedValue({ id: "conv-leader", agentId: "lead-1" });
-    repoMocks.agentGet.mockResolvedValue(leader);
     repoMocks.agentList.mockResolvedValue([leader, workerA, workerB]);
-    repoMocks.rolesList.mockResolvedValue([]);
     const built = await buildTeamToolsForConversation({
       executor,
       user: undefined,
@@ -289,10 +309,10 @@ describe("buildTeamToolsForConversation (per-run cross MCP channel / CLI leaders
       maxCollectWaitS: 240,
     });
     expect(built).not.toBeNull();
-    expect(built!.tools.map((t) => t.name).sort()).toEqual(["team.assign", "team.collect", "team.integrate", "team.note", "team.plan", "team.status"]);
+    expect(built!.tools.map((t) => t.name).sort()).toEqual(["team.approvals", "team.assign", "team.collect", "team.integrate", "team.note", "team.plan", "team.review", "team.status"]);
   });
 
-  it("returns null for loose chats, non-leader agents and missing agents", async () => {
+  it("returns null for loose/non-leader chats and rejects missing bound agents", async () => {
     const base = {
       executor,
       user: undefined,
@@ -305,13 +325,12 @@ describe("buildTeamToolsForConversation (per-run cross MCP channel / CLI leaders
     expect(await buildTeamToolsForConversation(base)).toBeNull();
     // Bound agent without supervisor permission.
     repoMocks.convMeta.mockResolvedValue({ id: "conv-x", agentId: "w-a" });
-    repoMocks.agentGet.mockResolvedValue(workerA);
     repoMocks.agentList.mockResolvedValue([leader, workerA]);
-    repoMocks.rolesList.mockResolvedValue([]);
+    repoMocks.rolesList.mockResolvedValue([{ id: "r-1", name: "Ingeniero Backend", systemPrompt: "", allowedTools: null }]);
     expect(await buildTeamToolsForConversation(base)).toBeNull();
     // Deleted agent.
     repoMocks.agentGet.mockResolvedValue(null);
-    expect(await buildTeamToolsForConversation(base)).toBeNull();
+    await expect(buildTeamToolsForConversation(base)).rejects.toMatchObject({ code: "ASSISTANT_AGENT_NOT_FOUND" });
   });
 
   it("renders the CLI prompt block with the MCP wire names", async () => {
@@ -349,7 +368,7 @@ describe("team.status", () => {
     const res = await status.handler({});
     expect(res.ok).toBe(true);
     const rows = res.output as Array<{ status: string; pendingPermission?: boolean; elapsedSeconds: number }>;
-    expect(rows[0]?.status).toContain("esperando aprobación");
+    expect(rows[0]?.status).toContain("decisión del líder");
     expect(rows[0]?.pendingPermission).toBe(true);
     expect(rows[0]?.elapsedSeconds).toBeGreaterThanOrEqual(59);
   });

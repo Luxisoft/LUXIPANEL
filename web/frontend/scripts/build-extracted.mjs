@@ -283,6 +283,17 @@ const entries = [
     target: "es2020",
   },
   {
+    // Passkey registration guidance used by the extracted page scripts via the
+    // runtime URL `/scripts/extracted/lib/webauthn-guide.js` (settings/security
+    // and preferences). Imports openConfirm from confirm.js, kept external via
+    // the lib/* glob so it resolves to the standalone confirm bundle at runtime.
+    entry: "src/scripts/extracted/lib/webauthn-guide.ts",
+    outfile: "public/scripts/extracted/lib/webauthn-guide.js",
+    bundle: true,
+    external: ["/scripts/extracted/lib/*"],
+    target: "es2020",
+  },
+  {
     // Shared HTML-escaping helper (escapeHtml / escapeAttr) imported by URL from
     // the page scripts to close raw `${…}` → innerHTML XSS. Standalone (no
     // imports); stays external in bundled entries via the lib/* glob.
@@ -680,6 +691,8 @@ const entries = [
     entry: "src/scripts/extracted/pages/panel/firewall/index-script1.ts",
     outfile: "public/scripts/extracted/pages/panel/firewall/index-script1.js",
     target: "es2020",
+    bundle: true,
+    external: ["/scripts/extracted/lib/*"],
   },
   {
     entry: "src/scripts/extracted/pages/panel/bitninja/index-script1.ts",

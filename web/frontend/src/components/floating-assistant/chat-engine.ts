@@ -8,6 +8,9 @@
  * `@/components/floating-assistant/chat-engine` unchanged.
  */
 import type { AgentMessage, ChatAttachment, TeamTaskView } from "./assistant-api";
+import { historyTurns, reconcileMessageTurns } from "./chat-engine/history";
+import { resolveTargetScope } from "@/lib/api-client";
+import { chatInputLocked } from "./chat-engine/input-lock";
 import {
   stopAgent, cancelAgentQueue, sendPermissionDecision, getAgentQueueItem,
   assistantConversationsApi, streamAgentResume, teamApi, listActiveRuns, snapshotToTaskView,
@@ -21,7 +24,7 @@ import {
 } from "./chat-engine/state";
 import {
   finalizeTurn, applyEvent, handleStreamThrow, lastTurnInterrupted, lastTurnStopped,
-  clearInterruptedFlag, reloadHistory,
+  clearInterruptedFlag, reloadHistory, reconcileRunHistory, settleStreamEnd,
 } from "./chat-engine/stream-apply";
 import {
   dispatchSend, sendAddendum, enqueueSend, enqueueServerTurn, refreshServerQueue,
@@ -32,6 +35,52 @@ import { startBackgroundPoll, stopBackgroundPoll } from "./chat-engine/resume-po
 export type { CliLane, ToolTrace, TurnAttachment, ChatTurn, LiveChat } from "./chat-engine/types";
 export { historyTurn, historyTurns } from "./chat-engine/history";
 let backgroundRefreshTask: Promise<void> | null = null;
+const pendingOutcomeReads = new Set<string>();
+
+/** Read-only recovery shared by resume and adoption. Each attach names its buffer. */
+async function consumeResumeStream(
+  key: string, conversationId: string, gen: Awaited<ReturnType<typeof streamAgentResume>>,
+  ac: AbortController, scope: string, isCli: boolean, startedAt: number,
+): Promise<boolean> {
+  const owns = () => scope === resolveTargetScope() && chats.get(key)?.conversationId === conversationId
+    && chats.get(key)?.abort === ac;
+  let reconciled = false;
+  // A busy conversation can change runs during the REST read. Bound each
+  // attempt; the existing read-only backoff handles further races.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!owns()) { ac.abort(); return reconciled; }
+    if (!gen) {
+      await reloadHistory(key, conversationId); // 204 proves only buffer absence.
+      return true;
+    }
+    let replay = false;
+    for await (const frame of gen) {
+      if (!owns()) { ac.abort(); return reconciled; }
+      const ev = frame.event;
+      applyEvent(key, ev, { isCli, startedAt, seq: frame.seq, replay: true });
+      const recovery = chats.get(key)?.reconcileRun;
+      if (recovery) {
+        reconciled = true;
+        const result = await reconcileRunHistory(key, conversationId, recovery);
+        if (!owns()) { ac.abort(); return reconciled; }
+        if (result !== "replay") return reconciled;
+        replay = true;
+        break; // Close the old reader before selecting the reconciled buffer.
+      }
+      if (ev.type === "stream_state" && ev.done && ev.replayFromSeq === ev.nextSeq) {
+        // Even an exhausted SAME buffer supplies no new terminal evidence.
+        await reloadHistory(key, conversationId);
+        return true;
+      }
+    }
+    if (!replay) return reconciled;
+    if (attempt < 2) {
+      const current = chats.get(key)!;
+      gen = await streamAgentResume(conversationId, current.lastSeq ?? -1, ac.signal, current.runId);
+    }
+  }
+  return reconciled;
+}
 
 export const chatEngine = {
   subscribe(fn: Listener): () => void {
@@ -151,6 +200,7 @@ export const chatEngine = {
    * No-op (keeps the board empty) for conversations without delegated tasks.
    */
   async refreshTeamTasks(key: string): Promise<void> {
+    const scope = resolveTargetScope();
     const chat = chats.get(key);
     const conversationId = chat?.conversationId ?? (key.startsWith("new:") ? null : key);
     if (!conversationId) return;
@@ -162,6 +212,7 @@ export const chatEngine = {
       return; // fail-open: cards just stay as-is
     }
     const current = chats.get(key);
+    if (scope !== resolveTargetScope() || (current && current.conversationId !== conversationId)) return;
     if (!current) {
       if (tasks.length === 0) return;
       // Chat not held locally (yet) — nothing to attach the board to.
@@ -173,6 +224,8 @@ export const chatEngine = {
     // artifacts arrive via `team_task_update`; the persisted snapshot is leaner).
     for (const task of tasks) {
       const prev = merged[task.id];
+      // An SSE/WS update received during the read is newer than its snapshot.
+      if (prev && prev !== chat?.teamTasks?.[task.id]) continue;
       merged[task.id] = prev ? { ...prev, ...task } : task;
     }
     chats.set(key, { ...current, teamTasks: merged });
@@ -188,10 +241,12 @@ export const chatEngine = {
   async refreshBackgroundRuns(): Promise<void> {
     if (backgroundRefreshTask) return backgroundRefreshTask;
     const task = (async () => {
+    const scope = resolveTargetScope();
     const localAtStart = new Map(chats);
     // Fetch the active-runs feed and the global delegated-task feed CONCURRENTLY;
     // either can fail transiently without dropping the other's last-known state.
     const [runsRes, tasksRes] = await Promise.allSettled([listActiveRuns(), teamApi.listActive()]);
+    if (scope !== resolveTargetScope()) return;
     let changed = false;
 
     if (runsRes.status === "fulfilled") {
@@ -276,10 +331,41 @@ export const chatEngine = {
     }
 
     if (changed) emit();
+    // A closed stream may still await workers. Follow only the visible chat,
+    // using persisted messages and existing SSE runs; never resend its prompt.
+    for (const [key, chat] of chats) {
+      const last = chat.turns[chat.turns.length - 1];
+      if (!chat.streaming && isActivelyViewing(key) && chat.conversationId
+        && (last?.completionPending || (last?.role === "user" && backgroundActive.has(chat.conversationId)))) {
+        void chatEngine.refreshPendingOutcome(key);
+      }
+    }
     })();
     backgroundRefreshTask = task;
     try { await task; }
     finally { if (backgroundRefreshTask === task) backgroundRefreshTask = null; }
+  },
+
+  /** Reconcile a pending outcome without keeping a closed stream active. */
+  async refreshPendingOutcome(key: string): Promise<void> {
+    const before = chats.get(key), scope = resolveTargetScope();
+    if (!before?.conversationId || before.streaming || !isActivelyViewing(key)) return;
+    const readKey = scope + ":" + key;
+    if (pendingOutcomeReads.has(readKey)) return;
+    pendingOutcomeReads.add(readKey);
+    try {
+      await chatEngine.refreshVoiceHistory(key, before.conversationId);
+      const current = chats.get(key);
+      if (scope !== resolveTargetScope() || !current || current.conversationId !== before.conversationId
+        || current.streaming || !isActivelyViewing(key)) return;
+      if (current.turns[current.turns.length - 1]?.role === "user") {
+        const run = backgroundActive.get(before.conversationId);
+        const lastAssistant = current.turns.findLast(turn => turn.role === "assistant");
+        void chatEngine.adopt(key, run?.provider ?? current.provider, before.conversationId,
+          run?.cli ?? current.isCli ?? lastAssistant?.cli ?? false);
+      }
+    } catch { /* Keep the pending outcome; a later visible poll may read it again. */ }
+    finally { pendingOutcomeReads.delete(readKey); }
   },
 
   /** Clear the "sin revisar" flag once the user has seen the conversation.
@@ -314,6 +400,25 @@ export const chatEngine = {
     clearActiveViewKey(key);
   },
 
+  /** Refresh persisted messages for voice/pending work without dropping task state or older history. */
+  async refreshVoiceHistory(key: string, conversationId: string): Promise<void> {
+    const before = chats.get(key), scope = resolveTargetScope();
+    if (!before || before.conversationId !== conversationId || before.streaming) return;
+    const { items } = await assistantConversationsApi.messages(conversationId, Math.max(30, before.turns.length + 10), 0);
+    const current = chats.get(key);
+    if (scope !== resolveTargetScope() || (!current || current.turns !== before.turns) || current.streaming) return;
+    const fetched = historyTurns(items, current.provider);
+    const first = fetched[0];
+    const overlap = first ? current.turns.findIndex(t =>
+      first.messageId || t.messageId
+        ? !!first.messageId && t.messageId === first.messageId && t.role === first.role
+        : !!first.createdAt && t.createdAt === first.createdAt && t.role === first.role && t.text === first.text) : -1;
+    const turns = reconcileMessageTurns(overlap > 0 ? [...current.turns.slice(0, overlap), ...fetched] : fetched, current.turns);
+    chats.set(key, { ...current, turns });
+    emit();
+    await chatEngine.refreshTeamTasks(key);
+  },
+
   /** Seed turns loaded from history into the engine (no stream). */
   seed(key: string, provider: string, conversationId: string | null, turns: ChatTurn[]): void {
     const existing = chats.get(key);
@@ -325,7 +430,7 @@ export const chatEngine = {
     chats.set(key, {
       provider,
       conversationId,
-      turns,
+      turns: reconcileMessageTurns(turns, existing?.conversationId === conversationId ? existing.turns : []),
       streaming: false,
       ...(existing?.teamTasks ? { teamTasks: existing.teamTasks } : {}),
     });
@@ -468,7 +573,7 @@ export const chatEngine = {
     attachments?: ChatAttachment[];
     /** Per-turn model override (in-chat selector); absent → provider default. */
     model?: string;
-    effort?: "low" | "medium" | "high" | "xhigh";
+    effort?: "low" | "medium" | "high" | "xhigh" | "max";
     /** "approve" cuando este turno responde a un ask `askKind:"plan-approval"`
      *  con su PRIMERA opción (botón "Aprobar plan"). Viaja como flag
      *  estructurado (sobrevive a la traducción) y el backend lo re-valida. */
@@ -488,6 +593,7 @@ export const chatEngine = {
     onSettled?: (key: string) => void;
   }): Promise<void> {
     const { key, provider, mode, conversationId, projectId, agentId, messages, userText, attachments, model, effort } = opts;
+    if (chatInputLocked(key) && !attachments?.some(a => a.voice) && !opts.planDecision) return;
     const isCli = mode === "cli";
 
     // A run is already in flight for this chat → queue the follow-up instead of
@@ -640,6 +746,7 @@ export const chatEngine = {
    * authoritative. Must be called AFTER `seed()` so history turns are the base.
    */
   async adopt(key: string, provider: string, conversationId: string, isCli: boolean): Promise<boolean> {
+    const scope = resolveTargetScope();
     const existing = chats.get(key);
     if (existing?.streaming) return true; // already live locally
     if (adopting.has(key)) return true; // a probe is already deciding for this key
@@ -657,6 +764,12 @@ export const chatEngine = {
     } catch {
       adopting.delete(key);
       return false; // probe failed → keep the loaded history
+    }
+
+    if (scope !== resolveTargetScope() || chats.get(key)?.conversationId !== conversationId) {
+      ac.abort();
+      adopting.delete(key);
+      return false;
     }
 
     // History already ends with the assistant's answer ⇒ this run finished and
@@ -678,22 +791,26 @@ export const chatEngine = {
     // A run IS live and the thread is frozen at the user turn. Append a pending
     // assistant turn and replay the buffered + live events into it.
     const turns: ChatTurn[] = [...baseTurns, { role: "assistant", provider, text: "", tools: [], pending: true }];
-    chats.set(key, { provider, conversationId, turns, streaming: true, abort: ac, isCli });
+    chats.set(key, { provider, conversationId, turns, streaming: true, abort: ac, isCli,
+      ...(chats.get(key)?.teamTasks ? { teamTasks: chats.get(key)!.teamTasks } : {}),
+    });
     adopting.delete(key); // `streaming` now guards re-entry
     emit();
 
+    let reconciled = false;
     try {
-      for await (const frame of gen) {
-        applyEvent(key, frame.event, { isCli, startedAt, seq: frame.seq });
-      }
+      reconciled = await consumeResumeStream(key, conversationId, gen, ac, scope, isCli, startedAt);
     } catch (err) {
-      handleStreamThrow(key, err, startedAt, isCli);
+      if (scope === resolveTargetScope() && chats.get(key)?.abort === ac) handleStreamThrow(key, err, startedAt, isCli);
     } finally {
-      const c = chats.get(key);
-      if (c) chats.set(key, { ...c, streaming: false, abort: undefined });
-      emit();
-      if (lastTurnInterrupted(key)) scheduleResume(key);
-      else if (!lastTurnStopped(key)) onCleanSettle(key, conversationId, provider, isCli);
+      if (scope === resolveTargetScope() && chats.get(key)?.abort === ac) {
+        settleStreamEnd(key, startedAt);
+        const c = chats.get(key)!;
+        chats.set(key, { ...c, streaming: false, abort: undefined });
+        emit();
+        if (lastTurnInterrupted(key)) scheduleResume(key);
+        else if (!reconciled && !lastTurnStopped(key)) onCleanSettle(key, conversationId, provider, isCli);
+      }
     }
     return true;
   },
@@ -712,35 +829,37 @@ export const chatEngine = {
     if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
 
     const conversationId = chat.conversationId;
+    const scope = resolveTargetScope();
     const isCli = chat.isCli ?? false;
     const startedAt = Date.now();
     const ac = new AbortController();
+    const ownsStream = () => scope === resolveTargetScope()
+      && chats.get(key)?.conversationId === conversationId && chats.get(key)?.abort === ac;
     // Clear the interrupted flag + reinstate the pending state while we catch up.
     const cleared = clearInterruptedFlag(chat);
     chats.set(key, { ...cleared, streaming: true, abort: ac });
     emit();
 
     try {
-      const gen = await streamAgentResume(conversationId, chat.lastSeq ?? -1, ac.signal);
-      if (gen) {
-        for await (const frame of gen) {
-          applyEvent(key, frame.event, { isCli, startedAt, seq: frame.seq });
-        }
-      } else {
-        // 204 → the run finished + persisted while we were away. Reload it.
-        await reloadHistory(key, conversationId);
-      }
+      const gen = await streamAgentResume(conversationId, chat.lastSeq ?? -1, ac.signal, chat.runId);
+      if (!ownsStream()) { ac.abort(); return; }
+      await consumeResumeStream(key, conversationId, gen, ac, scope, isCli, startedAt);
     } catch (err) {
-      handleStreamThrow(key, err, startedAt, isCli);
+      // GET failures describe the transport/authorization, never the provider outcome.
+      if (ownsStream()) settleStreamEnd(key, startedAt);
     } finally {
-      const c = chats.get(key);
-      if (c) chats.set(key, { ...c, streaming: false, abort: undefined });
-      emit();
-      if (lastTurnInterrupted(key)) {
-        scheduleResume(key); // still cut → try again later (with backoff)
-      } else {
-        resetResumeAttempts(key); // recovered
-        if (!lastTurnStopped(key)) onCleanSettle(key, conversationId, chat.provider, isCli);
+      if (ownsStream()) {
+        settleStreamEnd(key, startedAt);
+        const c = chats.get(key)!;
+        chats.set(key, { ...c, streaming: false, abort: undefined });
+        emit();
+        if (lastTurnInterrupted(key)) {
+          scheduleResume(key); // still cut → retry reads, never the original action
+        } else {
+          resetResumeAttempts(key);
+          // Recovery observes existing work only. A restored/foreign terminal
+          // never authorizes resending prompts or draining local follow-ups.
+        }
       }
     }
   },

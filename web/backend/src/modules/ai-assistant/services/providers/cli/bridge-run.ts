@@ -1,3 +1,4 @@
+import { readProjectSettings, codexProjectOverrides } from "./project-settings.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { moduleMcpServer, prepareModuleAdapter } from "./module-channel.js";
@@ -27,11 +28,14 @@ import { cliSessionsRepository } from "../../../repositories/cli-sessions.reposi
 import { upstreamSessionResetBytes } from "../../context-window.service.js";
 import { cliJobsRepository } from "../../../repositories/cli-jobs.repository.js";
 import { captureModuleRunRecovery } from "../../module-run-recovery.service.js";
+import { bindOwnerContributionCli } from "../../../../../shared/github/owner-contributions.js";
+import { getContextUser } from "../../../../../shared/executor/context.js";
 import { extractAskRequest, stripAskBlock } from "../../ask-protocol.js";
 import { panelConfigDir } from "../../../../../config/paths.js";
 import { env } from "../../../../../config/env.js";
 import { quoteArg } from "../../../../../shared/executor/index.js";
 import { ANSI_RE, loginShell, sleep } from "./shell.js";
+import { cliFailureMessage } from "./failure-message.js";
 import { CLI_SPECS, GRAPH_MCP_SERVER_KEY } from "./cli-specs.js";
 import { codexContinuationPrompt, codexFailure } from "./codex-recovery.js";
 import { setupSudoAskpass } from "./cli-sudo-askpass.js";
@@ -145,6 +149,7 @@ export function makeCliBridgeProvider(args: {
       // LUXIPANEL_CONFIG_DIR, i.e. outside cwd/$HOME — without this the model is
       // told "puedes leerlos" but every Read is denied → "lo adjunté y no lo viste").
       const jailPaths: string[] = opts.jailPaths ? [...opts.jailPaths] : [];
+      const projectSettings = await readProjectSettings(executor, opts.projectStoragePath);
       // Approval mode: propagate the user's assistant-config choice to the
       // CLI so "auto" / "plan" actually take effect (previously hardcoded to
       // the manual gate regardless of mode).
@@ -175,11 +180,14 @@ export function makeCliBridgeProvider(args: {
         // codebase-graph MCP depending on whether THIS run has an indexed
         // project (also strips the inherited entry so codex can't auto-index
         // the ephemeral /tmp cwds into the graph).
-        codexHome = await ensureCodexConversationHome(executor, conversationId, opts.graphMcp, opts.modulesMcp).catch((err) => {
+        codexHome = await ensureCodexConversationHome(executor, conversationId, opts.graphMcp, opts.modulesMcp, opts.crossServerMcp).catch((err) => {
           log.warn({ conversationId, err: (err as Error).message }, "codex conversation home setup failed");
           return undefined;
         });
-        if (opts.modulesMcp && !codexHome) { yield { type: "error", message: "No se pudo preparar el canal protegido de módulos" }; return; }
+        if ((opts.modulesMcp || opts.crossServerMcp) && !codexHome) {
+          yield { type: "error", message: "No se pudo preparar el canal protegido de la sesión CLI. La ejecución no llegó a iniciarse; no se cambió a API." };
+          return;
+        }
       }
 
       // ── Upstream-session overflow guard (claude resume) ────────────────────
@@ -366,7 +374,7 @@ export function makeCliBridgeProvider(args: {
         const fail = (): AttemptResult =>
           ({ detached: false, exitCode: 1, accumulated: "", prompt, pid: "", jobId, resumeNotFound: false });
 
-        const adapter = await prepareModuleAdapter(executor, args.id, jobId, opts);
+        const adapter = await prepareModuleAdapter(executor, args.id, jobId, opts, projectSettings.gemini);
         const runPrompt = adapter.directive ? `${prompt}\n\n${adapter.directive}` : prompt;
         // Write prompt to a temp file on the target (avoids arg-length limits)
         try {
@@ -406,19 +414,6 @@ export function makeCliBridgeProvider(args: {
 
         // Non-interactive sudo (askpass) so the CLI can run privileged steps.
         const sudo = await setupSudoAskpass(executor, jobId);
-        let codexApiKeyEnv = "";
-        let codexApiKeyCleanup = "";
-        if (args.id === "codex" && args.apiKey) {
-          const keyFile = `/tmp/${jobId}-openai-key`;
-          try {
-            await executor.writeFile(keyFile, Buffer.from(args.apiKey, "utf8"));
-            await executor.exec(`chmod 600 ${quoteArg(keyFile)}`, { timeoutMs: 5_000 }).catch(() => undefined);
-            codexApiKeyEnv = `export OPENAI_API_KEY="$(cat ${quoteArg(keyFile)})";`;
-            codexApiKeyCleanup = `rm -f ${quoteArg(keyFile)}`;
-          } catch (err) {
-            log.warn({ jobId, err: (err as Error).message }, "codex API key fallback setup failed");
-          }
-        }
         const codexEnv = args.id === "codex" && codexHome
           ? `export CODEX_HOME=${quoteArg(codexHome)};`
           : "";
@@ -434,8 +429,10 @@ export function makeCliBridgeProvider(args: {
             await executor.exec(`mkdir -m 700 ${quoteArg(approvalDir)}`, { timeoutMs: 5_000 });
             await executor.writeFile(codexAdapterFile, source, { mode: 0o600 });
             await executor.writeFile(codexConfigFile, Buffer.from(JSON.stringify({
-              promptFile, approvalDir, cwd, model: args.model, effort: opts.effort,
+              promptFile, approvalDir, cwd, model: args.model, effort: opts.effort, speed: opts.speed,
               approvalMode, resume: attemptResume, sessionId,
+              workspaceWriteOnly: opts.workspaceWriteOnly === true,
+              projectConfig: codexProjectOverrides(projectSettings.codex ?? {}),
             })), { mode: 0o600 });
             codexAdapterCleanup = `rm -rf ${quoteArg(codexAdapterFile)} ${quoteArg(codexConfigFile)} ${quoteArg(approvalDir)}`;
           } catch (err) {
@@ -481,6 +478,12 @@ export function makeCliBridgeProvider(args: {
         // the run) and/or the target's codebase graph (stdio binary, projects
         // indexed from the assistant UI). `--strict-mcp-config` stays on: only
         // what THIS file lists loads — the user's ~/.claude.json stays ignored.
+        let projectSettingsFile: string | undefined;
+        if ((args.id === "claude" || args.id === "minimax") && projectSettings.claude && Object.keys(projectSettings.claude).length) {
+          projectSettingsFile = `/tmp/${jobId}-project-settings.json`;
+          await executor.writeFile(projectSettingsFile, JSON.stringify(projectSettings.claude), { encoding: "utf8", mode: 0o600 });
+          systemFileCleanup = [systemFileCleanup, `rm -f ${quoteArg(projectSettingsFile)}`].filter(Boolean).join("; ");
+        }
         let mcpConfigFile: string | undefined;
         let graphMcpAttached = false;
         let mcpCleanup = "";
@@ -555,7 +558,7 @@ export function makeCliBridgeProvider(args: {
 
         // Launch detached — returns the PID in < 1 s
         const launchCmd = spec.buildLaunch({
-          promptFile, logFile, exitFile, cwd,
+          promptFile, logFile, exitFile, cwd, projectSettingsFile,
           ...(jailPaths ? { jailPaths } : {}),
           approvalMode,
           effort: opts.effort,
@@ -574,8 +577,8 @@ export function makeCliBridgeProvider(args: {
           // transport error mid-decision instead of coming back allowed/denied.
           // `export …;` — un prefijo `VAR=x` solo aplica al comando que le sigue
           // (aquí, el `export PATH` del askpass), así que NO llegaba al CLI.
-          envPrefix: [adapter.env, graphMcpAttached ? "export MCP_TOOL_TIMEOUT=180000;" : "", opts.modulesMcp ? "export MCP_TOOL_TIMEOUT=300000;" : "", codexEnv, codexApiKeyEnv, grokEnv, minimaxEnv, sudo?.envPrefix ?? ""].filter(Boolean).join(" "),
-          cleanup: [adapter.cleanup, sudo?.cleanup, codexApiKeyCleanup, codexAdapterCleanup, grokApiKeyCleanup, mcpCleanup, systemFileCleanup, steerCleanup].filter(Boolean).join("; "),
+          envPrefix: [adapter.env, graphMcpAttached ? "export MCP_TOOL_TIMEOUT=180000;" : "", opts.modulesMcp ? "export MCP_TOOL_TIMEOUT=300000;" : "", codexEnv, grokEnv, minimaxEnv, sudo?.envPrefix ?? ""].filter(Boolean).join(" "),
+          cleanup: [adapter.cleanup, sudo?.cleanup, codexAdapterCleanup, grokApiKeyCleanup, mcpCleanup, systemFileCleanup, steerCleanup].filter(Boolean).join("; "),
         });
         log.info({ provider: args.id, jobId, cwd: cwd ?? null, resume: attemptResume, sudo: Boolean(sudo) }, "CLI background job launching");
 
@@ -654,9 +657,11 @@ export function makeCliBridgeProvider(args: {
           const descriptor = { conversationId, jobId, logFile, exitFile, provider: args.id,
             serverName, pid, model: args.model, startedAt: job.startedAt };
           const moduleRecovery = captureModuleRunRecovery(executor, descriptor, opts.modulesMcp?.token);
+          const recoverable = { ...descriptor, ...(moduleRecovery ? { moduleRecovery } : {}) };
           await cliJobsRepository
-            .set(executor, conversationId, { ...descriptor, ...(moduleRecovery ? { moduleRecovery } : {}) })
+            .set(executor, conversationId, recoverable)
             .catch(() => undefined);
+          await bindOwnerContributionCli(getContextUser() ?? undefined, recoverable, executor.target.id);
         }
 
         if (args.id === "codex" && conversationId && codexHome && !attemptResume) {
@@ -876,18 +881,16 @@ export function makeCliBridgeProvider(args: {
           success: true,
           output: `[corriendo en background — PID ${r.pid} en ${serverName}]`,
         };
-        yield { type: "done" };
+        yield { type: "done", pending: true };
         return;
       }
 
       // Job finished while streaming. Parse the clean final answer from the raw
       // log via the provider's structured parser (claude stream-json / codex
-      // --json); gemini/minimax have none → fall back to terminal output below.
-      const finalAnswer = r.exitCode === 0 ? spec.parseFinalAnswer?.(r.accumulated) ?? "" : "";
-      const success = r.exitCode === 0 && !(args.id === "codex" && (codexFailure(r.accumulated, r.exitCode) || !finalAnswer.trim()));
-      const failureMessage = r.accumulated.includes('"code":"CLI_IDLE_TIMEOUT"')
-        ? "La ejecución se interrumpió tras 60 minutos sin actividad. El trabajo no está confirmado como completo."
-        : `La ejecución CLI no terminó correctamente (${r.exitCode === 0 ? "sin respuesta final verificable" : `salida ${r.exitCode}`}). El trabajo puede haber quedado incompleto.`;
+      // --json / gemini stream-json). Plain-output providers have no parser.
+      const finalAnswer = r.exitCode === 0 ? spec.parseFinalAnswer ? spec.parseFinalAnswer(r.accumulated) : r.accumulated.replace(ANSI_RE, "") : "";
+      const success = r.exitCode === 0 && !!finalAnswer.trim() && !(args.id === "codex" && codexFailure(r.accumulated, r.exitCode));
+      const failureMessage = cliFailureMessage(r.accumulated, r.exitCode);
 
       // Did the agent stop to ask the user a decision? Scan the finished output
       // for the ask sentinel block (structured providers: the parsed final

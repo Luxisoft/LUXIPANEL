@@ -1,9 +1,18 @@
+import { encodeCoordination, decodeCoordination, coordinationEnvelope } from "../models/agent-envelope.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { AssistantAgent } from "../models/assistant-agent.types.js";
 import type { AgentMessage } from "../models/agent-message.types.js";
 import type { SessionUser } from "../../../shared/types/index.js";
+import type { ConversationMessage } from "../repositories/conversations.repository.js";
+import type { TeamTask } from "../models/team-task.types.js";
+
+// These unit calls run on the explicitly selected test target.
+vi.mock("../../../shared/executor/index.js", async importOriginal => {
+  const actual = await importOriginal<typeof import("../../../shared/executor/index.js")>();
+  return { ...actual, getContextExecutor: () => actual.localExecutor };
+});
 
 // In-memory message store: the repository is the only persistence the service
 // touches, so we drive it directly (no sidecar / SSH).
@@ -19,8 +28,11 @@ vi.mock("../repositories/agent-messages.repository.js", () => ({
     listForPair: vi.fn(async (_e: unknown, from: string, to: string) =>
       messages.filter((m) => m.fromAgentId === from && m.toAgentId === to),
     ),
-    listByDeliveryConversation: vi.fn(async () => [] as AgentMessage[]),
-    update: vi.fn(async () => null),
+    listByDeliveryConversation: vi.fn(async (_e: unknown, id: string) => messages.filter(m => m.deliveryConversationId === id)),
+    update: vi.fn(async (_e: unknown, id: string, patch: Partial<AgentMessage>) => {
+      const message = messages.find(m => m.id === id);
+      return message ? Object.assign(message, patch) : null;
+    }),
     get: vi.fn(async (_e: unknown, id: string) => messages.find((m) => m.id === id) ?? null),
   },
 }));
@@ -34,13 +46,26 @@ vi.mock("../repositories/agents.repository.js", () => ({
 }));
 
 vi.mock("../repositories/conversations.repository.js", () => ({
-  conversationsRepository: { getMeta: vi.fn(async () => null) },
+  conversationsRepository: { getMeta: vi.fn(async () => null), allMessages: vi.fn(async () => [] as ConversationMessage[]) },
 }));
+vi.mock("../repositories/agent-queue.repository.js", () => ({ agentQueueRepository: { listFor: vi.fn(async () => []) } }));
+vi.mock("../repositories/team-tasks.repository.js", () => ({ teamTasksRepository: { getTask: vi.fn(async () => null as TeamTask | null) } }));
 
 import { eventBus, Events } from "../../../shared/events/index.js";
 import { localExecutor } from "../../../shared/executor/index.js";
 import { agentMessagesService, buildSendMessageTool } from "./agent-messages.service.js";
 import { agentMessagesRepository } from "../repositories/agent-messages.repository.js";
+import { conversationsRepository } from "../repositories/conversations.repository.js";
+import { agentQueueRepository } from "../repositories/agent-queue.repository.js";
+import { teamTasksRepository } from "../repositories/team-tasks.repository.js";
+
+function consumedHistory(items: AgentMessage[]): ConversationMessage[] {
+  const ts = new Date(Date.now() + 60_000).toISOString();
+  return items.flatMap(message => [{
+    role: "user" as const, auto: true, ts,
+    content: encodeCoordination(coordinationEnvelope(message.text, "result", { from: message.fromAgentId, to: message.toAgentId }, { messageId: message.id })),
+  }, { role: "assistant" as const, ts, content: "Esperando al equipo.", pending: true }]);
+}
 
 function mkAgent(over: Partial<AssistantAgent> & { id: string; name: string }): AssistantAgent {
   return {
@@ -76,6 +101,9 @@ beforeEach(() => {
   agents.push(santiago, mateo, lucia, martin, ajeno);
   seq = 0;
   vi.mocked(agentMessagesRepository.update).mockClear();
+  vi.mocked(conversationsRepository.allMessages).mockReset().mockResolvedValue([]);
+  vi.mocked(agentQueueRepository.listFor).mockReset().mockResolvedValue([]);
+  vi.mocked(teamTasksRepository.getTask).mockReset().mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -164,10 +192,49 @@ describe("agentMessagesService.send", () => {
     expect(extra.message.status).toBe("pending");
   });
 
-  it("clamps the text to 8000 chars", async () => {
-    const { message } = await agentMessagesService.send(localExecutor, { ...baseInput, text: "x".repeat(9000) });
-    expect(message.text.length).toBeLessThanOrEqual(8000);
-    expect(message.text).toMatch(/recortado/);
+  it("does not resend an identical message already delivered but still unread", async () => {
+    const first = await agentMessagesService.send(localExecutor, baseInput);
+    first.message.status = "delivered";
+    const second = await agentMessagesService.send(localExecutor, baseInput);
+    expect(second).toMatchObject({ deduped: true, message: { id: first.message.id } });
+    expect(messages).toHaveLength(1);
+  });
+
+  it("recovers five consumed phase notices before rejecting a new handoff", async () => {
+    for (let i = 0; i < 5; i++) {
+      const { message } = await agentMessagesService.send(localExecutor, { ...baseInput, text: `avance ${i}` });
+      Object.assign(message, { status: "delivered", deliveryConversationId: "conv-mateo" });
+    }
+    vi.mocked(conversationsRepository.allMessages).mockResolvedValue(consumedHistory(messages));
+    const next = await agentMessagesService.send(localExecutor, { ...baseInput, text: "listo para QA" });
+    expect(next.message.status).toBe("pending");
+    expect(messages.filter(m => m.status === "read")).toHaveLength(5);
+    expect(messages).toHaveLength(6);
+  });
+
+  it("keeps the full-mailbox guard when the recipient history cannot be verified", async () => {
+    for (let i = 0; i < 5; i++) {
+      const { message } = await agentMessagesService.send(localExecutor, { ...baseInput, text: `avance ${i}` });
+      Object.assign(message, { status: "delivered", deliveryConversationId: "conv-mateo" });
+    }
+    vi.mocked(conversationsRepository.allMessages).mockRejectedValue(new Error("target timeout"));
+    await expect(agentMessagesService.send(localExecutor, { ...baseInput, text: "otro aviso" })).rejects.toThrow(/buzón.*lleno/);
+    expect(messages.every(m => m.status === "delivered")).toBe(true);
+  });
+
+  it("rejects oversized legacy text without persisting or silently losing constraints", async () => {
+    await expect(agentMessagesService.send(localExecutor, { ...baseInput, text: "x".repeat(9000) + "No reiniciar." })).rejects.toThrow(/2000/);
+    expect(messages).toHaveLength(0);
+  });
+
+  it("acknowledges an attended phase on AI_TURN_SETTLED while the team is still pending", async () => {
+    const { message } = await agentMessagesService.send(localExecutor, baseInput);
+    Object.assign(message, { status: "delivered", deliveryConversationId: "conv-mateo" });
+    vi.mocked(conversationsRepository.allMessages).mockResolvedValue(consumedHistory([message]));
+    agentMessagesService.init();
+    eventBus.emit(Events.AI_TURN_SETTLED, { conversationId: "conv-mateo", executor: localExecutor });
+    await vi.waitFor(() => expect(message.status).toBe("read"));
+    expect(agentMessagesRepository.update).toHaveBeenCalledOnce();
   });
 });
 
@@ -211,5 +278,48 @@ describe("buildSendMessageTool", () => {
     expect(blocked.ok).toBe(false);
     expect(String((blocked.output as { hint?: string }) ?? blocked.output)).toMatch(/3 mensajes/);
     expect(messages).toHaveLength(3);
+  });
+
+  it("accepts compact TOON, retains evidence and rejects oversized or mixed payloads", async () => {
+    const built = buildSendMessageTool(ctx)!;
+    const message = { kind: "blocked", summary: "Falta revisión.", data: { deploy: false, checks: ["HTTP 503"] } };
+    expect((await built.tool.handler({ agentId: "a-mateo", message: encodeCoordination(message) })).ok).toBe(true);
+    expect(decodeCoordination(messages[0]!.text)).toEqual(message);
+    expect((await built.tool.handler({ agentId: "a-mateo", message, text: "otra instrucción" })).ok).toBe(false);
+    expect((await built.tool.handler({ agentId: "a-mateo", message: { ...message, data: { text: "x".repeat(5000) } } })).ok).toBe(false);
+    expect(messages).toHaveLength(1);
+  });
+
+  it("reads complete referenced evidence only for the same user, project and participating agent", async () => {
+    const built = buildSendMessageTool({ ...ctx, userId: undefined })!;
+    await built.tool.handler({ agentId: "a-mateo", text: "Detalle completo. No reiniciar." });
+    const stored = messages[0]!;
+    // Historical principals may be stored as strings while sessions use numbers.
+    stored.userId = "7";
+    expect(await built.readTool.handler({ messageId: stored.id })).toMatchObject({ ok: true, output: { text: stored.text } });
+    stored.userId = "8";
+    expect((await built.readTool.handler({ messageId: stored.id })).ok).toBe(false);
+    stored.userId = "7";
+    stored.projectId = "different-project";
+    expect((await built.readTool.handler({ messageId: stored.id })).ok).toBe(false);
+    stored.projectId = null;
+    stored.fromAgentId = "a-ajeno";
+    expect((await built.readTool.handler({ messageId: stored.id })).ok).toBe(false);
+    expect((await built.readTool.handler({ messageId: "unknown" })).ok).toBe(false);
+  });
+  it("reads full verification evidence only in the task participant's conversation and scope", async () => {
+    const built = buildSendMessageTool(ctx)!;
+    const task = { id: "task", workerAgentId: "a-santiago", workerConversationId: "conv-santiago", leaderAgentId: "a-martin",
+      leaderConversationId: "leader", projectId: null, userId: "7", task: "No reiniciar.",
+      verify: { state: "failed", attempts: 1, logTail: "evidence ".repeat(500) },
+    } as TeamTask;
+    vi.mocked(teamTasksRepository.getTask).mockResolvedValue(task);
+    expect(await built.readTool.handler({ taskId: "task" })).toMatchObject({ ok: true, output: { task: "No reiniciar.", verify: task.verify } });
+    expect(vi.mocked(teamTasksRepository.getTask).mock.calls.at(-1)![0]).toBe(localExecutor);
+    for (const patch of [{ userId: "8" }, { projectId: "other" }, { workerAgentId: "other" }, { workerConversationId: "other" }]) {
+      vi.mocked(teamTasksRepository.getTask).mockResolvedValue({ ...task, ...patch });
+      expect((await built.readTool.handler({ taskId: "task" })).ok).toBe(false);
+    }
+    expect((await built.readTool.handler({ messageId: "msg", taskId: "task" })).ok).toBe(false);
   });
 });

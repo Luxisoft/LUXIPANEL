@@ -10,6 +10,7 @@ import { LucideIcon } from "../LucideIcon";
 import { TimelineRow, ProjectsPager, SidebarTabs } from "./sidebar-chrome";
 import { ConvoRow } from "./ConvoRow";
 import { AgentThreadedConvos } from "./agent-threaded-convos";
+import { legacyHistoryAgentIds } from "../agent-market-state";
 import { ProjectTreeConvos } from "./project-tree-convos";
 import { rootProjectId, SelectedProjectConvos } from "./project-history-picker";
 import { type ChatPaneVM } from "./use-chat-pane";
@@ -30,6 +31,11 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
     historyError,
     historySearchStatus,
     historyHasMore,
+    searchingHistory,
+    projectTeam,
+    sidebarConvos,
+    historyAgentId,
+    agentCatalogReady,
     loadMoreHistory,
     loadHistoryGroup,
     closeHistoryGroup,
@@ -86,8 +92,8 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
     ? document.getElementById("server-rail-assistant-nav")
     : null;
   const standaloneMobile = isMobile && !railNavTarget;
-  const unifiedRoot = !projectQuery;
-  const scopedConvos = convos;
+  const unifiedRoot = !!projectTeam || !projectQuery;
+  const scopedConvos = sidebarConvos;
   const rootId = rootProjectId(currentProjectId, projectById);
   const parentRoot = rootId && rootId !== currentProjectId ? projectById.get(rootId) : null;
   const autoProjectForRef = useRef<string | null>(null);
@@ -96,9 +102,14 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
     if (autoProjectForRef.current === activeId) return;
     const chat = activeMeta?.id === activeId ? activeMeta : convos.find((item) => item.id === activeId);
     if (!chat) return;
+    if (!chat.projectId && chat.agentId && !agentCatalogReady) return;
     autoProjectForRef.current = activeId;
-    setCurrentProjectId(chat.projectId && projectById.has(chat.projectId) ? chat.projectId : null);
-  }, [activeId, activeMeta, convos, projectById, setCurrentProjectId]);
+    const agent = chat.agentId ? agentById.get(chat.agentId) : undefined;
+    const legacyRoot = !chat.projectId && agent
+      ? projects.find(project => !project.parentId && legacyHistoryAgentIds([agent], projects, project.id).includes(agent.id)) : null;
+    const legacyDisplayId = legacyRoot && rootProjectId(currentProjectId, projectById) === legacyRoot.id ? currentProjectId : legacyRoot?.id;
+    setCurrentProjectId(chat.projectId && projectById.has(chat.projectId) ? chat.projectId : legacyDisplayId ?? null);
+  }, [activeId, activeMeta, convos, projectById, agentById, agentCatalogReady, projects, currentProjectId, setCurrentProjectId]);
   // In the workspace, the existing conversation tree lives in the left rail.
   // Elsewhere it keeps its original collapsible desktop/mobile behavior.
   const toggleHistoryProject = (id: string, siblings?: Iterable<string>) => {
@@ -126,7 +137,7 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
   );
   const newChatButton = (
     <button key="new-chat" type="button" data-search-target="new-chat" onClick={() => {
-      newConversation();
+      newConversation({ preserveAgent: !!historyAgentId });
       setMobileListOpen(false);
       if (isMobile && railNavTarget) window.dispatchEvent(new CustomEvent("lxp:workspace:toggle-server"));
     }}>
@@ -289,7 +300,7 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
                  drawer móvil; los proyectos se navegan desde el tab inferior
                  "Sueltos / Proyectos". Este bloque solo aparece al buscar o dentro
                  de un proyecto (flujo de proyecto intacto). */}
-            {projectQuery && (
+            {projectQuery && !projectTeam && (
             <div data-vaul-no-drag className="shrink-0 border-t border-border overflow-y-auto touch-pan-y overscroll-y-contain max-h-[38%]">
               {projectQuery ? (
                 /* Search active: flat list of matching projects/subprojects. */
@@ -526,6 +537,11 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
           </>
         )}
         {historyRetry}
+        {historyHasMore && !historyError && <button type="button" data-history-load-more
+          disabled={searchingHistory} onClick={loadMoreHistory}
+          className="shrink-0 px-3 py-2 text-xs text-muted-foreground hover:bg-accent disabled:opacity-50">
+          {searchingHistory ? (ct.loadingMore ?? "Cargando…") : (ct.pagerNext ?? "Página siguiente")}
+        </button>}
         <div className="lxp-history-create-actions" data-history-create-actions>
           {mobileNavigation ? <>{newProjectButton}{newChatButton}{newRootChatButton}</> : <>{newChatButton}{newRootChatButton}{newProjectButton}</>}
         </div>

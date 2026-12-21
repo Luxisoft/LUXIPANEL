@@ -5,7 +5,10 @@
  */
 
 import type { Request, Response } from "express";
+import { githubStatus } from "../../../shared/github/user-connection.js";
 import { tokenService, type TokenPayload } from "../services/token.service.js";
+import { refreshedSessionExpiry } from "../services/session-duration.js";
+import { securitySettingsService } from "../../admin/services/security-settings.service.js";
 import { authConfig } from "../../../config/auth.js";
 import { extractToken } from "../middlewares/session.middleware.js";
 import { authService } from "../services/auth.service.js";
@@ -60,6 +63,7 @@ export const sessionController = {
       ok: true,
       user: {
         userId: user.userId,
+        github: await githubStatus(res.locals.authBaseUser ?? user),
         username: user.username,
         displayName: user.displayName,
         role: user.role,
@@ -117,7 +121,10 @@ export const sessionController = {
     // matches the original `!== undefined` chain exactly.
     const targetId = bridgedSession?.targetId ?? user.targetId;
     const targetName = bridgedSession?.targetName ?? user.targetName;
+    const githubIdentity = res.locals.authBaseUser ?? user;
     const payload: TokenPayload = {
+      githubIdentityDirect: githubIdentity.githubIdentityDirect ?? !!githubIdentity.direct,
+      githubIdentityTargetId: githubIdentity.githubIdentityTargetId ?? githubIdentity.targetId,
       userId: user.userId,
       username: user.username,
       displayName: user.displayName,
@@ -260,8 +267,13 @@ export const sessionController = {
         external: current.external,
       }),
     );
-    const result = tokenService.sign(payload, false);
-    tokenService.setSessionCookie(res, result.token, false);
+    const settings = await securitySettingsService.read(identityExecutor);
+    const expiresAt = refreshedSessionExpiry(base, settings.sessionDurationHours);
+    if (!expiresAt) throw new AuthError("Invalid or expired session");
+    const remember = base.remember === true;
+    payload.remember = remember;
+    const result = tokenService.signWithExpiry(payload, expiresAt);
+    tokenService.setSessionCookie(res, result.token, remember, expiresAt);
     res.json({
       ok: true,
       kind: payload.kind,

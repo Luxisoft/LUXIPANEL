@@ -91,7 +91,7 @@ export default async function initScript({
   // Reload once when this bundle first reaches that tab so the old title
   // updater cannot keep rewriting the freshly rendered page title.
   const runtime = window as any;
-  const runtimeVersion = "20261013-dev-fixed";
+  const runtimeVersion = "20261112-files-single-entry";
   if (runtime.__lxp_panel_init_done && runtime.__lxp_panel_runtime_version !== runtimeVersion) {
     runtime.__lxp_panel_runtime_version = runtimeVersion;
     window.location.reload();
@@ -302,7 +302,7 @@ export default async function initScript({
       // Si el backend antiguo no devuelve el flag, no ocultamos nada
       // (`undefined !== false`) — preserva la UX previa al feature.
       if (!isHome && m.showInSidebar === false) return "";
-      const isActive = isActiveHref(meta.href);
+      const isActive = !document.querySelector("[data-workspace-shell]") && isActiveHref(meta.href);
       // Core modules (los que tienen entrada en MODULE_META) muestran su nombre
       // TRADUCIDO desde i18n (`meta.label`, namespace panelLayout.nav). El
       // endpoint /api/modules/installed devuelve `m.name` SIN localizar (nombre
@@ -411,7 +411,7 @@ export default async function initScript({
 
   function updateActiveNav() {
     document.querySelectorAll("#sidebar a, #sidebar-mobile a").forEach((a) => {
-      const active = isActiveHref(a.getAttribute("href") ?? "");
+      const active = !document.querySelector("[data-workspace-shell]") && isActiveHref(a.getAttribute("href") ?? "");
       a.classList.toggle("bg-primary/10", active);
       a.classList.toggle("text-primary", active);
       a.classList.toggle("text-muted-foreground", !active);
@@ -420,38 +420,6 @@ export default async function initScript({
       if (active) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-  }
-
-  // ── Files editor toggle (sub-action under the "Archivos" module link) ──
-  // Only on /panel/files: injects a <button data-files-editor-toggle> right
-  // after the Files link in #nav-modules-group (desktop + mobile). Clicking it
-  // calls window.toggleEditor (defined by the files page script) to swap the
-  // right-hand pane between the browser and the editor. Removed off /files.
-  function isFilesRoute(): boolean {
-    const p = normalizeNavPath(window.location.pathname);
-    return p === "/files" || p.startsWith("/files/");
-  }
-
-  function syncFilesEditorSidebarAction(): void {
-    const onFiles = isFilesRoute();
-    for (const sidebarId of ["sidebar", "sidebar-mobile"]) {
-      const group = document.querySelector(`#${sidebarId} #nav-modules-group`);
-      if (!group) continue;
-      const existing = group.querySelector("[data-files-editor-toggle]");
-      if (!onFiles) { existing?.remove(); continue; }
-      if (existing) continue;
-      const filesLink = group.querySelector('a[data-module="files"]');
-      if (!filesLink) continue;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.setAttribute("data-files-editor-toggle", "");
-      btn.setAttribute("aria-controls", "files-editor-panel");
-      btn.setAttribute("aria-pressed", "false");
-      btn.className =
-        "sidebar-mod-subaction flex w-full items-center gap-2.5 rounded-lg py-1.5 pl-9 pr-3 text-xs font-medium text-muted-foreground transition-all duration-150 hover:bg-accent hover:text-foreground";
-      btn.innerHTML = `<i class="ti ti-code text-sm shrink-0" aria-hidden="true"></i><span>${escapeHtml(i18nPanel.actions.toggleFilesEditor)}</span>`;
-      filesLink.insertAdjacentElement("afterend", btn);
-    }
   }
 
   // ── Mobile sidebar refs (persisted elements) ──────────────────────────
@@ -751,7 +719,7 @@ export default async function initScript({
   syncCurrentTargetUiPrefs();
   // updateActiveNav runs AFTER loadInstalledModules so module links are
   // already in the sidebar when we try to highlight the active one.
-  void loadInstalledModules().then(() => { updateActiveNav(); syncFilesEditorSidebarAction(); });
+  void loadInstalledModules().then(() => { updateActiveNav(); });
 
   // ── One-time event listener setup ─────────────────────────────────────
   // Guard prevents duplicate listeners when initScript re-runs on SPA
@@ -772,7 +740,6 @@ export default async function initScript({
     document.addEventListener("astro:after-swap", async () => {
       await loadInstalledModules();
       updateActiveNav();
-      syncFilesEditorSidebarAction();
     });
     document.addEventListener("astro:after-swap", closeSidebar);
     window.addEventListener("lxp:sidebar:close", closeSidebar);
@@ -781,12 +748,10 @@ export default async function initScript({
     window.addEventListener("luxipanel:modules-changed", async () => {
       await loadInstalledModules();
       updateActiveNav();
-      syncFilesEditorSidebarAction();
     });
     window.addEventListener("luxipanel:target-changed", async () => {
       await loadInstalledModules();
       updateActiveNav();
-      syncFilesEditorSidebarAction();
     });
 
     // ── Theme button ──────────────────────────────────────────────────
@@ -850,13 +815,6 @@ export default async function initScript({
     document.addEventListener("click", (e) => {
       const t = e.target as Element | null;
       if (!t) return;
-      if (t.closest?.("[data-files-editor-toggle]")) {
-        (window as any).toggleEditor?.();
-        // On mobile the sidebar overlays the content: close it so the toggled
-        // editor is actually visible.
-        if (mobileSidebar && !mobileSidebar.classList.contains("hidden")) closeSidebar();
-        return;
-      }
       if (t.closest?.("#sidebar-desktop-toggle")) { toggleDesktopSidebar(); return; }
       if (t.closest?.("#sidebar-toggle")) { openSidebar(); return; }
       if (t.id === "sidebar-overlay")     { closeSidebar(); return; }
