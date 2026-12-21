@@ -99,6 +99,7 @@ node_modules/
 /web/frontend/public/scripts/extracted/lib/confirm.js
 /web/frontend/public/scripts/extracted/lib/i18n-client.js
 /web/frontend/public/scripts/extracted/lib/escape.js
+/web/frontend/public/scripts/extracted/lib/webauthn-guide.js
 /web/frontend/public/scripts/extracted/lib/module-icons.generated.js
 /web/frontend/public/scripts/extracted/lib/native-bridge.js
 /web/frontend/public/scripts/extracted/lib/install-modal.js

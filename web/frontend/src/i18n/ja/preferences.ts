@@ -1,4 +1,10 @@
 const preferences = {
+  "passkeyGuide": {
+    "title": "このデバイスには内蔵の認証システムがありません",
+    "body": "お使いのシステムにはプラットフォーム認証システム（Windows Hello や Touch ID など）がないため、ブラウザは「セキュリティキーを挿入してください」のみを表示します。パスキーを登録するには次の方法があります:\n\n• スマートフォンを使う: Bluetooth をオンにして「別のデバイスを使用」を選び、QR コードをスキャンします。\n• パスキー対応のパスワードマネージャー（Bitwarden、1Password、KeePassXC）とその拡張機能を使う。\n• 物理セキュリティキー（YubiKey など）を使う。\n\n「続行」を押すとブラウザのダイアログが開きます。",
+    "continue": "続行",
+    "cancel": "キャンセル"
+  },
   "pageTitle": "個人設定",
   "header": {
     "title": "個人設定",

@@ -1,4 +1,10 @@
 const preferences = {
+  "passkeyGuide": {
+    "title": "This device has no built-in authenticator",
+    "body": "Your system has no platform authenticator (such as Windows Hello or Touch ID), so the browser will only show \"insert your security key\". To register a passkey you can:\n\n• Use your phone: with Bluetooth on, choose \"use another device\" and scan the QR code.\n• Use a password manager with passkeys (Bitwarden, 1Password, KeePassXC) and its extension.\n• Use a physical security key (e.g. YubiKey).\n\nPress Continue to open the browser dialog.",
+    "continue": "Continue",
+    "cancel": "Cancel"
+  },
   "pageTitle": "Preferences",
   "header": {
     "title": "Preferences",

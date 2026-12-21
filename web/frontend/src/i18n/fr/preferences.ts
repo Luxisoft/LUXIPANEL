@@ -1,4 +1,10 @@
 const preferences = {
+  "passkeyGuide": {
+    "title": "Cet appareil n'a pas d'authentificateur intégré",
+    "body": "Votre système n'a pas d'authentificateur de plateforme (comme Windows Hello ou Touch ID), le navigateur n'affichera donc que « insérez votre clé de sécurité ». Pour enregistrer une passkey, vous pouvez :\n\n• Utiliser votre téléphone : activez le Bluetooth, choisissez « utiliser un autre appareil » et scannez le code QR.\n• Utiliser un gestionnaire de mots de passe avec passkeys (Bitwarden, 1Password, KeePassXC) et son extension.\n• Utiliser une clé de sécurité physique (par ex. YubiKey).\n\nAppuyez sur Continuer pour ouvrir la boîte de dialogue du navigateur.",
+    "continue": "Continuer",
+    "cancel": "Annuler"
+  },
   "pageTitle": "Préférences",
   "header": {
     "title": "Préférences",

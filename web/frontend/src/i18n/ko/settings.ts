@@ -1,4 +1,10 @@
 const settings = {
+  "passkeyGuide": {
+    "title": "이 기기에는 내장 인증기가 없습니다",
+    "body": "시스템에 플랫폼 인증기(Windows Hello 또는 Touch ID 등)가 없어 브라우저가 «보안 키를 삽입하세요»만 표시합니다. 패스키를 등록하려면 다음을 사용할 수 있습니다:\n\n• 휴대폰 사용: 블루투스를 켠 상태에서 «다른 기기 사용»을 선택하고 QR 코드를 스캔하세요.\n• 패스키를 지원하는 비밀번호 관리자(Bitwarden, 1Password, KeePassXC)와 확장 프로그램 사용.\n• 물리 보안 키 사용(예: YubiKey).\n\n계속을 누르면 브라우저 대화 상자가 열립니다.",
+    "continue": "계속",
+    "cancel": "취소"
+  },
   "passkeyName": {
     "title": "패스키 이름",
     "hint": "기기를 쉽게 알아볼 수 있는 이름을 사용하세요.",

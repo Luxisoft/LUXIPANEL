@@ -1,4 +1,10 @@
 const preferences = {
+  "passkeyGuide": {
+    "title": "Este dispositivo no tiene autenticador integrado",
+    "body": "Tu sistema no tiene un autenticador de plataforma (como Windows Hello o Touch ID), así que el navegador solo mostrará «inserta tu llave de seguridad». Para registrar una passkey puedes:\n\n• Usar tu teléfono: con Bluetooth activado, elige «usar otro dispositivo» y escanea el código QR.\n• Usar un gestor de contraseñas con passkeys (Bitwarden, 1Password, KeePassXC) y su extensión.\n• Usar una llave de seguridad física (p. ej. YubiKey).\n\nPulsa Continuar para abrir el diálogo del navegador.",
+    "continue": "Continuar",
+    "cancel": "Cancelar"
+  },
   "pageTitle": "Preferencias",
   "header": {
     "title": "Preferencias",
