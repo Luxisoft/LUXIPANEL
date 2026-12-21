@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { describe, it, expect, vi, beforeEach } from "vitest";
+// The product default is 0 (no worker cap; admission is decided by host
+// resources). These tests exercise the queue, so they pin a cap of 4 before
+// config/env parses process.env, and restore the variable after the imports.
+const workerCap = vi.hoisted(() => {
+  const previous = process.env.ASSISTANT_MAX_WORKER_RUNS;
+  process.env.ASSISTANT_MAX_WORKER_RUNS = "4";
+  return { previous };
+});
 import { decodeCoordination } from "../models/agent-envelope.js";
 import { LOCAL_TARGET_ID, type Executor } from "../../../shared/executor/index.js";
 import type { AgentEvent } from "./providers/provider.types.js";
@@ -215,6 +223,9 @@ import {
 import { eventBus, Events } from "../../../shared/events/index.js";
 import { hasWorkerSlot } from "./team-tasks/worker-quota.js";
 import type { AssistantAgent } from "../models/assistant-agent.types.js";
+
+if (workerCap.previous === undefined) delete process.env.ASSISTANT_MAX_WORKER_RUNS;
+else process.env.ASSISTANT_MAX_WORKER_RUNS = workerCap.previous;
 
 const executor = { target: { id: LOCAL_TARGET_ID } } as Executor;
 const worker: AssistantAgent = {
