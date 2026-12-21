@@ -19,7 +19,10 @@ def lp(route, method="POST", data=None):
     base = (os.environ.get("LP_REVIEW_URL") or "https://api.luxisoft.com").rstrip("/")
     if not base.startswith("https://"):
         raise RuntimeError("LP_REVIEW_URL must use HTTPS")
-    headers = {"Authorization": "Bearer " + auth.token(), "Content-Type": "application/json"}
+    # Cloudflare in front of LP refuses the default "Python-urllib" signature
+    # (error 1010) before the request reaches the origin.
+    headers = {"Authorization": "Bearer " + auth.token(), "Content-Type": "application/json",
+               "User-Agent": "LUXIPANEL-release-pipeline/1.0 (+https://github.com/Luxisoft/LUXIPANEL)"}
     request = urllib.request.Request(base + "/api/internal/review" + route, method=method, headers=headers, data=json.dumps(data).encode() if data is not None else None)
     with urllib.request.urlopen(request, timeout=30) as response:
         body = json.load(response)
