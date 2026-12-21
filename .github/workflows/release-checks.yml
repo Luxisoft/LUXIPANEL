@@ -25,6 +25,8 @@ jobs:
         working-directory: web/backend
         env:
           NODE_OPTIONS: --max-old-space-size=2560
+          # Synthetic CI fixture; never an installation credential.
+          JWT_SECRET: ci-only-synthetic-jwt-secret-for-release-checks-00000000
       - run: pnpm install --frozen-lockfile && pnpm exec vitest run src/components/module-dev/LogsPanel.test.ts src/components/auth/OwnerContributions.test.ts src/components/panel-releases/ReleaseBanner.test.ts src/components/floating-assistant/project-modal/project-agents.test.ts src/components/floating-assistant/chat-pane/project-history.test.ts src/components/floating-assistant/chat-pane/project-search.test.ts src/components/floating-assistant/chat-pane/agent-chat-handoff.test.ts --maxWorkers=1 && pnpm run build
         working-directory: web/frontend
         env:
