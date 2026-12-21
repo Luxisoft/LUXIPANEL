@@ -4,10 +4,12 @@ import {resolve,relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 export const policy={"runtime": "/var/www/LUXIPANEL/web/backend", "component": "web/backend", "repo": "Luxisoft/LUXIPANEL", "branch": "developer", "contracts": {"modules/hosting/routes/provider.routes.js": ["storageMeteringVersion", "storageInventoryVersion", "/storage"], "modules/hosting/services/provider-storage-inventory.js": ["providerStorageInventory"]}};
+// Refuse the live runtime before running anything in it (also where it does not exist).
+const canonical=path=>{try{return realpathSync(path);}catch{return resolve(path);}};
 const git=(cwd,...args)=>execFileSync('git',['-C',cwd,...args],{encoding:'utf8',timeout:20000}).trim();
 export function checkSource(cwd=process.cwd()) {
+ if(canonical(cwd)===policy.runtime)throw Error('release_build_in_runtime_forbidden');
  const root=git(cwd,'rev-parse','--show-toplevel');
- if(realpathSync(cwd)===policy.runtime)throw Error('release_build_in_runtime_forbidden');
  if(relative(root,cwd)!==policy.component)throw Error('release_wrong_component');
  if(git(root,'status','--porcelain','--untracked-files=normal'))throw Error('release_dirty_source');
  const origin=git(root,'remote','get-url','origin');
@@ -22,8 +24,8 @@ export function checkSource(cwd=process.cwd()) {
 // marked `ci` so verify() (and the runtime installer) never activate it.
 export function checkCiSource(cwd=process.cwd(),env=process.env) {
  if(env.GITHUB_ACTIONS!=='true')throw Error('release_ci_only');
+ if(canonical(cwd)===policy.runtime)throw Error('release_build_in_runtime_forbidden');
  const root=git(cwd,'rev-parse','--show-toplevel');
- if(realpathSync(cwd)===policy.runtime)throw Error('release_build_in_runtime_forbidden');
  if(relative(root,cwd)!==policy.component)throw Error('release_wrong_component');
  if(git(root,'status','--porcelain','--untracked-files=normal'))throw Error('release_dirty_source');
  const origin=git(root,'remote','get-url','origin').replace(/\.git$/,'');
