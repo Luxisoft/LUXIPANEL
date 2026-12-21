@@ -76,7 +76,8 @@ export function runJob(job, { spawnProcess = spawn } = {}) {
   const cpu = job.cpuPercent || 200;
   if (!Number.isInteger(memoryMib) || memoryMib < 64 || memoryMib > 3072 || !Number.isInteger(cpu) || cpu < 1 || cpu > 200) throw new Error('invalid_job_resources');
   const available = Number(readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m)?.[1] || 0) / 1024;
-  if (available < memoryMib + 1536) return Promise.reject(new Error('work_waiting_for_memory'));
+  const minimumAvailableMib = job.id === 'store-deployments' ? memoryMib : memoryMib + 1536;
+  if (available < minimumAvailableMib) return Promise.reject(new Error('work_waiting_for_memory'));
   const launcher = fileURLToPath(new URL('./launch-job.mjs', import.meta.url));
   if (job.lockPath && !/^\/run\/lock\/backend-demand-[a-z0-9-]+\.lock$/.test(job.lockPath)) throw new Error('invalid_job_lock');
   const args = ['--user', '--quiet', '--wait', '--collect', '--unit=backend-job-' + job.id,
