@@ -180,3 +180,39 @@ it("refreshes the firewall summary and activation actions when the source status
   } finally { dispose(); }
   expect(drawer.querySelector("[data-module-header-controls-slot]")?.childElementCount).toBe(0);
 });
+
+it("keeps header tab copies across syncs and selects the clicked tab at once", async () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = `<div id="drawer"><header><div data-module-header-tabs-slot></div><div data-module-header-actions-slot></div></header>
+    <div id="module" data-internal-module="firewall"><div role="tablist"><button id="a" role="tab" aria-selected="true">Auditoría</button><button id="b" role="tab" aria-selected="false">Reglas</button><button id="c" role="tab" aria-selected="false" data-locked>Fail2ban</button></div><p id="status">idle</p></div></div>`;
+  const drawer = document.querySelector<HTMLElement>("#drawer")!;
+  const module = document.querySelector<HTMLElement>("#module")!;
+  // The module owns the real selection; the locked tab refuses changes.
+  for (const tab of module.querySelectorAll<HTMLButtonElement>("[role=tab]")) tab.addEventListener("click", () => {
+    if (tab.hasAttribute("data-locked")) return;
+    for (const other of module.querySelectorAll("[role=tab]")) other.setAttribute("aria-selected", String(other === tab));
+  });
+  const dispose = mountModuleTopbar(module, drawer);
+  const header = () => [...drawer.querySelectorAll<HTMLButtonElement>("[data-module-header-tabs-slot] button")];
+  const [audit, rules, fail2ban] = header();
+
+  // An unrelated module mutation reuses the same nodes.
+  module.querySelector("#status")!.textContent = "busy";
+  await vi.advanceTimersByTimeAsync(100);
+  expect(header()).toEqual([audit, rules, fail2ban]);
+
+  rules.click();
+  expect(rules.dataset.active).toBe("true");
+  expect(audit.dataset.active).toBe("false");
+  await vi.advanceTimersByTimeAsync(100);
+  expect(header()).toEqual([audit, rules, fail2ban]);
+  expect(rules.getAttribute("aria-selected")).toBe("true");
+
+  // A refused change is reverted by the following sync.
+  fail2ban.click();
+  expect(fail2ban.dataset.active).toBe("true");
+  await vi.advanceTimersByTimeAsync(100);
+  expect(fail2ban.dataset.active).toBe("false");
+  expect(rules.dataset.active).toBe("true");
+  dispose();
+});

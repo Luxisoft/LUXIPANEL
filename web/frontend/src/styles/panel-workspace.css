@@ -178,6 +178,10 @@ html[data-lxp-workspace-shell] #sidebar-mobile nav[data-lxp-subnav-open='true'] 
 .lxp-workspace-header-tab { display: inline-flex; flex: none; align-items: center; gap: .4rem; min-height: 2.25rem; margin-top: .25rem; padding: .35rem .7rem; border: 0; border-bottom: 2px solid transparent; border-radius: .45rem .45rem 0 0; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .lxp-workspace-header-tab:hover { background: var(--accent); color: var(--foreground); }
 .lxp-workspace-header-tab[data-active='true'] { border-bottom-color: var(--primary); color: var(--primary); }
+/* Inside a rubber segment the moving thumb marks the active tab: a header copy
+   must not paint its own underline or primary colour for a frame (flash). */
+[data-rubber-segment] .lxp-workspace-header-tab { border-bottom-color: transparent; }
+[data-rubber-segment] .lxp-workspace-header-tab[data-active='true'] { color: var(--foreground); }
 .lxp-workspace-header-actions { display: flex; max-width: min(50vw, 36rem); min-width: 0; align-items: center; gap: .4rem; overflow-x: auto; scrollbar-width: thin; }
 .lxp-workspace-header-action { display: inline-flex; flex: none; align-items: center; gap: .35rem; min-height: 2rem; padding: .35rem .7rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--muted); color: var(--foreground); font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .lxp-workspace-header-action:hover { background: var(--accent); }
