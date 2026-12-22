@@ -7,24 +7,26 @@ import type {
   DataTableColumnConfig,
   DataTableI18n,
   DataTableProps,
-  DataTableQuickActionConfig,
   DataTableValueBadgeConfig,
   RowData,
 } from "./types";
+
+/** Two lines at most; the minimum width lets a name use both before "…". */
+function HeaderLabel({ text }: { text: string }) {
+  return <span className="lxp-th-label" title={text} style={{ minWidth: `min(12rem, ${Math.ceil(text.length / 2) + 1}ch)` }}>{text}</span>;
+}
 
 type Params = {
   columns: DataTableColumnConfig[];
   tableId: string;
   valueBadgesMap: Map<string, DataTableValueBadgeConfig>;
   renderCell: DataTableProps["renderCell"];
-  selectable: boolean;
-  resolvedQuickActions: DataTableQuickActionConfig[];
   tt: DataTableI18n;
 };
 
 /**
  * Construye las `ColumnDef` de TanStack a partir de la config de columnas del
- * panel: la columna centinela de selección (sólo si hay acciones masivas), las
+ * panel: la columna centinela de selección, las
  * columnas de datos (con header ordenable + sorting numérico opcional y celda
  * con override `renderCell`) Las acciones pertenecen al menú contextual de la fila.
  */
@@ -33,17 +35,12 @@ export function useTanstackColumns({
   tableId,
   valueBadgesMap,
   renderCell,
-  selectable,
-  resolvedQuickActions,
   tt,
 }: Params): ColumnDef<RowData>[] {
   return React.useMemo<ColumnDef<RowData>[]>(() => {
-    // La selección múltiple sólo sirve para disparar acciones masivas
-    // (`quickActions`). Sin ninguna acción masiva, los checkboxes no hacen
-    // nada → se omite la columna de selección por completo.
-    const showSelection = selectable && resolvedQuickActions.length > 0;
-    const defs: ColumnDef<RowData>[] = showSelection
-      ? [
+    // Toda tabla tiene selección: su encabezado lleva el menú de acciones y
+    // copiar/exportar siempre se aplica a las filas marcadas.
+    const defs: ColumnDef<RowData>[] = [
           {
             id: "_select",
             header: ({ table }) => (
@@ -64,8 +61,7 @@ export function useTanstackColumns({
             enableSorting: false,
             enableHiding: false,
           },
-        ]
-      : [];
+        ];
 
     for (const column of columns) {
       const sortAccessor = column.sortAccessor;
@@ -87,7 +83,7 @@ export function useTanstackColumns({
         ...(numericSortingFn ? { sortingFn: numericSortingFn } : {}),
         header: ({ column: tableColumn }) => {
           if (column.sortable === false) {
-            return <span className="font-medium text-muted-foreground">{column.header}</span>;
+            return <span className="font-medium text-muted-foreground"><HeaderLabel text={column.header} /></span>;
           }
 
           const sorted = tableColumn.getIsSorted();
@@ -101,11 +97,11 @@ export function useTanstackColumns({
           return (
             <button
               type="button"
-              className="inline-flex items-center gap-1 font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex items-center gap-1 text-left font-medium text-muted-foreground transition-colors hover:text-foreground"
               onClick={() => tableColumn.toggleSorting(sorted === "asc")}
             >
-              {column.header}
-              <i className={`${iconClass} text-xs`} />
+              <HeaderLabel text={column.header} />
+              <i className={`${iconClass} shrink-0 text-xs`} />
             </button>
           );
         },
@@ -138,5 +134,5 @@ export function useTanstackColumns({
     }
 
     return defs;
-  }, [columns, tableId, valueBadgesMap, renderCell, selectable, resolvedQuickActions, tt]);
+  }, [columns, tableId, valueBadgesMap, renderCell, tt]);
 }

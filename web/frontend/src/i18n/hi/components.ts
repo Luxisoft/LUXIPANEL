@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "पुनः क्रमबद्ध करने के लिए खींचें",
     "moveUpAria": "{col} को ऊपर ले जाएँ",
     "moveDownAria": "{col} को नीचे ले जाएँ",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "चयन के साथ ({count})",
+    "forSelection": "चयन के साथ",
+    "bulkEnable": "सक्षम करें",
+    "bulkDisable": "अक्षम करें",
+    "bulkTest": "परीक्षण करें",
+    "bulkDelete": "हटाएँ",
+    "bulkCopy": "पंक्तियाँ कॉपी करें",
+    "bulkExport": "CSV निर्यात करें",
+    "bulkCopied": "{count} पंक्ति(याँ) कॉपी की गईं",
+    "bulkCopyError": "क्लिपबोर्ड पर कॉपी नहीं हो सका।",
+    "bulkConfirm": "“{action}” {count} आइटम पर लागू होगा: {names}।",
+    "bulkIrreversible": "यह कार्रवाई पूर्ववत नहीं की जा सकती।",
+    "bulkResult": "{action}: {total} में से {done} पूर्ण।",
+    "bulkNotApplicable": "यह कार्रवाई चयनित पंक्तियों पर लागू नहीं होती।"
   },
   "confirmModal": {
     "title": "पुष्टि करें",

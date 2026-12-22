@@ -84,7 +84,7 @@ function renderTrackColumnsHeader(columns: MailTrackColumnKey[]) {
   if (!thead) return;
   thead.innerHTML = `
     <tr class="border-b border-border text-muted-foreground">
-      ${columns.map((column) => `<th class="px-2 py-1.5 text-left">${escapeHtml(TRACK_COLUMN_LABEL[column])}</th>`).join("")}
+      ${columns.map((column) => `<th class="px-2 py-1.5 text-left"><span class="lxp-th-label" title="${escapeHtml(TRACK_COLUMN_LABEL[column])}">${escapeHtml(TRACK_COLUMN_LABEL[column])}</span></th>`).join("")}
     </tr>
   `;
 }

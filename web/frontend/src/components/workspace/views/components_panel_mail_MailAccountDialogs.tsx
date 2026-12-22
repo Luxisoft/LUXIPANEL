@@ -470,13 +470,13 @@ export default function components_panel_mail_MailAccountDialogs(props: any) {
                   <thead className="sticky top-0 bg-card">
                     <tr className="border-b border-border text-left text-xs text-muted-foreground">
                       <th className="px-4 py-2 font-medium">
-                        {t.mail.forwardsDialog.colForwardsTo}
+                        <span className="lxp-th-label" title={t.mail.forwardsDialog.colForwardsTo}>{t.mail.forwardsDialog.colForwardsTo}</span>
                       </th>
                       <th className="px-4 py-2 font-medium">
-                        {t.mail.forwardsDialog.colKeepsCopy}
+                        <span className="lxp-th-label" title={t.mail.forwardsDialog.colKeepsCopy}>{t.mail.forwardsDialog.colKeepsCopy}</span>
                       </th>
                       <th className="px-4 py-2 text-right font-medium">
-                        {t.mail.forwardsDialog.colActions}
+                        <span className="lxp-th-label" title={t.mail.forwardsDialog.colActions}>{t.mail.forwardsDialog.colActions}</span>
                       </th>
                     </tr>
                   </thead>

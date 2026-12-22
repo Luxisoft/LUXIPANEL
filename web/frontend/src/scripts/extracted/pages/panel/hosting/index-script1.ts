@@ -5,6 +5,7 @@ import { openConfirm, openAlert } from "/scripts/extracted/lib/confirm.js?v=3";
 import { awaitJob } from "/scripts/extracted/lib/job-poll.js";
 import { resolvePanelApiPath, scopeHeaders } from "/scripts/extracted/lib/api-client.js";
 import { DATATABLE_EVENTS } from "/scripts/extracted/lib/datatable-events.js";
+import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
 import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
 import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
 import { escapeHtml } from "/scripts/extracted/lib/escape.js";
@@ -576,6 +577,17 @@ function bindHostingTableEvents() {
     hostingTableIsReady = true;
     publishHostingRows(hostingTableCachedRows);
     window.dispatchEvent(new CustomEvent(DATATABLE_EVENTS.SET_PAGINATION, { detail: { tableId: HOSTING_TABLE_ID, ...hostingPageState } }));
+  });
+  window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
+    const detail = (event as CustomEvent<BulkDetail>).detail;
+    if (detail?.tableId !== HOSTING_TABLE_ID || (detail.actionId !== "suspend" && detail.actionId !== "unsuspend")) return;
+    const from = detail.actionId === "suspend" ? "active" : "suspended";
+    void runBulkAction(detail, {
+      applies: (row) => row._raw?.status === from,
+      name: (row) => String(row.username),
+      request: (row) => api.post(`/api/hosting/accounts/${row.id}/${detail.actionId}`, {}),
+      reload: () => load(),
+    });
   });
   window.addEventListener(DATATABLE_EVENTS.ROW_ACTION, (event: Event) => {
     const detail = (event as CustomEvent<any>).detail;

@@ -3,6 +3,9 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { TopbarItem } from "@/components/workspace/topbar-items";
+import { isTableMenuOpen, openTableMenu } from "@/components/workspace/table-menu";
+import { showToast } from "@/lib/toast";
+import { downloadCsv, rowsToCells, toClipboardText, toCsv } from "./data-table/export-rows";
 import { initialWindow, windowAtPage, pageWindowLabels } from "@/lib/page-window";
 import { DATATABLE_EVENTS } from "@/lib/datatable-events";
 import {
@@ -77,7 +80,6 @@ export function DataTable({
   renderRowActions,
   onRowAction,
   renderCell: givenRenderCell,
-  selectable = true,
   i18n,
   externalPagination = false,
   serverQuery: propServerQuery = false,
@@ -234,7 +236,12 @@ export function DataTable({
     [rowActions, hiddenActionIds],
   );
 
-  const resolvedQuickActions = React.useMemo(() => quickActions ?? [], [quickActions]);
+  // Shared actions carry no label: the table translates them.
+  const bulkActions = React.useMemo(() => [
+    ...(quickActions ?? []).map((action) => ({ ...action, label: action.label ?? { enable: tt.bulkEnable, disable: tt.bulkDisable, test: tt.bulkTest, delete: tt.bulkDelete }[action.id] ?? action.id })),
+    { id: "_copy", label: tt.bulkCopy, icon: "ti-copy" },
+    { id: "_csv", label: tt.bulkExport, icon: "ti-download" },
+  ], [quickActions, tt]);
   const valueBadgesMap = React.useMemo(() => {
     const map = new Map<string, DataTableValueBadgeConfig>();
     for (const item of valueBadges) map.set(item.value, item);
@@ -361,8 +368,6 @@ export function DataTable({
     tableId,
     valueBadgesMap,
     renderCell,
-    selectable,
-    resolvedQuickActions,
     tt,
   });
 
@@ -531,6 +536,42 @@ export function DataTable({
     });
   }
 
+  const runBulk = (actionId: string) => {
+    const action = bulkActions.find((item) => item.id === actionId);
+    if (!action || !selectedRows.length) return;
+    if (actionId === "_copy" || actionId === "_csv") {
+      const cells = rowsToCells(selectedRows, orderedColumns.filter((column) => columnVisibility[column.id] !== false), valueBadgesMap, tt);
+      if (actionId === "_csv") { downloadCsv(tableId, toCsv(cells)); return; }
+      void Promise.resolve().then(() => navigator.clipboard.writeText(toClipboardText(cells)))
+        .then(() => showToast(dtFormat(tt.bulkCopied, { count: selectedRows.length })), () => showToast(tt.bulkCopyError, false));
+      return;
+    }
+    const ids = new Map(table.getSelectedRowModel().rows.map((row) => [row.original, row.id]));
+    emit(new CustomEvent(DATATABLE_EVENTS.QUICK_ACTION, { detail: {
+      tableId, actionId, rows: selectedRows, label: action.label, danger: action.variant === "danger", messages: tt,
+      keepSelected: (rows: RowData[]) => setRowSelection(Object.fromEntries(rows.flatMap((row) => ids.has(row) ? [[ids.get(row)!, true]] : []))),
+    } }));
+  };
+  const selectionLabel = dtFormat(tt.withSelection, { count: selectedRows.length });
+  // The main table shares the topbar's popover; any other table has its own menu.
+  const [menu, setMenu] = React.useState<{ trigger: HTMLElement; point: { clientX: number; clientY: number }; keyboard: boolean } | null>(null);
+  const menuClosedAt = React.useRef(0);
+  const ignoreClick = React.useRef(false);
+  const menuButton = <button type="button" data-table-actions-trigger={tableId} aria-haspopup="menu" aria-expanded={!!menu}
+    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+    title={tt.actions} aria-label={tt.actions}
+    onPointerDown={(event) => { ignoreClick.current = !!menu || isTableMenuOpen(event.currentTarget) || performance.now() - menuClosedAt.current < 50; }}
+    onClick={(event) => {
+      const trigger = event.currentTarget, keyboard = event.detail === 0;
+      const closing = ignoreClick.current && !keyboard;
+      ignoreClick.current = false;
+      if (closing || (toolbarTargets && openTableMenu(trigger))) return;
+      const rect = trigger.getBoundingClientRect();
+      setMenu({ trigger, point: { clientX: rect.left, clientY: rect.bottom + 6 }, keyboard });
+    }}>
+    <i className="ti ti-dots-vertical text-base" aria-hidden="true" />
+  </button>;
+
   const settingsButton = <button type="button" data-data-table-configure={tableId}
     className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border transition-colors hover:bg-accent"
     onClick={() => setShowSettings(true)} title={tt.configure} aria-label={tt.configure}>
@@ -538,7 +579,7 @@ export function DataTable({
   </button>;
 
   const toolbar = (
-      <div data-data-table-toolbar={tableId} hidden={!!toolbarTargets} className="flex w-full min-w-0 flex-row flex-wrap items-center gap-2">
+      <div data-data-table-toolbar={tableId} hidden={!!toolbarTargets || !filters.length} className="flex w-full min-w-0 flex-row flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           {filters.map((filter) => {
             const field = (
@@ -580,35 +621,18 @@ export function DataTable({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {selectedRows.length > 0
-            ? resolvedQuickActions.map((action) => {
-                const button = (
-                <button
-                  key={action.id}
-                  type="button"
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
-                    action.variant === "danger"
-                      ? "border-destructive/50 text-destructive hover:bg-destructive/10"
-                      : "border-border hover:bg-accent"
-                  }`}
-                  title={action.label}
-                  aria-label={action.label}
-                  onClick={() => {
-                    emit(
-                      new CustomEvent(DATATABLE_EVENTS.QUICK_ACTION, {
-                        detail: { tableId, actionId: action.id, rows: selectedRows },
-                      }),
-                    );
-                  }}
-                >
-                  <i className={`ti ${action.icon ?? "ti-bolt"} text-base`} />
-                </button>
-                );
-                return toolbarTargets?.actions ? <TopbarItem key={action.id} target={toolbarTargets.actions}>{button}</TopbarItem> : React.cloneElement(button, { key: action.id });
-              })
-            : null}
-
-          {toolbarTargets?.tools && !settingsButtonContainer ? <TopbarItem target={toolbarTargets.tools}>{settingsButton}</TopbarItem> : settingsButtonContainer ? createPortal(settingsButton, settingsButtonContainer) : settingsButton}
+          {toolbarTargets?.actions ? <TopbarItem target={toolbarTargets.actions}><p data-table-menu-item className="lxp-table-menu-heading">{selectionLabel}</p></TopbarItem> : null}
+          {toolbarTargets?.actions ? bulkActions.map((action) => (
+            <TopbarItem key={action.id} target={toolbarTargets.actions}>
+              <button type="button" data-table-bulk-action={action.id} disabled={!selectedRows.length}
+                className={action.variant === "danger" ? "text-destructive hover:bg-destructive/10" : "hover:bg-accent"}
+                onClick={() => runBulk(action.id)}>
+                <i className={`ti ${action.icon ?? "ti-bolt"} text-base`} aria-hidden="true" />{action.label}
+              </button>
+            </TopbarItem>
+          )) : null}
+          {settingsButtonContainer ? createPortal(settingsButton, settingsButtonContainer)
+            : toolbarTargets?.tools ? <TopbarItem target={toolbarTargets.tools}>{settingsButton}</TopbarItem> : null}
         </div>
       </div>
   );
@@ -624,8 +648,10 @@ export function DataTable({
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id} className="border-b border-border bg-muted/30">
                   {headerGroup.headers.map((header) => (
-                    <th key={header.id} className={`h-10 px-4 text-left ${header.id === "_actions" ? "sticky right-0 z-20 bg-[color-mix(in_srgb,var(--muted)_30%,var(--card))] text-right shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.18)]" : ""}`}>
-                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                    <th key={header.id} className={`h-10 px-4 text-left ${header.id === "_select" ? "sticky left-0 z-20 w-px !px-3 bg-[color-mix(in_srgb,var(--muted)_30%,var(--card))]" : header.id === "_actions" ? "sticky right-0 z-20 bg-[color-mix(in_srgb,var(--muted)_30%,var(--card))] text-right shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.18)]" : ""}`}>
+                      {header.isPlaceholder ? null : header.id === "_select"
+                        ? <div className="flex items-center gap-2">{flexRender(header.column.columnDef.header, header.getContext())}{menuButton}</div>
+                        : flexRender(header.column.columnDef.header, header.getContext())}
                     </th>
                   ))}
                 </tr>
@@ -656,7 +682,7 @@ export function DataTable({
                     data-context-active={openActions?.rowId === row.id || undefined}
                     className="group border-b border-border last:border-0 hover:bg-muted/20 focus-visible:outline-primary">
                     {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className={`px-4 py-3 ${cell.column.id === "_actions" ? "sticky right-0 z-10 bg-card text-right shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.18)] group-hover:bg-[color-mix(in_srgb,var(--muted)_20%,var(--card))]" : ""}`}>
+                      <td key={cell.id} className={`px-4 py-3 ${cell.column.id === "_select" ? "sticky left-0 z-10 !px-3 bg-card group-hover:bg-[color-mix(in_srgb,var(--muted)_20%,var(--card))]" : cell.column.id === "_actions" ? "sticky right-0 z-10 bg-card text-right shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.18)] group-hover:bg-[color-mix(in_srgb,var(--muted)_20%,var(--card))]" : ""}`}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     ))}
@@ -772,6 +798,21 @@ export function DataTable({
           onReorder={(sourceId, targetId) => reorderColumnsById(sourceId, targetId)}
           onPageSizeChange={(size) => setPagination({ pageIndex: 0, pageSize: size })}
           onClose={() => setShowSettings(false)}
+        />
+      ) : null}
+
+      {menu ? (
+        <RowActionsMenu
+          trigger={menu.trigger}
+          point={menu.point}
+          focusFirst={menu.keyboard}
+          heading={selectionLabel}
+          actions={[
+            ...bulkActions.map((action) => ({ ...action, disabled: !selectedRows.length })),
+            ...(settingsButtonContainer ? [] : [{ id: "_configure", label: tt.configure, icon: "ti-tool", separated: true }]),
+          ]}
+          onClose={() => { menuClosedAt.current = performance.now(); setMenu(null); }}
+          onSelect={(actionId) => { setMenu(null); if (actionId === "_configure") setShowSettings(true); else runBulk(actionId); }}
         />
       ) : null}
 

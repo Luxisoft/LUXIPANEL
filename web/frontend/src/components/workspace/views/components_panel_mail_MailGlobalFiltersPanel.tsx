@@ -8,6 +8,7 @@ import {
   cssStyle,
 } from "../view-context";
 
+import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 export default function components_panel_mail_MailGlobalFiltersPanel(
   props: any,
@@ -55,6 +56,7 @@ export default function components_panel_mail_MailGlobalFiltersPanel(
               <DataTable
                 i18n={dataTableI18n}
                 tableId="mail-global-filters-table"
+                quickActions={BULK_DELETE_ONLY}
                 title={t.mail.dataTableTitles.globalFilters}
                 columns={MAIL_GLOBAL_FILTERS_COLUMNS}
                 data={[]}

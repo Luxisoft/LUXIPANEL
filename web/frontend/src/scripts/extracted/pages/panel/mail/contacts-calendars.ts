@@ -93,7 +93,7 @@ function renderContactsList() {
   })));
 }
 
-async function loadContacts(accountId: number) {
+export async function loadContacts(accountId: number) {
   const res = await contactPages.read<MailContact[]>(params => api.get<MailContact[]>(`/api/accounts/${accountId}/contacts`, {params}), String(accountId));
   if (res.code === "TARGET_SCOPE_CHANGED") return;
   S.loadedContacts = res.ok && Array.isArray(res.data) ? res.data : [];
@@ -123,7 +123,7 @@ function renderCalendarsList() {
   })));
 }
 
-async function loadCalendars(accountId: number) {
+export async function loadCalendars(accountId: number) {
   const res = await calendarPages.read<MailCalendar[]>(params => api.get<MailCalendar[]>(`/api/accounts/${accountId}/calendars`, {params}), String(accountId));
   if (res.code === "TARGET_SCOPE_CHANGED") return;
   S.loadedCalendars = res.ok && Array.isArray(res.data) ? res.data : [];

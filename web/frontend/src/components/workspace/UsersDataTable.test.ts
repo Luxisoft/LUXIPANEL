@@ -14,8 +14,8 @@ afterEach(async () => {
   localStorage.clear();
 });
 
-it("keeps only the active table tools in the header and preserves selection across tabs and reopening", async () => {
-  document.body.innerHTML = '<div class="lxp-workspace-quick-drawer"><header><div data-module-header-controls-slot></div></header><div id="module"></div></div>';
+it("gives the topbar controls only to the active table and preserves selection across tabs and reopening", async () => {
+  document.body.innerHTML = '<div class="lxp-workspace-quick-drawer"><header data-uniform-topbar><div data-module-header-search-slot></div><div data-module-header-filters-slot></div><div data-module-header-table-actions-slot></div><div data-module-header-tools-slot></div><div data-module-header-controls-slot></div></header><div id="module"></div></div>';
   const module = document.querySelector<HTMLElement>("#module")!;
   const header = document.querySelector("header")!;
   const context = { scope: { root: module } } as ViewContext;
@@ -38,11 +38,12 @@ it("keeps only the active table tools in the header and preserves selection acro
   await render(true);
   expect(header.querySelectorAll("input")).toHaveLength(1);
   expect(header.querySelector("input")?.getAttribute("aria-label")).toBe("Buscar users");
-  expect(module.querySelector("#panel-users [data-data-table-toolbar]")).toBeNull();
+  expect(header.getAttribute("data-table-menu")).toBe("users-main-table");
+  expect(header.querySelector<HTMLButtonElement>('[data-table-bulk-action="delete"]')!.disabled).toBe(true);
   await act(async () => module.querySelector<HTMLInputElement>('#panel-users tbody input[type="checkbox"]')!.click());
   const quickAction = vi.fn();
   window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, quickAction);
-  await act(async () => header.querySelector<HTMLButtonElement>('[aria-label="Eliminar selección"]')!.click());
+  await act(async () => header.querySelector<HTMLButtonElement>('[data-table-bulk-action="delete"]')!.click());
   expect(quickAction).toHaveBeenCalledOnce();
   expect(quickAction.mock.calls[0][0].detail.tableId).toBe("users-main-table");
   window.removeEventListener(DATATABLE_EVENTS.QUICK_ACTION, quickAction);
@@ -53,9 +54,11 @@ it("keeps only the active table tools in the header and preserves selection acro
   });
   expect(header.querySelectorAll("input")).toHaveLength(1);
   expect(header.querySelector("input")?.getAttribute("aria-label")).toBe("Buscar roles");
-  expect(header.querySelector('[aria-label="Eliminar selección"]')).toBeNull();
+  expect(header.getAttribute("data-table-menu")).toBe("roles-main-table");
+  expect(header.querySelector<HTMLButtonElement>('[data-table-bulk-action="delete"]')!.disabled).toBe(true);
   await render(false);
-  expect(header.querySelector("[data-data-table-toolbar]")).toBeNull();
+  expect(header.querySelector("input,button")).toBeNull();
+  expect(header.hasAttribute("data-table-menu")).toBe(false);
   await render(true);
   expect(header.querySelector("input")?.getAttribute("aria-label")).toBe("Buscar roles");
   await act(async () => {
@@ -63,7 +66,8 @@ it("keeps only the active table tools in the header and preserves selection acro
     module.querySelector("#panel-users")!.classList.remove("hidden");
     await new Promise(resolve => setTimeout(resolve, 0));
   });
-  expect(header.querySelector('[aria-label="Eliminar selección"]')).not.toBeNull();
+  expect(header.querySelector<HTMLButtonElement>('[data-table-bulk-action="delete"]')!.disabled).toBe(false);
   await act(async () => reactRoot.unmount());
-  expect(header.querySelector("[data-data-table-toolbar]")).toBeNull();
+  expect(header.querySelector("input,button")).toBeNull();
+  expect(header.hasAttribute("data-table-menu")).toBe(false);
 });

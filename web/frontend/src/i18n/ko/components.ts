@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "드래그하여 순서 변경",
     "moveUpAria": "{col} 위로 이동",
     "moveDownAria": "{col} 아래로 이동",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "선택 항목 ({count})",
+    "forSelection": "선택 항목",
+    "bulkEnable": "활성화",
+    "bulkDisable": "비활성화",
+    "bulkTest": "테스트",
+    "bulkDelete": "삭제",
+    "bulkCopy": "행 복사",
+    "bulkExport": "CSV 내보내기",
+    "bulkCopied": "{count}개 행을 복사했습니다",
+    "bulkCopyError": "클립보드에 복사할 수 없습니다.",
+    "bulkConfirm": "{count}개 항목에 \"{action}\" 작업을 적용합니다: {names}.",
+    "bulkIrreversible": "이 작업은 되돌릴 수 없습니다.",
+    "bulkResult": "{action}: {total}개 중 {done}개 완료.",
+    "bulkNotApplicable": "선택한 행에는 이 작업을 적용할 수 없습니다."
   },
   "confirmModal": {
     "title": "확인",

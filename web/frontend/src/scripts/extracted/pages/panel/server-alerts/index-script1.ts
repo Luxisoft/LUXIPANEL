@@ -3,6 +3,7 @@ import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=20260927b";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js";
 import { DATATABLE_EVENTS, createTableFeed } from "/scripts/extracted/lib/datatable-events.js";
+import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
 import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
 import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
 import { escapeHtml } from "/scripts/extracted/lib/escape.js";
@@ -746,6 +747,22 @@ function bindTableEvents() {
 
   feed.bindReady();
 
+  window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
+    const detail = (event as CustomEvent<BulkDetail>).detail;
+    const scheduled = detail?.tableId === SCHEDULED_TABLE_ID;
+    if (!scheduled && detail?.tableId !== RULES_TABLE_ID) return;
+    const items: Array<{ id: string; enabled: boolean }> = scheduled ? state.scheduled : state.rules;
+    const remove = detail.actionId === "delete", enabled = detail.actionId === "enable";
+    void runBulkAction(detail, {
+      applies: (row) => remove || items.some((item) => item.id === row._id && !!item.enabled !== enabled),
+      name: (row) => String(row.title ?? row.name),
+      request: (row) => {
+        const path = `/api/server-alerts/${scheduled ? "scheduled" : "rules"}/${encodeURIComponent(String(row._id))}`;
+        return remove ? api.delete(path) : api.put(path, { enabled });
+      },
+      reload: () => scheduled ? loadScheduled() : loadRules(),
+    });
+  });
   window.addEventListener(DATATABLE_EVENTS.ROW_ACTION, (event: Event) => {
     const detail = (event as CustomEvent<{ tableId?: string; actionId?: string; row?: Record<string, unknown> }>).detail;
     const row = detail?.row;

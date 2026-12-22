@@ -4,6 +4,7 @@ import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=20260506a";
   import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
   import { DATATABLE_EVENTS, createTableFeed } from "/scripts/extracted/lib/datatable-events.js";
+  import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
   import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
   import { openDialog, switchView } from "/scripts/extracted/lib/dom.js";
   import { tabDirectionOf } from "/scripts/extracted/lib/tabs.js";
@@ -605,6 +606,7 @@ const gatewayPages = createTablePages({ tableId: "gateway-table", events: window
     tableEventsBound = true;
 
     feed.bindReady();
+    bindBulkActions();
 
     window.addEventListener(DATATABLE_EVENTS.ROW_ACTION, (event: Event) => {
       const detail = (event as CustomEvent<any>).detail;
@@ -634,6 +636,27 @@ const gatewayPages = createTablePages({ tableId: "gateway-table", events: window
           if (detail.actionId === "detail") openDiscoveredDetail(String(row._id));
           else if (detail.actionId === "delete") void deleteDiscovered(String(row._id));
           return;
+      }
+    });
+  }
+
+  function bindBulkActions() {
+    window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
+      const detail = (event as CustomEvent<BulkDetail>).detail;
+      switch (detail?.tableId) {
+        case GATEWAY_TABLE_ID:
+          return void runBulkAction(detail, { name: (row) => String(gatewaysById.get(Number(row._id))?.name ?? row._id), request: (row) => api.delete(`/api/webhooks/gateways/${row._id}`), reload: loadGateways });
+        case WEBHOOKS_TABLE_ID:
+          return void runBulkAction(detail, {
+            name: (row) => String(row.url),
+            request: (row) => detail.actionId === "test" ? api.post(`/api/webhooks/${row._id}/test`, {}) : api.delete(`/api/webhooks/${row._id}`),
+            reload: loadWebhooks,
+          });
+        case APIKEYS_TABLE_ID:
+          return void runBulkAction(detail, { name: (row) => String(row._name), request: (row) => api.delete(`/api/api-keys/${row.id}`), reload: loadKeys });
+        case DISCOVERED_TABLE_ID:
+          // Only panel webhooks and git hooks can be deleted from here.
+          return void runBulkAction(detail, { applies: (row) => discoveredItems.some((item) => item.id === row._id && ["sidecar", "git-hook"].includes(item.source)), name: (row) => String(row.name || row.target), request: (row) => api.post("/api/webhooks/discovered/action", { id: String(row._id), op: "delete" }), reload: loadDiscovered });
       }
     });
   }

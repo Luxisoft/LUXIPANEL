@@ -228,6 +228,28 @@ Regresiones: `lib/{table-pages,keyed-list,dirty-form,legacy-table-pages}.test.ts
 `ui/data-table/subtle-refresh.test.ts` y, en navegador con los módulos reales,
 `node scripts/qa-subtle-refresh.mjs [módulo…]`.
 
+### Menú de acciones de las tablas
+
+Toda `DataTable` tiene casillas y, junto a «seleccionar página», un botón de
+acciones: primero las de la selección (`quickActions`, copiar y exportar CSV),
+luego las del módulo y al final la configuración. En la barra superior quedan
+pestañas, búsqueda, filtros y cerrar.
+
+- La primera tabla visible reclama el grupo `actions` del topbar
+  (`components/workspace/table-menu.ts`, atributo `data-table-menu`): los
+  botones conservan nodo, permisos y eventos, solo cambia desde dónde se abren.
+  Los textos de estado siguen arriba. Sin tabla visible, los botones vuelven al
+  topbar. Las demás tablas y las de diálogos abren un menú propio.
+- Listas pintadas por scripts (Archivos, Cron): `ListActionsMenu`, que pulsa los
+  controles existentes del script.
+- Acciones en lote: `quickActions` con las compartidas de
+  `config/tables/bulk-actions.ts` y, en el controlador, `runBulkAction`
+  (`lib/bulk-action.ts`): una confirmación, peticiones en serie, un refresco y
+  un resumen; las filas que fallan quedan marcadas. Sin lote a propósito:
+  eliminar cuentas de hosting y finalizar procesos.
+- Nombres de columna: dos líneas y «…» (`.lxp-th-label` con `title`), también en
+  las tablas hechas a mano.
+
 ### Patrón obligatorio para módulos nuevos
 
 Astro `ClientRouter` (View Transitions) **NO re-evalúa** los

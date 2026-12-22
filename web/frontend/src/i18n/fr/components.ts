@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "Glisser pour réorganiser",
     "moveUpAria": "Déplacer {col} vers le haut",
     "moveDownAria": "Déplacer {col} vers le bas",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "Avec la sélection ({count})",
+    "forSelection": "Avec la sélection",
+    "bulkEnable": "Activer",
+    "bulkDisable": "Désactiver",
+    "bulkTest": "Tester",
+    "bulkDelete": "Supprimer",
+    "bulkCopy": "Copier les lignes",
+    "bulkExport": "Exporter en CSV",
+    "bulkCopied": "{count} ligne(s) copiée(s)",
+    "bulkCopyError": "Impossible de copier dans le presse-papiers.",
+    "bulkConfirm": "« {action} » sera appliqué à {count} élément(s) : {names}.",
+    "bulkIrreversible": "Cette action est irréversible.",
+    "bulkResult": "{action} : {done} sur {total} terminé(s).",
+    "bulkNotApplicable": "Cette action ne s'applique pas aux lignes sélectionnées."
   },
   "confirmModal": {
     "title": "Confirmer",

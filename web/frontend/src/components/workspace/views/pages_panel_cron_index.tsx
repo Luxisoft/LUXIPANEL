@@ -21,18 +21,26 @@ import { getSession,canSeeSidebar } from "../view-context";
 import ModuleDepsBanner from "./components_ModuleDepsBanner";
 import ScheduleBuilder from "./components_cron_ScheduleBuilder";
 import { getPageMessages } from "../view-context";
+import { ListActionsMenu,type ListAction } from "../ListActionsMenu";
 
-function CronListToolbar({ pane,selectAllId,messages }: {
+function CronListToolbar({ pane,selectAllId,messages,actionsLabel,heading,bar,actions }: {
+  actionsLabel: string;
+  heading: string;
+  bar: string;
+  actions: ListAction[];
   pane: "jobs"|"agents";
   selectAllId: string;
   messages: { bulk: { selectAll: string }; views: { list: string; grid: string } };
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/10 px-5 py-2">
-      <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-        <input id={selectAllId} type="checkbox" className="h-4 w-4 rounded border-input" />
-        {messages.bulk.selectAll}
-      </label>
+      <div className="flex items-center gap-2">
+        <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+          <input id={selectAllId} type="checkbox" className="h-4 w-4 rounded border-input" />
+          {messages.bulk.selectAll}
+        </label>
+        <ListActionsMenu owner={`cron-${pane}`} bar={bar} label={actionsLabel} heading={heading} actions={actions} />
+      </div>
       <div id={`${pane}-view-controls`} className="flex items-center gap-1">
         {(["list","grid"] as const).map((view) => (
           <button
@@ -59,7 +67,7 @@ export default function pages_panel_cron_index(props: any) {
   const Astro=context.forView(props,slots);
   const document=context.scope.document;
   const window=context.scope.window;
-  const t=getPageMessages(Astro,["cron","deps"]);
+  const t=getPageMessages(Astro,["cron","deps","components"]);
   const c=t.cron;
   // AI quick-ask bar — same gate as the files module's help bar.
   const user=getSession(Astro.request);
@@ -375,7 +383,13 @@ export default function pages_panel_cron_index(props: any) {
                       className="h-9 min-w-0 basis-48 flex-1 rounded-lg border border-input bg-background px-3 text-sm"
                     />
                   </div>
-                  <CronListToolbar pane="jobs" selectAllId="jf-select-all" messages={c} />
+                  <CronListToolbar pane="jobs" selectAllId="jf-select-all" messages={c}
+                    bar="jobs-bulk" actionsLabel={t.components.dataTable.actions} heading={t.components.dataTable.forSelection}
+                    actions={[
+                      { control: "jobs-bulk-enable",label: c.bulk.enable,icon: "ti-player-play" },
+                      { control: "jobs-bulk-pause",label: c.bulk.pause,icon: "ti-player-pause" },
+                      { control: "jobs-bulk-delete",label: c.bulk.delete,icon: "ti-trash",danger: true },
+                    ]} />
                   <div
                     id="jobs-bulk"
                     className="mx-5 mt-4 hidden flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2"
@@ -385,19 +399,19 @@ export default function pages_panel_cron_index(props: any) {
                     </span>
                     <button
                       id="jobs-bulk-enable"
-                      className="rounded-lg border border-border px-2 py-1 text-xs"
+                      className="hidden rounded-lg border border-border px-2 py-1 text-xs"
                     >
                       {c.bulk.enable}
                     </button>
                     <button
                       id="jobs-bulk-pause"
-                      className="rounded-lg border border-border px-2 py-1 text-xs"
+                      className="hidden rounded-lg border border-border px-2 py-1 text-xs"
                     >
                       {c.bulk.pause}
                     </button>
                     <button
                       id="jobs-bulk-delete"
-                      className="rounded-lg border border-destructive/40 px-2 py-1 text-xs text-destructive"
+                      className="hidden rounded-lg border border-destructive/40 px-2 py-1 text-xs text-destructive"
                     >
                       {c.bulk.delete}
                     </button>
@@ -547,7 +561,13 @@ export default function pages_panel_cron_index(props: any) {
                       </div>
                     </div>
 
-                    <CronListToolbar pane="agents" selectAllId="af-select-all" messages={c} />
+                    <CronListToolbar pane="agents" selectAllId="af-select-all" messages={c}
+                    bar="agents-bulk" actionsLabel={t.components.dataTable.actions} heading={t.components.dataTable.forSelection}
+                    actions={[
+                      { control: "bulk-enable",label: c.bulk.enable,icon: "ti-player-play" },
+                      { control: "bulk-pause",label: c.bulk.pause,icon: "ti-player-pause" },
+                      { control: "bulk-delete",label: c.bulk.delete,icon: "ti-trash",danger: true },
+                    ]} />
                     <div
                       id="agents-bulk"
                       className="mx-5 mt-4 hidden flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2"
@@ -613,21 +633,21 @@ export default function pages_panel_cron_index(props: any) {
                       <button
                         id="bulk-enable"
                         type="button"
-                        className="h-8 rounded-lg border border-border px-2.5 text-xs hover:bg-accent"
+                        className="hidden h-8 rounded-lg border border-border px-2.5 text-xs hover:bg-accent"
                       >
                         {c.bulk.enable}
                       </button>
                       <button
                         id="bulk-pause"
                         type="button"
-                        className="h-8 rounded-lg border border-border px-2.5 text-xs hover:bg-accent"
+                        className="hidden h-8 rounded-lg border border-border px-2.5 text-xs hover:bg-accent"
                       >
                         {c.bulk.pause}
                       </button>
                       <button
                         id="bulk-delete"
                         type="button"
-                        className="h-8 rounded-lg border border-destructive/40 px-2.5 text-xs text-destructive hover:bg-destructive/10"
+                        className="hidden h-8 rounded-lg border border-destructive/40 px-2.5 text-xs text-destructive hover:bg-destructive/10"
                       >
                         {c.bulk.delete}
                       </button>

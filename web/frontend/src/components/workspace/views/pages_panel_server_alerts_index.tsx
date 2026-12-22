@@ -22,6 +22,7 @@ import {
  * through LP's managed notification channel (the panel holds no push tokens).
  */
 import PanelLayout from "../module-frame";
+import { BULK_TOGGLE_DELETE } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 import ModalNavbar from "./components_ui_ModalNavbar";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
@@ -540,11 +541,11 @@ export default function pages_panel_server_alerts_index(props: any) {
                 <DataTable
                   i18n={dataTableI18n}
                   tableId="sa-scheduled-table"
+                  quickActions={isAdmin? BULK_TOGGLE_DELETE:[]}
                   title={t.serverAlerts.scheduled.title}
                   columns={buildScheduledTableColumns(sa)}
                   data={[]}
                   rowActions={isAdmin? buildScheduledTableRowActions(sa):[]}
-                  selectable={false}
                 />
               </div>
             </Fragment>
@@ -571,11 +572,11 @@ export default function pages_panel_server_alerts_index(props: any) {
                 <DataTable
                   i18n={dataTableI18n}
                   tableId="sa-rules-table"
+                  quickActions={isAdmin? BULK_TOGGLE_DELETE:[]}
                   title={t.serverAlerts.rules.title}
                   columns={buildRulesTableColumns(sa)}
                   data={[]}
                   rowActions={isAdmin? buildRulesTableRowActions(sa):[]}
-                  selectable={false}
                 />
               </div>
             </Fragment>

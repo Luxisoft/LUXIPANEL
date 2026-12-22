@@ -86,7 +86,8 @@ export type DataTableRowActionConfig = {
 
 export type DataTableQuickActionConfig = {
   id: string;
-  label: string;
+  /** Optional for the shared enable/disable/test/delete actions. */
+  label?: string;
   icon?: string;
   variant?: "default" | "danger";
 };
@@ -120,9 +121,6 @@ export type DataTableProps = {
   paginationCenter?: React.ReactNode;
   /** Incremental API source; snapshots use the same two-page window locally. */
   pageWindowSource?: PageWindowSource;
-  /** Cuando es false, oculta la columna de selección (checkboxes) y, por
-   * tanto, la barra de acciones masivas. Default: true. */
-  selectable?: boolean;
   /** Handle a context-menu action locally instead of emitting ROW_ACTION. */
   onRowAction?: (actionId: string, row: RowData) => void;
   /** Legacy custom action content, rendered inside the row context menu. */
@@ -180,6 +178,21 @@ export type DataTableI18n = {
   moveUpAria: string;
   moveDownAria: string;
   emptyCell: string;
+  withSelection: string;
+  /** Same heading without a count, for lists painted by page scripts. */
+  forSelection: string;
+  bulkEnable: string;
+  bulkDisable: string;
+  bulkTest: string;
+  bulkDelete: string;
+  bulkCopy: string;
+  bulkExport: string;
+  bulkCopied: string;
+  bulkCopyError: string;
+  bulkConfirm: string;
+  bulkIrreversible: string;
+  bulkResult: string;
+  bulkNotApplicable: string;
 };
 
 export type RowData = Record<string, unknown>;

@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "পুনর্বিন্যাস করতে টানুন",
     "moveUpAria": "{col} উপরে সরান",
     "moveDownAria": "{col} নিচে সরান",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "নির্বাচিতগুলোর সাথে ({count})",
+    "forSelection": "নির্বাচিতগুলোর সাথে",
+    "bulkEnable": "সক্রিয় করুন",
+    "bulkDisable": "নিষ্ক্রিয় করুন",
+    "bulkTest": "পরীক্ষা করুন",
+    "bulkDelete": "মুছুন",
+    "bulkCopy": "সারি কপি করুন",
+    "bulkExport": "CSV রপ্তানি করুন",
+    "bulkCopied": "{count}টি সারি কপি হয়েছে",
+    "bulkCopyError": "ক্লিপবোর্ডে কপি করা যায়নি।",
+    "bulkConfirm": "“{action}” {count}টি আইটেমে প্রয়োগ হবে: {names}।",
+    "bulkIrreversible": "এই কাজটি পূর্বাবস্থায় ফেরানো যাবে না।",
+    "bulkResult": "{action}: {total}টির মধ্যে {done}টি সম্পন্ন।",
+    "bulkNotApplicable": "এই কাজটি নির্বাচিত সারিগুলোর জন্য প্রযোজ্য নয়।"
   },
   "confirmModal": {
     "title": "নিশ্চিত করুন",

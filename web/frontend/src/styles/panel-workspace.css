@@ -1158,10 +1158,22 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
  .lxp-table-pagination-with-summary > .lxp-mail-pagination-usage { grid-column:1 / -1; grid-row:2; }
  .lxp-table-pagination-with-summary > [data-table-page-buttons] { grid-column:2; grid-row:1; }
 }
-.lxp-row-context-menu { position:fixed; inset:auto; margin:0; z-index:1000; width:max-content; min-width:180px; padding:.25rem 0; border:1px solid var(--border); border-radius:.5rem; background:var(--card); color:var(--foreground); box-shadow:0 25px 50px -12px rgb(0 0 0 / .25); }
+.lxp-row-context-menu { position:fixed; inset:auto; margin:0; z-index:1000; width:max-content; min-width:180px; padding:.25rem 0; border:1px solid var(--border); border-radius:.5rem; background:var(--card); color:var(--foreground); box-shadow:0 25px 50px -12px rgb(0 0 0 / .25); font-weight:400; text-align:start; }
 .lxp-row-context-menu .ctx-item { display:flex; width:100%; align-items:center; gap:.5rem; padding:.375rem .75rem; text-align:left; font-size:.875rem; }
 .lxp-row-context-menu .ctx-item:hover:not(:disabled),.lxp-row-context-menu .ctx-item:focus-visible { background:var(--accent); outline:2px solid var(--primary); outline-offset:-2px; }
 .lxp-row-context-menu .ctx-item:disabled { opacity:.5; }
+.lxp-row-context-menu .ctx-item[data-separated] { border-top:1px solid var(--border); }
+/* Table headers: at most two lines, then an ellipsis; the title has the full name. */
+.lxp-th-label { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; max-width:12rem; line-height:1.2; white-space:normal; overflow-wrap:break-word; }
+/* The table's menu replaces the topbar's "more actions" button. */
+.lxp-table-menu-heading { margin:0; padding:.375rem .75rem; font-size:.6875rem; font-weight:600; color:var(--muted-foreground); }
+[data-uniform-topbar][data-table-menu] [data-topbar-group="actions"] > [data-topbar-trigger] { display:none!important; }
+[data-table-menu] [data-topbar-content] button:disabled { opacity:.5; }
+[data-table-menu] [data-topbar-group="actions"] [data-topbar-content]:popover-open [data-topbar-item]:is(button,a),
+[data-table-menu] [data-topbar-group="actions"] [data-topbar-content]:popover-open [data-topbar-item] :is(button,a) { border-color:transparent!important; background:transparent; color:var(--foreground); font-weight:400; box-shadow:none; }
+[data-table-menu] [data-topbar-group="actions"] [data-topbar-content]:popover-open [data-topbar-item] .text-destructive { color:var(--destructive); }
+[data-table-menu] [data-topbar-group="actions"] [data-topbar-content]:popover-open [data-topbar-item]:is(button,a):hover:not(:disabled),
+[data-table-menu] [data-topbar-group="actions"] [data-topbar-content]:popover-open [data-topbar-item] :is(button,a):hover:not(:disabled) { background:var(--accent); }
 .lxp-legacy-context-actions { display:flex; flex-direction:column; }
 [data-context-active='true'],[data-native-context-active='true'] { background:var(--accent); }
 /* Inbox header: one centered row, with secondary controls in Tools. */

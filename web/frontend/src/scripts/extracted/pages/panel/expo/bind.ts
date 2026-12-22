@@ -1,6 +1,9 @@
 // Expo page — delegated static-control bindings (ROW_ACTION + click/change/input),
 // survives SPA swaps. The DataTable READY listener lives in table-bridge.ts.
 import { DATATABLE_EVENTS } from "/scripts/extracted/lib/datatable-events.js";
+import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
+import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
+import { awaitJob } from "/scripts/extracted/lib/job-poll.js";
 import { S, CANCELLABLE_STATUSES, PAGE_SIZE, EXPO_BUILDS_TABLE_ID, EXPO_ENV_TABLE_ID } from "./state";
 import type { ExpoProject } from "./state";
 import { t, showToast, $, dlg, refreshWith } from "./dom";
@@ -21,6 +24,30 @@ export function bindOnce() {
   // Handshake READY listener now lives in table-bridge.ts.
   bindExpoTableReady();
 
+  window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
+    const detail = (event as CustomEvent<BulkDetail>).detail;
+    const project = S.currentProject;
+    if (!project) return;
+    if (detail?.tableId === EXPO_BUILDS_TABLE_ID) {
+      void runBulkAction(detail, {
+        applies: (row) => S.builds.some((build) => build.id === row._buildId && CANCELLABLE_STATUSES.has(build.status)),
+        name: (row) => `${row.platform} ${row.fecha}`,
+        request: async (row) => {
+          const res = await api.post("/api/expo/build-cancel", { path: project.path, buildId: row._buildId });
+          if (res.ok) await awaitJob(res);
+          return res;
+        },
+        reload: () => loadBuilds(),
+      });
+    } else if (detail?.tableId === EXPO_ENV_TABLE_ID) {
+      void runBulkAction(detail, {
+        applies: (row) => !!row._canEdit,
+        name: (row) => String(row._name),
+        request: (row) => api.post("/api/expo/env-delete", { path: project.path, projectId: project.projectId ?? undefined, id: row._envId }),
+        reload: () => loadEnvVars(),
+      });
+    }
+  });
   window.addEventListener(DATATABLE_EVENTS.ROW_ACTION, (event: Event) => {
     const d = (event as CustomEvent<{ tableId?: string; actionId?: string; row?: Record<string, any> }>).detail;
     if (!d?.row || !d.actionId) return;

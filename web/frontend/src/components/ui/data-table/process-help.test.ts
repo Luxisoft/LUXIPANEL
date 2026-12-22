@@ -15,7 +15,7 @@ const strings = {
 
 afterEach(() => { document.body.replaceChildren(); });
 
-it("places process help in the first cell and emits the selected row", async () => {
+it("places process help in the first data cell and emits the selected row", async () => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -29,7 +29,7 @@ it("places process help in the first cell and emits the selected row", async () 
       data: [{ _id: "742", pid: 742, name: "nginx", cpuLabel: "4.0%" }],
     }));
   });
-  const firstCell = host.querySelector("tbody tr td:first-child");
+  const firstCell = host.querySelector("tbody tr td:nth-child(2)");
   const button = firstCell?.querySelector<HTMLButtonElement>("button");
   expect(button?.getAttribute("aria-label")).toBe("Preguntar a IA: nginx");
   await act(async () => { button?.click(); });

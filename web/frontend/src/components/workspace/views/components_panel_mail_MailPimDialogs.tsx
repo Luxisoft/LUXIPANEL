@@ -9,6 +9,7 @@ import {
 } from "../view-context";
 
 import ModalNavbar from "./components_ui_ModalNavbar";
+import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 import { DIALOG_CHROME } from "@/lib/ui-classes";
 export default function components_panel_mail_MailPimDialogs(props: any) {
@@ -58,6 +59,7 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
                 <DataTable
                   i18n={dataTableI18n}
                   tableId="mail-contacts-table"
+                  quickActions={BULK_DELETE_ONLY}
                   title={t.mail.dataTableTitles.contacts}
                   columns={MAIL_CONTACTS_COLUMNS}
                   data={[]}
@@ -148,6 +150,7 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
                 <DataTable
                   i18n={dataTableI18n}
                   tableId="mail-calendars-table"
+                  quickActions={BULK_DELETE_ONLY}
                   title={t.mail.dataTableTitles.calendars}
                   columns={MAIL_CALENDARS_COLUMNS}
                   data={[]}
@@ -487,6 +490,7 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
                 <DataTable
                   i18n={dataTableI18n}
                   tableId="mail-filters-table"
+                  quickActions={BULK_DELETE_ONLY}
                   title={t.mail.dataTableTitles.filters}
                   columns={MAIL_FILTERS_COLUMNS}
                   data={[]}

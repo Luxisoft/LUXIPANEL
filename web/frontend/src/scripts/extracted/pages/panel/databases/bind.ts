@@ -2,6 +2,8 @@
 // `__lxpDbBound`): tab clicks, DataTable feed/handshake, record editor, export.
 import { bindInstallModalClose } from "/scripts/extracted/lib/install-modal.js?v=1";
 import { DATATABLE_EVENTS } from "/scripts/extracted/lib/datatable-events.js";
+import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
+import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { $, showToast, t } from "./dom";
 import { DB_CONSOLE_TABLE_ID, DB_ROWS_TABLE_ID, DB_STRUCT_TABLE_ID, dbCache, dbReady, state, type Tab } from "./state";
 import { emitDb } from "./table-bridge";
@@ -44,6 +46,23 @@ export function bindOnce() {
     void loadRows();
   });
 
+  window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
+    const detail = (event as CustomEvent<BulkDetail>).detail;
+    if (detail?.tableId !== DB_ROWS_TABLE_ID) return;
+    const { engine, database, table } = state;
+    const keys = state.primaryKey.map((name) => [name, state.rowColumns.indexOf(name)] as const);
+    if (!keys.length || keys.some(([, index]) => index < 0)) {
+      showToast(t("toasts.noPrimaryKey", "Esta tabla no tiene clave primaria; no se pueden editar/eliminar filas."), false);
+      return;
+    }
+    // Keys come from the selected rows, not from positions that a refresh can move.
+    const where = (row: Record<string, any>) => Object.fromEntries(keys.map(([name, index]) => [name, row[`c${index}`] === "NULL" ? null : row[`c${index}`]]));
+    void runBulkAction(detail, {
+      name: (row) => keys.map(([, index]) => String(row[`c${index}`])).join("/"),
+      request: (row) => api.delete("/api/databases/records", { engine, database, table, where: where(row) }),
+      reload: () => loadRows(),
+    });
+  });
   // Acciones por fila de la tabla de filas (editar / eliminar).
   window.addEventListener(DATATABLE_EVENTS.ROW_ACTION, (event: Event) => {
     const d = (event as CustomEvent<{ tableId?: string; actionId?: string; row?: Record<string, any> }>).detail;

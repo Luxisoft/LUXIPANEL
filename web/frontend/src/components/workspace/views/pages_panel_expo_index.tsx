@@ -19,6 +19,7 @@ import {
  * (Google service-account JSON, Apple ASC .p8) live on the client server.
  */
 import PanelLayout from "../module-frame";
+import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
 import ModalNavbar from "./components_ui_ModalNavbar";
@@ -403,12 +404,12 @@ export default function pages_panel_expo_index(props: any) {
               scopedPreferences={true}
               i18n={dataTableI18n}
               tableId="expo-builds-table"
+              quickActions={buildExpoBuildsRowActions(ex).filter(({id}) => id==="cancel")}
               title={t.expo.history.title}
               columns={buildExpoBuildsColumns(ex)}
               data={[]}
               rowActions={buildExpoBuildsRowActions(ex)}
               valueBadges={buildExpoBuildStatusBadges(ex)}
-              selectable={false}
             />
           </div>
         </section></ModuleSection>
@@ -428,7 +429,6 @@ export default function pages_panel_expo_index(props: any) {
                 columns={buildExpoStoreColumns(ex)}
                 data={[]}
                 valueBadges={buildExpoStoreValueBadges(ex)}
-                selectable={false}
               />
             </div>
 
@@ -572,11 +572,11 @@ export default function pages_panel_expo_index(props: any) {
                 scopedPreferences={true}
                 i18n={dataTableI18n}
                 tableId="expo-env-table"
+                quickActions={BULK_DELETE_ONLY}
                 title={t.expo.env.title}
                 columns={buildExpoEnvColumns(ex)}
                 data={[]}
                 rowActions={buildExpoEnvRowActions(ex)}
-                selectable={false}
               />
             </div>
           </section></ModuleSection>

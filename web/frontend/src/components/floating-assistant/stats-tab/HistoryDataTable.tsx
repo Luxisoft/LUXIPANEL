@@ -122,7 +122,6 @@ export function HistoryDataTable({
       data={data}
       filters={filters}
       valueBadges={valueBadges}
-      selectable={false}
       pageSizeOptions={[10, 20, 50, 100]}
       i18n={dataTableI18n ?? undefined}
     />

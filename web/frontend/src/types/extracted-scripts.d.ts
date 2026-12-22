@@ -192,6 +192,10 @@ declare module "/scripts/extracted/lib/keyed-list.js*" {
   export * from "@/lib/keyed-list";
 }
 
+declare module "/scripts/extracted/lib/bulk-action.js*" {
+  export * from "@/lib/bulk-action";
+}
+
 declare module "/scripts/extracted/lib/dirty-form.js*" {
   export * from "@/lib/dirty-form";
 }

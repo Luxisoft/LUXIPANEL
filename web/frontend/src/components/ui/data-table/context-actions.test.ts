@@ -34,7 +34,7 @@ async function mount() {
 }
 it("removes the actions column and dispatches the clicked row from its context menu", async () => {
   const { host } = await mount();
-  expect([...host.querySelectorAll("th")].map((n) => n.textContent)).toEqual(["Name"]);
+  expect([...host.querySelectorAll("th")].map((n) => n.textContent)).toEqual(["", "Name"]);
   const received = vi.fn();
   window.addEventListener("lxp:data-table:row-action", received);
   const row = host.querySelectorAll("tbody tr")[1];
