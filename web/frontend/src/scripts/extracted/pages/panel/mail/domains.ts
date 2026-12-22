@@ -1,3 +1,4 @@
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 // Mail page — domain-level settings: email routing, default address, global
 // domain redirects (+ their loaders/forms). Registers the domain-forward globals.
@@ -5,7 +6,7 @@ import { api, resolveTargetScope } from "/scripts/extracted/lib/mail-api-client.
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
 import type { DefaultAddressMode, DefaultAddressRule, DomainForwardRule, MailRoutingMode } from "./state";
 import { DOMAIN_RE, S, SIMPLE_EMAIL_RE } from "./state";
-import { escapeAttr, fmt, showToast, t } from "./dom";
+import { escapeAttr, escapeHtml, fmt, showToast, t } from "./dom";
 import { publishMailTable } from "./table-bridge";
 const redirectPages = createTablePages({ tableId: "mail-redirect-table", events: window, scope: resolveTargetScope, reload: () => loadDomainForwardRules(), field: "auto", rowKey: row => row.domain, aliases: {domain:"at:domain",destinos:"destinations"} });
 
@@ -303,58 +304,22 @@ export async function loadDomains() {
   const list = Array.isArray(payload) ? payload : [];
   S.domains = list;
 
-  const domainSelect = document.getElementById("new-domain") as HTMLSelectElement;
-  domainSelect.innerHTML = `<option value=''>${t("placeholders.selectDomain", "Selecciona dominio...")}</option>`;
-  const settingsDomainSelect = document.getElementById("mail-domain-redirect-domain") as HTMLSelectElement | null;
-  const currentSettingsDomain = settingsDomainSelect?.value ?? "";
-  const routingDomainSelect = document.getElementById("mail-routing-domain") as HTMLSelectElement | null;
-  const currentRoutingDomain = routingDomainSelect?.value ?? "";
-  const defaultAddressDomainSelect = document.getElementById("mail-default-address-domain") as HTMLSelectElement | null;
-  const currentDefaultAddressDomain = defaultAddressDomainSelect?.value ?? "";
-  if (settingsDomainSelect) {
-    settingsDomainSelect.innerHTML = `<option value=''>${t("placeholders.selectDomain", "Selecciona dominio...")}</option>`;
-  }
-  if (routingDomainSelect) {
-    routingDomainSelect.innerHTML = `<option value=''>${t("placeholders.selectDomain", "Selecciona dominio...")}</option>`;
-  }
-  if (defaultAddressDomainSelect) {
-    defaultAddressDomainSelect.innerHTML = `<option value=''>${t("placeholders.selectDomain", "Selecciona dominio...")}</option>`;
-  }
-  for (const domain of S.domains) {
-    const option = document.createElement("option");
-    option.value = domain;
-    option.textContent = domain;
-    domainSelect.append(option);
-    if (settingsDomainSelect) {
-      const settingsOption = document.createElement("option");
-      settingsOption.value = domain;
-      settingsOption.textContent = domain;
-      settingsDomainSelect.append(settingsOption);
-    }
-    if (routingDomainSelect) {
-      const routingOption = document.createElement("option");
-      routingOption.value = domain;
-      routingOption.textContent = domain;
-      routingDomainSelect.append(routingOption);
-    }
-    if (defaultAddressDomainSelect) {
-      const defaultAddressOption = document.createElement("option");
-      defaultAddressOption.value = domain;
-      defaultAddressOption.textContent = domain;
-      defaultAddressDomainSelect.append(defaultAddressOption);
-    }
-  }
-  if (settingsDomainSelect && currentSettingsDomain && S.domains.includes(currentSettingsDomain)) {
-    settingsDomainSelect.value = currentSettingsDomain;
-  }
-  if (routingDomainSelect && currentRoutingDomain && S.domains.includes(currentRoutingDomain)) {
-    routingDomainSelect.value = currentRoutingDomain;
-  }
-  if (defaultAddressDomainSelect && currentDefaultAddressDomain && S.domains.includes(currentDefaultAddressDomain)) {
-    defaultAddressDomainSelect.value = currentDefaultAddressDomain;
-  }
-  refreshMailRoutingFormFromSelectedDomain();
-  refreshDefaultAddressFormFromSelectedDomain();
+  const placeholder = `<option value="">${escapeHtml(t("placeholders.selectDomain", "Selecciona dominio..."))}</option>`;
+  const options = placeholder + S.domains.map((domain) => `<option data-key="${escapeAttr(domain)}" value="${escapeAttr(domain)}">${escapeHtml(domain)}</option>`).join("");
+  /** Refill a selector; the chosen domain stays while it exists. */
+  const refill = (id: string): boolean => {
+    const select = document.getElementById(id) as HTMLSelectElement | null;
+    if (!select) return false;
+    const before = select.value;
+    patchMarkup(select, options);
+    select.value = S.domains.includes(before) ? before : "";
+    return select.value !== before;
+  };
+  refill("new-domain");
+  refill("mail-domain-redirect-domain");
+  // The forms below show the chosen domain: refill them only if it is gone.
+  if (refill("mail-routing-domain")) refreshMailRoutingFormFromSelectedDomain();
+  if (refill("mail-default-address-domain")) refreshDefaultAddressFormFromSelectedDomain();
 }
 
 document.getElementById("mail-domain-redirect-add-destination")?.addEventListener("click", () => {

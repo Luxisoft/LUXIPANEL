@@ -164,7 +164,7 @@ let hostingFilters: Record<string, string> = {};
 let hostingSorting: Array<{ id: string; desc: boolean }> = [];
 let hostingPageState = { window: true, version:0, total: 0, hasMore: true, loading: false, error: null as string | null, canPrev: false, canNext: false, info: "" };
 let hostingWindowData: any[] = [];
-let hostingWindowLoading = false, hostingWindowVersion=0, hostingWindowScope="";
+let hostingWindowLoading = false, hostingWindowVersion=0, hostingWindowScope="", hostingWindowQuery="", hostingAppending=false, hostingLoaded=false;
 let hostingLoadSequence = 0;
 async function load(append = false) {
   if (append && hostingWindowScope!==resolveTargetScope()) append=false;
@@ -172,11 +172,16 @@ async function load(append = false) {
   const run = hostingGeneration;
   const sequence = ++hostingLoadSequence;
   const scope = resolveTargetScope();
-  hostingWindowScope=scope;
+  // Same server and query = refresh: re-read the loaded window, keep page and selection.
+  const query = JSON.stringify([HOSTING_PAGE_SIZE, hostingFilters, hostingSorting]);
+  const refreshing = !append && hostingLoaded && hostingWindowScope === scope && hostingWindowQuery === query;
+  const pages = refreshing ? Math.max(2, Math.ceil(hostingWindowData.length / HOSTING_PAGE_SIZE) + (hostingWindowLoading && hostingAppending ? 2 : 0)) : 2;
+  if (hostingWindowScope !== scope) hostingLoaded = false;
+  hostingWindowScope=scope; hostingWindowQuery=query; hostingAppending=append;
   const current = () => sequence === hostingLoadSequence && run === hostingGeneration && scope === resolveTargetScope();
   showLoadError("");
   hostingWindowLoading = true;
-  hostingPageState = { ...hostingPageState, version:append ? hostingWindowVersion : ++hostingWindowVersion, loading: true, error: null };
+  hostingPageState = { ...hostingPageState, version:append || refreshing ? hostingWindowVersion : ++hostingWindowVersion, loading: true, error: null };
   window.dispatchEvent(new CustomEvent(DATATABLE_EVENTS.SET_PAGINATION, { detail: { tableId: HOSTING_TABLE_ID, ...hostingPageState } }));
   const params = new URLSearchParams({ page: String(hostingPage), limit: String(HOSTING_PAGE_SIZE) });
   if (hostingFilters.searchHostingUser) params.set("username", hostingFilters.searchHostingUser);
@@ -192,7 +197,7 @@ async function load(append = false) {
   let counts: Record<string, number> = {};
   try {
     const firstPage = append ? Math.ceil(data.length / HOSTING_PAGE_SIZE) + 1 : 1;
-    for (let page = firstPage; page <= firstPage + 1; page++) {
+    for (let page = firstPage; page < firstPage + pages; page++) {
     params.set("page", String(page));
     const response = await api.get<any>(`/api/hosting/accounts?${params}`, { fresh: true });
     if (!current()) return;
@@ -209,6 +214,7 @@ async function load(append = false) {
     if (!items.length || data.length >= total) break;
     }
     hostingWindowData = data;
+    hostingLoaded = true;
     hostingWindowLoading = false;
     hostingPageState = { window: true, version:hostingWindowVersion, total, hasMore: data.length < total, loading: false, error: null, canPrev: false, canNext: data.length < total, info: "" };
     window.dispatchEvent(new CustomEvent(DATATABLE_EVENTS.SET_PAGINATION, { detail: { tableId: HOSTING_TABLE_ID, ...hostingPageState } }));

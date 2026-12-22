@@ -87,7 +87,8 @@ export function bindOnce() {
     const proj = (cls: string): ExpoProject | null => {
       const btn = el.closest<HTMLButtonElement>(`.${cls}`);
       if (!btn) return null;
-      return S.projects[Number(btn.dataset.idx)] ?? null;
+      const path = btn.closest<HTMLElement>("[data-key]")?.dataset.key;
+      return S.projects.find((p) => p.path === path) ?? null;
     };
     const selectedP = proj("expo-select");
     if (selectedP) return selectProject(selectedP);

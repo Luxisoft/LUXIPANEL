@@ -1,4 +1,5 @@
 // Cron page — AI agents bulk selection bar + bulk quick actions.
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
 import { t, fmt, $, esc, showToast } from "./dom";
@@ -33,20 +34,20 @@ import { agents, projects, agentPaths, visibleAgents, renderAgents, loadAgents }
       const cur = catSel.value;
       const first = catSel.options[0]?.outerHTML ?? `<option value=""></option>`;
       const cats = uniqSorted([...presets.categories, ...agents.map((a) => a.category)]);
-      catSel.innerHTML = first + cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      patchMarkup(catSel, first + cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join(""));
       catSel.value = cats.includes(cur) ? cur : "";
     }
     const tagBox = $("bulk-tags");
     if (tagBox) {
       const cur = bulkCheckedTags();
       const tags = tagNamesFor(($("bulk-category") as HTMLSelectElement | null)?.value ?? "");
-      tagBox.innerHTML = tags.length
+      patchMarkup(tagBox, tags.length
         ? tags.map((t) => `
           <label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 hover:bg-muted/40">
             <input type="checkbox" value="${esc(t)}" ${cur.includes(t) ? "checked" : ""} class="h-3.5 w-3.5 shrink-0 rounded border-input" />
             <span class="truncate text-xs">${esc(t)}</span>
           </label>`).join("")
-        : `<div class="px-2 py-1.5 text-xs text-muted-foreground">—</div>`;
+        : `<div class="px-2 py-1.5 text-xs text-muted-foreground">—</div>`);
     }
     refreshBulkAssignmentSelectors();
   }
@@ -68,9 +69,9 @@ import { agents, projects, agentPaths, visibleAgents, renderAgents, loadAgents }
           <input type="checkbox" value="${esc(value)}" ${cur.includes(value) ? "checked" : ""} class="h-3.5 w-3.5 shrink-0 rounded border-input" />
           <span class="truncate text-xs">${label}</span>
         </label>`;
-      projBox.innerHTML =
+      patchMarkup(projBox,
         row("__none", esc((projBox as HTMLElement).dataset.removeLabel || "(Quitar todos)"), "text-destructive") +
-        (all.length ? all.map((p) => row(p, esc(p))).join("") : `<div class="px-2 py-1.5 text-xs text-muted-foreground">—</div>`);
+        (all.length ? all.map((p) => row(p, esc(p))).join("") : `<div class="px-2 py-1.5 text-xs text-muted-foreground">—</div>`));
     }
     const provSel = $("bulk-provider") as HTMLSelectElement | null;
     if (provSel && provSel.options.length <= 1) {
@@ -87,10 +88,10 @@ import { agents, projects, agentPaths, visibleAgents, renderAgents, loadAgents }
     const cur = modelSel.value;
     const first = modelSel.options[0]?.outerHTML ?? `<option value=""></option>`;
     const models = provider ? (PROVIDER_MODELS[provider] ?? []) : [];
-    modelSel.innerHTML =
+    patchMarkup(modelSel,
       first +
       (provider ? `<option value="__default">${t("models.default", "Modelo por defecto")}</option>` : "") +
-      models.map((m) => `<option value="${m}">${m}</option>`).join("");
+      models.map((m) => `<option value="${m}">${m}</option>`).join(""));
     modelSel.value = Array.from(modelSel.options).some((o) => o.value === cur) ? cur : "";
   }
 

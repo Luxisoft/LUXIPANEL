@@ -1,3 +1,4 @@
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 // Users page — groups/roles data: the user-dialog group checklist + filter, the
 // roles DataTable feed and single-group delete.
@@ -25,10 +26,11 @@ export function renderUserGroupChecklist() {
     return String(a.name).localeCompare(String(b.name));
   });
   if (assignable.length === 0) {
-    container.innerHTML = `<p class="col-span-full text-xs text-muted-foreground">${t("empty.noGroups", "No hay grupos disponibles.")}</p>`;
+    patchMarkup(container, `<p class="col-span-full text-xs text-muted-foreground">${t("empty.noGroups", "No hay grupos disponibles.")}</p>`);
     return;
   }
-  container.innerHTML = assignable
+  // The dialog may be open: keep the boxes ticked there.
+  patchMarkup(container, assignable
     .map((g: any) => {
       const tag = g.kind === "system"
         ? ` <span class="text-[10px] uppercase tracking-wide text-amber-600 dark:text-amber-400">${t("labels.systemBadge", "sistema")}</span>`
@@ -36,12 +38,12 @@ export function renderUserGroupChecklist() {
           ? ` <span class="text-xs text-muted-foreground">(${escapeHtml(g.modules.join(", "))})</span>`
           : "";
       return `
-      <label data-group="${escapeHtml(String(g.name).toLowerCase())}" class="flex items-center gap-2 rounded-lg border border-border p-2.5 cursor-pointer hover:bg-accent">
+      <label data-key="${escapeHtml(g.name)}" data-keep-edits data-group="${escapeHtml(String(g.name).toLowerCase())}" class="flex items-center gap-2 rounded-lg border border-border p-2.5 cursor-pointer hover:bg-accent">
         <input type="checkbox" name="user-group" value="${escapeHtml(g.name)}" class="h-3.5 w-3.5 rounded border-input text-primary" />
         <span class="text-sm">${escapeHtml(g.name)}${tag}</span>
       </label>`;
     })
-    .join("");
+    .join(""));
   applyUserGroupFilter();
 }
 

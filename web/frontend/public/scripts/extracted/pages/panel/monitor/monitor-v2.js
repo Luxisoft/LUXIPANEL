@@ -1,4 +1,5 @@
-import {createTablePages} from "../../../../../_luxi/table-window-source-20261004-1.js";
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
+import {createTablePages} from "../../../../../_luxi/table-window-source-20261222-1.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
 import { withSudo } from "/scripts/extracted/lib/sudo.js?v=20260506c";
@@ -130,9 +131,9 @@ function renderOverviewProcesses() {
     const list = document.getElementById(`overview-processes-${kind}`);
     if (!list || !list.getClientRects().length) continue;
     const limit = Math.max(1, Math.floor(list.clientHeight / 26));
-    list.innerHTML = Array.isArray(processes) && processes.length
-      ? processes.slice(0, Math.min(25, limit)).map(p => `<div title="${escapeHtml(p.name || "—")} · PID ${Number(p.pid)}"><span>${escapeHtml(p.name || "—")}</span><strong>${Number.isFinite(p[metric]) ? p[metric].toFixed(1) + "%" : "—"}</strong></div>`).join("")
-      : `<span class="text-muted-foreground">${escapeHtml(t("overview.emptyProcesses", "Sin procesos registrados"))}</span>`;
+    patchMarkup(list, Array.isArray(processes) && processes.length
+      ? processes.slice(0, Math.min(25, limit)).map(p => `<div data-key="${Number(p.pid)}" title="${escapeHtml(p.name || "—")} · PID ${Number(p.pid)}"><span>${escapeHtml(p.name || "—")}</span><strong>${Number.isFinite(p[metric]) ? p[metric].toFixed(1) + "%" : "—"}</strong></div>`).join("")
+      : `<span class="text-muted-foreground">${escapeHtml(t("overview.emptyProcesses", "Sin procesos registrados"))}</span>`);
   }
 }
 let foldersInFlight = false;
@@ -164,12 +165,12 @@ async function loadTopFolders(force = false) {
     if (!res.ok || res.data?.disk?.ok === false || !Array.isArray(res.data?.disk?.data?.topFolders)) throw new Error("Folder measurement failed");
     _topFolders = res.data.disk.data.topFolders;
     const max = Math.max(1, ..._topFolders.map(f => Number(f.bytes) || 0));
-    el.innerHTML = _topFolders.length ? _topFolders.slice(0, 3).map(f => `
-      <div><div class="flex items-center justify-between gap-2 text-xs">
+    patchMarkup(el, _topFolders.length ? _topFolders.slice(0, 3).map(f => `
+      <div data-key="${escapeHtml(f.path)}"><div class="flex items-center justify-between gap-2 text-xs">
         <span class="truncate font-mono text-muted-foreground" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}</span>
         <span class="shrink-0 font-medium tabular-nums">${(f.bytes / 1073741824).toFixed(2)} GB</span>
       </div><div class="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div class="h-full rounded-full bg-blue-500" style="width:${Math.max(0, Math.min(100, f.bytes / max * 100))}%"></div></div></div>`).join("")
-      : `<p class="text-xs text-muted-foreground">${escapeHtml(t("topFolders.empty", "No hay carpetas con consumo registrado."))}</p>`;
+      : `<p class="text-xs text-muted-foreground">${escapeHtml(t("topFolders.empty", "No hay carpetas con consumo registrado."))}</p>`);
     foldersLoadedAt = Date.now();
     if (status) status.textContent = "";
   } catch {
@@ -328,7 +329,7 @@ function svcActionButton(s) {
 
 function renderServicesFilters() {
   return `
-    <div class="flex flex-wrap items-center gap-1.5 px-3 pt-3 pb-1">
+    <div data-key="filters" data-patch-children class="flex flex-wrap items-center gap-1.5 px-3 pt-3 pb-1">
       ${SERVICE_FILTERS.map((f) => {
         const n = _allServices.filter((s) => {
           const prev = _servicesFilter; _servicesFilter = f.key;
@@ -337,7 +338,7 @@ function renderServicesFilters() {
         const activeCls = _servicesFilter === f.key
           ? "bg-primary/10 text-primary border-primary/30"
           : "text-muted-foreground border-border hover:bg-accent";
-        return `<button data-svc-filter="${f.key}"
+        return `<button data-key="${f.key}" data-svc-filter="${f.key}"
           class="rounded-full border px-3 py-1 text-xs font-medium transition-colors ${activeCls}">
           ${f.label}<span class="ml-1 opacity-60">${n}</span></button>`;
       }).join("")}
@@ -348,7 +349,7 @@ function renderServicesPage() {
   const el = document.getElementById("services-list");
   if (!el) return;
   if (!Array.isArray(_allServices) || _allServices.length === 0) {
-    el.innerHTML = `<div class="px-4 py-4 text-center text-sm text-muted-foreground">${t("servicesWidget.emptyNone", "Sin servicios reportados.")}</div>`;
+    patchMarkup(el, `<div class="px-4 py-4 text-center text-sm text-muted-foreground">${t("servicesWidget.emptyNone", "Sin servicios reportados.")}</div>`);
     return;
   }
 
@@ -356,7 +357,7 @@ function renderServicesPage() {
 
   const rows = filtered.length
     ? filtered.map((s) => `
-      <div class="monitor-service-row rounded-lg border border-border">
+      <div data-key="${escapeHtml(s.name)}" class="monitor-service-row rounded-lg border border-border">
         <div class="monitor-service-name flex items-center gap-2.5">
           <i class="ti ${svcIcon(s.name)} text-sm text-muted-foreground"></i>
           <span class="truncate text-sm font-medium" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</span>
@@ -368,22 +369,22 @@ function renderServicesPage() {
       </div>`).join("")
     : `<div class="px-4 py-6 text-center text-sm text-muted-foreground">${t("servicesWidget.emptyFilter", "Sin servicios en este filtro.")}</div>`;
 
-  el.innerHTML = `
+  const created = patchMarkup(el, `
     ${renderServicesFilters()}
-    <div class="monitor-services-rows">${rows}</div>
+    <div data-key="rows" data-patch-children class="monitor-services-rows">${rows}</div>`);
+  const added = (selector) => created.flatMap((node) => node.matches(selector) ? [node] : node.hasAttribute("data-patch-children") ? [] : [...node.querySelectorAll(selector)]);
 
-  `;
-
-  el.querySelectorAll("[data-svc-filter]").forEach((btn) => {
+  el.querySelectorAll("[data-busy]").forEach((btn) => { btn.disabled = true; });
+  added("[data-svc-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.getAttribute("data-svc-filter");
       if (key && key !== _servicesFilter) { _servicesFilter = key; renderServicesPage(); }
     });
   });
-  el.querySelectorAll("[data-svc-start]").forEach((btn) => {
+  added("[data-svc-start]").forEach((btn) => {
     btn.addEventListener("click", () => startServiceAction(btn.getAttribute("data-svc-start"), btn));
   });
-  el.querySelectorAll("[data-svc-install]").forEach((btn) => {
+  added("[data-svc-install]").forEach((btn) => {
     btn.addEventListener("click", () => installServiceAction(btn.getAttribute("data-svc-install"), btn));
   });
 
@@ -392,8 +393,18 @@ function renderServicesPage() {
 function setSvcBtnBusy(btn, label) {
   if (!btn) return;
   btn.disabled = true;
+  btn.dataset.busy = "1";
   btn.dataset.prevHtml = btn.innerHTML;
   btn.innerHTML = `<i class="ti ti-loader-2 animate-spin text-sm"></i>${label}`;
+}
+
+// The row outlives a refresh, so its button is always given back.
+function releaseSvcBtn(btn) {
+  if (!btn || btn.dataset.prevHtml === undefined) return;
+  btn.innerHTML = btn.dataset.prevHtml;
+  btn.disabled = false;
+  delete btn.dataset.busy;
+  delete btn.dataset.prevHtml;
 }
 
 // Activate an installed-but-stopped service via `systemctl enable --now`.
@@ -406,8 +417,8 @@ async function startServiceAction(name, btn) {
     showToast(tf("servicesWidget.startedToast","Servicio {name} activado.",{ name }), true);
   } else {
     showToast(res.error || tf("servicesWidget.startError","No se pudo activar {name}.",{ name }), false);
-    if (btn && btn.dataset.prevHtml !== undefined) { btn.innerHTML = btn.dataset.prevHtml; btn.disabled = false; }
   }
+  releaseSvcBtn(btn);
   await loadServices();
 }
 
@@ -426,8 +437,8 @@ async function installServiceAction(name, btn) {
     showToast(res.data?.started ? tf("servicesWidget.installedStartedToast","{name} instalado y activado.",{ name }) : tf("servicesWidget.installedStoppedToast","{name} instalado (detenido).",{ name }), true);
   } else {
     showToast(res.error || tf("servicesWidget.installError","No se pudo instalar {name}.",{ name }), false);
-    if (btn && btn.dataset.prevHtml !== undefined) { btn.innerHTML = btn.dataset.prevHtml; btn.disabled = false; }
   }
+  releaseSvcBtn(btn);
   await loadServices();
 }
 
@@ -444,6 +455,7 @@ async function loadServices() {
   finally { servicesInFlight = false; }
   if (overviewDisposed || document.hidden) return;
   if (!res.ok) {
+    if (_allServices.length && showListError(el, t("servicesWidget.error", "No se pudo consultar el estado de los servicios."))) return;
     el.innerHTML = `<div class="px-4 py-4 text-center text-sm text-muted-foreground">${t("servicesWidget.error", "No se pudo consultar el estado de los servicios.")}</div>`;
     return;
   }
@@ -705,7 +717,6 @@ function buildTableRow(p, index) {
     cpuLabel: `${cpuPct.toFixed(1)}%`,
     memLabel: `${memPct.toFixed(1)}%`,
     memRssLabel: memKb ? fmtMem(memKb) : "\u2014",
-    sampleTs: _lastProcessFetchTs,
     recorded: false,
     _canKill: canKillRow,
   };
@@ -722,7 +733,7 @@ function pushProcessesToTable() {
   }
 }
 
-const processPages=createTablePages({tableId:PROCESSES_TABLE_ID,events:window,scope:()=>sessionStorage.getItem("panel-active-target-scope")||"local",reload:()=>loadProcesses(),field:"processes",refreshSnapshot:true,aliases:{cpuLabel:"cpuPercent",memLabel:"memPercent",memRssLabel:"memRssKb"}});
+const processPages=createTablePages({tableId:PROCESSES_TABLE_ID,events:window,scope:()=>sessionStorage.getItem("panel-active-target-scope")||"local",reload:()=>loadProcesses(),field:"processes",aliases:{cpuLabel:"cpuPercent",memLabel:"memPercent",memRssLabel:"memRssKb"}});
 async function loadProcesses() {
   if (!isMonitorPage()) return;
   const panel = document.getElementById("monitor-panel-processes");
@@ -730,7 +741,7 @@ async function loadProcesses() {
   const res = await processPages.read(params=>api.get("/api/monitor/processes", { params: { sortBy: procSortBy, limit: "100",...params } }),String(procSortBy));
   if(res.code==="TARGET_SCOPE_CHANGED")return;
   if (!res.ok) {
-    if (!_historyMode) sendProcessRows([]);
+    if (!_historyMode && !_allProcs.length) sendProcessRows([]);
     return;
   }
   _allProcs = res.data?.processes ?? res.data?.items ?? res.data ?? [];
@@ -988,7 +999,8 @@ function buildOptimizePrompt(resource) {
 }
 
 function buildProcessExplanationPrompt(row) {
-  const sampleTs = Number(row.sampleTs);
+  // Live rows carry no timestamp: it would make every row differ on each refresh.
+  const sampleTs = Number(row.sampleTs ?? _lastProcessFetchTs);
   const observedAt = Number.isFinite(sampleTs) && sampleTs > 0
     ? new Date(sampleTs).toISOString() : "fecha no disponible";
   const historical = row.recorded === true;

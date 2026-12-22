@@ -290,7 +290,7 @@ function renderAccounts(list: MailAccount[]) {
 let accountsLoadGeneration = 0;
 let accountUsagePending = false;
 let mailPage = 1, mailPageSize = readTablePageSize(window,"mail-accounts-table");
-let mailWindowLoading = false, mailWindowVersion=0;
+let mailWindowLoading = false, mailAppending = false, mailWindowVersion=0, mailWindowQuery="";
 let mailFilters: Record<string, string> = {};
 let mailSorting: Array<{ id: string; desc: boolean }> = [];
 let mailScope = "";
@@ -322,18 +322,26 @@ export async function loadAccounts(background = false, append = false): Promise<
   const root = document.querySelector('[data-mail-main-panel="emails"]');
   const isCurrent = () => generation === accountsLoadGeneration && scope === resolveTargetScope()
     && root === document.querySelector('[data-mail-main-panel="emails"]');
-  if (mailScope !== scope) { append = false; mailScope = scope; mailPage = 1; mailFilters = {}; mailSorting = []; usageReadAt = 0; }
+  if (mailScope !== scope) { append = false; mailScope = scope; mailPage = 1; mailFilters = {}; mailSorting = []; usageReadAt = 0; mailWindowQuery = ""; mailSummary = undefined; S.serverDiskTotalMb = 0; }
+  // Same server and query = refresh: patch the loaded window, keep page and selection.
+  const query = JSON.stringify([mailPageSize, mailFilters, mailSorting]);
+  const refreshing = !append && mailWindowQuery === query;
+  const interrupted = mailWindowLoading && mailAppending ? 2 : 0;
+  if (!append && !refreshing) mailWindowQuery = "";
+  mailAppending = append;
   const preserveUsage = background && Date.now() - usageReadAt < 60_000;
-  const previousUsage = preserveUsage ? new Map(S.accounts.map(account => [account.id, account.usedMb])) : new Map<number, number | null | undefined>();
-  const previousTotalUsedMb = preserveUsage ? mailSummary?.usedMb : undefined;
-  accountUsagePending = !preserveUsage;
-  if (!preserveUsage) S.serverDiskTotalMb = 0;
+  // Known usage stays visible until the slower probe replaces it.
+  const keepUsage = append || refreshing || preserveUsage;
+  const previousUsage = keepUsage ? new Map(S.accounts.map(account => [account.id, account.usedMb])) : new Map<number, number | null | undefined>();
+  const usageShown = keepUsage && !accountUsagePending;
+  const previousTotalUsedMb = usageShown ? mailSummary?.usedMb : undefined;
+  accountUsagePending = !preserveUsage && !usageShown;
   mailWindowLoading = true;
-  mailPagination = { ...mailPagination, version:append ? mailWindowVersion : ++mailWindowVersion, loading: true, error: null };
+  mailPagination = { ...mailPagination, version:append || refreshing ? mailWindowVersion : ++mailWindowVersion, loading: true, error: null };
   window.dispatchEvent(new CustomEvent(DATATABLE_EVENTS.SET_PAGINATION, { detail: { tableId: "mail-accounts-table", ...mailPagination } }));
   const PAGE_SIZE = mailPageSize;
   const firstPage = append ? Math.ceil(S.accounts.length / PAGE_SIZE) + 1 : 1;
-  const lastPage = background && !append ? Math.max(2, mailPage) : firstPage + 1;
+  const lastPage = refreshing ? Math.max(2, Math.ceil(S.accounts.length / PAGE_SIZE) + interrupted) : firstPage + 1;
   const requestParams: Record<string, string | number | boolean> = { page: mailPage, limit: PAGE_SIZE };
   if (mailFilters.searchMailAccount) requestParams.search = mailFilters.searchMailAccount;
   if (mailFilters.filterMailAccountDomain) requestParams.domain = mailFilters.filterMailAccountDomain;
@@ -381,8 +389,12 @@ export async function loadAccounts(background = false, append = false): Promise<
     collected.push(...items.filter(item => !seen.has(item.id)));
     reported = data.total ?? collected.length;
     S.accountsTotal = data.summary?.total ?? reported;
-    // Publish each page as it arrives, rather than holding the first rows
-    // behind the rest of the mailbox list or its live disk/usage probe.
+    mailPage = requestedPage;
+    // First load: publish each page as it arrives, rather than holding the
+    // first rows behind the rest of the list or its live disk/usage probe.
+    // A refresh publishes once, so the visible list never shrinks meanwhile.
+    const finished = items.length === 0 || collected.length >= reported || requestedPage === lastPage;
+    if (refreshing && !finished) continue;
     mailSummary = data.summary;
     if (mailSummary && previousTotalUsedMb !== undefined) mailSummary = {...mailSummary, usedMb:previousTotalUsedMb};
     S.accounts = collected.map(account => {
@@ -396,10 +408,10 @@ export async function loadAccounts(background = false, append = false): Promise<
 
     const badge = document.getElementById("tab-emails-count");
     if (badge) badge.textContent = String(mailSummary?.total ?? reported);
-    mailPage = requestedPage;
-    if (items.length === 0 || collected.length >= reported) break;
+    if (finished) break;
   }
   mailWindowLoading = false;
+  mailWindowQuery = query;
   mailPagination = { window: true, version:mailWindowVersion, total: reported, hasMore: collected.length < reported, loading: false, error: null,
     canPrev: false, canNext: collected.length < reported, info: "" };
   window.dispatchEvent(new CustomEvent(DATATABLE_EVENTS.SET_PAGINATION, { detail: { tableId: "mail-accounts-table", ...mailPagination } }));

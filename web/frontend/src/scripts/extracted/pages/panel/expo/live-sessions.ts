@@ -4,14 +4,14 @@ import { S, type ExpoProject, type DevClientStatus } from "./state";
 import { $, t, esc } from "./dom";
 import { renderProjectCards } from "./project-cards";
 
-export function liveSessionMarkup(project: ExpoProject, idx: number, blocked = "", hint = ""): string {
+export function liveSessionMarkup(project: ExpoProject, blocked = "", hint = ""): string {
   const session = S.devSessions.get(project.path), pending = S.devPending.has(project.path);
-  const stop = `<button data-idx="${idx}" style="min-height:44px;min-width:100px" class="expo-devclient-stop inline-flex items-center justify-center gap-1 rounded-md border border-destructive/40 bg-background px-2 py-1 text-[11px] font-medium text-destructive hover:bg-destructive/10 disabled:opacity-40" ${pending ? "disabled" : ""} aria-label="${esc(`${t("devClient.stop", "Detener")} — ${project.name}`)}"><i class="ti ti-player-stop text-sm" aria-hidden="true"></i> ${esc(t("devClient.stop", "Detener"))}</button>`;
+  const stop = `<button style="min-height:44px;min-width:100px" class="expo-devclient-stop inline-flex items-center justify-center gap-1 rounded-md border border-destructive/40 bg-background px-2 py-1 text-[11px] font-medium text-destructive hover:bg-destructive/10 disabled:opacity-40" ${pending ? "disabled" : ""} aria-label="${esc(`${t("devClient.stop", "Detener")} — ${project.name}`)}"><i class="ti ti-player-stop text-sm" aria-hidden="true"></i> ${esc(t("devClient.stop", "Detener"))}</button>`;
   if (session?.status === "running" && session.url) return `<div class="flex flex-col items-center gap-2 rounded-md border border-border bg-background p-2" style="width:164px;max-width:100%">
     <canvas data-expo-live-qr data-qr-url="${esc(session.url)}" role="img" aria-label="${esc(`${t("projects.devClient", "Probar por QR")} — ${project.name}`)}" style="display:block;width:144px;height:144px;max-width:100%;background:#fff;border-radius:4px"></canvas>
     ${stop}</div>`;
   if (session?.status === "starting") return `<div class="flex flex-col gap-2 rounded-md border border-border bg-background p-2" style="max-width:220px"><span class="text-[11px] text-muted-foreground" role="status">${esc(t("devClient.starting", "Iniciando servidor de pruebas…"))}</span>${stop}</div>`;
-  return `<button data-idx="${idx}" ${pending ? "disabled" : blocked} class="expo-devclient inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${blocked ? hint : esc(t("projects.devClient", "Probar por QR"))}"><i class="ti ti-qrcode text-sm" aria-hidden="true"></i> ${esc(t("projects.qrButton", "QR"))}</button>`;
+  return `<button ${pending ? "disabled" : blocked} class="expo-devclient inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${blocked ? hint : esc(t("projects.devClient", "Probar por QR"))}"><i class="ti ti-qrcode text-sm" aria-hidden="true"></i> ${esc(t("projects.qrButton", "QR"))}</button>`;
 }
 
 export async function renderLiveSessionCanvases() {
@@ -33,11 +33,11 @@ export async function renderLiveSessionCanvases() {
 /** Update only the session cell, preserving project controls and keyboard focus. */
 export function renderLiveSessions() {
   $("expo-projects")?.querySelectorAll<HTMLElement>("[data-expo-session-path]").forEach(cell => {
-    const idx = S.projects.findIndex(p => p.path === cell.dataset.expoSessionPath), project = S.projects[idx];
+    const project = S.projects.find(p => p.path === cell.dataset.expoSessionPath);
     if (!project) return;
     const blocked = !project.runtime?.expoInstalled || !project.runtime?.ngrokInstalled;
     const hint = !project.runtime?.expoInstalled ? t("projects.dependenciesMissing", "Faltan dependencias del proyecto (expo)") : t("projects.ngrokMissing", "Falta @expo/ngrok para el QR");
-    const markup = liveSessionMarkup(project, idx, blocked ? 'disabled aria-disabled="true"' : "", esc(hint));
+    const markup = liveSessionMarkup(project, blocked ? 'disabled aria-disabled="true"' : "", esc(hint));
     if (cell.dataset.sessionMarkup === markup) return;
     cell.innerHTML = markup;
     cell.dataset.sessionMarkup = markup;

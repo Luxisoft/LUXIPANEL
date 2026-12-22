@@ -1,4 +1,5 @@
 // Cron page — classic cron jobs (list, dialog, bulk actions).
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
 import { awaitJob } from "/scripts/extracted/lib/job-poll.js?v=1";
@@ -58,15 +59,24 @@ import { listClasses, wireListView } from "./list-view";
     all.indeterminate = selected > 0 && selected < view.length;
   }
 
+  // Whose crontab the visible rows belong to: a failed refresh keeps the rows of
+  // the same user, never the ones of another.
+  let shownUser = "";
+
   export async function loadJobs() {
+    const user = selectedLinuxUser();
     const res = await api.get<any>(`/api/cron/jobs${userQuery()}`);
+    if (user !== selectedLinuxUser()) return;
     if (!res.ok) {
       const list = $("jobs-list");
-      if (list) { list.textContent = res.error || t("toasts.error", "No se pudieron cargar las tareas"); list.className = "min-h-40 px-5 py-8 text-center text-sm text-destructive"; }
+      const message = res.error || t("toasts.error", "No se pudieron cargar las tareas");
+      if (user === shownUser && showListError(list, message)) return;
+      if (list) { list.textContent = message; list.className = "min-h-40 px-5 py-8 text-center text-sm text-destructive"; }
       return;
     }
     const list = $("jobs-list"); if (list) list.className = "min-h-40";
     jobs = (res.data as any[]) ?? [];
+    shownUser = user;
     // Drop selections that no longer exist (deleted elsewhere).
     for (const id of [...selectedJobs]) if (!jobs.some((j) => j.id === id)) selectedJobs.delete(id);
     updateJobsBulkBar();
@@ -76,27 +86,27 @@ import { listClasses, wireListView } from "./list-view";
   export function renderJobs() {
     const el = $("jobs-list"); if (!el) return;
     if (jobs.length === 0) {
-      el.innerHTML = `<div class="px-5 py-10 text-center text-sm text-muted-foreground"><i class="ti ti-clock-off mb-2 block text-3xl opacity-40"></i>${t("jobs.empty", "Sin tareas configuradas")}</div>`;
+      patchMarkup(el, `<div class="px-5 py-10 text-center text-sm text-muted-foreground"><i class="ti ti-clock-off mb-2 block text-3xl opacity-40"></i>${t("jobs.empty", "Sin tareas configuradas")}</div>`);
       syncJobsSelectAllState();
       return;
     }
     const view = visibleJobs();
     if (view.length === 0) {
-      el.innerHTML = `<div class="px-5 py-10 text-center text-sm text-muted-foreground"><i class="ti ti-filter-off mb-2 block text-3xl opacity-40"></i>${t("jobs.noMatch", "Sin coincidencias con el filtro")}</div>`;
+      patchMarkup(el, `<div class="px-5 py-10 text-center text-sm text-muted-foreground"><i class="ti ti-filter-off mb-2 block text-3xl opacity-40"></i>${t("jobs.noMatch", "Sin coincidencias con el filtro")}</div>`);
       syncJobsSelectAllState();
       return;
     }
     const pg = paginate(view, jobsPage);
     jobsPage = pg.page;
     const classes = listClasses("jobs");
-    el.innerHTML = `<div role="list" class="${classes.collection}">` + pg.slice.map((j) => {
+    patchMarkup(el, `<div role="list" data-key="list" data-patch-children class="${classes.collection}">` + pg.slice.map((j) => {
       const name = esc(j.comment || j.command);
       const logsBtn = j.managed ? `<button data-job-action="logs" data-id="${esc(j.id)}" class="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" title="${t("actions.logs", "Registros")}"><i class="ti ti-file-text text-sm"></i></button>` : "";
       const managedBadge = j.managed
         ? `<span class="inline-flex items-center rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-500">LUXIPANEL</span>`
         : "";
       return `
-      <article role="listitem" class="${classes.entry}">
+      <article role="listitem" data-key="${esc(j.id)}" class="${classes.entry}">
         <div class="flex min-w-0 items-start gap-3">
           <label class="flex cursor-pointer items-center pt-0.5">
           <input type="checkbox" aria-label="${name}" class="job-pick h-4 w-4 rounded border-input" data-id="${esc(j.id)}" ${selectedJobs.has(j.id) ? "checked" : ""} />
@@ -127,7 +137,7 @@ import { listClasses, wireListView } from "./list-view";
           <button data-job-action="delete" data-id="${esc(j.id)}" class="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" title="${t("actions.delete", "Eliminar")}"><i class="ti ti-trash text-sm"></i></button>
         </div>
       </article>`;
-    }).join("") + `</div>` + pagerHtml(pg.page, pg.totalPages, pg.total, "jobsGoPage");
+    }).join("") + `</div>` + pagerHtml(pg.page, pg.totalPages, pg.total, "jobsGoPage"));
     syncJobsSelectAllState();
   }
 

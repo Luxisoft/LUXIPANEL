@@ -1,6 +1,7 @@
 // Mail page — per-account forwards dialog (DataTable-free) + the shared forward
 // row helpers (createForwardRowHtml / collectForwards / addForwardRow) reused by
 // the create/edit account dialogs. Registers window.openForwardsDialog on import.
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 import { api,resolveTargetScope } from "/scripts/extracted/lib/mail-api-client.js?v=20260930a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
@@ -21,24 +22,24 @@ function renderForwardsTable() {
   const empty = document.getElementById("forwards-empty");
   if (!tbody) return;
   if (forwardsDialogRows.length === 0) {
-    tbody.innerHTML = "";
+    patchMarkup(tbody, "");
     empty?.classList.remove("hidden");
     return;
   }
   empty?.classList.add("hidden");
-  tbody.innerHTML = forwardsView
+  patchMarkup(tbody, forwardsView
     .map(
-      (f) => {const i=forwardsDialogRows.findIndex(row=>row.destination===f.destination);return `
-    <tr class="border-b border-border last:border-0">
+      (f) => `
+    <tr data-key="${escapeAttr(f.destination)}" class="border-b border-border last:border-0">
       <td class="px-4 py-2">${escapeAttr(f.destination)}</td>
       <td class="px-4 py-2">${f.keepCopy ? t("labels.yes", "Sí") : t("labels.no", "No")}</td>
       <td class="px-4 py-2 text-right whitespace-nowrap">
-        <button type="button" data-fwd-edit="${i}" class="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">${t("actions.edit", "Editar")}</button>
-        <button type="button" data-fwd-del="${i}" class="ml-1 rounded-md border border-destructive/50 px-2 py-1 text-xs text-destructive hover:bg-destructive/10">${t("actions.remove", "Eliminar")}</button>
+        <button type="button" data-fwd-edit class="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">${t("actions.edit", "Editar")}</button>
+        <button type="button" data-fwd-del class="ml-1 rounded-md border border-destructive/50 px-2 py-1 text-xs text-destructive hover:bg-destructive/10">${t("actions.remove", "Eliminar")}</button>
       </td>
-    </tr>`;},
+    </tr>`,
     )
-    .join("");
+    .join(""));
 }
 
 function setForwardsError(msg: string | null) {
@@ -58,7 +59,8 @@ function resetForwardsForm() {
 async function reloadForwardsFromServer(id: number): Promise<void> {
   const res = await forwardPages.read<MailForward[]>(params=>api.get<MailForward[]>(`/api/accounts/${id}/forwards`,{params}),String(id));
   if(res.code==="TARGET_SCOPE_CHANGED")return;
-  const fwds = res.ok && Array.isArray(res.data) ? res.data : [];
+  if (!res.ok) { setForwardsError(res.error ?? t("toasts.error", "Error")); return; }
+  const fwds = Array.isArray(res.data) ? res.data : [];
   forwardsView=fwds;
   forwardsDialogRows = (forwardPages.catalog ?? fwds).map((f:MailForward) => ({
     destination: String(f.destination ?? "").trim(),
@@ -97,18 +99,18 @@ async function persistForwards(): Promise<boolean> {
   openDialog("dialog-forwards");
 };
 
-function editForwardAt(idx: number) {
-  const f = forwardsDialogRows[idx];
+function editForward(destination: string) {
+  const f = forwardsDialogRows.find((row) => row.destination === destination);
   if (!f) return;
-  (document.getElementById("forwards-edit-idx") as HTMLInputElement).value = String(idx);
+  (document.getElementById("forwards-edit-idx") as HTMLInputElement).value = f.destination;
   (document.getElementById("forwards-dest") as HTMLInputElement).value = f.destination;
   (document.getElementById("forwards-keepcopy") as HTMLInputElement).checked = f.keepCopy;
   setForwardsError(null);
   document.getElementById("forwards-dest")?.focus();
 }
 
-async function deleteForwardAt(idx: number) {
-  const f = forwardsDialogRows[idx];
+async function deleteForward(destination: string) {
+  const f = forwardsDialogRows.find((row) => row.destination === destination);
   if (!f) return;
   const confirmed = await openConfirm(fmt(t("confirm.deleteForward", "¿Eliminar el reenvío a {destination}?"), { destination: f.destination }), {
     title: t("titles.deleteForward", "Eliminar reenvío"),
@@ -116,7 +118,7 @@ async function deleteForwardAt(idx: number) {
     confirmText: t("confirm.yesDelete", "Sí, eliminar"),
   });
   if (!confirmed) return;
-  forwardsDialogRows.splice(idx, 1);
+  forwardsDialogRows = forwardsDialogRows.filter((row) => row.destination !== destination);
   if (await persistForwards()) {
     resetForwardsForm();
     showToast(t("toasts.forwardDeleted", "Reenvío eliminado"), true);
@@ -126,10 +128,10 @@ async function deleteForwardAt(idx: number) {
 document.getElementById("forwards-tbody")?.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-fwd-edit],[data-fwd-del]");
   if (!btn) return;
-  const editIdx = btn.getAttribute("data-fwd-edit");
-  const delIdx = btn.getAttribute("data-fwd-del");
-  if (editIdx !== null) editForwardAt(Number(editIdx));
-  else if (delIdx !== null) void deleteForwardAt(Number(delIdx));
+  const destination = btn.closest("tr")?.dataset.key;
+  if (!destination) return;
+  if (btn.hasAttribute("data-fwd-edit")) editForward(destination);
+  else void deleteForward(destination);
 });
 
 document.getElementById("forwards-new")?.addEventListener("click", resetForwardsForm);
@@ -154,8 +156,8 @@ document.getElementById("forwards-form")?.addEventListener("submit", async (e) =
   const destination = (document.getElementById("forwards-dest") as HTMLInputElement)
     .value.trim().toLowerCase();
   const keepCopy = (document.getElementById("forwards-keepcopy") as HTMLInputElement).checked;
-  const editIdxRaw = (document.getElementById("forwards-edit-idx") as HTMLInputElement).value;
-  const editIdx = editIdxRaw === "" ? -1 : Number(editIdxRaw);
+  const editing = (document.getElementById("forwards-edit-idx") as HTMLInputElement).value;
+  const editIdx = editing ? forwardsDialogRows.findIndex((row) => row.destination === editing) : -1;
 
   if (!SIMPLE_EMAIL_RE.test(destination)) {
     setForwardsError(t("errors.destEmailInvalid", "Correo destino inválido"));

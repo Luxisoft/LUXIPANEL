@@ -1,4 +1,5 @@
 // Obsidian page — vaults list/select/create/unregister + server folder picker.
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js";
 import { state, currentVault, vaultApi } from "./state";
@@ -78,23 +79,23 @@ export async function loadVaults(preferId?: string, preferencesReady: Promise<vo
 function renderSettingsVaults() {
   const list = $("obs-settings-vault-list");
   if (!list) return;
-  list.innerHTML = state.vaults.map((v) => `<div class="rounded-xl border border-border bg-background p-3">
+  patchMarkup(list, state.vaults.map((v) => `<div data-key="${esc(v.id)}" class="rounded-xl border border-border bg-background p-3">
     <div class="flex items-center justify-between gap-2"><strong class="truncate text-sm">${esc(v.name)}</strong><span class="rounded-full px-2 py-0.5 text-xs ${v.exists ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-600"}">${v.exists ? t("workspace.available", "Disponible") : t("workspace.missing", "No disponible")}</span></div>
     <p class="mt-1 break-all font-mono text-xs text-muted-foreground">${esc(v.path)}</p>
     <p class="mt-1 text-xs text-muted-foreground">${v.noteCount ?? 0} ${t("workspace.notesCount", "notas")}</p>
-  </div>`).join("");
+  </div>`).join(""));
 }
 
 export function renderVaultSelect() {
   const sel = $("obs-vault-select") as HTMLSelectElement | null;
   if (!sel) return;
-  sel.innerHTML = state.vaults
+  patchMarkup(sel, state.vaults
     .map((v) => {
       const count = v.noteCount != null ? fmt(t("labels.noteCount", " · {count} notas"), { count: v.noteCount }) : "";
       const missing = v.exists ? "" : " ⚠";
-      return `<option value="${esc(v.id)}">${esc(v.name)}${esc(count)}${missing}</option>`;
+      return `<option data-key="${esc(v.id)}" value="${esc(v.id)}">${esc(v.name)}${esc(count)}${missing}</option>`;
     })
-    .join("");
+    .join(""));
   if (state.vaultId) sel.value = state.vaultId;
 }
 

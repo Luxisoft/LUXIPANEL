@@ -26,7 +26,7 @@ function render(search = "?workspaceView=rules", admin = true) {
   const url = new URL("http://localhost:3000/panel/firewall" + search);
   history.replaceState(null, "", url);
   const context = createViewContext({ user: { kind: admin ? "admin" : "user", modules: ["firewall"], permissions: {} } as any,
-    locale: "es", messages: { firewall, components, panelLayout }, url, params: {}, scope: { document, window } as any });
+    locale: "es", messages: { firewall, components, panelLayout }, url, params: {}, scope: { document, window, root: document.body } as any });
   document.body.innerHTML = renderToStaticMarkup(createElement(InternalViewContext.Provider,
     { value: context }, createElement(FirewallView)));
 }

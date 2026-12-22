@@ -1,4 +1,5 @@
 // Files page — listing submodule (code-move from index-script1.ts; no behavior change).
+import { appendMarkup, patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { mediaKind, openMediaModal, openOrActivateTab } from "./editor";
 import { fmt, t } from "./i18n";
 import { fileIcon, gitStatusColor } from "./icons";
@@ -31,10 +32,28 @@ function listingContext() {
   return JSON.stringify([S.activeTargetScope, S.activeFilesManagerId, S.currentPath, S.sortKey, S.sortDir, S.showHidden && filesCan("files.hidden"), getSearchQuery(), S.isSearchMode]);
 }
 
+const folderKey = () => JSON.stringify([S.activeTargetScope, S.activeFilesManagerId, S.currentPath, S.viewMode]);
+let renderedFolder = "", renderedContext = "";
+
+/** True when `path` is the folder already listed, so loading it is a refresh. */
+export function isListedFolder(path: string): boolean {
+  return directoryActive && !S.isSearchMode && !S.contentResultsActive && S.viewMode !== "projects"
+    && path === S.currentPath && renderedFolder === folderKey();
+}
+
+/** After a refresh, only what is still listed can stay selected. */
+export function pruneSelection() {
+  const listed = new Set(S.currentEntries.map(rowPathFor));
+  for (const path of selected) if (!listed.has(path)) selected.delete(path);
+  updateBulkBar();
+  syncCheckAll();
+}
+
 const directoryPages = createFilePages(listingContext, (offset, limit) => fetchFilesPage(S.currentPath, offset, limit, {
   sortKey: S.sortKey, sortDir: S.sortDir, showHidden: S.showHidden && filesCan("files.hidden"), query: getSearchQuery(),
 }), (state, added, replace) => {
-  if (added !== null) {
+  // Another order or filter of the same folder: keep the rows until the answer.
+  if (added !== null && !(replace && state.loading && renderedFolder === folderKey())) {
     S.currentEntries = state.items;
     if (replace) renderFiles(S.currentEntries);
     else {
@@ -165,12 +184,46 @@ export function bindFileScroll() {
    *  placeholder tagged with `data-dsz` so hydrateDirSizes() can fill it in. */
   export function sizeCellHtml(e: any, fullPath: string): string {
     if (!e.isDir) return fmtSize(e.size);
-    const known = dirSizeKnown.get(fullPath);
-    if (typeof known === "number") {
-      return `<span data-dsz="${escAttr(fullPath)}">${fmtSize(known)}</span>`;
-    }
+    // Known sizes are painted by paintKnownSizes(): the markup stays the same
+    // between renders, so a refresh does not rebuild every folder.
     return `<span data-dsz="${escAttr(fullPath)}" class="opacity-50 animate-pulse">…</span>`;
   }
+
+  /** Selection is painted apart from the markup, so it never rebuilds a row. */
+  function paintSelection() {
+    document.querySelectorAll<HTMLElement>("#file-tbody > tr[data-key]").forEach((row) => {
+      const on = selected.has(row.dataset.key ?? "");
+      row.classList.toggle("bg-primary/5", on);
+      const box = row.querySelector<HTMLInputElement>(".row-check");
+      if (box) box.checked = on;
+    });
+    document.querySelectorAll<HTMLElement>(".grid-card[data-key]").forEach((card) => {
+      const on = selected.has(card.dataset.key ?? "");
+      card.setAttribute("aria-selected", String(on));
+      for (const name of ["ring-2", "ring-primary", "border-primary/40", "bg-primary/5"]) card.classList.toggle(name, on);
+      const mark = card.querySelector<HTMLElement>("div.absolute"), dot = mark?.querySelector("div");
+      mark?.classList.toggle("opacity-0", !on);
+      if (!dot) return;
+      dot.classList.toggle("bg-primary", on);
+      dot.classList.toggle("bg-background", !on);
+      dot.innerHTML = on ? `<i class="ti ti-check text-[10px] text-white"></i>` : "";
+    });
+  }
+
+  function paintKnownSizes(created: Element[]) {
+    for (const cell of created.flatMap((node) => Array.from(node.querySelectorAll<HTMLElement>("[data-dsz]")))) {
+      const known = dirSizeKnown.get(cell.dataset.dsz ?? "");
+      if (typeof known !== "number") continue;
+      cell.textContent = fmtSize(known);
+      cell.classList.remove("opacity-50", "animate-pulse");
+    }
+  }
+
+  /** Measure again on the next listing, keeping the shown sizes meanwhile. */
+  export function expireDirSizes() {
+    for (const path of dirSizeKnown.keys()) dirSizeExpired.add(path);
+  }
+  const dirSizeExpired = new Set<string>();
 
   /** Write a resolved/failed folder size into every cell rendered for `path`. */
   export function setDirSizeCell(path: string, bytes: number | null) {
@@ -201,8 +254,9 @@ export function bindFileScroll() {
       if (isAlwaysDeniedSystemPath(p)) setDirSizeCell(p, null);
     }
     const pending = allPaths
-      .filter((p) => !dirSizeKnown.has(p) && !isAlwaysDeniedSystemPath(p) && canReadPathClient(p));
+      .filter((p) => (!dirSizeKnown.has(p) || dirSizeExpired.has(p)) && !isAlwaysDeniedSystemPath(p) && canReadPathClient(p));
     if (pending.length === 0) return;
+    for (const p of pending) dirSizeExpired.delete(p);
 
     // Phase 1 — single round-trip, cached sizes only.
     let cached: Record<string, number | null> = {};
@@ -258,10 +312,9 @@ export function bindFileScroll() {
   export function clearSelection() {
     selected.clear();
     updateBulkBar();
-    document.querySelectorAll<HTMLInputElement>(".row-check").forEach((cb) => { cb.checked = false; });
+    paintSelection();
     const checkAll = document.getElementById("check-all") as HTMLInputElement | null;
     if (checkAll) checkAll.checked = false;
-    document.querySelectorAll<HTMLElement>(".grid-card").forEach((c) => c.classList.remove("ring-2", "ring-primary"));
   }
 
   export function updateBulkBar() {
@@ -378,8 +431,8 @@ export function bindFileScroll() {
     const tbody = document.getElementById("file-tbody");
     if (!tbody) return;
     if (sorted.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-8 text-center text-sm text-muted-foreground">
-        <i class="ti ti-folder-open text-3xl block mb-2 mx-auto opacity-30"></i>${emptyMessage}</td></tr>`;
+      patchMarkup(tbody, `<tr><td colspan="9" class="px-4 py-8 text-center text-sm text-muted-foreground">
+        <i class="ti ti-folder-open text-3xl block mb-2 mx-auto opacity-30"></i>${emptyMessage}</td></tr>`);
       return;
     }
 
@@ -388,7 +441,6 @@ export function bindFileScroll() {
       const fullPath = rowPathFor(e);
       const iconCls = fileIcon(entryName, e.isDir, e.isHidden, e.hasGit, e.gitStatus);
       const nameColor = gitStatusColor(e.gitStatus);
-      const isSelected = selected.has(fullPath);
       const subtitle = S.isSearchMode ? `<div class="text-[10px] text-muted-foreground/70 truncate">${escapeHtml(fullPath)}</div>` : "";
       // XSS-safe interpolation for the inline on*= handlers below: escapeJsAttr
       // JS-escapes AND HTML-escapes so a filename can't break out of the '…' JS
@@ -399,10 +451,10 @@ export function bindFileScroll() {
       const entryNameJs = escapeJsAttr(entryName);
       const entryNameEsc = escapeHtml(entryName);
       return `
-        <tr class="group border-b border-border last:border-0 hover:bg-muted/20 transition-colors cursor-context-menu ${isSelected ? "bg-primary/5" : ""}"
+        <tr data-key="${escapeAttr(fullPath)}" class="group border-b border-border last:border-0 hover:bg-muted/20 transition-colors cursor-context-menu"
           oncontextmenu="showFileContextMenu(event, '${fullPathEsc}', '${entryNameJs}', ${e.isDir})">
           <td class="px-3 py-2 w-8">
-            <input type="checkbox" class="row-check rounded border-border" ${isSelected ? "checked" : ""}
+            <input type="checkbox" class="row-check rounded border-border"
               onchange="toggleRowSelect('${fullPathEsc}', this.checked)" aria-label="${escapeAttr(fmt(t("aria.selectRow", "Seleccionar {name}"), { name: entryName }))}" />
           </td>
           <td class="px-2 py-2 w-6 text-base">
@@ -423,11 +475,8 @@ export function bindFileScroll() {
           </td>
         </tr>`;
     }).join("");
-    if (append) {
-      const batch = document.createElement("tbody");
-      batch.innerHTML = html;
-      tbody.append(...batch.childNodes);
-    } else tbody.innerHTML = html;
+    paintKnownSizes(append ? appendMarkup(tbody, html) : patchMarkup(tbody, html));
+    paintSelection();
   }
 
   // ── Render — Grid ──────────────────────────────────────────
@@ -435,8 +484,8 @@ export function bindFileScroll() {
     const grid = document.getElementById("file-grid");
     if (!grid) return;
     if (sorted.length === 0) {
-      grid.innerHTML = `<div class="col-span-full py-12 text-center text-sm text-muted-foreground">
-        <i class="ti ti-folder-open text-4xl block mb-2 opacity-30"></i>${emptyMessage}</div>`;
+      patchMarkup(grid, `<div class="col-span-full py-12 text-center text-sm text-muted-foreground">
+        <i class="ti ti-folder-open text-4xl block mb-2 opacity-30"></i>${emptyMessage}</div>`);
       return;
     }
 
@@ -445,7 +494,6 @@ export function bindFileScroll() {
       const fullPath = rowPathFor(e);
       const iconCls = fileIcon(entryName, e.isDir, e.isHidden, e.hasGit, e.gitStatus);
       const nameColor = gitStatusColor(e.gitStatus);
-      const isSelected = selected.has(fullPath);
       const truncName = entryName.length > 18 ? entryName.slice(0, 15) + "…" : entryName;
       const sizeLabel = sizeCellHtml(e, fullPath);
       // XSS-safe interpolation for the inline on*= handlers below: escapeJsAttr
@@ -466,17 +514,15 @@ export function bindFileScroll() {
            <span class="text-4xl mt-2 leading-none" style="display:none">${iconCls}</span>`
         : `<span class="text-4xl mt-2 leading-none">${iconCls}</span>`;
       return `
-        <div class="grid-card group relative flex flex-col items-center gap-2 rounded-xl border border-border bg-background p-3 cursor-pointer
-          hover:border-primary/40 hover:bg-accent transition-all ${isSelected ? "ring-2 ring-primary border-primary/40 bg-primary/5" : ""}"
+        <div data-key="${escapeAttr(fullPath)}" class="grid-card group relative flex flex-col items-center gap-2 rounded-xl border border-border bg-background p-3 cursor-pointer
+          hover:border-primary/40 hover:bg-accent transition-all"
           ondblclick="handleDblClick('${fullPathEsc}', ${e.isDir})"
           onclick="toggleGridCard(event, '${fullPathEsc}')"
           oncontextmenu="showFileContextMenu(event, '${fullPathEsc}', '${entryNameJs}', ${e.isDir})"
           title="${entryNameEsc}"
-          role="option" aria-selected="${isSelected}">
-          <div class="absolute top-2 left-2 ${isSelected ? "" : "opacity-0 group-hover:opacity-100"} transition-opacity">
-            <div class="h-4 w-4 rounded border border-primary flex items-center justify-center ${isSelected ? "bg-primary" : "bg-background"}">
-              ${isSelected ? `<i class="ti ti-check text-[10px] text-white"></i>` : ""}
-            </div>
+          role="option" aria-selected="false">
+          <div class="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div class="h-4 w-4 rounded border border-primary flex items-center justify-center bg-background"></div>
           </div>
           ${thumb}
           <div class="w-full text-center">
@@ -485,8 +531,8 @@ export function bindFileScroll() {
           </div>
         </div>`;
     }).join("");
-    if (append) grid.insertAdjacentHTML("beforeend", html);
-    else grid.innerHTML = html;
+    paintKnownSizes(append ? appendMarkup(grid, html) : patchMarkup(grid, html));
+    paintSelection();
   }
 
   // ── Column sorting (list view headers) ─────────────────────
@@ -564,9 +610,15 @@ export function bindFileScroll() {
     const emptyMessage = query ? fmt(t("empty.noResultsFor", "No se encontraron resultados para \"{query}\""), { query }) : t("empty.selectDirectory", "Selecciona un directorio para explorar");
     if (S.viewMode === "list") renderListView(visible, emptyMessage);
     else renderGridView(visible, query ? emptyMessage : t("empty.folderEmpty", "Carpeta vacía"));
-    for (const id of ["view-list", "view-grid"]) {
-      const view = document.getElementById(id);
-      if (view) view.scrollTop = 0;
+    // A refresh of what is on screen keeps the user's place.
+    renderedFolder = folderKey();
+    const shown = `${renderedFolder}${listingContext()}`;
+    if (shown !== renderedContext) {
+      renderedContext = shown;
+      for (const id of ["view-list", "view-grid"]) {
+        const view = document.getElementById(id);
+        if (view) view.scrollTop = 0;
+      }
     }
     syncCheckAll();
     updateFileScroll();
@@ -585,27 +637,7 @@ export function bindFileScroll() {
     // Showing the bulk bar moves the cards. Keep the double-click target in
     // place until the second click, while reflecting selection immediately.
     gridBulkBarTimer = setTimeout(updateBulkBar, 500);
-    // Re-render just this card's selected state
-    document.querySelectorAll<HTMLElement>(".grid-card").forEach((card) => {
-      const cardPath = (card.getAttribute("data-lxp-handler-dblclick") ?? card.getAttribute("ondblclick"))?.match(/'([^']+)'/)?.[1];
-      if (!cardPath) return;
-      const sel = selected.has(cardPath);
-      card.setAttribute("aria-selected", String(sel));
-      if (sel) {
-        card.classList.add("ring-2", "ring-primary", "border-primary/40", "bg-primary/5");
-      } else {
-        card.classList.remove("ring-2", "ring-primary", "border-primary/40", "bg-primary/5");
-      }
-      // Indicator dot
-      const dot = card.querySelector<HTMLElement>("div.absolute div");
-      if (dot && sel) {
-        dot.classList.add("bg-primary");
-        dot.innerHTML = `<i class="ti ti-check text-[10px] text-white"></i>`;
-      } else if (dot) {
-        dot.classList.remove("bg-primary");
-        dot.innerHTML = "";
-      }
-    });
+    paintSelection();
   };
 
   // List row checkbox

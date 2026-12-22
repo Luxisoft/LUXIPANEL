@@ -1,3 +1,4 @@
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 // Backups page — cloud storage targets (S3 / R2): DataTable feed, select
 // population, the storage dialog (inherits central creds), and CRUD.
@@ -21,12 +22,13 @@ function renderStorageCards() {
   const cards = document.getElementById("backup-storage-cards");
   if (!cards) return;
   if (storageLoadError) {
+    if (showListError(cards, storageLoadError)) return;
     cards.textContent = storageLoadError;
     return;
   }
   const hidden = new Set(readCfg(STORAGES_TABLE_ID).hiddenActions);
-  cards.innerHTML = storageList.length ? storageList.map((s) => `
-    <article class="rounded-xl border border-border bg-card p-4">
+  patchMarkup(cards, storageList.length ? storageList.map((s) => `
+    <article data-key="${Number(s.id)}" class="rounded-xl border border-border bg-card p-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0"><p class="truncate text-sm font-semibold">${escapeHtml(s.name)}</p>
           <p class="mt-1 text-xs text-muted-foreground">${escapeHtml(String(s.provider).toUpperCase())} · ${escapeHtml(s.bucket)}</p>
@@ -37,7 +39,7 @@ function renderStorageCards() {
           ${hidden.has("delete") ? "" : `<button type="button" data-storage-card-action="delete" data-storage-id="${Number(s.id)}" aria-label="${escapeHtml(t("labels.deleteStorage", "Eliminar destino"))}" class="rounded-md p-2 text-destructive hover:bg-destructive/10"><i class="ti ti-trash" aria-hidden></i></button>`}
         </div>`}
       </div>
-    </article>`).join("") : `<p class="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">${escapeHtml(t("empty.noStorages", "No hay destinos de nube configurados."))}</p>`;
+    </article>`).join("") : `<p class="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">${escapeHtml(t("empty.noStorages", "No hay destinos de nube configurados."))}</p>`);
 }
 
 export function clearStoragesView() {

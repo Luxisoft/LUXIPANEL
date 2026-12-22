@@ -197,6 +197,37 @@ Cada módulo del panel tiene un `index-script1.ts` que se importa desde su
 sirve estático desde `public/scripts/extracted/`. Astro `build` lo copia a
 `dist/client/` para SSR.
 
+### Refresco sutil (obligatorio en toda tabla, lista y formulario)
+
+Un refresco nunca interrumpe: solo añade, cambia o quita los registros que
+difieren. Página, selección, foco, scroll, menús abiertos y texto a medio
+escribir se conservan. El esqueleto sale en la primera carga o al cambiar de
+origen (servidor, base de datos, proyecto). Si falla, quedan los últimos datos
+con el aviso del error.
+
+- **Tablas con lector** (`lib/table-pages.ts`): `pages.read(fetch, key, query)`.
+  `key` es el origen y al cambiar vacía la tabla; `query` son los filtros que
+  viven fuera de ella y vuelve a la página 1 sin vaciarla. Misma `key` y misma
+  `query` = refresco. No publicar `[]` ni `SET_LOADING` antes de recargar.
+  `DataTable` compara las filas por contenido (`reconcileRows`): no incluir en
+  ellas la hora de lectura ni otros valores que cambien siempre.
+- **Listas a mano** (`lib/keyed-list.ts`): `patchMarkup(contenedor, html)` en vez
+  de `innerHTML`, con `data-key` estable en cada entrada. Los listeners por nodo
+  se enlazan solo en los elementos que devuelve. `appendMarkup` para la página
+  siguiente, `showListError` si falla la recarga, `data-patch-children` en
+  envoltorios y `data-keep-edits` cuando sus casillas esperan un «Guardar».
+  Lo que se pinta aparte (QR, tamaños de carpeta) va fuera del marcado.
+- **Formularios** (`lib/dirty-form.ts`): `fillField(campo, valor)` al rellenar
+  desde datos cargados; no pisa lo que el usuario cambió. Los editores con
+  estado propio escuchan `lxp:unsaved:check` y `lxp:target-switch:guards`. Una
+  versión nueva del panel no recarga la página con cambios pendientes: avisa.
+- Monitor es JS a mano: usa una copia del lector en `public/_luxi/` con fecha en
+  el nombre (`esbuild src/lib/table-pages.ts --bundle --format=esm --minify`).
+
+Regresiones: `lib/{table-pages,keyed-list,dirty-form,legacy-table-pages}.test.ts`,
+`ui/data-table/subtle-refresh.test.ts` y, en navegador con los módulos reales,
+`node scripts/qa-subtle-refresh.mjs [módulo…]`.
+
 ### Patrón obligatorio para módulos nuevos
 
 Astro `ClientRouter` (View Transitions) **NO re-evalúa** los

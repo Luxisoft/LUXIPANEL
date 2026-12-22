@@ -1,3 +1,4 @@
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
   import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
   import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
   import { escapeHtml } from "/scripts/extracted/lib/escape.js";
@@ -70,15 +71,15 @@
     if (!grid) return;
     if (!components.length) {
       const noComponentsMsg = t("components.noReported", "El agente no reportó componentes.");
-      grid.innerHTML = `<p class="text-xs text-muted-foreground">${noComponentsMsg}</p>`;
+      patchMarkup(grid, `<p class="text-xs text-muted-foreground">${noComponentsMsg}</p>`);
       return;
     }
     const activeLabel = t("components.active", "Activo");
     const inactiveLabel = t("components.inactive", "Inactivo");
-    grid.innerHTML = components
+    const created = patchMarkup(grid, components
       .map(
         (c) => `
-        <div class="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2">
+        <div data-key="${escapeHtml(c.name)}" class="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2">
           <span class="text-sm font-medium">${escapeHtml(c.name)}</span>
           <button data-bn-component="${escapeHtml(c.name)}" data-bn-active="${c.active ? "1" : "0"}"
             class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
@@ -88,13 +89,13 @@
           </button>
         </div>`,
       )
-      .join("");
-    grid.querySelectorAll<HTMLButtonElement>("[data-bn-component]").forEach((btn) => {
+      .join(""));
+    created.flatMap((node) => Array.from(node.querySelectorAll<HTMLButtonElement>("[data-bn-component]"))).forEach((btn) => {
       btn.addEventListener("click", () => toggleComponent(btn.dataset.bnComponent ?? "", btn.dataset.bnActive !== "1"));
     });
   }
 
-  async function loadStatus(runId = bnRunId) {
+  async function loadStatus(runId = bnRunId, background = false) {
     const res = await api.get<any>("/api/bitninja/status");
     if (!isActiveRun(runId)) return;
     if (!res.ok) {
@@ -103,7 +104,8 @@
         badge.textContent = t("status.error", "No se pudo consultar el estado");
         badge.className = "shrink-0 rounded-full border px-3 py-1 text-xs font-medium border-destructive/30 text-destructive";
       }
-      showOutput(res.error ?? t("errors.unknown", "Error desconocido"));
+      // The periodic check must not overwrite the output of the last command.
+      if (!background) showOutput(res.error ?? t("errors.unknown", "Error desconocido"));
       return;
     }
     const d = (res.data ?? {}) as any;
@@ -207,7 +209,7 @@
     if (refreshTimer) clearInterval(refreshTimer);
     refreshTimer = undefined;
     if (readScopedPreference("bitninja", "auto-refresh", "false") === "true") {
-      refreshTimer = setInterval(() => { if (isBitninjaPage()) void loadStatus(); }, 30_000);
+      refreshTimer = setInterval(() => { if (isBitninjaPage()) void loadStatus(bnRunId, true); }, 30_000);
     }
   }
 

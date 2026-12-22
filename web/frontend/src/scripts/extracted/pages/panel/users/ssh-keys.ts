@@ -1,5 +1,6 @@
 // Users page — SSH keys dialog. Importing this module registers
 // window.openSshKeysDialog and window.deleteSshKey.
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
 import { capabilities } from "./state";
@@ -9,15 +10,16 @@ import { openDialog } from "/scripts/extracted/lib/dom.js";
 // SSH-keys dialog target (the user whose authorized_keys we're managing).
 let sshKeysUserId: number | null = null;
 let sshKeysUsername = "";
+let shownKeysUser: number | null = null;
 
 function renderSshKeys(keys: any[]) {
   const list = document.getElementById("ssh-keys-list");
   if (!list) return;
   if (!Array.isArray(keys) || keys.length === 0) {
-    list.innerHTML = `<li class="px-4 py-3 text-xs text-muted-foreground">${t("empty.noSshKeys", "No hay llaves registradas.")}</li>`;
+    patchMarkup(list, `<li class="px-4 py-3 text-xs text-muted-foreground">${t("empty.noSshKeys", "No hay llaves registradas.")}</li>`);
     return;
   }
-  list.innerHTML = keys
+  patchMarkup(list, keys
     .map((k: any) => {
       const comment = k.comment ? escapeHtml(k.comment) : t("labels.noComment", "(sin comentario)");
       const type = escapeHtml(k.type ?? "");
@@ -26,7 +28,7 @@ function renderSshKeys(keys: any[]) {
         ? `<button type="button" data-ssh-del="${escapeHtml(k.id)}" class="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive" aria-label="${t("labels.deleteKey", "Eliminar llave")}"><i class="ti ti-trash"></i></button>`
         : "";
       return `
-        <li class="flex items-center justify-between gap-3 px-4 py-2.5">
+        <li data-key="${escapeHtml(k.id)}" class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
             <p class="truncate text-sm font-medium">${comment}</p>
             <p class="truncate font-mono text-xs text-muted-foreground">${type} …${preview}</p>
@@ -34,16 +36,17 @@ function renderSshKeys(keys: any[]) {
           ${canDelete}
         </li>`;
     })
-    .join("");
+    .join(""));
 }
 
 async function loadSshKeys() {
   const list = document.getElementById("ssh-keys-list");
-  if (list) list.innerHTML = `<li class="px-4 py-3 text-xs text-muted-foreground">${t("labels.loading", "Cargando…")}</li>`;
+  if (list && shownKeysUser !== sshKeysUserId) list.innerHTML = `<li class="px-4 py-3 text-xs text-muted-foreground">${t("labels.loading", "Cargando…")}</li>`;
   const res = await api.get<any>(`/api/users/${sshKeysUserId}/ssh-keys?username=${encodeURIComponent(sshKeysUsername)}`);
   if (res.ok) {
+    shownKeysUser = sshKeysUserId;
     renderSshKeys((res.data as any)?.items ?? res.data ?? []);
-  } else if (list) {
+  } else if (list && !showListError(list, res.error ?? t("errors.loadKeysFailed", "Error al cargar las llaves"))) {
     list.innerHTML = `<li class="px-4 py-3 text-xs text-destructive">${escapeHtml(res.error ?? t("errors.loadKeysFailed", "Error al cargar las llaves"))}</li>`;
   }
 }

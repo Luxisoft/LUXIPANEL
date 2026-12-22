@@ -1,4 +1,5 @@
 // Mail page — Track Delivery tab (report table, column picker, detail dialog).
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 import { api,resolveTargetScope } from "/scripts/extracted/lib/mail-api-client.js?v=20260930a";
 import { setCollapsed } from "/scripts/extracted/lib/dom.js";
@@ -7,7 +8,8 @@ import { S, TRACK_DEFAULT_COLUMNS } from "./state";
 import { escapeHtml, fmt, t } from "./dom";
 import { updateMailTabCounts } from "./settings";
 
-const trackPages=createTablePages({tableId:"mail-track-delivery-tbody",events:window,scope:resolveTargetScope,reload:()=>loadTrackDeliveryReport(),field:"items",rowKey:row=>`${row.queueId}:${row.recipient}:${row.sentTime}`});
+const trackPages=createTablePages({tableId:"mail-track-delivery-tbody",events:window,scope:resolveTargetScope,reload:()=>loadTrackDeliveryReport(),field:"items",rowKey:row=>trackKey(row)});
+const trackKey=(row:any)=>`${row.queueId}:${row.recipient}:${row.sentTime}`;
 
 const TRACK_STATUS_LABEL: Record<MailTrackDeliveryStatus, string> = {
   success: t("tracking.statuses.success", "Success"),
@@ -149,23 +151,23 @@ export function renderTrackDeliveryTable() {
   syncTrackColumnCheckboxes();
 
   if (!S.mailTrackDeliveryItems.length) {
-    tbody.innerHTML = `
+    patchMarkup(tbody, `
       <tr>
         <td colspan="${columns.length}" class="px-2 py-6 text-center text-muted-foreground">${t("tracking.noRecordsFound", "No records found.")}</td>
       </tr>
-    `;
+    `);
     if (summary) summary.textContent = t("tracking.zeroRecords", "0 records");
     if (matches) matches.textContent = t("tracking.matchesZeroRecords", "The search matches 0 records.");
     return;
   }
 
-  tbody.innerHTML = S.mailTrackDeliveryItems.map((item, index) => `
-    <tr class="border-b border-border last:border-0">
+  const created = patchMarkup(tbody, S.mailTrackDeliveryItems.map((item) => `
+    <tr data-key="${escapeHtml(trackKey(item))}" class="border-b border-border last:border-0">
       ${columns.map((column) => {
         if (column === "actions") {
           return `
             <td class="px-2 py-1.5">
-              <button type="button" data-track-detail-index="${index}" class="rounded border border-border px-2 py-0.5 text-[11px] hover:bg-accent">
+              <button type="button" data-track-detail class="rounded border border-border px-2 py-0.5 text-[11px] hover:bg-accent">
                 ${t("actions.view", "View")}
               </button>
             </td>
@@ -174,13 +176,13 @@ export function renderTrackDeliveryTable() {
         return `<td class="px-2 py-1.5">${escapeHtml(getTrackDeliveryCellValue(item, column))}</td>`;
       }).join("")}
     </tr>
-  `).join("");
+  `).join(""));
 
-  tbody.querySelectorAll<HTMLButtonElement>("button[data-track-detail-index]").forEach((button) => {
+  created.flatMap((row) => Array.from(row.querySelectorAll<HTMLButtonElement>("button[data-track-detail]"))).forEach((button) => {
     button.addEventListener("click", () => {
-      const index = Number(button.dataset.trackDetailIndex ?? "-1");
-      if (!Number.isFinite(index) || index < 0 || index >= S.mailTrackDeliveryItems.length) return;
-      openTrackDetails(S.mailTrackDeliveryItems[index]!);
+      const key = button.closest("tr")?.dataset.key;
+      const item = S.mailTrackDeliveryItems.find((entry) => trackKey(entry) === key);
+      if (item) openTrackDetails(item);
     });
   });
 
@@ -215,7 +217,7 @@ export async function loadTrackDeliveryReport() {
         showFailures: showFailures ? "1" : "0",
         showInProgress: showInProgress ? "1" : "0",
       },
-    }),JSON.stringify([recipient,S.mailTrackDeliveryMode,max,showSuccess,showDeferred,showFailures,showInProgress]));
+    }),"",JSON.stringify([recipient,S.mailTrackDeliveryMode,max,showSuccess,showDeferred,showFailures,showInProgress]));
     if(res.code==="TARGET_SCOPE_CHANGED")return;
 
     if (!res.ok) {

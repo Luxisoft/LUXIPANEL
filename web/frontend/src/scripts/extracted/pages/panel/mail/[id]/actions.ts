@@ -22,7 +22,7 @@ const moveDialog = createMoveDialog(document, {
       document.getElementById("viewer-content")?.classList.add("hidden");
       document.getElementById("viewer-empty")?.classList.remove("hidden");
     }
-    void loadMessages({ autoOpenLatest: false }); void loadFolders();
+    void loadMessages({ showLoading: false, autoOpenLatest: false }); void loadFolders(true);
   },
 });
 export async function performMessageAction(action: string, uid: number, folder: string) {
@@ -61,8 +61,8 @@ export async function performMessageAction(action: string, uid: number, folder: 
         document.getElementById("viewer-empty")?.classList.remove("hidden");
         document.getElementById("viewer-content")?.classList.add("hidden");
       }
-      void loadMessages({ autoOpenLatest: false });
-      void loadFolders();
+      void loadMessages({ showLoading: false, autoOpenLatest: false });
+      void loadFolders(true);
     }
   }
 }
@@ -80,7 +80,7 @@ for (const [id, action] of Object.entries({
     );
 }
 document.getElementById("btn-refresh")?.addEventListener("click", () => {
-  void loadFolders();
+  void loadFolders(true);
   void loadMessages({ showLoading: false, autoOpenLatest: false });
 });
 document.getElementById("btn-mark-all-read")?.addEventListener("click", async () => {
@@ -93,8 +93,8 @@ document.getElementById("btn-mark-all-read")?.addEventListener("click", async ()
     return;
   await api.post(`/api/mail/${accountId}/messages/mark-all-read`, { folder });
   if (folder === S.currentFolder) {
-    void loadMessages({ autoOpenLatest: false });
-    void loadFolders();
+    void loadMessages({ showLoading: false, autoOpenLatest: false });
+    void loadFolders(true);
   }
 });
 const messageList = document.getElementById("messages-list");
@@ -104,6 +104,7 @@ menu.setAttribute("popover", "manual");
 menu.setAttribute("role", "menu");
 messageList?.parentElement?.append(menu);
 let closeMenu: (() => void) | undefined;
+let menuUid = 0;
 function openRowActions(event: MouseEvent | KeyboardEvent) {
   const row = (event.target as Element).closest<HTMLElement>("[data-mail-uid]");
   if (!row) return;
@@ -113,6 +114,7 @@ function openRowActions(event: MouseEvent | KeyboardEvent) {
   event.preventDefault();
   event.stopPropagation();
   closeMenu?.();
+  menuUid = uid;
   menu.replaceChildren();
   const actions = [
     ["open", "inbox.msgIframeTitle", "Abrir", "mail-opened"],
@@ -133,7 +135,7 @@ function openRowActions(event: MouseEvent | KeyboardEvent) {
     button.append(i, document.createTextNode(fallback(key, label)));
     button.onclick = () => {
       closeMenu?.();
-      if (row.isConnected && folder === S.currentFolder) void performMessageAction(action, uid, folder);
+      if (messageList?.querySelector(`[data-mail-uid="${uid}"]`) && folder === S.currentFolder) void performMessageAction(action, uid, folder);
     };
     menu.append(button);
   }
@@ -155,7 +157,11 @@ messageList?.addEventListener("keydown", (event) => {
     }
   }
 });
-const rowObserver = new MutationObserver(() => closeMenu?.());
+// A refresh replaces only the rows that changed; the menu closes when the
+// message it was opened for is gone.
+const rowObserver = new MutationObserver(() => {
+  if (menuUid && !messageList?.querySelector(`[data-mail-uid="${menuUid}"]`)) closeMenu?.();
+});
 if (messageList) rowObserver.observe(messageList, { childList: true });
 for (const type of ["lxp:module:visibility", "lxp:module:dispose"])
   document.addEventListener(type, () => closeMenu?.());

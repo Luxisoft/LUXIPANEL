@@ -21,7 +21,7 @@ vi.mock("/scripts/extracted/lib/api-client.js", async (importOriginal) => ({
 
 import { api } from "/scripts/extracted/lib/api-client.js";
 import * as toast from "./toast";
-import { S, navHistory } from "./state";
+import { S, navHistory, selected } from "./state";
 import { renderBreadcrumb } from "./navigation";
 
 beforeEach(() => {
@@ -94,5 +94,41 @@ describe("folder location bar", () => {
     expect(crumbs[crumbs.length - 1]?.getAttribute("data-breadcrumb-path")).toBe("/srv/O'Reilly & Sons");
     expect(crumbs[crumbs.length - 1]?.getAttribute("aria-current")).toBe("location");
     expect(document.querySelector("[onclick]")).toBeNull();
+  });
+});
+
+describe("navigate() to the folder already open", () => {
+  it("only touches the entries that changed and keeps selection and scroll", async () => {
+    const file = (name: string, size = 1) => ({ name, isDir: false, size, mtime: "2026-01-01T00:00:00Z" });
+    let entries = [file("a.txt"), file("b.txt"), file("c.txt")], fail = false;
+    vi.mocked(api.get).mockImplementation(async (url: string) => url === "/api/files/list"
+      ? (fail ? { ok: false, status: 500, error: "offline" } : { ok: true, data: entries, meta: { filesList: { total: entries.length, nextOffset: entries.length, hasMore: false } } }) as any
+      : { ok: true, data: "" } as any);
+    S.viewMode = "list";
+    const names = () => Array.from(document.querySelectorAll("#file-tbody tr"), (row) => row.getAttribute("data-key"));
+    const row = (name: string) => document.querySelector(`#file-tbody tr[data-key="/srv/${name}"]`);
+    await (window as any).navigate("/srv");
+    (window as any).toggleRowSelect("/srv/a.txt", true);
+    (window as any).toggleRowSelect("/srv/b.txt", true);
+    document.getElementById("view-list")!.scrollTop = 90;
+    const c = row("c.txt");
+
+    entries = [file("a.txt", 2), file("c.txt"), file("d.txt")];
+    await (window as any).navigate("/srv");
+    expect(names()).toEqual(["/srv/a.txt", "/srv/c.txt", "/srv/d.txt"]);
+    expect(row("c.txt")).toBe(c);
+    expect([...selected]).toEqual(["/srv/a.txt"]);
+    expect(row("a.txt")!.querySelector<HTMLInputElement>(".row-check")!.checked).toBe(true);
+    expect(document.getElementById("view-list")!.scrollTop).toBe(90);
+
+    fail = true;
+    await (window as any).navigate("/srv");
+    expect(names()).toHaveLength(3);
+    expect(selected.size).toBe(1);
+
+    fail = false;
+    await (window as any).navigate("/other");
+    expect(selected.size).toBe(0);
+    expect(document.getElementById("view-list")!.scrollTop).toBe(0);
   });
 });

@@ -5,6 +5,34 @@ function response(start: number, count: number, total = 125): FilePageResult {
   return { ok: true, data: Array.from({ length: count }, (_, i) => ({ name: `file-${start + i}` })), meta: { filesList: { total, nextOffset: start + count, hasMore: start + count < total } } };
 }
 
+describe("refreshing the folder on screen", () => {
+  it("keeps the loaded files until every one of them was read again", async () => {
+    const publish = vi.fn(), read = vi.fn(async (offset: number, limit: number) => response(offset, Math.min(limit, 300 - offset), 300));
+    const pages = createFilePages(() => "folder", read, publish);
+    await pages.first();
+    for (let i = 0; i < 4; i++) await pages.next();
+    expect(pages.get().items).toHaveLength(250);
+    publish.mockClear(); read.mockClear();
+    await pages.first();
+    expect(read.mock.calls).toEqual([[0, 200], [200, 50]]);
+    expect(publish.mock.calls.map(([state, added]) => [state.items.length, added?.length ?? null])).toEqual([[250, null], [250, 250]]);
+    await pages.next();
+    expect(pages.get().items).toHaveLength(300);
+  });
+  it("keeps them after a failed refresh and can go on loading", async () => {
+    const read = vi.fn(async (offset: number) => response(offset, 50));
+    const publish = vi.fn(), pages = createFilePages(() => "folder", read, publish);
+    await pages.first();
+    read.mockResolvedValueOnce({ ok: false, error: "offline" });
+    publish.mockClear();
+    expect(await pages.first()).toMatchObject({ ok: false });
+    expect(publish.mock.calls.every(([, added]) => added === null)).toBe(true);
+    expect(pages.get()).toMatchObject({ loading: false, error: null });
+    await pages.next();
+    expect(pages.get().items).toHaveLength(100);
+  });
+});
+
 describe("file loading on demand", () => {
   it("requests one batch at a time and stops after the last batch", async () => {
     const read = vi.fn(async (offset: number) => response(offset, Math.min(50, 125 - offset)));

@@ -1,3 +1,4 @@
+import { appendMarkup, patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=20260927b";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js";
@@ -242,18 +243,20 @@ async function loadHistory(page: number) {
   const res = await api.get<{ data: DeliveryRow[]; total: number }>(`/api/server-alerts/history?page=${page}`);
   const list = $("sa-history-list");
   if (!list) return;
-  if (!res.ok || !res.data) { list.textContent = res.error ?? t("common.error", "Error"); return; }
+  if (!res.ok || !res.data) {
+    const message = res.error ?? t("common.error", "Error");
+    if (!showListError(list, message)) list.textContent = message;
+    return;
+  }
   state.historyPage = page;
   state.historyTotal = res.data.total;
-  if (page === 1) list.innerHTML = "";
-  if (page === 1 && !res.data.data.length) list.textContent = t("history.empty", "Todavía no hay avisos enviados.");
-  for (const row of res.data.data) {
-    const item = document.createElement("article");
-    item.className = "rounded-xl border border-border bg-card p-4";
+  if (page === 1 && !res.data.data.length) patchMarkup(list, esc(t("history.empty", "Todavía no hay avisos enviados.")));
+  const items = res.data.data.map((row) => {
     const status = (label: string, value: string) => `<span class="rounded-full border border-border px-2 py-0.5 text-xs">${esc(label)}: ${esc(value)}</span>`;
-    item.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-2"><strong class="text-sm text-foreground">${esc(row.title)}</strong><time class="text-xs text-muted-foreground">${esc(fmtDate(row.createdAt))}</time></div><div class="mt-3 flex flex-wrap gap-2">${status(t("history.panel", "Panel"), deliveryStateLabel(row.panel))}${status("Web", deliveryStateLabel(row.web))}${status("App", deliveryStateLabel(row.mobile))}</div>${row.webError || row.mobileError ? `<p class="mt-2 text-xs text-destructive">${esc([row.webError, row.mobileError].filter(Boolean).join(" · "))}</p>` : ""}`;
-    list.appendChild(item);
-  }
+    return `<article data-key="${esc(row.id)}" class="rounded-xl border border-border bg-card p-4"><div class="flex flex-wrap items-start justify-between gap-2"><strong class="text-sm text-foreground">${esc(row.title)}</strong><time class="text-xs text-muted-foreground">${esc(fmtDate(row.createdAt))}</time></div><div class="mt-3 flex flex-wrap gap-2">${status(t("history.panel", "Panel"), deliveryStateLabel(row.panel))}${status("Web", deliveryStateLabel(row.web))}${status("App", deliveryStateLabel(row.mobile))}</div>${row.webError || row.mobileError ? `<p class="mt-2 text-xs text-destructive">${esc([row.webError, row.mobileError].filter(Boolean).join(" · "))}</p>` : ""}</article>`;
+  }).join("");
+  if (page > 1) appendMarkup(list, items);
+  else if (items) patchMarkup(list, items);
   const more = $("sa-history-more") as HTMLButtonElement | null;
   more?.classList.toggle("hidden", page * 25 >= res.data.total);
   setStatus("sa-overview-last", res.data.data[0] ? fmtDate(res.data.data[0].createdAt) : "—");

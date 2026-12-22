@@ -1,4 +1,5 @@
 // Obsidian page — vault note tree (build / render / collapse).
+import { hasPatchedEntries, patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { state, vaultApi } from "./state";
 import type { VaultTree, TreeNote } from "./state";
@@ -17,13 +18,16 @@ export async function loadTree() {
   if (!el || !state.vaultId) return;
   const vaultId = state.vaultId;
   const scopeSeq = state.scopeSeq;
-  el.innerHTML = `<p class="px-3 py-3 text-xs text-muted-foreground">${t("labels.loading", "Cargando…")}</p>`;
+  const refreshing = el.dataset.vault === vaultId && hasPatchedEntries(el);
+  if (!refreshing) el.innerHTML = `<p class="px-3 py-3 text-xs text-muted-foreground">${t("labels.loading", "Cargando…")}</p>`;
   const res = await api.get<VaultTree>(vaultApi("/tree"));
   if (vaultId !== state.vaultId || scopeSeq !== state.scopeSeq) return;
   if (!res.ok) {
+    if (refreshing && showListError(el, res.error ?? t("errors.loadTree", "Error al cargar el árbol"))) return;
     el.innerHTML = `<p class="px-3 py-3 text-xs text-destructive">${esc(res.error ?? t("errors.loadTree", "Error al cargar el árbol"))}</p>`;
     return;
   }
+  el.dataset.vault = vaultId;
   state.tree = res.data ?? { folders: [], notes: [] };
   renderTree();
 }
@@ -61,8 +65,8 @@ export function renderDir(node: DirNode, depth: number): string {
   let html = "";
   for (const dir of dirs) {
     const isCollapsed = state.collapsed.has(dir.path);
-    html += `<div>
-      <button data-folder="${esc(dir.path)}" style="padding-left:${pad}px"
+    html += `<div data-key="d:${esc(dir.path)}" data-patch-children>
+      <button data-key="folder" data-folder="${esc(dir.path)}" style="padding-left:${pad}px"
         aria-expanded="${!isCollapsed}" class="obs-folder group flex w-full items-center gap-1.5 rounded-md px-2 py-2 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary">
         <i class="ti ${isCollapsed ? "ti-chevron-right" : "ti-chevron-down"} text-xs text-muted-foreground"></i>
         <i class="ti ti-folder text-sm text-amber-500/80"></i>
@@ -74,7 +78,7 @@ export function renderDir(node: DirNode, depth: number): string {
   for (const note of notes) {
     const active = note.path === state.notePath;
     const isCanvas = note.name.toLowerCase().endsWith(".canvas");
-    html += `<div class="obs-note group flex w-full items-center rounded-md ${active ? "bg-accent font-medium" : "hover:bg-accent"}">
+    html += `<div data-key="n:${esc(note.path)}" class="obs-note group flex w-full items-center rounded-md ${active ? "bg-accent font-medium" : "hover:bg-accent"}">
       <button type="button" data-note="${esc(note.path)}" style="padding-left:${pad}px" aria-current="${active ? "page" : "false"}"
         class="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-primary">
       <i class="ti ${isCanvas ? "ti-layout-board" : "ti-file-text"} text-sm text-muted-foreground"></i>
@@ -98,14 +102,14 @@ export function renderTree() {
   const el = $("obs-tree");
   if (!el) return;
   if (state.tree.notes.length === 0 && state.tree.folders.length === 0) {
-    el.innerHTML = `<div class="px-3 py-8 text-center">
+    patchMarkup(el, `<div class="px-3 py-8 text-center">
       <p class="mb-3 text-xs text-muted-foreground">${t("empty.treeNoNotes", "El vault no tiene notas todavía.")}</p>
       <button id="obs-tree-empty-cta"
         class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">
         <i class="ti ti-file-plus text-sm"></i> ${t("tree.newNote", "Nueva nota")}
       </button>
-    </div>`;
+    </div>`);
     return;
   }
-  el.innerHTML = renderDir(buildTree(), 0);
+  patchMarkup(el, renderDir(buildTree(), 0));
 }

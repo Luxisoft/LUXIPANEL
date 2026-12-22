@@ -1,6 +1,7 @@
 // Mailbox inbox viewer — account header + IMAP folder sidebar (load folders,
 // build/render the collapsible tree, folder selection). Owns the sidebar
 // collapse state and the folder-icon map.
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/mail-api-client.js?v=20260930a";
 import { accountId, fallback, type FolderTreeNode, type MailFolder, S } from "./state";
 import { buildFolderTree, escapeHtml } from "./helpers";
@@ -26,7 +27,8 @@ export async function loadAccountInfo() {
 }
 
 // ── Folders ────────────────────────────────────────────────
-export async function loadFolders() {
+/** `background`: a periodic refresh, which never moves the user to another folder. */
+export async function loadFolders(background = false) {
   const folderAtStart=S.currentFolder;
   const res = await api.get<any>(`/api/mail/${accountId}/folders`,{fresh:true});
   if(document.hidden||folderAtStart!==S.currentFolder)return;
@@ -37,6 +39,8 @@ export async function loadFolders() {
       renderMailboxCredentialBlockedState();
       return;
     }
+
+    if (showListError(document.getElementById("folders-list"), res.error || fallback("inbox.error.loadFolders", "Error al cargar carpetas"))) return;
 
     if (isMailboxImapUnavailable(res)) {
       const list = document.getElementById("folders-list");
@@ -55,7 +59,7 @@ export async function loadFolders() {
 
   S.mailboxCredentialBroken = false;
   S.folders = res.data as MailFolder[];
-  if (!S.folders.some((folder) => folder.path === S.currentFolder)) {
+  if (!background && !S.folders.some((folder) => folder.path === S.currentFolder)) {
     S.currentFolder = S.folders[0]?.path || "INBOX";
     document.getElementById("folder-name")!.textContent = S.folders[0]?.name || fallback("inbox.defaultFolder", "INBOX");
   }
@@ -84,7 +88,7 @@ function renderSidebarFolderNodes(nodes: FolderTreeNode[], depth = 0): string {
     const paddingLeft = 6 + depth * 12;
 
     return `
-      <div class="space-y-0.5">
+      <div data-key="${escapeHtml(node.path)}" class="space-y-0.5">
         <div class="flex items-center gap-1" style="padding-left:${paddingLeft}px;">
           ${hasChildren
             ? `<button type="button" onclick="toggleFolderCollapse('${encodeURIComponent(node.path)}')" class="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="${fallback("inbox.toggleSubfolders", "Mostrar u ocultar subcarpetas")}" aria-expanded="${collapsed ? "false" : "true"}">
@@ -114,7 +118,7 @@ function renderFolders() {
   const list = document.getElementById("folders-list") as HTMLElement | null;
   if (!list) return;
   if (S.folders.length === 0) {
-    list.innerHTML = `<div class="rounded-lg border border-border p-3 text-xs text-muted-foreground">${fallback("inbox.noFolders", "Sin carpetas disponibles.")}</div>`;
+    patchMarkup(list, `<div class="rounded-lg border border-border p-3 text-xs text-muted-foreground">${fallback("inbox.noFolders", "Sin carpetas disponibles.")}</div>`);
     return;
   }
 
@@ -125,7 +129,7 @@ function renderFolders() {
     ancestorPath = map.get(ancestorPath)?.parentPath ?? null;
   }
 
-  list.innerHTML = renderSidebarFolderNodes(roots);
+  patchMarkup(list, renderSidebarFolderNodes(roots));
 }
 
 (window as any).toggleFolderCollapse = (encodedPath: string) => {

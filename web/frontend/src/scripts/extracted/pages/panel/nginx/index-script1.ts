@@ -380,7 +380,12 @@ function openSiteRenewalDialog(name: string) {
 
 function fillSiteSelects(sites: any[]) {
   const sslSel = document.getElementById("ssl-site") as HTMLSelectElement | null;
-  if (sslSel) sslSel.innerHTML = sites.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join("");
+  if (sslSel) {
+    // Never fall back to another site: a certificate would be issued for it.
+    const chosen = sslSel.value;
+    sslSel.innerHTML = sites.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join("");
+    if (chosen) sslSel.value = sites.some((s) => s.name === chosen) ? chosen : "";
+  }
   const aiSel = document.getElementById("nginx-ai-site-select") as HTMLSelectElement | null;
   if (aiSel) {
     const previous = aiSel.value;
@@ -575,7 +580,7 @@ async function loadUpstreams() {
   if (res.code === "TARGET_SCOPE_CHANGED") return;
   if (scope !== resolveTargetScope() || !document.getElementById("nginx-tabs")) return;
   const data = unwrap(res) || [];
-  publish(UPSTREAMS_TABLE, data.map((u: any) => ({ name: u.name, servers: (u.servers || []).join(", "), file: u.file })));
+  publish(UPSTREAMS_TABLE, data.map((u: any) => ({ _rowKey: JSON.stringify([u.name, u.file]), name: u.name, servers: (u.servers || []).join(", "), file: u.file })));
 }
 
 // ═══ SSL ═══
@@ -651,9 +656,12 @@ async function refreshLogs() {
   const data = unwrap(res);
   const out = document.getElementById("log-output")!;
   if (!data) { out.textContent = errMsg(res, t("toasts.errorLoadLogs", "No se pudieron leer los logs")); return; }
-  out.textContent = data.lines || t("empty.logsEmpty", "(vacío)");
+  // Follow the end only while the user is there; reading further up stays put.
+  const following = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
+  const text = data.lines || t("empty.logsEmpty", "(vacío)");
+  if (out.textContent !== text) out.textContent = text;
   document.getElementById("log-path")!.textContent = data.path || "";
-  out.scrollTop = out.scrollHeight;
+  if (following) out.scrollTop = out.scrollHeight;
 }
 
 // ═══ ESTADO ═══

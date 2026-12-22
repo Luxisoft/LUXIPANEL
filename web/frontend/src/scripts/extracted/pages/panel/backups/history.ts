@@ -1,3 +1,4 @@
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 // Backups page — backup history DataTable (feed + row/quick actions), the
 // schedules list, and download/delete of individual backups.
@@ -35,7 +36,7 @@ export async function loadBackups() {
   if (!res.ok) {
     const countEl = document.getElementById("backup-count");
     if (countEl) countEl.textContent = res.error ?? t("errors.listFailed", "No se pudo cargar el historial.");
-    publishBackupsRows([]);
+    publishBackupsRows(backupsTableCachedRows);
     return;
   }
   const items: any[] = (res.data as any)?.items ?? res.data ?? [];
@@ -80,20 +81,24 @@ export async function loadSchedules() {
   const res = await api.get<any>("/api/backups/schedules");
   const el = document.getElementById("schedules-list");
   if (!el) return;
-  if (!res.ok) { el.textContent = res.error ?? t("errors.listSchedulesFailed", "No se pudieron cargar las programaciones."); return; }
+  if (!res.ok) {
+    const message = res.error ?? t("errors.listSchedulesFailed", "No se pudieron cargar las programaciones.");
+    if (!showListError(el, message)) el.textContent = message;
+    return;
+  }
   const items: any[] = (res.data as any)?.items ?? res.data ?? [];
   schedulesCache = items;
   const summary = document.getElementById("backup-summary-schedules");
   if (summary) summary.textContent = String(items.filter((s) => s.enabled).length);
   if (items.length === 0) {
-    el.innerHTML = `<div class="px-5 py-5 text-center text-sm text-muted-foreground"><i class="ti ti-calendar-off text-2xl block mb-1.5 mx-auto opacity-40"></i>${t("empty.noSchedules", "Sin programaciones")}</div>`;
+    patchMarkup(el, `<div class="px-5 py-5 text-center text-sm text-muted-foreground"><i class="ti ti-calendar-off text-2xl block mb-1.5 mx-auto opacity-40"></i>${t("empty.noSchedules", "Sin programaciones")}</div>`);
     return;
   }
-  el.innerHTML = items.map((s: any) => {
+  patchMarkup(el, items.map((s: any) => {
     const scope = s.fullServer ? t("labels.fullServer", "servidor completo") : (s.provider ?? "local");
     const active = s.enabled ? t("schedulesSection.active", "Activa") : t("schedulesSection.paused", "Pausada");
     return `
-      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+      <div data-key="${Number(s.id)}" class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
         <div class="min-w-0">
           <p class="text-sm font-medium">${escapeHtml(s.name ?? s.label ?? "")} <span class="ml-1 rounded-full px-2 py-0.5 text-xs ${s.enabled ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-muted-foreground"}">${escapeHtml(active)}</span></p>
           <p class="mt-1 text-xs text-muted-foreground">${escapeHtml(s.schedule)} · ${escapeHtml(scope)} · ${Number(s.retainCount ?? 7)} ${escapeHtml(t("schedulesSection.copies", "copias"))}</p>
@@ -104,7 +109,7 @@ export async function loadSchedules() {
           <button type="button" data-schedule-action="delete" data-schedule-id="${Number(s.id)}" aria-label="${escapeHtml(t("schedulesSection.delete", "Eliminar"))}" class="rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><i class="ti ti-trash text-base" aria-hidden></i></button>
         </div>
       </div>`;
-  }).join("");
+  }).join(""));
 }
 
 async function downloadBackup(id: number, label: string) {

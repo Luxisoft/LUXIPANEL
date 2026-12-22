@@ -10,6 +10,11 @@ export function listPage<T>(items: T[], index: number) {
 
 export function renderPagination(host: HTMLElement | null, page: number, total: number, change: (page: number) => void) {
   if (!host) return;
+  // A refresh with the same pages keeps the buttons, and the focus on them.
+  const state = `${page}/${total}`;
+  if (host.dataset.state === state && host.childElementCount) return;
+  host.dataset.state = state;
+  const focused = Array.from(host.children).indexOf(host.ownerDocument.activeElement as Element);
   host.replaceChildren();
   host.className = total > FIREWALL_PAGE_SIZE
     ? "flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-xs" : "hidden";
@@ -30,4 +35,5 @@ export function renderPagination(host: HTMLElement | null, page: number, total: 
   info.setAttribute("aria-live", "polite");
   info.textContent = `${labels.page} ${page + 1} / ${pages} · ${total}`;
   host.append(previous, info, next);
+  if (focused >= 0) (host.children[focused] as HTMLElement).focus({ preventScroll: true });
 }

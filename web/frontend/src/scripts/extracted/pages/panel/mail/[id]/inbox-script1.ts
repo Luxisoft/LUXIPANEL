@@ -41,7 +41,7 @@ async function refreshInbox() {
   if (document.hidden || refreshing) return;
   refreshing = true;
   try {
-    await Promise.allSettled([loadFolders(), loadMessages({ showLoading: false, autoOpenLatest: false })]);
+    await Promise.allSettled([loadFolders(true), loadMessages({ showLoading: false, autoOpenLatest: false })]);
   } finally {
     refreshing = false;
     if (!document.hidden) refreshTimer = setTimeout(refreshInbox, 30000);

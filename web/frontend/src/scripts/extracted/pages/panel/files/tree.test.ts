@@ -379,6 +379,29 @@ describe("refreshTreeDir", () => {
     expect(treeEl.querySelector('[data-tree-path="/srv/new.txt"]')).toBeTruthy();
   });
 
+  it("changes only the entries that differ and keeps open branches", async () => {
+    const treeEl = document.getElementById("files-tree")!;
+    apiGet.mockResolvedValueOnce({ ok: true, data: [entry("app", true), entry("a.txt", false), entry("gone.txt", false)] });
+    const root = tree.makeTreeNode("/srv", "srv", 0, true);
+    treeEl.appendChild(root);
+    await tree.expandTreeNode(root);
+    const app = tree.treeFindNode("/srv/app")!;
+    apiGet.mockResolvedValueOnce({ ok: true, data: [entry("deep.txt", false)] });
+    await tree.expandTreeNode(app);
+    const deep = tree.treeFindNode("/srv/app/deep.txt"), file = tree.treeFindNode("/srv/a.txt");
+
+    apiGet.mockResolvedValueOnce({ ok: true, data: [entry("app", true), entry("a.txt", false), entry("b.txt", false)] });
+    await tree.refreshTreeDir("/srv");
+    expect(Array.from(root.querySelectorAll("[data-tree-children]")[0]!.children, (node) => node.getAttribute("data-tree-name"))).toEqual(["app", "a.txt", "b.txt"]);
+    expect(tree.treeFindNode("/srv/app")).toBe(app);
+    expect(tree.treeFindNode("/srv/app/deep.txt")).toBe(deep);
+    expect(tree.treeFindNode("/srv/a.txt")).toBe(file);
+
+    apiGet.mockResolvedValueOnce({ ok: false, error: "offline" });
+    await tree.refreshTreeDir("/srv");
+    expect(tree.treeFindNode("/srv/b.txt")).toBeTruthy();
+  });
+
   it("is a no-op for a folder that was never loaded", async () => {
     const treeEl = document.getElementById("files-tree")!;
     treeEl.appendChild(tree.makeTreeNode("/srv", "srv", 0, true));

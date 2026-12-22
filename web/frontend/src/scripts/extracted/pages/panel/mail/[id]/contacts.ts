@@ -1,6 +1,7 @@
 // Mailbox inbox viewer — contacts dialog (list / create / edit / delete saved
 // contacts for this account). Owns its own loaded-contacts cache; independent of
 // the folder/message state hub.
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 import { api,resolveTargetScope } from "/scripts/extracted/lib/mail-api-client.js?v=20260930a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
@@ -60,12 +61,12 @@ function renderContactsList() {
   if (!tbody) return;
 
   if (loadedContacts.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" class="px-3 py-6 text-center text-xs text-muted-foreground">${fallback("inbox.noContacts", "Sin contactos guardados")}</td></tr>`;
+    patchMarkup(tbody, `<tr><td colspan="3" class="px-3 py-6 text-center text-xs text-muted-foreground">${fallback("inbox.noContacts", "Sin contactos guardados")}</td></tr>`);
     return;
   }
 
-  tbody.innerHTML = loadedContacts.map((contact) => `
-    <tr class="border-b border-border last:border-0">
+  patchMarkup(tbody, loadedContacts.map((contact) => `
+    <tr data-key="${contact.id}" class="border-b border-border last:border-0">
       <td class="px-3 py-2">${escapeHtml(contact.email)}</td>
       <td class="px-3 py-2">${escapeHtml(contact.displayName || "-")}</td>
       <td class="px-3 py-2 text-right">
@@ -77,13 +78,14 @@ function renderContactsList() {
         </button>
       </td>
     </tr>
-  `).join("");
+  `).join(""));
 }
 
 async function loadContacts() {
   const res = await contactPages.read<MailContact[]>(params=>api.get<MailContact[]>(`/api/accounts/${accountId}/contacts`,{params}),String(accountId));
   if(res.code==="TARGET_SCOPE_CHANGED")return;
-  loadedContacts = res.ok && Array.isArray(res.data) ? res.data : [];
+  if (!res.ok) { setContactsFeedback(res.error ?? fallback("inbox.error.contactNotFound", "No se encontró el contacto seleccionado."), false); return; }
+  loadedContacts = Array.isArray(res.data) ? res.data : [];
   renderContactsList();
 }
 

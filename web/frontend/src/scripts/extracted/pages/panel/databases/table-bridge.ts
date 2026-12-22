@@ -33,8 +33,8 @@ export function publishDb(
   if (dbReady[tableId]) emitDb(tableId);
 }
 
-export function setDbLoading(tableId: string, loading: boolean) {
-  window.dispatchEvent(new CustomEvent(DATATABLE_EVENTS.SET_LOADING, { detail: { tableId, loading } }));
+export function setDbLoading(tableId: string, loading: boolean, reset = false) {
+  window.dispatchEvent(new CustomEvent(DATATABLE_EVENTS.SET_LOADING, { detail: { tableId, loading, reset } }));
 }
 
 /** Build DataTable column configs for arbitrary SQL columns (keyed c0..cN). */
@@ -42,10 +42,16 @@ export function dynColumns(cols: string[]): Record<string, unknown>[] {
   return cols.map((name, i) => ({ id: `c${i}`, header: name, accessorKey: `c${i}`, sortable: true, hideable: true }));
 }
 
-/** Map SQL row arrays to DataTable row objects keyed c0..cN (+ `_idx`). */
-export function dynRows(cols: string[], rows: string[][]): Record<string, unknown>[] {
+/**
+ * Map SQL row arrays to DataTable row objects keyed c0..cN (+ `_idx`). With a
+ * primary key, `_rowKey` identifies the record; without one the row has no
+ * identity, so the table closes its menu/selection when its data changes.
+ */
+export function dynRows(cols: string[], rows: string[][], primaryKey: string[] = []): Record<string, unknown>[] {
+  const keys = primaryKey.map((name) => cols.indexOf(name));
+  const identified = keys.length > 0 && !keys.includes(-1);
   return rows.map((r, idx) => {
-    const obj: Record<string, unknown> = { id: idx, _idx: idx };
+    const obj: Record<string, unknown> = { _idx: idx, _rowKey: identified ? JSON.stringify(keys.map((i) => r[i])) : "" };
     cols.forEach((_c, i) => {
       const cell = r[i];
       obj[`c${i}`] = cell === undefined ? "NULL" : cell;

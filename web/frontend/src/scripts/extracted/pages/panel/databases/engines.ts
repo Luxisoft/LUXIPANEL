@@ -1,5 +1,6 @@
 // Databases page — engine detection, install offers, and the generic
 // module-deps banner integration.
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { runInstall } from "/scripts/extracted/lib/install-modal.js?v=1";
 import { refreshModuleDeps, type ModuleDepsOptions } from "/scripts/extracted/lib/module-deps.js?v=20260609a";
@@ -21,6 +22,7 @@ export async function loadEngines() {
   if (!wrap) return;
   const res = await api.get<EngineInfo[]>("/api/databases/engines");
   if (!res.ok) {
+    if (showListError(wrap, res.error ?? t("errors.detectEngines", "Error al detectar motores"))) return;
     wrap.innerHTML = `<p class="text-sm text-destructive">${esc(res.error ?? t("errors.detectEngines", "Error al detectar motores"))}</p>`;
     return;
   }
@@ -29,19 +31,19 @@ export async function loadEngines() {
 
   // Only RUNNING engines are shown as selectable — never disabled buttons.
   if (running.length === 0) {
-    wrap.innerHTML = `<p class="text-sm text-muted-foreground">${t("empty.noEngines", "No hay ningún motor de base de datos activo en el servidor. Instala uno para empezar.")}</p>`;
+    patchMarkup(wrap, `<p class="text-sm text-muted-foreground">${t("empty.noEngines", "No hay ningún motor de base de datos activo en el servidor. Instala uno para empezar.")}</p>`);
   } else {
-    wrap.innerHTML = running
+    const created = patchMarkup(wrap, running
       .map(
-        (e) => `<button data-engine="${e.type}"
+        (e) => `<button data-key="${e.type}" data-engine="${e.type}"
           class="db-engine-btn group inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium transition-colors hover:bg-accent">
           <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
           <span>${esc(e.flavor ?? e.label)}</span>
           <span class="text-xs font-normal text-muted-foreground">${esc(e.version ?? t("labels.active", "Activo"))}</span>
         </button>`,
       )
-      .join("");
-    wrap.querySelectorAll<HTMLButtonElement>(".db-engine-btn").forEach((btn) => {
+      .join("")) as HTMLButtonElement[];
+    created.forEach((btn) => {
       btn.addEventListener("click", () => selectEngine(btn.dataset.engine as EngineInfo["type"]));
     });
   }
@@ -49,16 +51,16 @@ export async function loadEngines() {
   // Install section: offer engines that aren't running on the target.
   if (installWrap) {
     const installable = engines.filter((e) => !e.running);
-    installWrap.innerHTML = installable
+    const created = patchMarkup(installWrap, installable
       .map((e) => {
         const spec = INSTALLABLE[e.type];
-        return `<button data-install="${spec.id}"
+        return `<button data-key="${spec.id}" data-install="${spec.id}"
           class="db-install-btn inline-flex items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
           <i class="ti ti-download text-sm"></i> ${fmt(t("actions.install", "Instalar {label}"), { label: esc(spec.label) })}
         </button>`;
       })
-      .join("");
-    installWrap.querySelectorAll<HTMLButtonElement>(".db-install-btn").forEach((btn) => {
+      .join("")) as HTMLButtonElement[];
+    created.forEach((btn) => {
       btn.addEventListener("click", () => void installEngine(btn.dataset.install as "mariadb" | "postgresql", btn.textContent?.trim() ?? ""));
     });
   }

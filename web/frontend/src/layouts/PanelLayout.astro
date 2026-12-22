@@ -878,7 +878,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
   type="module"
   define:vars={{ locale, canLoadInstalledModules, canAccessSettings, canAccessUsers, sidebarPermissions, isAdminUser, directSession, workspaceShell }}
 >
-  import initScript from "/scripts/extracted/layouts/PanelLayout-define-vars-script1.js?v=20261112-files-single-entry";
+  import initScript from "/scripts/extracted/layouts/PanelLayout-define-vars-script1.js?v=20261222-subtle-refresh";
   if (workspaceShell) await Promise.all([
     import("/scripts/extracted/layouts/workspace-module-nav.js?v=20261112-firewall-tabs"),
   ]);
@@ -902,17 +902,17 @@ const workspaceToolGroups = navGroups.map((group) => ({
 
 {!embed && <script type="application/json" id="notifications-i18n" set:html={JSON.stringify(t.panelLayout.notificationsPanel)}></script>}
 {!embed && <script type="module">
-  import "/scripts/extracted/layouts/notifications.js?v=20261003-startup-v3";
+  import "/scripts/extracted/layouts/notifications.js?v=20261222-subtle-refresh";
 </script>}
 
 {!embed && <script type="application/json" id="chat-i18n" set:html={JSON.stringify(t.panelLayout.chatPanel)}></script>}
 {!embed && <script type="module">
-  import "/scripts/extracted/layouts/chat.js?v=20261003-startup-v3";
+  import "/scripts/extracted/layouts/chat.js?v=20261222-subtle-refresh";
 </script>}
 
 {!embed && <script type="application/json" id="server-switcher-i18n" set:html={JSON.stringify(t.panelLayout.serverSwitcher)}></script>}
 <script type="application/json" id="install-modal-i18n" set:html={JSON.stringify(t.components.installModal)}></script>
-{!embed && <script type="module" src="/scripts/extracted/layouts/server-switcher.js?v=20261003-startup-v3"></script>}
+{!embed && <script type="module" src="/scripts/extracted/layouts/server-switcher.js?v=20261222-subtle-refresh"></script>}
 {!embed && <script type="module" src="/scripts/extracted/layouts/server-clock.js?v=20261003-startup-v3"></script>}
 {!embed && <script is:inline>
   (() => {

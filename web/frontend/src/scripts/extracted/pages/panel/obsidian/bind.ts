@@ -17,6 +17,7 @@ import { hideSearchResults } from "./search";
 import { patchPreferences, loadPreferences, resetPreferences } from "./preferences";
 import { applyEditorMode, renderPreview, showMobilePane } from "./preview";
 import { openToday, openQuickEntry, appendQuickEntry } from "./daily";
+import { TARGET_SWITCH_GUARDS_EVENT, UNSAVED_CHECK_EVENT } from "/scripts/extracted/lib/dirty-form.js";
 import { openDialog } from "/scripts/extracted/lib/dom.js";
 
 // ── Bind controls (document-level delegation → survives SPA swaps) ───────────
@@ -26,7 +27,7 @@ export function bindOnce() {
   let previewTimer: number | undefined;
   let allowTargetNavigation = false;
 
-  (window as any).__obsidianBeforeTargetSwitch = async () => {
+  const confirmTargetSwitch = async () => {
     if (!$("obs-vault-select")) return true;
     const accepted = await (async () => {
       if (!state.dirty) return true;
@@ -39,6 +40,8 @@ export function bindOnce() {
     }
     return accepted;
   };
+  window.addEventListener(TARGET_SWITCH_GUARDS_EVENT, (event) => { (event as CustomEvent).detail.guards.push(confirmTargetSwitch); });
+  window.addEventListener(UNSAVED_CHECK_EVENT, (event) => { if (state.dirty && $("obs-vault-select")) event.preventDefault(); });
 
   window.addEventListener("beforeunload", (event) => {
     if (!state.dirty || allowTargetNavigation || !$("obs-vault-select")) return;

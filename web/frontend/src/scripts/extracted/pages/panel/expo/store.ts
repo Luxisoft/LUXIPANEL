@@ -88,6 +88,7 @@ export async function saveAppleCreds() {
  * the account + whether a local file is staged), so the panel shows existing
  * data instead of a bare upload form.
  */
+let storeLoadedFor = "";
 export async function loadStoreCredentials() {
   const targetGeneration = S.targetGeneration;
   const project = S.currentProject;
@@ -100,17 +101,22 @@ export async function loadStoreCredentials() {
     publishExpoRows(EXPO_STORE_TABLE_ID, []);
     return;
   }
-  setExpoTableLoading(EXPO_STORE_TABLE_ID, true);
+  const source = `${targetGeneration}:${project.path}`;
+  const refreshing = storeLoadedFor === source;
+  if (!refreshing) storeLoadedFor = "";
+  setExpoTableLoading(EXPO_STORE_TABLE_ID, true, !refreshing);
   const body: Record<string, unknown> = { path: project.path };
   if (project.projectId) body.projectId = project.projectId;
   const res = await api.post<ExpoStoreCredentials>("/api/expo/store-credentials", body);
   if (targetGeneration !== S.targetGeneration || S.currentProject?.path !== project.path) return;
   if (!res.ok || !res.data) {
     showToast(res.error ?? t("common.error", "Error"), false);
+    if (refreshing) return; // keep the last good rows
     S.storeRows = [];
     publishExpoRows(EXPO_STORE_TABLE_ID, []);
     return;
   }
+  storeLoadedFor = source;
   renderStoreCredentials(res.data);
 }
 
@@ -149,6 +155,7 @@ export function buildStoreRows(c: ExpoStoreCredentials): StoreRow[] {
 export function renderStoreTable() {
   const rows = S.storeRows.map((r, i) => ({
     id: i,
+    _rowKey: `${r.platform}|${r.source}|${r.detail}`,
     platform: r.platform,
     source: r.source,
     detail: r.detail,
