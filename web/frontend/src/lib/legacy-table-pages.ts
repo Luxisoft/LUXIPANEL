@@ -37,12 +37,13 @@ export function mountLegacyTablePages(root: HTMLElement, events: Window) {
         tables.set(table,state);events.dispatchEvent(new CustomEvent(E.READY,{detail:{tableId:id}}));
       }
       if(rows.length!==state.rows.length || rows.some((row,index)=>row!==state!.rows[index])){
-        if(rows.length<state.rows.length){state.page=0;state.available=20;state.requested=-1;}state.rows=rows;state.paint();
+        // Rows changed under the user: stay on this page; paint() clamps it if it is gone.
+        if(rows.length<state.rows.length)state.requested=-1;state.rows=rows;state.paint();
       }
     }
     for(const[table,state]of tables)if(!root.contains(table)){state.footer.remove();tables.delete(table);}
   };
-  const pagination=(event:Event)=>{const d=(event as CustomEvent).detail;if(!d?.window)return;const before=sources.get(d.tableId);sources.set(d.tableId,d);for(const[table,state]of tables)if(table.tBodies[0]?.id===d.tableId){if(before && before.version!==d.version){state.page=0;state.available=20;state.requested=-1;}state.paint();}};
+  const pagination=(event:Event)=>{const d=(event as CustomEvent).detail;if(!d?.window)return;const before=sources.get(d.tableId);sources.set(d.tableId,d);for(const[table,state]of tables)if(table.tBodies[0]?.id===d.tableId){if(before && before.version!==d.version){state.page=0;state.available=20;state.requested=-1;}else if(before && before.total!==d.total)state.requested=-1;state.paint();}};
   events.addEventListener(E.SET_PAGINATION,pagination);
   const observer=new MutationObserver(refresh);observer.observe(root,{childList:true,subtree:true});refresh();
   const dispose=()=>{observer.disconnect();events.removeEventListener(E.SET_PAGINATION,pagination);for(const state of tables.values()){Array.from(state.footer.previousElementSibling?.querySelectorAll<HTMLTableRowElement>("tbody tr")??[]).forEach(row=>{row.hidden=false;});state.footer.remove();}tables.clear();};

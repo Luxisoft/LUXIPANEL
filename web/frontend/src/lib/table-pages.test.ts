@@ -69,7 +69,7 @@ it("retries a stale native window using valid page limits",async()=>{
 it("keeps the loaded process window and version across periodic snapshots",async()=>{
  const events=new EventTarget() as Window;const publish=vi.fn();events.addEventListener(E.SET_PAGINATION,publish);let current:any,pages:ReturnType<typeof createTablePages>;
  const read=vi.fn(async(params:Record<string,string>)=>{const q=JSON.parse(params.tableWindow);return {ok:true,data:{processes:Array.from({length:Math.min(q.limit,55-q.offset)},(_,i)=>({id:q.offset+i}))},meta:{tableWindow:{total:55,hasMore:q.offset+q.limit<55}}};});
- const reload=async()=>{current=await pages.read(read);};pages=createTablePages({tableId:'processes',events,scope:()=>"local",reload,field:'processes',refreshSnapshot:true});
+ const reload=async()=>{current=await pages.read(read);};pages=createTablePages({tableId:'processes',events,scope:()=>"local",reload,field:'processes'});
  await reload();events.dispatchEvent(new CustomEvent(E.LOAD_MORE,{detail:{tableId:'processes',pageSize:10}}));await vi.waitFor(()=>expect(current.data.processes).toHaveLength(40));const version=publish.mock.lastCall![0].detail.version;
  await reload();expect(current.data.processes).toHaveLength(40);expect(publish.mock.lastCall![0].detail.version).toBe(version);expect(JSON.parse(read.mock.lastCall![0].tableWindow)).toMatchObject({offset:0,limit:40});
  events.dispatchEvent(new CustomEvent(E.QUERY,{detail:{tableId:'processes',pageSize:20}}));await vi.waitFor(()=>expect(publish.mock.lastCall![0].detail.version).toBeGreaterThan(version));
@@ -82,4 +82,48 @@ it("preserves pools with the same name in different configuration files",async()
  const read=async(params:Record<string,string>)=>{const q=JSON.parse(params.tableWindow!);return {ok:true,data:rows.slice(q.offset,q.offset+q.limit),meta:{tableWindow:{total:55,hasMore:q.offset+q.limit<55}}};};
  const reload=async()=>{current=await pages.read(read);};pages=createTablePages({tableId:'pools',events,scope:()=>"local",reload,rowKey:row=>JSON.stringify([row.name,row.file])});
  await reload();expect(current.data).toHaveLength(20);events.dispatchEvent(new CustomEvent(E.LOAD_MORE,{detail:{tableId:'pools',pageSize:10}}));await vi.waitFor(()=>expect(current.data).toHaveLength(40));
+});
+
+function harness(options: Record<string, any> = {}) {
+ const events=new EventTarget() as Window, pagination=vi.fn(), loading=vi.fn();
+ events.addEventListener(E.SET_PAGINATION,event=>pagination((event as CustomEvent).detail));
+ events.addEventListener(E.SET_LOADING,event=>loading((event as CustomEvent).detail));
+ const state={count:500,scope:"local",key:"",query:"",current:undefined as any};
+ const read=vi.fn(async(params:Record<string,string>)=>{const q=JSON.parse(params.tableWindow!);expect(q.limit).toBeLessThanOrEqual(200);
+  return {ok:true,data:Array.from({length:Math.max(0,Math.min(q.limit,state.count-q.offset))},(_,i)=>({id:q.offset+i})),meta:{tableWindow:{total:state.count,hasMore:q.offset+q.limit<state.count}}} as any;});
+ const pages:ReturnType<typeof createTablePages>=createTablePages({tableId:"t",events,scope:()=>state.scope,reload:()=>reload(),...options});
+ const reload=async()=>{state.current=await pages.read(read,state.key,state.query);};
+ const more=(pageSize=100)=>events.dispatchEvent(new CustomEvent(E.LOAD_MORE,{detail:{tableId:"t",pageSize}}));
+ return {events,pagination,loading,state,read,pages,reload,more};
+}
+
+it("refreshes more than 200 loaded rows in batches and publishes them once",async()=>{
+ const h=harness();await h.reload();h.more();await vi.waitFor(()=>expect(h.state.current.data).toHaveLength(220));
+ h.more();await vi.waitFor(()=>expect(h.state.current.data).toHaveLength(420));
+ const version=h.pagination.mock.lastCall![0].version;h.read.mockClear();h.loading.mockClear();
+ await h.reload();
+ expect(h.state.current.data).toHaveLength(420);expect(new Set(h.state.current.data.map((row:any)=>row.id)).size).toBe(420);
+ expect(h.read.mock.calls.map(([params])=>{const q=JSON.parse(params.tableWindow!);return [q.offset,q.limit];})).toEqual([[0,200],[200,200],[400,20]]);
+ expect(h.pagination.mock.lastCall![0]).toMatchObject({version,total:500,hasMore:true});
+ expect(h.loading.mock.calls.every(([detail])=>!detail.loading)).toBe(true);
+});
+
+it("does not flash an empty table and keeps the last rows when a refresh fails",async()=>{
+ const h=harness();h.state.count=0;await h.reload();h.loading.mockClear();await h.reload();
+ expect(h.loading.mock.calls.every(([detail])=>!detail.loading)).toBe(true);
+ h.state.count=5;await h.reload();h.read.mockResolvedValueOnce({ok:false,error:"offline"});await h.reload();
+ expect(h.state.current).toMatchObject({ok:true,windowFailed:true});expect(h.state.current.data).toHaveLength(5);
+ expect(h.pagination.mock.lastCall![0].error).toBe("offline");
+});
+
+it("keeps rows visible for a new query but resets for another source",async()=>{
+ const h=harness();await h.reload();const version=h.pagination.mock.lastCall![0].version;h.loading.mockClear();
+ h.state.query="status=failed";const pending=h.reload();expect(h.pages.rows).toHaveLength(20);await pending;
+ expect(h.pagination.mock.lastCall![0].version).toBe(version+1);expect(h.loading.mock.calls.some(([detail])=>detail.loading)).toBe(false);
+ h.state.key="other";const other=h.reload();expect(h.pages.rows).toHaveLength(0);expect(h.loading.mock.lastCall![0]).toMatchObject({loading:true,reset:true});await other;
+ expect(h.pagination.mock.lastCall![0].version).toBe(version+2);
+});
+
+it("includes an append interrupted by a refresh",async()=>{
+ const h=harness();await h.reload();h.more(10);await h.reload();expect(h.state.current.data).toHaveLength(40);
 });

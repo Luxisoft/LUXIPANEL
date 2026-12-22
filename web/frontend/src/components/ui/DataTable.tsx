@@ -29,13 +29,15 @@ import {
   dtFormat,
   formatColumnTotal,
   normalizeFilterValue,
-  rowsEqual,
+  reconcileRows,
+  rowKeyOf,
   withSentinels,
 } from "./data-table/helpers";
 import {
   type ExtPageState,
   useDataTableWindowEvents,
 } from "./data-table/use-data-table-window-events";
+import { useStableValue } from "./data-table/use-stable-value";
 import { useTanstackColumns } from "./data-table/use-tanstack-columns";
 import type {
   DataTableColumnConfig,
@@ -65,16 +67,16 @@ export function DataTable({
   tableId,
   scopedPreferences = false,
   title,
-  columns: propColumns,
+  columns: givenColumns,
   data,
-  filters: propFilters = EMPTY_FILTERS,
-  rowActions = EMPTY_ROW_ACTIONS,
-  quickActions,
-  valueBadges = EMPTY_VALUE_BADGES,
+  filters: givenFilters = EMPTY_FILTERS,
+  rowActions: givenRowActions = EMPTY_ROW_ACTIONS,
+  quickActions: givenQuickActions,
+  valueBadges: givenValueBadges = EMPTY_VALUE_BADGES,
   pageSizeOptions: propPageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   renderRowActions,
   onRowAction,
-  renderCell,
+  renderCell: givenRenderCell,
   selectable = true,
   i18n,
   externalPagination = false,
@@ -92,13 +94,27 @@ export function DataTable({
     if(owner)Object.defineProperty(event,"__lxpModuleRoot",{value:owner});
     return window.dispatchEvent(event);
   };
-  const tt = i18n ?? DATA_TABLE_I18N_ES;
+  // Owners often rebuild these props on every render. Cells are components
+  // created from them, so an equal config must keep its identity: otherwise any
+  // unrelated render would remount every cell and drop focus and open menus.
+  const propColumns = useStableValue(givenColumns);
+  const propFilters = useStableValue(givenFilters);
+  const rowActions = useStableValue(givenRowActions);
+  const quickActions = useStableValue(givenQuickActions);
+  const valueBadges = useStableValue(givenValueBadges);
+  const tt = useStableValue(i18n ?? DATA_TABLE_I18N_ES);
+  const latestRenderCell = React.useRef(givenRenderCell);
+  latestRenderCell.current = givenRenderCell;
+  const renderedColumns = Object.keys(givenRenderCell ?? {}).join("\n");
+  const renderCell = React.useMemo<DataTableProps["renderCell"]>(() => renderedColumns
+    ? Object.fromEntries(renderedColumns.split("\n").map((id) => [id, (row: RowData) => latestRenderCell.current?.[id]?.(row)]))
+    : undefined, [renderedColumns]);
   const pageSizeOptions = React.useMemo(() => propPageSizeOptions, [propPageSizeOptions.join(",")]);
   // Columnas en runtime: por defecto las del prop; un host con columnas
   // dinámicas (p.ej. el visor SQL de databases) las reemplaza vía el evento
   // `lxp:data-table:set-columns`. `null` = usa las del prop (sin cambio).
   const [dynamicColumns, setDynamicColumns] = React.useState<DataTableColumnConfig[] | null>(null);
-  const columns = dynamicColumns ?? propColumns;
+  const columns = useStableValue(dynamicColumns ?? propColumns);
   // Estado del pie de paginación externa (solo si `externalPagination`).
   const [extPage, setExtPage] = React.useState<ExtPageState | null>(null);
   const serverQuery = propServerQuery || !!extPage?.serverQuery;
@@ -231,7 +247,7 @@ export function DataTable({
     // referencia o por (id+campos). Sin esto colisiona con el listener
     // de `lxp:data-table:set-data` y dispara renders extra que invalidan
     // getCoreRowModel y disparan autoResetPageIndex.
-    setRows((prev) => (prev === data || rowsEqual(prev, data) ? prev : data));
+    setRows((prev) => reconcileRows(prev, data));
     // Cualquier dataset no vacío entregado por el prop ya cuenta como cargado
     // (oculta el skeleton aunque el script de la página nunca emita).
     if (data.length > 0) setLoaded(true);
@@ -261,7 +277,7 @@ export function DataTable({
   }, [columns]);
 
   const rowIds = React.useMemo(() => {
-    const keys = rows.map(row => String(row.id ?? row._id ?? row.name ?? row.address ?? row.username ?? row.number ?? ""));
+    const keys = rows.map(rowKeyOf);
     const counts = new Map<string, number>();
     for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
     // Generic tables may have repeated names and no primary key (SQL results,
@@ -269,9 +285,15 @@ export function DataTable({
     return new Map(rows.map((row, index) => [row, keys[index] && counts.get(keys[index]!) === 1 ? `key:${keys[index]}` : `index:${index}`]));
   }, [rows]);
   const stableRowId = (row: Record<string, any>, index: number) => rowIds.get(row) ?? `index:${index}`;
+  const rowsById = React.useRef(new Map<string, RowData>());
   React.useEffect(() => {
-    const ids = new Set(rows.map(stableRowId));
-    setRowSelection(previous => Object.fromEntries(Object.entries(previous).filter(([id]) => ids.has(id))));
+    const before = rowsById.current, now = new Map(rows.map((row, index) => [stableRowId(row, index), row]));
+    rowsById.current = now;
+    // Positional ids name a slot, not a record: they only survive while the
+    // same record is still there, so an action never lands on another row.
+    const survives = (id: string) => now.has(id) && (id.startsWith("key:") || before.get(id) === now.get(id));
+    setRowSelection(previous => Object.keys(previous).every(survives) ? previous : Object.fromEntries(Object.entries(previous).filter(([id]) => survives(id))));
+    setOpenActions(previous => previous && !survives(previous.rowId) ? null : previous);
   }, [rows]);
   // Los seis listeners `lxp:data-table:*` (SET_DATA, SET_COLUMNS,
   // SET_PAGINATION, SET_LOADING, SET_FILTER_OPTIONS, READY/REQUEST_READY).
@@ -353,7 +375,7 @@ export function DataTable({
     const point="clientX" in event && (event.clientX || event.clientY) ? {clientX:event.clientX,clientY:event.clientY} : {clientX:rect.left+12,clientY:rect.top+rect.height/2};
     setOpenActions({rowId,trigger,point,keyboard:!("clientX" in event)});
   };
-  React.useEffect(() => { setOpenActions(null); }, [rows, sorting, deferredFilterState, pagination.pageIndex, pagination.pageSize, effectiveRowActions]);
+  React.useEffect(() => { setOpenActions(null); }, [sorting, deferredFilterState, pagination.pageIndex, pagination.pageSize, effectiveRowActions]);
   const table = useReactTable({
     manualSorting: serverQuery,
     manualPagination: legacyExternal,
@@ -451,7 +473,7 @@ export function DataTable({
     if (filteredRows.length > availableWindow) {
       setAvailableWindow(previous => windowAtPage(pagination.pageIndex, pagination.pageSize, previous));
     } else if (source?.hasMore) {
-      const key = `${tableId}:${filteredRows.length}:${pagination.pageSize}`;
+      const key = `${tableId}:${filteredRows.length}:${source.total}:${pagination.pageSize}`;
       if (requestedWindow.current === key) return;
       requestedWindow.current = key;
       source.onLoadMore(pagination.pageSize);

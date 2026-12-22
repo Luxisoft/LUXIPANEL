@@ -23,3 +23,11 @@ it("requests more on the final loaded page and keeps its index when rows append"
  events.dispatchEvent(new CustomEvent(E.SET_PAGINATION,{detail:{tableId:'remote',window:true,version:1,total:55,hasMore:true,loading:false}}));root.querySelectorAll<HTMLButtonElement>('button')[2]!.click();expect(more).toHaveBeenCalledTimes(1);
  rows(40);await vi.waitFor(()=>expect(root.querySelector('table')!.dataset.loadedPages).toBe('4'));expect(root.querySelector('table')!.dataset.pageIndex).toBe('1');expect(tbody.querySelector('tr:not([hidden])')!.textContent).toBe('10');dispose();root.remove();
 });
+
+it("stays on the page when a row is removed and only moves when that page is gone",async()=>{
+ const root=document.createElement('div');root.innerHTML='<table><tbody id="kept">'+Array.from({length:12},(_,id)=>'<tr><td>'+id+'</td></tr>').join('')+'</tbody></table>';document.body.append(root);
+ const dispose=mountLegacyTablePages(root,window),table=root.querySelector('table')!,visible=()=>Array.from(root.querySelectorAll('tr:not([hidden])'),row=>row.textContent);
+ root.querySelectorAll<HTMLButtonElement>('button')[2]!.click();expect(visible()).toEqual(['10','11']);
+ root.querySelector('tr')!.remove();await vi.waitFor(()=>expect(visible()).toEqual(['11']));expect(table.dataset.pageIndex).toBe('1');
+ root.querySelector('tr')!.remove();await vi.waitFor(()=>expect(table.dataset.pageIndex).toBe('0'));expect(visible()).toHaveLength(10);dispose();root.remove();
+});
