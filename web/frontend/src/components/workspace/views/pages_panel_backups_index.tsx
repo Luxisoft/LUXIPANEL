@@ -15,6 +15,7 @@ import {
  * Backup Manager — /panel/backups
  */
 import PanelLayout from "../module-frame";
+import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
 import BackupSources from "./components_backups_BackupSources";
@@ -227,6 +228,7 @@ export default function pages_panel_backups_index(props: any) {
                     <DataTable
                       i18n={dataTableI18n}
                       tableId="backup-storages-table"
+                      quickActions={BULK_DELETE_ONLY}
                       title={t.backups.storagesSection.tableTitle}
                       pageSizeOptions={[10,25,50,100]}
                       columns={buildStoragesTableColumns(t.backups.table)}

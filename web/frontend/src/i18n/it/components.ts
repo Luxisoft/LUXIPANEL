@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "Trascina per riordinare",
     "moveUpAria": "Sposta {col} in alto",
     "moveDownAria": "Sposta {col} in basso",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "Con la selezione ({count})",
+    "forSelection": "Con la selezione",
+    "bulkEnable": "Attiva",
+    "bulkDisable": "Disattiva",
+    "bulkTest": "Prova",
+    "bulkDelete": "Elimina",
+    "bulkCopy": "Copia righe",
+    "bulkExport": "Esporta CSV",
+    "bulkCopied": "{count} riga/righe copiate",
+    "bulkCopyError": "Impossibile copiare negli appunti.",
+    "bulkConfirm": "«{action}» verrà applicato a {count} elemento/i: {names}.",
+    "bulkIrreversible": "Questa azione non può essere annullata.",
+    "bulkResult": "{action}: {done} di {total} completati.",
+    "bulkNotApplicable": "Questa azione non si applica alle righe selezionate."
   },
   "confirmModal": {
     "title": "Conferma",

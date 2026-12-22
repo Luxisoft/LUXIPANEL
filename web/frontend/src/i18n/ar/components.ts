@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "اسحب لإعادة الترتيب",
     "moveUpAria": "نقل {col} لأعلى",
     "moveDownAria": "نقل {col} لأسفل",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "مع التحديد ({count})",
+    "forSelection": "مع التحديد",
+    "bulkEnable": "تفعيل",
+    "bulkDisable": "تعطيل",
+    "bulkTest": "اختبار",
+    "bulkDelete": "حذف",
+    "bulkCopy": "نسخ الصفوف",
+    "bulkExport": "تصدير CSV",
+    "bulkCopied": "تم نسخ {count} صف",
+    "bulkCopyError": "تعذّر النسخ إلى الحافظة.",
+    "bulkConfirm": "سيُطبَّق «{action}» على {count} عنصر: {names}.",
+    "bulkIrreversible": "لا يمكن التراجع عن هذا الإجراء.",
+    "bulkResult": "{action}: اكتمل {done} من {total}.",
+    "bulkNotApplicable": "لا ينطبق هذا الإجراء على الصفوف المحددة."
   },
   "confirmModal": {
     "title": "تأكيد",

@@ -24,6 +24,8 @@ import {
 import PanelLayout from "../module-frame";
 import ModalNavbar from "./components_ui_ModalNavbar";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
+import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
+import { BULK_TEST_DELETE } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 import {
   buildApiKeysTableColumns,
@@ -307,6 +309,7 @@ export default function pages_panel_webhooks_index(props: any) {
                   scopedPreferences={true}
                   i18n={dataTableI18n}
                   tableId="gateway-table"
+                  quickActions={BULK_DELETE_ONLY}
                   title={w.categories.receiveData}
                   columns={buildGatewayTableColumns(tbl)}
                   data={[]}
@@ -419,6 +422,7 @@ export default function pages_panel_webhooks_index(props: any) {
                 scopedPreferences={true}
                 i18n={dataTableI18n}
                 tableId="webhooks-table"
+                quickActions={BULK_TEST_DELETE}
                 title={w.tabs.webhooks}
                 columns={buildWebhooksTableColumns(tbl)}
                 data={[]}
@@ -494,6 +498,7 @@ export default function pages_panel_webhooks_index(props: any) {
                 scopedPreferences={true}
                 i18n={dataTableI18n}
                 tableId="apikeys-table"
+                quickActions={buildApiKeysTableRowActions(tbl)}
                 title={w.tabs.apiKeys}
                 columns={buildApiKeysTableColumns(tbl)}
                 data={[]}
@@ -522,6 +527,7 @@ export default function pages_panel_webhooks_index(props: any) {
                 scopedPreferences={true}
                 i18n={dataTableI18n}
                 tableId="discovered-table"
+                quickActions={BULK_DELETE_ONLY}
                 title={w.tabs.discovered}
                 columns={buildDiscoveredTableColumns(tbl)}
                 data={[]}

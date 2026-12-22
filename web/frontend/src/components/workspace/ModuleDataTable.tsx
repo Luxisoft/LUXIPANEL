@@ -4,6 +4,7 @@ import DataTable, { type DataTableProps } from "@/components/ui/DataTable";
 import { useViewContext } from "./view-context";
 import { useModuleVisibility } from "./module-visibility";
 import { moduleElementVisible } from "./module-table-layout";
+import { claimTableMenu } from "./table-menu";
 
 export default function ModuleDataTable(props: DataTableProps) {
   const { scope } = useViewContext();
@@ -29,5 +30,7 @@ export default function ModuleDataTable(props: DataTableProps) {
   const toolbarTargets = target && drawer?.querySelector("[data-module-header-search-slot]") ? Object.fromEntries(
     ["search", "filters", "actions", "tools"].map(kind => [kind, drawer.querySelector<HTMLElement>(`[data-module-header-${kind === "actions" ? "table-actions" : kind}-slot]`)!])
   ) : undefined;
+  const mainTable = !!toolbarTargets;
+  useLayoutEffect(() => mainTable ? claimTableMenu(drawer?.querySelector("[data-uniform-topbar]"), props.tableId) : undefined, [drawer, mainTable, props.tableId]);
   return <div ref={host} data-module-table={props.tableId}><DataTable {...props} layout={target && fill ? "fill" : "default"} toolbarContainer={target} toolbarTargets={toolbarTargets} /></div>;
 }

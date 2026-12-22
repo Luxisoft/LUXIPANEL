@@ -5,10 +5,13 @@ import { loadAccountCatalog } from "./account-catalog";
 import { api } from "/scripts/extracted/lib/mail-api-client.js?v=20260930a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
 import { DATATABLE_EVENTS } from "/scripts/extracted/lib/datatable-events.js";
+import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
 import { MAIL_TABLE_IDS, S } from "./state";
 import { callWin, showToast, t } from "./dom";
 import { depurarCuentaConIa } from "./assistant";
 import { handleMailAccountsBulkAction } from "./accounts";
+import { loadCalendars, loadContacts } from "./contacts-calendars";
+import { loadFilters, loadGlobalFilters } from "./filters";
 import { loadEncryptionSettings } from "./settings";
 
 const mailTableReady: Record<string, boolean> = {};
@@ -120,7 +123,20 @@ export function bindMailTableEvents() {
 
   window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
     const detail = (event as CustomEvent<any>).detail;
-    if (!detail || detail.tableId !== "mail-accounts-table") return;
+    if (!detail) return;
+    // The account is fixed now: another dialog must not redirect the run.
+    const remove = (path: string, reload: () => unknown) => void runBulkAction(detail as BulkDetail, {
+      name: (row) => String(row.email ?? row.name),
+      request: (row) => api.delete(`${path}/${encodeURIComponent(String(row._id ?? row.id))}`),
+      reload,
+    });
+    switch (detail.tableId) {
+      case "mail-contacts-table": { const id = S.contactsAccountId; if (id) remove(`/api/accounts/${id}/contacts`, () => loadContacts(id)); return; }
+      case "mail-calendars-table": { const id = S.calendarsAccountId; if (id) remove(`/api/accounts/${id}/calendars`, () => loadCalendars(id)); return; }
+      case "mail-filters-table": { const id = S.filtersAccountId; if (id) remove(`/api/accounts/${id}/filters`, () => loadFilters(id)); return; }
+      case "mail-global-filters-table": remove("/api/mail/global-filters", () => loadGlobalFilters()); return;
+    }
+    if (detail.tableId !== "mail-accounts-table") return;
     const rows = Array.isArray(detail.rows) ? detail.rows : [];
     if (rows.length === 0) return;
     const targets = rows

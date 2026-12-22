@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "Drag to reorder",
     "moveUpAria": "Move {col} up",
     "moveDownAria": "Move {col} down",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "With selection ({count})",
+    "forSelection": "With selection",
+    "bulkEnable": "Enable",
+    "bulkDisable": "Disable",
+    "bulkTest": "Test",
+    "bulkDelete": "Delete",
+    "bulkCopy": "Copy rows",
+    "bulkExport": "Export CSV",
+    "bulkCopied": "{count} row(s) copied",
+    "bulkCopyError": "Could not copy to the clipboard.",
+    "bulkConfirm": "“{action}” will be applied to {count} item(s): {names}.",
+    "bulkIrreversible": "This action cannot be undone.",
+    "bulkResult": "{action}: {done} of {total} completed.",
+    "bulkNotApplicable": "This action does not apply to the selected rows."
   },
   "confirmModal": {
     "title": "Confirm",

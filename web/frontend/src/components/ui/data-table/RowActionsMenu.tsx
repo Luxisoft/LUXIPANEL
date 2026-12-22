@@ -8,6 +8,7 @@ export function RowActionsMenu({
   trigger,
   point,
   focusFirst,
+  heading,
   actions,
   customContent,
   onSelect,
@@ -16,7 +17,8 @@ export function RowActionsMenu({
   trigger: HTMLElement;
   point: { clientX: number; clientY: number };
   focusFirst: boolean;
-  actions: DataTableRowActionConfig[];
+  heading?: string;
+  actions: Array<DataTableRowActionConfig & { disabled?: boolean; separated?: boolean }>;
   customContent?: React.ReactNode;
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -73,9 +75,12 @@ export function RowActionsMenu({
       data-data-table-actions-menu="true"
       className="hidden lxp-row-context-menu"
     >
+      {heading ? <p className="lxp-table-menu-heading">{heading}</p> : null}
       {actions.map((action) => (
         <button
           key={action.id}
+          disabled={action.disabled}
+          data-separated={action.separated || undefined}
           role="menuitem"
           type="button"
           className={`ctx-item ${action.variant === "danger" ? "text-destructive hover:bg-destructive/10" : "text-foreground hover:bg-accent"}`}

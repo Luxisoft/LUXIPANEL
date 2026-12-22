@@ -398,6 +398,7 @@ export default function pages_panel_hosting_index(props: any) {
             scopedPreferences={true}
             i18n={dataTableI18n}
             tableId="hosting-accounts-table"
+            quickActions={buildHostingTableRowActions(t.hosting).filter(({id}) => id==="suspend"||id==="unsuspend")}
             externalPagination={true}
             serverQuery={true}
             title={t.hosting.tableTitle}

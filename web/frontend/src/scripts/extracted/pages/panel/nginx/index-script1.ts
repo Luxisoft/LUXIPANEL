@@ -6,6 +6,7 @@ import { switchView, tabDirection } from "/scripts/extracted/lib/dom.js";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
 import { initModuleDeps } from "/scripts/extracted/lib/module-deps.js?v=20260609a";
 import { DATATABLE_EVENTS } from "/scripts/extracted/lib/datatable-events.js";
+import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
 import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
 import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
 const upstreamPages = createTablePages({ tableId: "nginx-upstreams-table", events: window, scope: resolveTargetScope, reload: () => loadUpstreams(), field: "auto", rowKey: row => JSON.stringify([row.name,row.file]) });
@@ -737,6 +738,22 @@ window.addEventListener(DATATABLE_EVENTS.ROW_ACTION, (e: Event) => {
     } else if (d.actionId === "renewal") openSiteRenewalDialog(row._name);
     else if (d.actionId === "delete") void deleteSite(row._name);
   }
+});
+
+window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
+  const d = (event as CustomEvent<BulkDetail>).detail;
+  if (d?.tableId !== SITES_TABLE || !document.getElementById("nginx-tabs")) return;
+  const remove = d.actionId === "delete", enable = d.actionId === "enable";
+  void runBulkAction(d, {
+    applies: (row) => remove || !!row._enabled !== enable,
+    name: (row) => String(row._name),
+    request: async (row) => {
+      const path = `/api/nginx/sites/${encodeURIComponent(row._name)}`;
+      const res = remove ? await api.delete<{ ok?: boolean }>(path) : await api.post<{ ok?: boolean }>(`${path}/${d.actionId}`, {});
+      return { ok: res.ok && (res.data?.ok ?? true), error: errMsg(res, remove ? t("toasts.errorDeleteSite", "No se pudo eliminar") : t("toasts.errorToggleSite", "No se pudo cambiar el estado")) };
+    },
+    reload: () => loadSites(true),
+  });
 });
 
 // ── Init (re-ejecuta en cada navegación SPA) ───────────────────

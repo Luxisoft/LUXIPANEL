@@ -66,28 +66,28 @@ export default function components_settings_SettingsModulesPanel(props: any) {
                   <thead className="text-muted-foreground">
                     <tr className="border-b border-border">
                       <th className="text-left font-medium py-2 pr-3">
-                        {t.settings.modules.tableHeaders.module}
+                        <span className="lxp-th-label" title={t.settings.modules.tableHeaders.module}>{t.settings.modules.tableHeaders.module}</span>
                       </th>
                       <th className="text-left font-medium py-2 pr-3">
-                        {t.settings.modules.tableHeaders.source}
+                        <span className="lxp-th-label" title={t.settings.modules.tableHeaders.source}>{t.settings.modules.tableHeaders.source}</span>
                       </th>
                       <th className="text-left font-medium py-2 pr-3">
-                        {t.settings.modules.tableHeaders.active}
+                        <span className="lxp-th-label" title={t.settings.modules.tableHeaders.active}>{t.settings.modules.tableHeaders.active}</span>
                       </th>
                       <th className="text-left font-medium py-2 pr-3">
-                        {t.settings.modules.tableHeaders.interval}
+                        <span className="lxp-th-label" title={t.settings.modules.tableHeaders.interval}>{t.settings.modules.tableHeaders.interval}</span>
                       </th>
                       <th className="text-left font-medium py-2 pr-3">
-                        {t.settings.modules.tableHeaders.lastRefresh}
+                        <span className="lxp-th-label" title={t.settings.modules.tableHeaders.lastRefresh}>{t.settings.modules.tableHeaders.lastRefresh}</span>
                       </th>
                       <th className="text-left font-medium py-2 pr-3">
-                        {t.settings.modules.tableHeaders.duration}
+                        <span className="lxp-th-label" title={t.settings.modules.tableHeaders.duration}>{t.settings.modules.tableHeaders.duration}</span>
                       </th>
                       <th className="text-left font-medium py-2 pr-3">
-                        {t.settings.modules.tableHeaders.size}
+                        <span className="lxp-th-label" title={t.settings.modules.tableHeaders.size}>{t.settings.modules.tableHeaders.size}</span>
                       </th>
                       <th className="text-left font-medium py-2 pr-3">
-                        {t.settings.modules.tableHeaders.hitRatio}
+                        <span className="lxp-th-label" title={t.settings.modules.tableHeaders.hitRatio}>{t.settings.modules.tableHeaders.hitRatio}</span>
                       </th>
                       <th className="text-right font-medium py-2"></th>
                     </tr>

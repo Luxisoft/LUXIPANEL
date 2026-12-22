@@ -20,6 +20,7 @@ import PanelLayout from "../module-frame";
 import InstallModal from "./components_InstallModal";
 import ModuleDepsBanner from "./components_ModuleDepsBanner";
 import ModalNavbar from "./components_ui_ModalNavbar";
+import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
 
@@ -301,11 +302,11 @@ export default function pages_panel_databases_index(props: any) {
                   scopedPreferences={true}
                   i18n={dataTableI18n}
                   tableId="db-rows-table"
+                  quickActions={BULK_DELETE_ONLY}
                   title={t.databases.tabs.rows}
                   columns={[]}
                   data={[]}
                   rowActions={buildDbRowsRowActions(db)}
-                  selectable={false}
                   externalPagination={true}
                   serverQuery={true}
                 />
@@ -320,7 +321,6 @@ export default function pages_panel_databases_index(props: any) {
                   title={t.databases.tabs.structure}
                   columns={buildDbStructureColumns(db)}
                   data={[]}
-                  selectable={false}
                 />
               </div>
             </div>
@@ -367,7 +367,6 @@ export default function pages_panel_databases_index(props: any) {
                   title={t.databases.tabs.console}
                   columns={[]}
                   data={[]}
-                  selectable={false}
                 />
               </div>
             </div>

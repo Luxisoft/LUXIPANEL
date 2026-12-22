@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { useEffect, useRef, useState } from "react";
+import esComponents from "@/i18n/es/components";
 import esFiles from "@/i18n/es/files";
 import { DIALOG_CHROME } from "@/lib/ui-classes";
+import { ListActionsMenu } from "@/components/workspace/ListActionsMenu";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { useNamespaceMessages } from "@/lib/use-namespace-messages";
 
@@ -34,6 +36,9 @@ export function FilesWorkspace({ canUseAssistant = true, canExpo = false, locale
     pick: (files) => (files as Record<string, unknown> | undefined)?.workspace,
   });
   const t = (key: keyof WorkspaceMessages) => messages[key];
+  const tableMessages = useNamespaceMessages<typeof esComponents.dataTable>(locale, "components", esComponents.dataTable, {
+    pick: (value) => (value as { dataTable?: unknown } | undefined)?.dataTable,
+  });
 
   // Los 11 items del menú "…" eran 11 <button> idénticos salvo id / icono /
   // etiquetas / atajo (F-24). Se declaran como datos y se renderizan con .map;
@@ -370,13 +375,13 @@ export function FilesWorkspace({ canUseAssistant = true, canExpo = false, locale
           <div id="bulk-bar" className="hidden flex-wrap items-center gap-3 border-b border-primary/30 bg-primary/5 px-4 py-2">
             <span id="bulk-count" className="text-xs font-medium text-primary"></span>
             <div className="flex flex-wrap gap-2 ml-auto">
-              <button id="bulk-download" className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors">
+              <button id="bulk-download" className="hidden items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors">
                 <i className="ti ti-download text-sm"></i> {t("bulkDownloadZip")}
               </button>
-              <button id="bulk-compress" className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors">
+              <button id="bulk-compress" className="hidden items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors">
                 <i className="ti ti-archive text-sm"></i> {t("bulkCompressZip")}
               </button>
-              <button id="bulk-delete" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors">
+              <button id="bulk-delete" className="hidden items-center gap-1.5 rounded-lg border border-destructive/30 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors">
                 <i className="ti ti-trash text-sm"></i> {t("bulkDelete")}
               </button>
               <button id="bulk-clear" className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent transition-colors" title={t("bulkClear")}>
@@ -389,17 +394,24 @@ export function FilesWorkspace({ canUseAssistant = true, canExpo = false, locale
             <table className="w-full text-sm" data-infinite-files>
               <thead className="sticky top-0 bg-card z-10">
                 <tr className="border-b border-border">
-                  <th className="h-9 px-3 w-8">
-                    <input type="checkbox" id="check-all" className="rounded border-border" aria-label={t("selectAll")} />
+                  <th className="h-9 px-3 w-16">
+                    <div className="flex items-center gap-2">
+                      <input type="checkbox" id="check-all" className="rounded border-border" aria-label={t("selectAll")} />
+                      <ListActionsMenu owner="files-list" bar="bulk-bar" label={tableMessages.actions} heading={tableMessages.forSelection} actions={[
+                        { control: "bulk-download", label: t("bulkDownloadZip"), icon: "ti-download" },
+                        { control: "bulk-compress", label: t("bulkCompressZip"), icon: "ti-archive" },
+                        { control: "bulk-delete", label: t("bulkDelete"), icon: "ti-trash", danger: true },
+                      ]} />
+                    </div>
                   </th>
                   <th className="h-9 px-2 text-left font-medium text-muted-foreground w-6"></th>
-                  <th data-sort="name" className="fsort h-9 px-4 text-left font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground"><span className="inline-flex items-center gap-1">{t("colName")}<span className="fsort-ind text-[10px] opacity-0"></span></span></th>
-                  <th data-sort="type" className="fsort fcol-type h-9 px-4 text-left font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground hidden xl:table-cell w-24"><span className="inline-flex items-center gap-1">{t("colType")}<span className="fsort-ind text-[10px] opacity-0"></span></span></th>
-                  <th data-sort="size" className="fsort fcol-size h-9 px-4 text-left font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground hidden sm:table-cell w-28"><span className="inline-flex items-center gap-1">{t("colSize")}<span className="fsort-ind text-[10px] opacity-0"></span></span></th>
-                  <th className="fcol-owner h-9 px-4 text-left font-medium text-muted-foreground hidden md:table-cell w-28">{t("colOwner")}</th>
-                  <th className="fcol-group h-9 px-4 text-left font-medium text-muted-foreground hidden xl:table-cell w-28">{t("colGroup")}</th>
-                  <th data-sort="modified" className="fsort fcol-modified h-9 px-4 text-left font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground hidden lg:table-cell w-40"><span className="inline-flex items-center gap-1">{t("colModified")}<span className="fsort-ind text-[10px] opacity-0"></span></span></th>
-                  <th className="fcol-perms h-9 px-4 text-left font-medium text-muted-foreground hidden lg:table-cell w-28">{t("colPerms")}</th>
+                  <th data-sort="name" className="fsort h-9 px-4 text-left font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground"><span className="inline-flex items-center gap-1"><span className="lxp-th-label">{t("colName")}</span><span className="fsort-ind text-[10px] opacity-0"></span></span></th>
+                  <th data-sort="type" className="fsort fcol-type h-9 px-4 text-left font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground hidden xl:table-cell w-24"><span className="inline-flex items-center gap-1"><span className="lxp-th-label">{t("colType")}</span><span className="fsort-ind text-[10px] opacity-0"></span></span></th>
+                  <th data-sort="size" className="fsort fcol-size h-9 px-4 text-left font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground hidden sm:table-cell w-28"><span className="inline-flex items-center gap-1"><span className="lxp-th-label">{t("colSize")}</span><span className="fsort-ind text-[10px] opacity-0"></span></span></th>
+                  <th className="fcol-owner h-9 px-4 text-left font-medium text-muted-foreground hidden md:table-cell w-28"><span className="lxp-th-label">{t("colOwner")}</span></th>
+                  <th className="fcol-group h-9 px-4 text-left font-medium text-muted-foreground hidden xl:table-cell w-28"><span className="lxp-th-label">{t("colGroup")}</span></th>
+                  <th data-sort="modified" className="fsort fcol-modified h-9 px-4 text-left font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground hidden lg:table-cell w-40"><span className="inline-flex items-center gap-1"><span className="lxp-th-label">{t("colModified")}</span><span className="fsort-ind text-[10px] opacity-0"></span></span></th>
+                  <th className="fcol-perms h-9 px-4 text-left font-medium text-muted-foreground hidden lg:table-cell w-28"><span className="lxp-th-label">{t("colPerms")}</span></th>
                 </tr>
               </thead>
               <tbody id="file-tbody">

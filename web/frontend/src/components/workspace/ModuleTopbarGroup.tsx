@@ -2,18 +2,12 @@
 import { hasOwnModuleLayout } from "./module-presentation";
 import { collectTopbarItems, type TopbarItemRecord } from "./topbar-items";
 import { fitTopbarItems } from "./topbar-overflow";
+import { popoverAnchor, positionPopover, TABLE_MENU_ATTRIBUTE } from "./table-menu";
 import { useLayoutEffect, useRef, useId, type ReactNode, type RefObject } from "react";
 
-/** Keep an open dropdown in the viewport, including after a drawer resize. */
-function positionPopover(node: HTMLElement, trigger: HTMLElement) {
-  const rect = trigger.getBoundingClientRect();
-  const values = {
-    left: `${Math.max(8, Math.min(rect.left, window.innerWidth - Math.min(360, window.innerWidth - 16) - 8))}px`,
-    top: `${rect.bottom + 6}px`,
-    maxHeight: `${Math.max(80, window.innerHeight - rect.bottom - 14)}px`,
-  };
-  for (const key of ["left", "top", "maxHeight"] as const) if (node.style[key] !== values[key]) node.style[key] = values[key];
-}
+/** Controls belong in the table's menu; plain status text stays in the topbar. */
+const TABLE_MENU_CONTROL = "button,a[href],select,input,summary,[data-table-menu-item]";
+const belongsInTableMenu = (node: HTMLElement) => node.matches(TABLE_MENU_CONTROL) || !!node.querySelector(TABLE_MENU_CONTROL);
 
 /** Slot containers stay mounted when compacted, preserving native and React state. */
 export function ModuleTopbarGroup({ kind, icon, label, children }: {
@@ -26,15 +20,25 @@ export function ModuleTopbarGroup({ kind, icon, label, children }: {
     const node = content.current!;
     const toggle = () => {
       const open = node.matches(":popover-open");
-      trigger.current?.setAttribute("aria-expanded", String(open));
-      if (!open && node.contains(document.activeElement)) trigger.current?.focus();
+      const opener = popoverAnchor(node) ?? trigger.current;
+      opener?.setAttribute("aria-expanded", String(open));
+      if (!open && node.contains(document.activeElement)) opener?.focus();
     };
     const beforeToggle = (event: Event) => {
-      if ((event as ToggleEvent).newState === "closed" && node.contains(document.activeElement)) trigger.current?.focus();
+      if ((event as ToggleEvent).newState === "closed" && node.contains(document.activeElement)) (popoverAnchor(node) ?? trigger.current)?.focus();
     };
+    // Controls come from several React roots, so only a native listener sees
+    // them all. Wait for their own handlers before closing the table's menu.
+    const chosen = (event: Event) => {
+      if (kind !== "actions" || !node.closest(`[${TABLE_MENU_ATTRIBUTE}]`)) return;
+      const control = (event.target as Element).closest("button,a[href]");
+      if (!control || control.matches("[aria-haspopup],[aria-expanded]")) return;
+      setTimeout(() => { if (node.matches(":popover-open")) node.hidePopover(); });
+    };
+    node.addEventListener("click", chosen);
     node.addEventListener("beforetoggle", beforeToggle);
     node.addEventListener("toggle", toggle);
-    return () => { node.removeEventListener("toggle", toggle); node.removeEventListener("beforetoggle", beforeToggle); };
+    return () => { node.removeEventListener("click", chosen); node.removeEventListener("toggle", toggle); node.removeEventListener("beforetoggle", beforeToggle); };
   }, []);
   return <div data-topbar-group={kind} onKeyDown={event => {
     if (kind !== "tabs" || event.defaultPrevented || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || !(event.target as Element).closest('[role="tab"]')) return;
@@ -99,7 +103,7 @@ export function useUniformTopbar(drawer: RefObject<HTMLElement | null>, activeKe
     header.setAttribute("data-uniform-topbar", "");
     let frame = 0, disposed = false;
     let previous = new Set<TopbarItemRecord>();
-    const observeOptions = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "aria-selected", "class", "style", "aria-hidden"] };
+    const observeOptions = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "aria-selected", "class", "style", "aria-hidden", TABLE_MENU_ATTRIBUTE] };
     const layout = () => {
       frame = 0;
       if (!header.isConnected || !header.clientWidth) return;
@@ -132,7 +136,10 @@ export function useUniformTopbar(drawer: RefObject<HTMLElement | null>, activeKe
         const items = recordsByGroup.get(group)!.filter(item => !item.node.hasAttribute("data-topbar-empty"));
         const gap = parseFloat(getComputedStyle(group).columnGap) || 8;
         const triggerWidth = header.closest(".lxp-workspace-quick-sheet")!.clientWidth <= 400 ? 28 : 32;
-        const visible = fitTopbarItems(items.map(item => widths.get(item)!), group.clientWidth, gap, triggerWidth);
+        const tableMenu = group.dataset.topbarGroup === "actions" && header.hasAttribute(TABLE_MENU_ATTRIBUTE);
+        const inline = items.map((_, index) => index).filter(index => !tableMenu || !belongsInTableMenu(items[index]!.node));
+        const fitted = fitTopbarItems(inline.map(index => widths.get(items[index]!)!), group.clientWidth, gap, tableMenu ? 0 : triggerWidth);
+        const visible = new Set(inline.filter((_, position) => fitted.has(position)));
         const overflow = items.filter((_, index) => !visible.has(index));
         const inlineItems = items.filter((_, index) => visible.has(index));
         const searches = inlineItems.filter(item => item.node.hasAttribute("data-topbar-search-item"));
@@ -163,7 +170,10 @@ export function useUniformTopbar(drawer: RefObject<HTMLElement | null>, activeKe
           popup.append(item.node);
         }
         if (!overflow.length && popup.matches(":popover-open")) popup.hidePopover();
-        if (popup.matches(":popover-open")) positionPopover(popup, trigger);
+        if (popup.matches(":popover-open")) {
+          const opener = tableMenu ? popoverAnchor(popup) : trigger;
+          if (opener) positionPopover(popup, opener); else popup.hidePopover();
+        }
       }
       if (focused?.isConnected && focused.getClientRects().length && document.activeElement !== focused) {
         focused.focus({ preventScroll: true });

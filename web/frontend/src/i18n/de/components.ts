@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "Ziehen zum Neuordnen",
     "moveUpAria": "{col} nach oben",
     "moveDownAria": "{col} nach unten",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "Mit Auswahl ({count})",
+    "forSelection": "Mit Auswahl",
+    "bulkEnable": "Aktivieren",
+    "bulkDisable": "Deaktivieren",
+    "bulkTest": "Testen",
+    "bulkDelete": "Löschen",
+    "bulkCopy": "Zeilen kopieren",
+    "bulkExport": "Als CSV exportieren",
+    "bulkCopied": "{count} Zeile(n) kopiert",
+    "bulkCopyError": "Kopieren in die Zwischenablage fehlgeschlagen.",
+    "bulkConfirm": "„{action}“ wird auf {count} Element(e) angewendet: {names}.",
+    "bulkIrreversible": "Diese Aktion kann nicht rückgängig gemacht werden.",
+    "bulkResult": "{action}: {done} von {total} abgeschlossen.",
+    "bulkNotApplicable": "Diese Aktion gilt nicht für die ausgewählten Zeilen."
   },
   "confirmModal": {
     "title": "Bestätigen",

@@ -216,7 +216,6 @@ export default function pages_panel_module_dev_index(props: any) {
               filters={buildModuleDevTableFilters(mdAny)}
               rowActions={buildModuleDevTableRowActions(mdAny)}
               valueBadges={buildModuleDevTableValueBadges(mdAny)}
-              selectable={false}
             />
           </section>
 

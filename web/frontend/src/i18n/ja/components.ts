@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "ドラッグして並べ替え",
     "moveUpAria": "{col} を上に移動",
     "moveDownAria": "{col} を下に移動",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "選択した項目 ({count})",
+    "forSelection": "選択した項目",
+    "bulkEnable": "有効化",
+    "bulkDisable": "無効化",
+    "bulkTest": "テスト",
+    "bulkDelete": "削除",
+    "bulkCopy": "行をコピー",
+    "bulkExport": "CSV をエクスポート",
+    "bulkCopied": "{count} 行をコピーしました",
+    "bulkCopyError": "クリップボードにコピーできませんでした。",
+    "bulkConfirm": "「{action}」を {count} 件に適用します: {names}。",
+    "bulkIrreversible": "この操作は元に戻せません。",
+    "bulkResult": "{action}: {total} 件中 {done} 件が完了しました。",
+    "bulkNotApplicable": "この操作は選択した行には適用できません。"
   },
   "confirmModal": {
     "title": "確認",

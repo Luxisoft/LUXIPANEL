@@ -31,7 +31,21 @@ const components = {
     "dragHandle": "Перетащите для изменения порядка",
     "moveUpAria": "Переместить {col} вверх",
     "moveDownAria": "Переместить {col} вниз",
-    "emptyCell": "-"
+    "emptyCell": "-",
+    "withSelection": "С выбранными ({count})",
+    "forSelection": "С выбранными",
+    "bulkEnable": "Включить",
+    "bulkDisable": "Отключить",
+    "bulkTest": "Проверить",
+    "bulkDelete": "Удалить",
+    "bulkCopy": "Копировать строки",
+    "bulkExport": "Экспорт в CSV",
+    "bulkCopied": "Скопировано строк: {count}",
+    "bulkCopyError": "Не удалось скопировать в буфер обмена.",
+    "bulkConfirm": "«{action}» будет применено к элементам ({count}): {names}.",
+    "bulkIrreversible": "Это действие нельзя отменить.",
+    "bulkResult": "{action}: выполнено {done} из {total}.",
+    "bulkNotApplicable": "Это действие неприменимо к выбранным строкам."
   },
   "confirmModal": {
     "title": "Подтвердить",

@@ -521,13 +521,13 @@ export default function pages_panel_mail__id__inbox(props: any) {
                     <thead>
                       <tr className="border-b border-border text-muted-foreground">
                         <th className="px-3 py-2 text-left">
-                          {t.mail.inbox.colEmail}
+                          <span className="lxp-th-label" title={t.mail.inbox.colEmail}>{t.mail.inbox.colEmail}</span>
                         </th>
                         <th className="px-3 py-2 text-left">
-                          {t.mail.inbox.colName}
+                          <span className="lxp-th-label" title={t.mail.inbox.colName}>{t.mail.inbox.colName}</span>
                         </th>
                         <th className="px-3 py-2 text-right">
-                          {t.mail.inbox.colActions}
+                          <span className="lxp-th-label" title={t.mail.inbox.colActions}>{t.mail.inbox.colActions}</span>
                         </th>
                       </tr>
                     </thead>

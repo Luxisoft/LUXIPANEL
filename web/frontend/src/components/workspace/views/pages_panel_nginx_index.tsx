@@ -21,6 +21,7 @@ import PanelLayout from "../module-frame";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
 import ModuleDepsBanner from "./components_ModuleDepsBanner";
 import ModalNavbar from "./components_ui_ModalNavbar";
+import { BULK_TOGGLE_DELETE } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 import {
   buildNginxSitesColumns,
@@ -720,6 +721,7 @@ export default function pages_panel_nginx_index(props: any) {
               <DataTable
                 i18n={dataTableI18n}
                 tableId="nginx-sites-table"
+                quickActions={BULK_TOGGLE_DELETE}
                 title={t.nginx.sites.tableTitle}
                 columns={buildNginxSitesColumns(nginxTable)}
                 data={[]}

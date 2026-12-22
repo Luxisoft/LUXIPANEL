@@ -81,19 +81,19 @@ export default function components_panel_mail_MailMiscDialogs(props: any) {
                   <thead>
                     <tr className="border-b border-border bg-muted/20 text-xs text-muted-foreground">
                       <th className="px-4 py-2 text-left">
-                        {t.mail.diskUsageDialog.colMailboxName}
+                        <span className="lxp-th-label" title={t.mail.diskUsageDialog.colMailboxName}>{t.mail.diskUsageDialog.colMailboxName}</span>
                       </th>
                       <th className="px-4 py-2 text-left">
-                        {t.mail.diskUsageDialog.colMessages}
+                        <span className="lxp-th-label" title={t.mail.diskUsageDialog.colMessages}>{t.mail.diskUsageDialog.colMessages}</span>
                       </th>
                       <th className="px-4 py-2 text-left">
-                        {t.mail.diskUsageDialog.colDiskUsage}
+                        <span className="lxp-th-label" title={t.mail.diskUsageDialog.colDiskUsage}>{t.mail.diskUsageDialog.colDiskUsage}</span>
                       </th>
                       <th className="px-4 py-2 text-left">
-                        {t.mail.diskUsageDialog.colDateRange}
+                        <span className="lxp-th-label" title={t.mail.diskUsageDialog.colDateRange}>{t.mail.diskUsageDialog.colDateRange}</span>
                       </th>
                       <th className="px-4 py-2 text-right">
-                        {t.mail.diskUsageDialog.colActions}
+                        <span className="lxp-th-label" title={t.mail.diskUsageDialog.colActions}>{t.mail.diskUsageDialog.colActions}</span>
                       </th>
                     </tr>
                   </thead>

@@ -5,6 +5,7 @@ import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=20260927b";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js";
 import { DATATABLE_EVENTS } from "/scripts/extracted/lib/datatable-events.js";
+import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
 import { fmt, showToast, t } from "./dom";
 import { escapeHtml } from "/scripts/extracted/lib/escape.js";
 import { readCfg } from "./settings-table";
@@ -169,6 +170,11 @@ function bindStoragesTableEvents() {
     if (detail?.tableId !== STORAGES_TABLE_ID) return;
     storagesTableReady = true;
     publishStoragesRows(storagesCachedRows);
+  });
+  window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
+    const detail = (event as CustomEvent<BulkDetail>).detail;
+    if (detail?.tableId !== STORAGES_TABLE_ID) return;
+    void runBulkAction(detail, { name: (row) => String(row.name), request: (row) => api.delete(`/api/backups/storages/${row.id}`), reload: () => loadStorages() });
   });
   window.addEventListener(DATATABLE_EVENTS.ROW_ACTION, (event: Event) => {
     const detail = (event as CustomEvent<any>).detail;

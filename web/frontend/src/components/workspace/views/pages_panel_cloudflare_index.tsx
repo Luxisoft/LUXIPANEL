@@ -17,6 +17,7 @@ import {
  * masked preview reaches the browser.
  */
 import PanelLayout from "../module-frame";
+import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
 import ModalNavbar from "./components_ui_ModalNavbar";
@@ -301,13 +302,13 @@ export default function pages_panel_cloudflare_index(props: any) {
                 <DataTable
                   scopedPreferences={true}
                   tableId="cf-dns-table"
+                  quickActions={BULK_DELETE_ONLY}
                   title={t.cloudflare.dns.title}
                   columns={buildCfDnsColumns(cfTables)}
                   data={[]}
                   filters={buildCfDnsFilters(cfTables)}
                   rowActions={buildCfDnsRowActions(cfTables)}
                   valueBadges={buildCfDnsValueBadges(cfTables)}
-                  selectable={false}
                   i18n={dataTableI18n}
                 />
               </div>
@@ -461,13 +462,13 @@ export default function pages_panel_cloudflare_index(props: any) {
                 <DataTable
                   scopedPreferences={true}
                   tableId="cf-access-table"
+                  quickActions={BULK_DELETE_ONLY}
                   title={t.cloudflare.access.title}
                   columns={buildCfAccessColumns(cfTables)}
                   data={[]}
                   filters={buildCfAccessFilters(cfTables)}
                   rowActions={buildCfAccessRowActions(cfTables)}
                   valueBadges={buildCfAccessValueBadges(cfTables)}
-                  selectable={false}
                   i18n={dataTableI18n}
                 />
               </div>

@@ -190,7 +190,7 @@ function renderFiltersList() {
   })));
 }
 
-async function loadFilters(accountId: number) {
+export async function loadFilters(accountId: number) {
   const res = await filterPages.read<MailFilter[]>(params => api.get<MailFilter[]>(`/api/accounts/${accountId}/filters`, {params}), String(accountId));
   if (res.code === "TARGET_SCOPE_CHANGED") return;
   S.loadedFilters = res.ok && Array.isArray(res.data) ? res.data : [];

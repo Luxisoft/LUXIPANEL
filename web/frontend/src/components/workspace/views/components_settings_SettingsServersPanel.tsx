@@ -25,6 +25,7 @@ import {
  * activateTab). Lazy-loaded by servers-script1.ts when the tab becomes visible.
  */
 import ModalNavbar from "./components_ui_ModalNavbar";
+import { BULK_TEST_DELETE } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
 import {
   buildServersTableColumns,
@@ -70,12 +71,12 @@ export default function components_settings_SettingsServersPanel(props: any) {
           <DataTable
             i18n={dataTableI18n}
             tableId="servers-table"
+            quickActions={BULK_TEST_DELETE}
             title={s.pageTitle}
             columns={buildServersTableColumns(tbl)}
             data={[]}
             rowActions={buildServersTableRowActions(tbl)}
             valueBadges={buildServersValueBadges(tbl)}
-            selectable={false}
           />
         </div>
 

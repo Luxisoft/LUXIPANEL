@@ -9,6 +9,7 @@ import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
 import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js";
 import { DATATABLE_EVENTS, createTableFeed } from "/scripts/extracted/lib/datatable-events.js";
+import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
 import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
 import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
 import { showToast as showSharedToast } from "/scripts/extracted/lib/toast.js";
@@ -363,6 +364,18 @@ function bindTableEvents() {
 
   feed.bindReady();
 
+  window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
+    const detail = (event as CustomEvent<BulkDetail>).detail;
+    if (detail?.tableId !== TABLE_ID) return;
+    void runBulkAction(detail, {
+      name: (row) => String(row.name ?? row._id),
+      request: (row) => {
+        const path = `/api/servers/${encodeURIComponent(String(row._id))}`;
+        return detail.actionId === "test" ? api.post(`${path}/test`) : api.delete(path);
+      },
+      reload: loadServers,
+    });
+  });
   window.addEventListener(DATATABLE_EVENTS.ROW_ACTION, (event: Event) => {
     const detail = (event as CustomEvent<{ tableId?: string; actionId?: string; row?: Record<string, unknown> }>).detail;
     if (detail?.tableId !== TABLE_ID) return;
