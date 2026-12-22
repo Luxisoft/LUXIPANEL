@@ -759,8 +759,8 @@ const workspaceToolGroups = navGroups.map((group) => ({
     {!workspaceShell && !embed && canSee("assistant") && <FloatingAssistant locale={locale} />}
 
     <!-- Terminal (consola, snippets, historial, configuracion). Persistente entre
-         navegaciones; las sesiones xterm sobreviven al cierre del drawer. En la
-         app nativa (WebView) incluye debajo el boton de pestanas. -->
+         navegaciones; las sesiones xterm sobreviven al cierre del drawer. Sin boton
+         flotante: se abre desde el chat o el menu de modulos. -->
     {(!embed || terminalModuleEmbed) && canSeeTerminal && <FloatingTerminal />}
   </div>}
 

@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 /**
- * FloatingTerminal — botón flotante + drawer global del panel.
+ * FloatingTerminal — drawer global de la consola, sin botón flotante.
  *
  * Vive en PanelLayout para estar disponible en todas las vistas.
- * El botón abre un drawer con consola, snippets e historial. Configuración usa
+ * El chat y el menú de módulos abren un drawer con consola, snippets e historial. Configuración usa
  * el drawer lateral compartido con los demás módulos.
- * La terminal solo se inicializa al primer click; las sesiones sobreviven al cierre del drawer
+ * La terminal solo se inicializa al abrirla; las sesiones sobreviven al cierre del drawer
  * y solo se destruyen al cerrar todas las pestañas o al hacer logout.
  */
 import FloatingTerminalDrawer from "./FloatingTerminalDrawer";

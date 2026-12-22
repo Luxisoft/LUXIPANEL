@@ -272,14 +272,6 @@ function renderGrid() {
       await toggleModule(id, input.checked);
     });
   });
-  added("[data-toggle-fab-id]").forEach((el) => {
-    el.addEventListener("change", async (event) => {
-      const input = event.currentTarget as HTMLInputElement;
-      const id = input.dataset.toggleFabId;
-      if (!id) return;
-      await toggleFloatingButton(id, input.checked);
-    });
-  });
   attachDragAndDrop();
 }
 function renderCard(module: ModuleInfo) {
@@ -345,10 +337,6 @@ function renderCard(module: ModuleInfo) {
         <input type="checkbox" data-toggle-id="${escapeHtml(module.id)}" ${enabled ? "checked" : ""} class="h-4 w-4 rounded border-border text-primary focus:ring-primary/20">
         <span>${t("labels.menuToggle", "Mostrar en el menú lateral")}</span>
       </label>
-      ${module.supportsFloatingButton ? `<label class="inline-flex items-center gap-2 text-sm text-muted-foreground select-none">
-        <input type="checkbox" data-toggle-fab-id="${escapeHtml(module.id)}" ${module.showFloatingButton ? "checked" : ""} class="h-4 w-4 rounded border-border text-primary focus:ring-primary/20">
-        <span>${t("labels.fabToggle", "Mostrar botón flotante")}</span>
-      </label>` : ""}
     </div>
   </div>`;
 }
@@ -392,31 +380,6 @@ async function toggleModule(id: string, enabled: boolean) {
       const tplFallback = mod.enabled ? "{name} visible" : "{name} oculto";
       showToast(fmt(t(tplKey, tplFallback), { name: mod.name }), "success");
     }
-  } catch {
-    showToast(fmt(t("toasts.moduleUpdateError", "No se pudo actualizar {name}"), { name: mod.name }), "error");
-    await fetchModules();
-  }
-}
-// Toggle del FAB flotante (assistant / terminal). Es independiente del master
-// `enabled`: sólo persiste `showFloatingButton` y no toca el estado del módulo.
-async function toggleFloatingButton(id: string, checked: boolean) {
-  const csrf = getCsrfToken();
-  const mod = allModules.find((item) => item.id === id);
-  if (!mod) return;
-  try {
-    const res = await fetch(resolvePanelApiPath(`/api/admin/modules/${encodeURIComponent(id)}`), {
-      method: "PATCH",
-      credentials: "include",
-      headers: { ...scopeHeaders(true), "Content-Type": "application/json", [CSRF_HEADER_NAME]: csrf },
-      body: JSON.stringify({ showFloatingButton: checked }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
-    mod.showFloatingButton = Boolean(json.data?.showFloatingButton ?? checked);
-    notifyModulesChanged();
-    const key = checked ? "toasts.fabShown" : "toasts.fabHidden";
-    const fallback = checked ? "{name}: botón flotante activado" : "{name}: botón flotante desactivado";
-    showToast(fmt(t(key, fallback), { name: mod.name }), "success");
   } catch {
     showToast(fmt(t("toasts.moduleUpdateError", "No se pudo actualizar {name}"), { name: mod.name }), "error");
     await fetchModules();

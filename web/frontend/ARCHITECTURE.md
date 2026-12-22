@@ -42,7 +42,9 @@ src/
   que el drawer flotante). El antiguo Tablero (KPIs/widgets/atajos,
   `dashboard-v2.js`, namespace i18n `dashboard`) se eliminó el 2026-08-25;
   `pages/panel/assistant/index.astro` redirige a `/`. `lib/panel-routes.ts`
-  `pathIsAssistantView` incluye `/` para que los FABs se oculten en la home.
+  `pathIsAssistantView` incluye `/` para que el asistente flotante se oculte en la
+  home. La consola no tiene botón flotante global: se abre desde el chat o el menú
+  de módulos, y sus botones flotantes propios solo existen dentro de Terminal.
 - **`pages/panel/assistant/market.astro`** — entrada directa al Market. El
   middleware conserva la normalización `/panel/assistant/market` →
   `/assistant/market`, exige sesión y permiso `panel.assistant`, y reescribe
