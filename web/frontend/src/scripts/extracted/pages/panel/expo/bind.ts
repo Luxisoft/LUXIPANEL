@@ -6,7 +6,7 @@ import type { ExpoProject } from "./state";
 import { t, showToast, $, dlg, refreshWith } from "./dom";
 import { bindExpoTableReady } from "./table-bridge";
 import { openBuildDialog, launchBuild, loadBuilds, cancelBuild, renderBuilds, calState, updateDateRangeLabel, openCalendar, closeCalendar, renderCalendar, applyCalendarRange, clearCalendarRange, onCalendarDayPick } from "./builds";
-import { startDevClient, stopDevClient, showBuildInstallQr, openProjectQr } from "./qr";
+import { startDevClient, stopDevClient, showBuildInstallQr, openProjectQr, switchDevClient } from "./qr";
 import { showBuildLogs, analyzeLogsWithAI, copyBuildLogs, renderLogLines } from "./logs";
 import { submitToStore, uploadGoogleJson, selectAppleP8, saveAppleCreds, renderStoreTable } from "./store";
 import { openEnvDialog, saveEnvVar, deleteEnvVar, renderEnvVars, loadEnvVars } from "./env";
@@ -74,6 +74,13 @@ export function bindOnce() {
       !el.closest("#expo-bh-daterange")
     ) {
       closeCalendar();
+    }
+
+    // QR drawer: Expo Go / development build selector.
+    const modeBtn = el.closest<HTMLElement>("#expo-qr-mode [data-expo-client]");
+    if (modeBtn) {
+      const client = modeBtn.dataset.expoClient === "devClient" ? "devClient" : "expoGo";
+      return void switchDevClient(client);
     }
 
     // Dynamic per-project row actions.

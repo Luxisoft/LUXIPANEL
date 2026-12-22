@@ -84,19 +84,19 @@ const MISSING_TAIL = "CommandError: Install @expo/ngrok@^4.1.0 and try again, or
 describe("expoService.devClientStatus — read-only session discovery", () => {
   it("finds an existing tunnel without launching Metro or writing credentials", async () => {
     const { executor, exec, state } = makeExecutor({ isActive: [true], expUrl: [VALID_URL] });
-    expect(await expoService.devClientStatus(executor, { path: "/srv/app" })).toEqual({ status: "running", url: VALID_URL });
+    expect(await expoService.devClientStatus(executor, { path: "/srv/app" })).toEqual({ status: "running", url: VALID_URL, client: "devClient" });
     expect(state.launches).toBe(0); expect(executor.writeFile).not.toHaveBeenCalled();
     expect(exec.mock.calls.every(([cmd]) => !/systemd-run|fuser|pkill|rm -f/.test(cmd))).toBe(true);
     expect(exec.mock.calls[1]?.[0]).toContain("luxipanel-expo-metro-srv_app.log");
   });
   it("never returns an old log URL after the unit stops", async () => {
     const { executor, exec } = makeExecutor({ isActive: [false], expUrl: [VALID_URL] });
-    expect(await expoService.devClientStatus(executor, { path: "/srv/app" })).toEqual({ status: "stopped", url: null });
+    expect(await expoService.devClientStatus(executor, { path: "/srv/app" })).toEqual({ status: "stopped", url: null, client: null });
     expect(exec).toHaveBeenCalledTimes(1);
   });
   it("reports a starting session until its tunnel URL is available", async () => {
     const { executor } = makeExecutor({ isActive: [true], expUrl: [""] });
-    expect(await expoService.devClientStatus(executor, { path: "/srv/app" })).toEqual({ status: "starting", url: null });
+    expect(await expoService.devClientStatus(executor, { path: "/srv/app" })).toEqual({ status: "starting", url: null, client: null });
   });
 });
 
@@ -214,5 +214,48 @@ describe("expoService.startDevClient — transient ngrok retry", () => {
     // Max 4 launches, each preceded by a residual reap.
     expect(state.launches).toBe(4);
     expect(state.cleanups).toBe(4);
+  });
+});
+
+const EXPO_GO_URL = "exp://abc-anonymous-8081.exp.direct";
+
+describe("expoService.startDevClient — Expo Go or development build", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
+
+  const launchCommand = (exec: ReturnType<typeof makeExecutor>["exec"]) =>
+    exec.mock.calls.map(([cmd]) => cmd).find((cmd) => cmd.includes("systemd-run")) ?? "";
+
+  it("starts Metro for Expo Go and reports the exp:// URL as an Expo Go session", async () => {
+    const { executor, exec } = makeExecutor({ isActive: [false], expUrl: [EXPO_GO_URL] });
+    const p = expoService.startDevClient(executor, { path: "/srv/app", client: "expoGo" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    const res = await p;
+    expect(res).toMatchObject({ url: EXPO_GO_URL, client: "expoGo", messageCode: "started" });
+    expect(launchCommand(exec)).toContain("expo start --go --tunnel");
+    expect(launchCommand(exec)).not.toContain("--dev-client");
+  });
+
+  it("keeps the development build as the default mode", async () => {
+    const { executor, exec } = makeExecutor({ isActive: [false], expUrl: [VALID_URL] });
+    const p = expoService.startDevClient(executor, { path: "/srv/app" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await p).toMatchObject({ url: VALID_URL, client: "devClient" });
+    expect(launchCommand(exec)).toContain("expo start --dev-client --tunnel");
+  });
+
+  it("restarts a server running for the other app instead of reusing it", async () => {
+    const { executor, state } = makeExecutor({ isActive: [true], expUrl: [VALID_URL, EXPO_GO_URL] });
+    const p = expoService.startDevClient(executor, { path: "/srv/app", client: "expoGo" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await p).toMatchObject({ url: EXPO_GO_URL, client: "expoGo" });
+    expect(state.launches).toBe(1);
+  });
+
+  it("reuses a server already running in the requested mode", async () => {
+    const { executor, state } = makeExecutor({ isActive: [true], expUrl: [EXPO_GO_URL] });
+    const res = await expoService.startDevClient(executor, { path: "/srv/app", client: "expoGo" });
+    expect(res).toMatchObject({ url: EXPO_GO_URL, client: "expoGo", messageCode: "alreadyRunning" });
+    expect(state.launches).toBe(0);
   });
 });

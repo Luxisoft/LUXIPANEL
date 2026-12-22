@@ -143,7 +143,7 @@ export const DEV_CLIENT_SETTLE_MS = 1_500;
  * sigue casando con el proceso real ("expo start…") pero NO con el literal
  * "[e]xpo start…" que lleva el argv del propio shell.
  */
-const DEV_CLIENT_RESIDUAL_PATTERNS = ["[e]xpo start --dev-client", "[n]grok"];
+const DEV_CLIENT_RESIDUAL_PATTERNS = ["[e]xpo start --dev-client", "[e]xpo start --go", "[n]grok"];
 
 /**
  * Mata restos de Metro/ngrok de un intento anterior y devuelve cuántos mató.

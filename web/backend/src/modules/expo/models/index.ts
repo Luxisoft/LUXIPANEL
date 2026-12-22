@@ -117,7 +117,11 @@ export interface DevClientSession {
   messageCode?: DevClientMessageCode | null;
   /** Dynamic technical detail (stderr / log tail) appended after the localized message. */
   detail?: string;
+  /** App that opens the URL: Expo Go (`exp://`) or the development build (`exp+<scheme>://`). */
+  client?: DevClientKind | null;
 }
+
+export type DevClientKind = "devClient" | "expoGo";
 
 /** UI-localizable outcomes of starting the dev-client tunnel. */
 export type DevClientMessageCode =
@@ -351,6 +355,8 @@ export const devClientSchema = z.object({
   path: absolutePathSchema,
   /** Tunnel mode for cross-network testing (defaults to lan). */
   tunnel: z.boolean().optional(),
+  /** Which phone app opens the QR: the project's development build or Expo Go. */
+  client: z.enum(["devClient", "expoGo"]).optional(),
 });
 export type DevClientInput = z.infer<typeof devClientSchema>;
 

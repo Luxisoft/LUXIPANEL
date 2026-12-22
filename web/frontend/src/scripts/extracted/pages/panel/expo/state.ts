@@ -93,8 +93,12 @@ export interface DevClientResult {
   raw?: string;
   messageCode?: string | null;
   detail?: string;
+  client?: DevClientKind | null;
 }
-export interface DevClientStatus { status: "running" | "starting" | "stopped"; url: string | null }
+
+/** Phone app that opens the live QR: Expo Go (`exp://`) or the project's development build. */
+export type DevClientKind = "devClient" | "expoGo";
+export interface DevClientStatus { status: "running" | "starting" | "stopped"; url: string | null; client?: DevClientKind | null }
 
 // POST /api/expo/build-logs → readable logs + structured failure for one build
 export interface ExpoBuildLogLine {

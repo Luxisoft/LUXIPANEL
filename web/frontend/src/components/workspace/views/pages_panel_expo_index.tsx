@@ -643,6 +643,32 @@ export default function pages_panel_expo_index(props: any) {
         />
         <div data-aux-body>
           <div className="flex flex-col items-center gap-4 px-6 py-5 text-center">
+            <div id="expo-qr-mode" className="hidden">
+              <div
+                role="radiogroup"
+                aria-label={t.expo.devClient.modeLabel}
+                className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5 text-xs"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked="false"
+                  data-expo-client="expoGo"
+                  className="rounded-md px-3 py-1.5 font-medium text-muted-foreground transition-colors aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm"
+                >
+                  {t.expo.devClient.modeExpoGo}
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked="false"
+                  data-expo-client="devClient"
+                  className="rounded-md px-3 py-1.5 font-medium text-muted-foreground transition-colors aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm"
+                >
+                  {t.expo.devClient.modeDevClient}
+                </button>
+              </div>
+            </div>
             <p
               id="expo-qr-hint"
               className="mx-auto max-w-md text-xs text-muted-foreground"

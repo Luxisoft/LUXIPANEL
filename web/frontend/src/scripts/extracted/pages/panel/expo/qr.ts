@@ -2,13 +2,51 @@
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import QRCode from "/scripts/extracted/vendor/qrcode-browser.js?v=2";
 import { S } from "./state";
-import type { DevClientResult, ExpoProject, ExpoBuild } from "./state";
+import type { DevClientKind, DevClientResult, ExpoProject, ExpoBuild } from "./state";
 import { t, esc, fmt, $, dlg, showToast, expoBuildStatusLabel } from "./dom";
 import { renderLiveSessions } from "./live-sessions";
+import { clientOfUrl } from "./client-mode";
+
+// ── Phone app that opens the live QR ──────────────────────────────────────────
+const clientKey = (path: string) => `lxp-expo-client:${path}`;
+
+/** Last app chosen for a project; Expo Go unless the development build was picked. */
+export function preferredClient(path: string): DevClientKind {
+  try { return localStorage.getItem(clientKey(path)) === "devClient" ? "devClient" : "expoGo"; } catch { return "expoGo"; }
+}
+
+function rememberClient(path: string, client: DevClientKind) {
+  try { localStorage.setItem(clientKey(path), client); } catch { /* private mode */ }
+}
+
+function liveTexts(client: DevClientKind) {
+  return client === "expoGo"
+    ? {
+        title: t("devClient.goTitle", "Probar en vivo (Expo Go)"),
+        hint: t("devClient.goHint", "Inicia un servidor Metro con túnel en el servidor; ábrelo con Expo Go de la tienda para probar con recarga en caliente."),
+        scan: t("devClient.goScanHint", "Escanea el QR con la cámara o con Expo Go. Lo que Expo Go no incluye (por ejemplo llamadas o pagos nativos) solo funciona en la app instalada."),
+      }
+    : {
+        title: t("devClient.liveTitle", "Probar en vivo (dev-client)"),
+        hint: t("devClient.liveHint", "Inicia un servidor Metro con túnel en el servidor; escanéalo con tu app dev-client para probar con recarga en caliente."),
+        scan: t("devClient.liveScanHint", "Escanea el QR con tu app de desarrollo (dev-client) para probar en vivo con recarga en caliente."),
+      };
+}
+
+/** Show the Expo Go / development build selector (live QR only) with `client` checked. */
+function setModeSelector(client: DevClientKind | null) {
+  const box = $("expo-qr-mode");
+  if (!box) return;
+  box.classList.toggle("hidden", !client);
+  box.querySelectorAll<HTMLElement>("[data-expo-client]").forEach((button) => {
+    button.setAttribute("aria-checked", String(button.dataset.expoClient === client));
+  });
+}
 
 // ── Shared QR dialog ──────────────────────────────────────────────────────────
 /** Set the dialog chrome (title/hint, stop-button visibility) and open it. */
-export function openQrDialog(title: string, hint: string, showStop: boolean) {
+export function openQrDialog(title: string, hint: string, showStop: boolean, client: DevClientKind | null = null) {
+  setModeSelector(client);
   const titleEl = $("expo-qr-title");
   if (titleEl) titleEl.textContent = title;
   const hintEl = $("expo-qr-hint");
@@ -78,23 +116,21 @@ export function devClientErrorText(data: DevClientResult | undefined): string {
 }
 
 // ── Live-testing tunnel (projects "QR" button) ────────────────────────────────
-export async function startDevClient(project: ExpoProject) {
+export async function startDevClient(project: ExpoProject, client: DevClientKind = preferredClient(project.path)) {
   if (S.devPending.has(project.path)) return;
+  rememberClient(project.path, client);
+  const texts = liveTexts(client);
   const generation = S.targetGeneration, root = $("expo-root");
   const current = () => generation === S.targetGeneration && $("expo-root") === root;
   S.devRevision.set(project.path, (S.devRevision.get(project.path) ?? 0) + 1);
   S.devPending.add(project.path);
   renderLiveSessions();
   S.devTestProject = project;
-  openQrDialog(
-    t("devClient.liveTitle", "Probar en vivo (dev-client)"),
-    t("devClient.liveHint", "Inicia un servidor Metro con túnel en el servidor; escanéalo con tu app dev-client para probar con recarga en caliente."),
-    true,
-  );
+  openQrDialog(texts.title, texts.hint, true, client);
   qrBoxMessage(
     `<span class="text-sm text-muted-foreground"><i class="ti ti-loader-2 animate-spin"></i> ${esc(t("devClient.starting", "Iniciando servidor de pruebas (túnel)... puede tardar ~30 s."))}</span>`,
   );
-  const res = await api.post<DevClientResult>("/api/expo/dev-client", { path: project.path });
+  const res = await api.post<DevClientResult>("/api/expo/dev-client", { path: project.path, client });
   if (!current()) return;
   S.devPending.delete(project.path);
   renderLiveSessions();
@@ -109,14 +145,12 @@ export async function startDevClient(project: ExpoProject) {
     );
     return;
   }
-  S.devSessions.set(project.path, { status: "running", url: data.url });
+  const running = data.client ?? clientOfUrl(data.url);
+  S.devSessions.set(project.path, { status: "running", url: data.url, client: running });
   renderLiveSessions();
   if (S.devTestProject?.path !== project.path || !dlg("dlg-expo-qr")?.open) return;
-  await renderQrResult(
-    data.url,
-    t("devClient.liveScanHint", "Escanea el QR con tu app de desarrollo (dev-client) para probar en vivo con recarga en caliente."),
-    `<span class="break-all">${esc(data.url)}</span>`,
-  );
+  setModeSelector(running);
+  await renderQrResult(data.url, liveTexts(running).scan, `<span class="break-all">${esc(data.url)}</span>`);
 }
 
 /**
@@ -127,16 +161,23 @@ export async function openProjectQr(project: ExpoProject) {
   const session = S.devSessions.get(project.path);
   if (session?.status !== "running" || !session.url) return startDevClient(project);
   S.devTestProject = project;
-  openQrDialog(
-    t("devClient.liveTitle", "Probar en vivo (dev-client)"),
-    t("devClient.liveHint", "Inicia un servidor Metro con túnel en el servidor; escanéalo con tu app dev-client para probar con recarga en caliente."),
-    true,
-  );
-  await renderQrResult(
-    session.url,
-    t("devClient.liveScanHint", "Escanea el QR con tu app de desarrollo (dev-client) para probar en vivo con recarga en caliente."),
-    `<span class="break-all">${esc(session.url)}</span>`,
-  );
+  const client = session.client ?? clientOfUrl(session.url);
+  const texts = liveTexts(client);
+  openQrDialog(texts.title, texts.hint, true, client);
+  await renderQrResult(session.url, texts.scan, `<span class="break-all">${esc(session.url)}</span>`);
+}
+
+/**
+ * Selector in the QR drawer: show the running session if it already serves the
+ * chosen app, otherwise restart Metro for it (the backend replaces the server).
+ */
+export async function switchDevClient(client: DevClientKind) {
+  const project = S.devTestProject;
+  if (!project || S.devPending.has(project.path)) return;
+  rememberClient(project.path, client);
+  const session = S.devSessions.get(project.path);
+  if (session?.status === "running" && session.url && (session.client ?? clientOfUrl(session.url)) === client) return openProjectQr(project);
+  return startDevClient(project, client);
 }
 
 export async function stopDevClient(project: ExpoProject | null = S.devTestProject) {
