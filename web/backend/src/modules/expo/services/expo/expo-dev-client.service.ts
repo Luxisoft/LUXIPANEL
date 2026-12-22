@@ -10,7 +10,7 @@
 import type { Executor } from "../../../../shared/executor/index.js";
 import { quoteArg } from "../../../../shared/executor/index.js";
 import { injectSudoIntoShellScript } from "../../../../shared/system/sudo-runtime.js";
-import type { DevClientInput, DevClientMessageCode, DevClientSession } from "../../models/index.js";
+import type { DevClientInput, DevClientKind, DevClientMessageCode, DevClientSession } from "../../models/index.js";
 import { expoConfigService } from "../expo-config.service.js";
 import { requireExpoProject } from "./expo-config-parse.js";
 import {
@@ -27,13 +27,24 @@ import {
   tailLog,
 } from "./expo-shell.js";
 
+/** Metro command for the phone app that will open the QR. */
+export function metroCommand(client: DevClientKind): string {
+  return client === "expoGo" ? "npx --yes expo start --go --tunnel" : "npx --yes expo start --dev-client --tunnel";
+}
+
+/** Expo Go opens `exp://…`; a development build opens `exp+<scheme>://…`. */
+export function clientOfUrl(url: string | null): DevClientKind | null {
+  if (!url) return null;
+  return url.startsWith("exp://") ? "expoGo" : "devClient";
+}
+
 export const expoDevClientService = {
   /** Inspect an existing session without starting Metro or needing an EAS token. */
-  async devClientStatus(executor: Executor, input: DevClientInput): Promise<{ status: "running" | "starting" | "stopped"; url: string | null }> {
+  async devClientStatus(executor: Executor, input: DevClientInput): Promise<{ status: "running" | "starting" | "stopped"; url: string | null; client: DevClientKind | null }> {
     const slug = devSlug(input.path);
-    if (!await metroAlive(executor, metroUnit(slug))) return { status: "stopped", url: null };
+    if (!await metroAlive(executor, metroUnit(slug))) return { status: "stopped", url: null, client: null };
     const url = await readExpUrlFromLog(executor, `/tmp/luxipanel-expo-metro-${slug}.log`);
-    return { status: url ? "running" : "starting", url };
+    return { status: url ? "running" : "starting", url, client: clientOfUrl(url) };
   },
   /**
    * Start a Metro dev server with a public **tunnel** on the connected server
@@ -67,7 +78,9 @@ export const expoDevClientService = {
       raw,
       messageCode,
       detail,
+      client: clientOfUrl(url),
     });
+    const client: DevClientKind = input.client ?? "devClient";
     const project = await requireExpoProject(executor, input.path);
     if (!project.runtime?.expoInstalled) {
       return mk(null, "Faltan las dependencias del proyecto Expo. Instálalas antes de generar el QR.", "error", "expoMissing");
@@ -81,10 +94,11 @@ export const expoDevClientService = {
     const logFile = `/tmp/luxipanel-expo-metro-${slug}.log`;
     const envFile = `/tmp/luxipanel-expo-metro-${slug}.env`;
 
-    // Reuse a tunnel that's already up for this project.
+    // Reuse a tunnel that's already up for this project in the requested mode;
+    // a server started for the other phone app is restarted below.
     if (await metroAlive(executor, unit)) {
       const existing = await readExpUrlFromLog(executor, logFile);
-      if (existing) return mk(existing, "El servidor de pruebas ya estaba en ejecución.", "running", "alreadyRunning");
+      if (existing && clientOfUrl(existing) === client) return mk(existing, "El servidor de pruebas ya estaba en ejecución.", "running", "alreadyRunning");
     }
 
     const { user, home } = await resolveUserHome(executor);
@@ -112,7 +126,7 @@ export const expoDevClientService = {
     // stop+reset-failed running but systemd-run never executing). Cleanup is
     // fully covered by `systemctl stop` (kills the unit's whole cgroup) plus
     // `fuser -k 8081/tcp` (frees the port from any stray non-unit orphan).
-    const metroCmd = "npx --yes expo start --dev-client --tunnel";
+    const metroCmd = metroCommand(client);
     const innerSh = `exec script -qfc ${quoteArg(metroCmd)} ${quoteArg(logFile)}`;
     const runArgs =
       `--unit=${quoteArg(unit)} --collect ` +
@@ -153,7 +167,9 @@ export const expoDevClientService = {
         await new Promise((r) => setTimeout(r, 3000));
         const url = await readExpUrlFromLog(executor, logFile);
         if (url)
-          return mk(url, "Escanea el QR con tu app de desarrollo (dev-client) para probar en vivo con recarga en caliente.", "running", "started");
+          return mk(url, client === "expoGo"
+            ? "Escanea el QR con Expo Go para probar en vivo con recarga en caliente."
+            : "Escanea el QR con tu app de desarrollo (dev-client) para probar en vivo con recarga en caliente.", "running", "started");
         // Bail early if the unit died (e.g. missing @expo/ngrok, build error).
         if (!(await metroAlive(executor, unit))) {
           died = true;

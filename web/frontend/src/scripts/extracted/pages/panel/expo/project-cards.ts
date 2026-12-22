@@ -5,6 +5,7 @@
 import { S } from "./state";
 import type { ExpoProject } from "./state";
 import { $, t, esc } from "./dom";
+import { clientLabel, clientOfUrl } from "./client-mode";
 
 function cardMarkup(project: ExpoProject, idx: number): string {
   const missingExpo = project.runtime?.expoInstalled !== true;
@@ -22,7 +23,7 @@ function cardMarkup(project: ExpoProject, idx: number): string {
     ? `<span class="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-500">${esc(t("projects.linked", "Vinculado"))}</span>`
     : `<span class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">${esc(t("projects.unlinked", "Sin vincular"))}</span>`;
   const state = live
-    ? `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-500" role="status"><span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>${esc(t("account.live", "En vivo"))}</span>`
+    ? `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-500" role="status"><span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>${esc(t("account.live", "En vivo"))} · ${esc(clientLabel(session.client ?? clientOfUrl(session.url ?? "")))}</span>`
     : starting
       ? `<span class="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600" role="status"><i class="ti ti-loader-2 animate-spin text-[11px]" aria-hidden="true"></i>${esc(t("account.starting", "Iniciando…"))}</span>`
       : "";
