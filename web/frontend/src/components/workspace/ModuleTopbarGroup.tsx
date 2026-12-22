@@ -5,9 +5,12 @@ import { fitTopbarItems } from "./topbar-overflow";
 import { popoverAnchor, positionPopover, TABLE_MENU_ATTRIBUTE } from "./table-menu";
 import { useLayoutEffect, useRef, useId, type ReactNode, type RefObject } from "react";
 
+/** The module's own settings always stay in the topbar. */
+const MODULE_SETTINGS = "#workspace-quick-settings,#module-dev-log-settings-trigger";
+const isModuleSettings = (node: HTMLElement) => node.matches(MODULE_SETTINGS) || !!node.querySelector(MODULE_SETTINGS);
 /** Controls belong in the table's menu; plain status text stays in the topbar. */
 const TABLE_MENU_CONTROL = "button,a[href],select,input,summary,[data-table-menu-item]";
-const belongsInTableMenu = (node: HTMLElement) => node.matches(TABLE_MENU_CONTROL) || !!node.querySelector(TABLE_MENU_CONTROL);
+const belongsInTableMenu = (node: HTMLElement) => !isModuleSettings(node) && (node.matches(TABLE_MENU_CONTROL) || !!node.querySelector(TABLE_MENU_CONTROL));
 
 /** Slot containers stay mounted when compacted, preserving native and React state. */
 export function ModuleTopbarGroup({ kind, icon, label, children }: {
@@ -138,8 +141,10 @@ export function useUniformTopbar(drawer: RefObject<HTMLElement | null>, activeKe
         const triggerWidth = header.closest(".lxp-workspace-quick-sheet")!.clientWidth <= 400 ? 28 : 32;
         const tableMenu = group.dataset.topbarGroup === "actions" && header.hasAttribute(TABLE_MENU_ATTRIBUTE);
         const inline = items.map((_, index) => index).filter(index => !tableMenu || !belongsInTableMenu(items[index]!.node));
-        const fitted = fitTopbarItems(inline.map(index => widths.get(items[index]!)!), group.clientWidth, gap, tableMenu ? 0 : triggerWidth);
-        const visible = new Set(inline.filter((_, position) => fitted.has(position)));
+        const pinned = tableMenu ? items.map((_, index) => index).filter(index => isModuleSettings(items[index]!.node)) : [];
+        const pinnedWidth = pinned.reduce((sum, index) => sum + widths.get(items[index]!)! + gap, 0);
+        const fitted = fitTopbarItems(inline.map(index => widths.get(items[index]!)!), group.clientWidth - pinnedWidth, gap, tableMenu ? 0 : triggerWidth);
+        const visible = new Set([...inline.filter((_, position) => fitted.has(position)), ...pinned]);
         const overflow = items.filter((_, index) => !visible.has(index));
         const inlineItems = items.filter((_, index) => visible.has(index));
         const searches = inlineItems.filter(item => item.node.hasAttribute("data-topbar-search-item"));

@@ -232,8 +232,9 @@ Regresiones: `lib/{table-pages,keyed-list,dirty-form,legacy-table-pages}.test.ts
 
 Toda `DataTable` tiene casillas y, junto a «seleccionar página», un botón de
 acciones: primero las de la selección (`quickActions`, copiar y exportar CSV),
-luego las del módulo y al final la configuración. En la barra superior quedan
-pestañas, búsqueda, filtros y cerrar.
+luego las del módulo y al final «Configurar tabla». En la barra superior quedan
+pestañas, búsqueda, filtros, los ajustes del módulo (solo icono si es estrecha)
+y cerrar.
 
 - La primera tabla visible reclama el grupo `actions` del topbar
   (`components/workspace/table-menu.ts`, atributo `data-table-menu`): los
