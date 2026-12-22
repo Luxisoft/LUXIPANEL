@@ -127,7 +127,6 @@ const databases = {
     "rowsPerPage": "Linhas por página nos resultados de Estrutura e Console.",
     "serverPagination": "A tabela de Registros usa paginação no servidor e não pode ser ajustada aqui.",
     "relatedModules": "Módulos relacionados",
-    "hostingQuotas": "Hospedagem e cotas",
     "databaseBackups": "Backups de bancos de dados",
     "sqlFiles": "Arquivos SQL",
     "allowWriteDefault": "Permitir escrita por padrão ao abrir o console",

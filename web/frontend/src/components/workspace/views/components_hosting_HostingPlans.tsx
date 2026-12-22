@@ -1,6 +1,6 @@
 import ModalNavbar from "./components_ui_ModalNavbar";
 // SPDX-License-Identifier: AGPL-3.0-only
-// Internal component migrated from src/components/users/HostingTemplates.astro.
+// Internal component migrated from src/components/hosting/HostingPlans.astro.
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -9,7 +9,7 @@ import {
   cssStyle,
 } from "../view-context";
 
-export default function components_users_HostingTemplates(props: any) {
+export default function components_hosting_HostingPlans(props: any) {
   const context=useViewContext();
   const slots=splitSlots(props.children);
   const Astro=context.forView(props,slots);

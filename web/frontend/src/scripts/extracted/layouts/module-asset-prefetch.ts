@@ -13,7 +13,7 @@ const ASSETS: Record<string, readonly string[]> = {
   expo: [page("expo", "20261222-subtle-refresh")],
   files: [page("files", "20261222-subtle-refresh")],
   firewall: [page("firewall", "20261222-subtle-refresh")],
-  hosting: [page("hosting", "20261222-subtle-refresh")],
+  hosting: [page("hosting", "20261222-hosting-plans")],
   mail: [page("mail", "20261222-subtle-refresh")],
   "module-dev": [page("module-dev", "20260929-modules4")],
   "project-map": [page("project-map", "20260929-explorer1")],
@@ -34,7 +34,7 @@ const ASSETS: Record<string, readonly string[]> = {
     "/scripts/extracted/components/floating-terminal/floating-terminal.js?v=20261015-tmux-scroll",
     "/scripts/extracted/components/floating-terminal/floating-terminal.css?v=20261014-header-scroll",
   ],
-  users: [page("users", "20261222-subtle-refresh")],
+  users: [page("users", "20261222-hosting-plans")],
   webhooks: [page("webhooks", "20261222-subtle-refresh")],
 };
 

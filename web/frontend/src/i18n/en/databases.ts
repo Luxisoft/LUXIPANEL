@@ -127,7 +127,6 @@ const databases = {
     "rowsPerPage": "Rows per page in Structure and Console results.",
     "serverPagination": "The Records table uses server-side pagination and cannot be adjusted here.",
     "relatedModules": "Related modules",
-    "hostingQuotas": "Hosting and quotas",
     "databaseBackups": "Database backups",
     "sqlFiles": "SQL files",
     "allowWriteDefault": "Allow writes by default when opening the console",

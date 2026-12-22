@@ -7,7 +7,6 @@
 // openSshKeysDialog, deleteSshKey, openGenKeyDialog, toggleBlockUser,
 // openChangePasswordDialog) as a side effect of being imported here.
 import { watchModuleData } from "/scripts/extracted/lib/live-data.js";
-import { bindHostingTemplates } from "./hosting-templates";
 import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
 import { DATATABLE_EVENTS } from "/scripts/extracted/lib/datatable-events.js";
 import { loadI18n } from "./dom";
@@ -41,7 +40,6 @@ async function init() {
     lastBoundRoot = root;
     watchModuleData(["users/system", "users/roles"], async () => { const roles = new URLSearchParams(location.search).get("workspaceView") === "roles"; if (roles) await loadGroups(); else await loadUsers(true); }, root, { showStatus: false });
     bindTabs();
-    bindHostingTemplates();
     bindUserDialog();
     bindUserKeyDialog();
     bindGenKeyDialog();

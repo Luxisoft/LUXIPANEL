@@ -127,7 +127,6 @@ const databases = {
     "rowsPerPage": "Righe per pagina nei risultati di Struttura e Console.",
     "serverPagination": "La tabella Record usa la paginazione lato server e non può essere modificata qui.",
     "relatedModules": "Moduli correlati",
-    "hostingQuotas": "Hosting e quote",
     "databaseBackups": "Backup dei database",
     "sqlFiles": "File SQL",
     "allowWriteDefault": "Consenti la scrittura per impostazione predefinita all’apertura della console",

@@ -10,6 +10,7 @@ import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
 import { escapeHtml } from "/scripts/extracted/lib/escape.js";
 import { highlightBorderTabs, setPaneVisibilityByData, tabDirectionOf } from "/scripts/extracted/lib/tabs.js";
 import { MODULES_INSTALLED_PATH } from "/scripts/extracted/lib/api-routes.js";
+import { bindHostingPlans } from "./plans";
 
 // F-03/T-08: trío i18n compartido; solo cambia el id del payload.
 const { loadI18n, t, fmt } = createPageI18n("hosting-i18n");
@@ -745,6 +746,12 @@ function init() {
     bindStaticControls();
     bindForms();
     bindHostingTableEvents();
+    bindHostingPlans(() => {
+      // An open account form offers the new list and keeps its choice and values.
+      if (document.getElementById("modal-overlay")?.classList.contains("hidden")) return;
+      const select = document.getElementById("f-template-id") as HTMLSelectElement;
+      void loadAccountPlans(select.value, document.getElementById("f-template-reconcile")?.classList.contains("hidden") ? "" : "pending");
+    });
     document.getElementById("host-default-save")?.addEventListener("click", () => void saveDefaults());
     document.getElementById("hosting-retry")?.addEventListener("click", () => void load());
     document.getElementById("f-template-reconcile")?.addEventListener("click", async () => {
