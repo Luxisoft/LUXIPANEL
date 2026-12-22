@@ -1,17 +1,18 @@
 {
   "format": 1,
-  "version": "2.1.1",
+  "version": "2.1.2",
   "clients": {
-    "web": "2.1.1",
-    "desktop": "2.1.1",
-    "mobile": "2.1.1"
+    "web": "2.1.2",
+    "desktop": "2.1.2",
+    "mobile": "2.1.2"
   },
   "contributions": [
     14,
     15,
     16,
     19,
-    20
+    20,
+    22
   ],
   "modules": []
 }
