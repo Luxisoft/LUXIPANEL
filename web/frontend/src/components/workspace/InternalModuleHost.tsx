@@ -25,7 +25,7 @@ import {
 import { createViewContext, InternalViewContext } from "./view-context";
 import { mountInboxTopbar } from "./inbox-topbar";
 import { mountModuleTopbar } from "./module-topbar";
-import ModuleTopbar from "./ModuleTopbar";
+import ModuleShell from "./ModuleShell";
 
 type Entry = {
   mounted?: boolean;
@@ -184,6 +184,8 @@ export default function InternalModuleHost({
   const generation = useRef(0);
   const navigationSerial = useRef(0);
   const parentRoute = useRef<string | null>(null);
+  /** An opener can name what it opens, such as the mailbox address. */
+  const namedTitle = useRef<{ key: string; title: string } | null>(null);
   const [mailAccounts, setMailAccounts] = useState<
     Array<{ id: number; address: string }>
   >([]);
@@ -319,7 +321,9 @@ export default function InternalModuleHost({
       activeRef.current = descriptor.key;
       setActiveKey(descriptor.key);
       setTitle(
-        link?.getAttribute("aria-label") ||
+        (namedTitle.current?.key === descriptor.key && namedTitle.current.title) ||
+          scopes.current.get(descriptor.key)?.root.dataset.moduleTitle ||
+          link?.getAttribute("aria-label") ||
           link?.textContent?.trim() ||
           labels.module,
       );
@@ -378,9 +382,7 @@ export default function InternalModuleHost({
     );
     const entry = entriesRef.current.get(key);
     if (entry) {
-      const localizedTitle = entry.descriptor.id === "module-dev/logs" ? (entry.messages as any)?.moduleDev?.logs?.title : Object.values(entry.messages || {}).find(
-        (value: any) => value?.pageTitle,
-      )?.pageTitle;
+      const localizedTitle = namedTitle.current?.key === key ? namedTitle.current.title : scope.root.dataset.moduleTitle;
       if (localizedTitle) setTitle(localizedTitle);
     }
     if (entry)
@@ -441,7 +443,10 @@ export default function InternalModuleHost({
       const input = detail?.url;
       if (input && open(input)) {
         parentRoute.current = detail.parent || null;
-        if (detail.title) setTitle(detail.title);
+        if (detail.title) {
+          setTitle(detail.title);
+          if (activeRef.current) namedTitle.current = { key: activeRef.current, title: detail.title };
+        }
         setMailAccounts(Array.isArray(detail.accounts) ? detail.accounts : []);
       }
     };
@@ -535,8 +540,8 @@ export default function InternalModuleHost({
         aria-modal="true"
         aria-labelledby="workspace-quick-title"
       >
-        <ModuleTopbar title={title} moduleKey={activeKey} settingsAvailable={settingsAvailable} onSettings={settings} onClose={() => close()}
-          labels={{ search: topbarLabels?.search, filters: topbarLabels?.filters ?? "Filters", actions: active?.messages?.components?.dataTable?.actions ?? "Actions", context: topbarLabels?.context ?? "Context", tools: topbarLabels?.tools ?? "Tools", settings: labels.settings, close: labels.close }}
+        <ModuleShell title={title} moduleKey={activeKey} settingsAvailable={settingsAvailable} onSettings={settings} onClose={() => close()}
+          labels={{ search: topbarLabels?.search, filters: topbarLabels?.filters ?? "Filters", actions: active?.messages?.components?.dataTable?.actions ?? "Actions", settings: labels.settings, close: labels.close }}
           context={active?.descriptor.id === "mail/[id]/inbox" &&
             mailAccounts.length > 1 && (
               <select data-inbox-account-picker
@@ -549,6 +554,7 @@ export default function InternalModuleHost({
                   if (account) {
                     open(`/panel/mail/${account.id}/inbox`);
                     setTitle(account.address);
+                    if (activeRef.current) namedTitle.current = { key: activeRef.current, title: account.address };
                   }
                 }}
               >
@@ -559,7 +565,12 @@ export default function InternalModuleHost({
                 ))}
               </select>
             )}
-        />
+          footer={<footer
+            ref={footer}
+            id="workspace-quick-footer"
+            className="lxp-workspace-quick-footer"
+          />}
+        >
         <div className="lxp-workspace-quick-body">
           {active && !active.View && !active.error && (
             <div className="lxp-workspace-quick-loading" role="status">
@@ -608,11 +619,7 @@ export default function InternalModuleHost({
               />
             ))}
         </div>
-        <footer
-          ref={footer}
-          id="workspace-quick-footer"
-          className="lxp-workspace-quick-footer"
-        />
+        </ModuleShell>
       </section>
     </div>
   );

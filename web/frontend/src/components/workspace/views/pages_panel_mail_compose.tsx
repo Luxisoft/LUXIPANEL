@@ -73,7 +73,7 @@ export default function pages_panel_mail_compose(props: any) {
 
           {/** Compose form */}
           <div className="rounded-xl border border-border bg-card overflow-hidden">
-            <label className="flex items-center gap-2 border-b border-border px-5 py-3 text-sm">
+            <label className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-5 py-3 text-sm">
               <input
                 id="mail-compose-encrypted"
                 type="checkbox"
@@ -81,7 +81,7 @@ export default function pages_panel_mail_compose(props: any) {
               />
               <i className="ti ti-lock" aria-hidden="true"></i>{" "}
               {t.mail.compose.encryptOnSend}
-              <span className="text-xs text-muted-foreground">
+              <span className="w-full text-xs text-muted-foreground @xl:w-auto">
                 {t.mail.compose.encryptRequirements}
               </span>
             </label>

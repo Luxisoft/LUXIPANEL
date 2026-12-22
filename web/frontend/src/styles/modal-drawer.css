@@ -33,7 +33,7 @@ body dialog[open]:not([data-lxp-modal-keep]) {
   margin: 0;
   height: 100dvh;
   max-height: 100dvh;
-  /* Ancho responsive: móvil 100vw → tablet 60vw → desktop 40vw. */
+  /* Ancho responsive: móvil 100vw → tablet hasta 720px → desktop 40vw. */
   width: 100vw;
   max-width: none;
   /* Esqueleto: pila vertical (header / body / footer). El propio dialog puede
@@ -68,10 +68,10 @@ body dialog[open][data-lxp-closing]:not([data-lxp-modal-keep]) {
   pointer-events: none;
 }
 
-/* Tablet: 60vw; el borde derecho pegado al viewport permanece recto. */
+/* Tablet: hasta 720px; el borde derecho pegado al viewport permanece recto. */
 @media (min-width: 640px) {
   body dialog[open]:not([data-lxp-modal-keep]) {
-    width: 60vw;
+    width: min(100vw, 720px);
     /* Starwind aplica un radio global a dialog con !important. */
     border-radius: .3rem 0 0 .3rem !important;
   }
@@ -302,7 +302,7 @@ body dialog#files-editor-panel[open] > div.relative { overflow: hidden; }
 body dialog#files-editor-panel[open] > #files-editor-ai { flex: none; overflow: visible; }
 @media (min-width: 640px) {
   body dialog[open][data-lxp-modal-wide]:not([data-lxp-modal-keep]) {
-    width: 82vw;
+    width: 100vw;
   }
 }
 @media (min-width: 1025px) {
@@ -463,7 +463,7 @@ body dialog[open][data-aux-drawer]:not(:where([data-lxp-module-settings], [data-
   [data-aux-header]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)) { padding-inline: 1rem; }
   body dialog[open][data-aux-drawer]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)) [data-aux-body]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)) { padding: 1rem; }
   [data-aux-footer]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)), body dialog[open][data-aux-drawer]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)) [data-aux-footer]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)) { padding-inline: 1rem; }
-  [data-aux-footer]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)) > button { flex: 1 1 0%; min-width: 0; }
+  [data-aux-footer]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)) > button { flex: 1 1 0%; min-width: 0; padding-inline: .5rem; }
 }
 /* Explicit footer wins over the legacy last-body fallback. */
 body dialog[open][data-aux-drawer]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)):not([data-lxp-modal-keep]) [data-aux-footer]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)):last-child {
@@ -477,4 +477,90 @@ body dialog[open][data-aux-drawer]:not(:where([data-lxp-module-settings], [data-
 body dialog#dialog-toggle-loading[open][data-aux-drawer]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)) [data-aux-body]:not(:where([data-lxp-module-settings], [data-lxp-module-settings] *)) {
   display: grid;
   place-items: center;
+}
+
+/* ── Left section menu shared by module and settings drawers ──────────────
+   Icons only while the drawer is narrow; labels once there is room. */
+.lxp-drawer-nav {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: .25rem;
+  width: 3.5rem;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: .5rem;
+  border-inline-end: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 20%, transparent);
+}
+.lxp-drawer-nav-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: .625rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: .5rem .625rem;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: .875rem;
+  font-weight: 500;
+  text-align: start;
+  transition: color 200ms ease-out, background-color 200ms ease-out;
+}
+html body .lxp-drawer-nav-item:not([aria-current="page"]) { border-color: transparent; box-shadow: none; }
+.lxp-drawer-nav-item[hidden] { display: none; }
+.lxp-drawer-nav-item > i { flex: none; font-size: 1.125rem; }
+.lxp-drawer-nav-item:hover:not(:disabled) { background: var(--accent); color: var(--foreground); }
+.lxp-drawer-nav-item:is([aria-current="page"], [data-active="true"]) { background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
+.lxp-drawer-nav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.lxp-drawer-nav-item:disabled { opacity: .5; }
+.lxp-drawer-nav-label { display: none; min-width: 0; flex: 1; align-items: center; justify-content: space-between; gap: .4rem; overflow-wrap: break-word; line-height: 1.25; }
+@container (min-width: 36rem) {
+  .lxp-drawer-nav { width: 12rem; }
+  .lxp-drawer-nav > button > span { white-space: normal; text-align: start; line-height: 1.25; }
+  .lxp-drawer-nav-item { justify-content: flex-start; }
+  .lxp-drawer-nav-label { display: flex; }
+}
+@container (min-width: 60rem) {
+  .lxp-drawer-nav { width: 13rem; }
+}
+
+/* Tablet and phone: inside a drawer, a padded card that only groups fields is a
+   section with a line above it. Boxes that carry meaning keep their frame:
+   alerts, dashed drop zones, choices, tiles in a grid and [data-keep-box]. */
+@media (max-width: 1024px) {
+  :is(body dialog[open], [role="dialog"]:not(.lxp-workspace-quick-sheet, [data-topbar-content])) :is(div, section, article, form, fieldset, li)[class~="border"][class*="rounded"]:is([class~="p-3"], [class~="p-4"], [class~="p-5"], [class~="p-6"], [class*=" px-3 py-"], [class*=" px-4 py-"], [class*=" px-5 py-"]):not(
+    [class*="destructive"], [class*="amber-"], [class*="red-"], [class*="emerald-"], [class*="orange-"], [class*="blue-"], [class*="sky-"], [class*="bg-primary/"], [class*="warning"], [class*="border-primary"], [class*="dashed"], [class*="cursor-pointer"], [class*="absolute"], [class*="fixed"], [role], [aria-live], [popover], [data-keep-box], [data-keep-box] *, [class*="grid-cols"] > *) {
+    border-inline-width: 0;
+    border-block-width: 0;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none;
+    padding-inline: 0;
+    padding-block: 0;
+  }
+  :is(body dialog[open], [role="dialog"]:not(.lxp-workspace-quick-sheet, [data-topbar-content])) * + :is(div, section, article, form, fieldset, li)[class~="border"][class*="rounded"]:is([class~="p-3"], [class~="p-4"], [class~="p-5"], [class~="p-6"], [class*=" px-3 py-"], [class*=" px-4 py-"], [class*=" px-5 py-"]):not(
+    [class*="destructive"], [class*="amber-"], [class*="red-"], [class*="emerald-"], [class*="orange-"], [class*="blue-"], [class*="sky-"], [class*="bg-primary/"], [class*="warning"], [class*="border-primary"], [class*="dashed"], [class*="cursor-pointer"], [class*="absolute"], [class*="fixed"], [role], [aria-live], [popover], [data-keep-box], [data-keep-box] *, [class*="grid-cols"] > *) {
+    border-block-start-width: 1px;
+    padding-block-start: 1rem;
+  }
+  /* The same for a card whose first child is its own header row. */
+  body dialog[open] :is(div, section)[class~="border"][class*="rounded"][class~="overflow-hidden"]:has(> [class~="border-b"]:first-child):not([data-keep-box], [role], :has(> table, > pre, > iframe, > canvas)) {
+    border: 0;
+    border-radius: 0;
+    background: transparent !important;
+  }
+  body dialog[open] :is(div, section)[class~="border"][class*="rounded"][class~="overflow-hidden"]:not([data-keep-box], [role], :has(> table, > pre, > iframe, > canvas)) > [class~="border-b"]:first-child { padding-inline: 0; background: transparent !important; }
+  body dialog[open] :is(div, section)[class~="border"][class*="rounded"][class~="overflow-hidden"]:has(> [class~="border-b"]:first-child):not([data-keep-box], [role], :has(> table, > pre, > iframe, > canvas)) > :is([class~="p-3"], [class~="p-4"], [class~="p-5"]) { padding-inline: 0; }
+  /* Cards placed in grid columns opt in: with one column they are sections too. */
+  .lxp-drawer-group { border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: 0 !important; }
+  .lxp-drawer-group > [class~="border-b"]:first-child { padding-inline: 0; background: transparent; }
+  .lxp-drawer-group > :is([class~="p-3"], [class~="p-4"]) { padding-inline: 0; }
+  * + .lxp-drawer-group { border-block-start: 1px solid var(--border) !important; padding-block-start: 1rem !important; }
+  body dialog[open] .lxp-community-notes { border: 0; border-radius: 0; background: transparent; padding: 0; box-shadow: none; }
 }

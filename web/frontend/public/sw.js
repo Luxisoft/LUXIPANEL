@@ -1,5 +1,5 @@
 /* LuxiPanel Service Worker */
-const SW_VERSION = "luxipanel-v48-20261222-access-pages";
+const SW_VERSION = "luxipanel-v49-20261222-drawer-frame";
 const RUNTIME_CACHE = `${SW_VERSION}-runtime`;
 const SHELL_CACHE = `${SW_VERSION}-shell`;
 

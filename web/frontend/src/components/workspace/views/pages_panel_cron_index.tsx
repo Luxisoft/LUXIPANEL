@@ -105,7 +105,7 @@ export default function pages_panel_cron_index(props: any) {
             ></span>
             <div className="flex h-full min-h-0 w-full @container">
               {/* Menú lateral izquierdo (estilo Agentes IA / DrawerSectionNav). */}
-              <nav className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52">
+              <nav data-rubber-tabs aria-orientation="vertical" className="lxp-drawer-nav">
                 <button
                   type="button"
                   data-ps-tab="cats"
@@ -166,7 +166,7 @@ export default function pages_panel_cron_index(props: any) {
                         id="ps-cat-in"
                         type="text"
                         maxLength={60}
-                        className="h-9 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                        className="h-9 min-w-32 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
                       />
                       <button
                         id="ps-cat-add"
@@ -183,7 +183,7 @@ export default function pages_panel_cron_index(props: any) {
                       {c.presets.tags}
                     </label>
                     <div id="ps-tags" className="flex flex-wrap gap-1.5"></div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <select
                         id="ps-tag-cat"
                         className="h-9 w-44 rounded-lg border border-input bg-background px-2 text-sm focus:border-primary focus:outline-none"
@@ -194,7 +194,7 @@ export default function pages_panel_cron_index(props: any) {
                         id="ps-tag-in"
                         type="text"
                         maxLength={40}
-                        className="h-9 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                        className="h-9 min-w-32 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
                       />
                       <button
                         id="ps-tag-add"
@@ -1131,12 +1131,12 @@ export default function pages_panel_cron_index(props: any) {
           closeId="logs-close"
         />
         <div data-aux-body>
-          <div className="grid grid-cols-3 max-h-[70vh]">
+          <div className="grid max-h-[70vh] grid-cols-1 @xl:grid-cols-3">
             <div
               id="logs-runs"
-              className="col-span-1 overflow-y-auto divide-y divide-border border-r border-border"
+              className="max-h-48 overflow-y-auto divide-y divide-border border-b border-border @xl:col-span-1 @xl:max-h-none @xl:border-b-0 @xl:border-r"
             ></div>
-            <div className="col-span-2 flex flex-col">
+            <div className="flex min-w-0 flex-col @xl:col-span-2">
               <div className="flex items-center justify-between border-b border-border px-3 py-2">
                 <span
                   id="logs-run-title"

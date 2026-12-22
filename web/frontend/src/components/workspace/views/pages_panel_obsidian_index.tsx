@@ -46,7 +46,7 @@ export default function pages_panel_obsidian_index(props: any) {
           >
             <div className="flex h-full min-h-0 w-full @container">
               <nav
-                className="flex w-14 shrink-0 flex-col gap-1 border-r border-border bg-muted/20 p-2 @xl:w-48"
+                className="lxp-drawer-nav"
                 aria-label={ui.settingsTitle}
               >
                 <button

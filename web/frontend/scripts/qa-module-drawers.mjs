@@ -28,7 +28,7 @@ const qaLocale=process.env.LXP_QA_LOCALE||'es';
 const entry = `
 import {createElement as h,Fragment} from 'react';
 import {createRoot} from 'react-dom/client';
-import ModuleTopbar from '/src/components/workspace/ModuleTopbar.tsx';
+import ModuleShell from '/src/components/workspace/ModuleShell.tsx';
 import {useRef,useState} from 'react';
 import {createViewContext,InternalViewContext} from '/src/components/workspace/view-context.tsx';
 import {createControllerScope} from '/src/components/workspace/controller-scope.ts';
@@ -42,7 +42,7 @@ const name=new URLSearchParams(location.search).get('module')||'users';
 const messages=Object.fromEntries(Object.entries(import.meta.glob('/src/i18n/${qaLocale}/*.ts',{eager:true,import:'default'})).map(([key,value])=>[key.split('/').pop().replace('.ts',''),value]));
 const loaders=import.meta.glob('/src/components/workspace/views/pages_panel_*.tsx');
 const views=Object.fromEntries(Object.entries(${JSON.stringify(registeredViews)}).map(([name,file])=>[name,loaders[file]]));
-createRoot(document.querySelector('header').parentElement.insertBefore(document.createElement('div'),document.querySelector('header'))).render(h(ModuleTopbar,{title:name,moduleKey:name,labels:{search:'Buscar y filtrar',filters:'Filtros',actions:'Acciones',context:'Contexto',tools:'Herramientas',settings:'Configuración',close:'Cerrar'},settingsAvailable:true,onSettings:()=>document.querySelector('[data-view-settings-modal] > button,#mail-settings-modal-trigger,[data-module-toolbar] button')?.click(),onClose:()=>{}}));
+createRoot(document.querySelector('header').parentElement.insertBefore(document.createElement('div'),document.querySelector('header'))).render(h(ModuleShell,{title:name,moduleKey:name,labels:{search:'Buscar y filtrar',filters:'Filtros',actions:'Acciones',context:'Contexto',tools:'Herramientas',settings:'Configuración',close:'Cerrar'},settingsAvailable:true,onSettings:()=>document.querySelector('[data-view-settings-modal] > button,#mail-settings-modal-trigger,[data-module-toolbar] button')?.click(),onClose:()=>{}}));
 document.querySelector('header').remove();
 const root=document.getElementById('module');const body=document.createElement('div');body.className='lxp-workspace-quick-body';root.before(body);body.append(root);root.dataset.internalModule=name;document.getElementById('drawer').dataset.module=name;
 root.innerHTML='';const scope=createControllerScope(root,new URL('/panel/'+name,location.href));
@@ -95,14 +95,10 @@ try {
     return Math.abs(items.at(-1).getBoundingClientRect().right-end);
    }));
    for(const remaining of fill)expect(remaining,name+' fills central region at '+width).toBeLessThan(2);
-   await expect.poll(()=>page.locator('header [data-topbar-inline]').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).some(n=>n.scrollWidth>n.clientWidth+1)),{timeout:2000}).toBe(false);
+   await expect.poll(()=>page.locator('.lxp-module-shell [data-topbar-inline]').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).some(n=>n.scrollWidth>n.clientWidth+1)),{timeout:2000}).toBe(false);
    expect(Math.abs(geometry.end-geometry.close)).toBeLessThan(2);
-   expect(geometry.blocks.map(b=>b.kind)).toEqual(['navigation','query','actions']);
-   const ratios=[.25,.45,.30];
-   geometry.blocks.forEach((block,i)=>{
-    expect(Math.abs(block.width-geometry.inner*ratios[i]),name+' block ratio '+i+' at '+width).toBeLessThan(1);
-    if(i)expect(block.line).toBe('""');
-   });
+   // The title bar holds only the icon, the active view and the close button.
+   expect(await page.locator('header[data-module-title-bar] button').count(),name+' title bar buttons').toBe(1);
    const key=name+':'+width, previous=boundaries.get(key);
    if(previous)geometry.blocks.forEach((block,i)=>{expect(Math.abs(previous[i].x-block.x)).toBeLessThan(1);expect(Math.abs(previous[i].width-block.width)).toBeLessThan(1);});
    else boundaries.set(key,geometry.blocks);
@@ -144,7 +140,7 @@ try {
    await expect(page.locator('[data-files-legacy-topbar]')).toBeVisible();
    await expect(page.locator('[data-uniform-topbar],[data-module-content-root],[data-module-surface]')).toHaveCount(0);
    await expect(page.locator('#module #files-search')).toHaveCount(1);
-   await expect(page.locator('header #files-search')).toHaveCount(0);
+   await expect(page.locator('.lxp-module-shell #files-search')).toHaveCount(0);
    await expect(page.locator('#dialog-mkdir[data-aux-drawer],#dialog-rename[data-aux-drawer],#files-settings-modal[data-aux-drawer]')).toHaveCount(0);
    for(const width of [1440,1024,390,320]){
     await page.setViewportSize({width,height:900});await page.waitForTimeout(150);
@@ -190,8 +186,8 @@ try {
     expect(geometry.padding).toBe('0px');expect(geometry.bodyPadding).toBe('0px');
     expect(Math.abs(geometry.dx)).toBeLessThan(1);expect(Math.abs(geometry.dy)).toBeLessThan(1);
     expect(Math.abs(geometry.width-geometry.bodyWidth)).toBeLessThan(1);expect(Math.abs(geometry.height-geometry.bodyHeight)).toBeLessThan(1);
-    if(width>1024){await expect(page.locator('header [data-terminal-toolbar]')).toHaveCount(1);await expect(page.locator('header #btn-new-tab')).toHaveCount(1);}
-    else await expect(page.locator('header [data-terminal-toolbar]')).toHaveCount(0);
+    if(width>1024){await expect(page.locator('.lxp-module-shell [data-terminal-toolbar]')).toHaveCount(1);await expect(page.locator('.lxp-module-shell #btn-new-tab')).toHaveCount(1);}
+    else await expect(page.locator('.lxp-module-shell [data-terminal-toolbar]')).toHaveCount(0);
     await page.screenshot({path:path.join(frontend,'.cache/terminal-own-layout-'+width+'.png')});
    }
    console.log('Terminal retains native topbar, live controls and edge-to-edge body');continue;
@@ -245,7 +241,7 @@ try {
   if(auditOnly){
    await page.waitForTimeout(300);
    const forbidden=await page.evaluate(()=>[window.qa.messages.mail.globalFilters.sectionTitle,window.qa.messages.mail.globalFilters.sectionDesc]);
-   const nav=page.locator('[data-uniform-topbar] [role=tab]');
+   const nav=page.locator('[data-module-menu] [role=tab]');
    const labels=await nav.allTextContents();
    for(const label of [null,...labels]){
     if(label!==null){const tab=nav.filter({hasText:label.trim()}).first();await tab.evaluate(el=>el.click());await page.waitForTimeout(100);}
@@ -304,7 +300,7 @@ try {
   if(repositoryController){await expect(page.locator('#repo-grid article')).toHaveCount(1);
    await expect(page.locator('#repo-store-root h1')).toHaveCount(0);
    await expect(page.locator('#repo-stack-row #repo-stack-pills')).toBeVisible();
-   await expect(page.locator('header #repo-stack-pills')).toHaveCount(0);
+   await expect(page.locator('.lxp-module-shell #repo-stack-pills')).toHaveCount(0);
    await expect(page.locator('#repo-catalog-filters')).toBeHidden();
    await expect(page.locator('#tab-all')).toContainText('Catálogo');
    for(const width of [1440,390]){
@@ -323,7 +319,7 @@ try {
   }
   await page.waitForTimeout(300);
   if(nginxController){
-   await expect(page.locator('header [role=tab]')).toHaveCount(4);
+   await expect(page.locator('[data-module-menu] [role=tab]')).toHaveCount(4);
    await expect(page.locator('#panel-overview #form-perf')).toHaveCount(1);
    await expect(page.locator('#panel-overview .svc-btn')).toHaveCount(5);
    await expect(page.locator('#panel-overview #nginx-renewal-status')).toHaveCount(1);
@@ -334,12 +330,12 @@ try {
   await expect(page.locator('[data-internal-module] [data-panel-title]')).toHaveCount(0);
   if(name==='backups'){
    await expect(page.locator('#backup-summary-panel')).toBeVisible();
-   await expect(page.locator('header [data-module-header-actions-slot] button')).not.toHaveCount(0);
+   await expect(page.locator('.lxp-module-shell [data-module-header-actions-slot] button')).not.toHaveCount(0);
    await expect(page.locator('[data-module-toolbar] h1')).toHaveCount(0);
   }
   const tabTrigger=page.locator('[data-topbar-group=tabs][data-compact] > button');
   if(await tabTrigger.isVisible())await tabTrigger.click();
-  const tabs=page.locator('header [data-topbar-group=tabs] button[role=tab]');
+  const tabs=page.locator('[data-module-menu] button[role=tab]');
   const labels=await tabs.allTextContents();console.log(name,labels);
   for(let index=0;index<labels.length;index++){
    if(!await tabs.nth(index).isVisible()&&await tabTrigger.isVisible())await tabTrigger.click();
@@ -351,28 +347,28 @@ try {
    if(nginxController&&labels[index].includes('Logs')){
     await expect(page.locator('#log-output')).toContainText('Log 149');
     const dims=await page.locator('#log-output').boundingBox();
-    expect(dims.height).toBeGreaterThan(450);
+    expect(dims.height).toBeGreaterThan(400); // the content bar takes 48 px from the body
    }
    const tables=page.locator('[data-module-table]:visible');
    if(await tables.count()){
-    await expect(page.locator('header [data-data-table-configure]')).toHaveCount(1);
+    await expect(page.locator('.lxp-module-shell [data-data-table-configure]')).toHaveCount(1);
     const rect=await tables.first().boundingBox();if(rect.height<180)throw Error(name+' table too short '+rect.height);
    }
   }
   for(const width of [1440,1024,768,390,320]){
    await page.setViewportSize({width,height:900});await page.waitForTimeout(150);
    await page.screenshot({path:path.join(frontend,'.cache/uniform-'+name+'-'+width+'.png')});
-   expect(await page.locator('header [data-topbar-group]').evaluateAll(els=>els.map(el=>el.dataset.topbarGroup))).toEqual(['tabs','query','actions']);
+   expect(await page.locator('.lxp-module-shell [data-topbar-group]').evaluateAll(els=>els.map(el=>el.dataset.topbarGroup))).toEqual(['query','actions']);
    await checkGeometry(name,width);
-   const visibleTabs=page.locator('[data-uniform-topbar] [role=tab]:visible');
+   const visibleTabs=page.locator('[data-module-menu] [role=tab]:visible');
    for(const tab of await visibleTabs.all())await expect(tab).toHaveAttribute('data-rubber-item','');
-   await expect(page.locator('[data-module-header-tabs-slot] > .lxp-rubber-thumb')).toHaveCount(0);
-   for(const group of await page.locator('[data-uniform-topbar] [data-rubber-segment]').all())await expect(group.locator(':scope > .lxp-rubber-thumb')).toHaveCount(1);
+   await expect(page.locator('[data-module-menu] [data-module-header-tabs-slot] > .lxp-rubber-thumb')).toHaveCount(await page.locator('[data-module-menu] [role=tab]').count()?1:0);
+   for(const group of await page.locator('[data-module-menu] [data-rubber-segment]').all())await expect(group.locator(':scope > .lxp-rubber-thumb')).toHaveCount(1);
    await expect.poll(()=>page.locator('header').evaluate(el=>el.scrollWidth>el.clientWidth+1),{timeout:2000}).toBe(false);
    const overflow=await page.locator('header').evaluate(el=>el.scrollWidth>el.clientWidth+1);
    if(overflow)console.log('OVERFLOW',name,width,await page.locator('header').evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,out:[...el.querySelectorAll('*')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&r.right>el.getBoundingClientRect().right+1}).map(n=>({tag:n.tagName,cls:n.className,id:n.id,right:n.getBoundingClientRect().right,html:n.outerHTML.slice(0,160)}))})));
    expect(overflow,name+' overflow at '+width).toBe(false);
-   if(name==='users'&&width===1440){await expect(page.locator('[data-topbar-block=actions] [data-topbar-inline] button:visible')).toHaveCount(2);await expect(page.locator('header [data-module-header-proxy=action]').filter({hasText:'Nuevo usuario'})).toBeVisible();}
+   if(name==='users'&&width===1440){await page.locator('[data-table-actions-trigger]:visible').first().click();await expect(page.locator('[data-module-header-proxy=action]').filter({hasText:'Nuevo usuario'})).toBeVisible();await page.keyboard.press('Escape');}
    for (const trigger of await page.locator('[data-topbar-trigger]:visible').all()) {
     await trigger.click();
     const popup=page.locator('[data-topbar-content]:popover-open');await expect(popup).toHaveCount(1);
@@ -387,8 +383,8 @@ try {
   }
   if(name==='users'){
    await page.setViewportSize({width:1440,height:900});await page.waitForTimeout(700);
-   const inlineTabs=page.locator('[data-topbar-group=tabs] [data-topbar-inline] button[role=tab]');
-   const thumb=page.locator('[data-topbar-group=tabs] [data-topbar-inline] > .lxp-rubber-thumb');
+   const inlineTabs=page.locator('[data-module-menu] [data-module-header-tabs-slot] button[role=tab]');
+   const thumb=page.locator('[data-module-menu] [data-module-header-tabs-slot] > .lxp-rubber-thumb');
    await expect(thumb).toBeVisible();
    const start=await thumb.evaluate(el=>el.style.transform+'/'+el.style.width);
    // The view fixture has no Users backend controller. Model its native tab
@@ -399,10 +395,10 @@ try {
    });
    await inlineTabs.locator('xpath=self::*[@aria-selected="false"]').first().click();
    await page.waitForTimeout(100);
-   expect(await thumb.evaluate(el=>el.style.transform+'/'+el.style.width)).not.toBe(start);
-   const landed=()=>page.locator('[data-topbar-group=tabs] [data-topbar-inline]').evaluate(el=>{
+   await expect.poll(()=>thumb.evaluate(el=>el.style.transform+'/'+el.style.width),{timeout:1500}).not.toBe(start);
+   const landed=()=>page.locator('[data-module-menu] [data-module-header-tabs-slot]').evaluate(el=>{
     const thumb=el.querySelector(':scope > .lxp-rubber-thumb'),active=el.querySelector('[aria-selected="true"]');
-    const a=active.getBoundingClientRect(),t=thumb.getBoundingClientRect();return Math.abs(a.x-t.x)<2&&Math.abs(a.width-t.width)<2;
+    const a=active.getBoundingClientRect(),t=thumb.getBoundingClientRect();return Math.abs(a.y-t.y)<2&&Math.abs(a.height-t.height)<2;
    });
    await expect.poll(landed,{timeout:2500}).toBe(true);
    await page.emulateMedia({reducedMotion:'reduce'});
@@ -414,7 +410,7 @@ try {
   // Compaction must preserve the live input, its value and its scoped listeners.
   if(!nginxController&&!repositoryController){
    await page.setViewportSize({width:1440,height:900});await page.waitForTimeout(150);
-   const input=page.locator('header [data-topbar-search-item] input:not(:disabled), header input[data-topbar-search-item]:not(:disabled)').first();
+   const input=page.locator('.lxp-module-shell [data-topbar-search-item] input:not(:disabled), .lxp-module-shell input[data-topbar-search-item]:not(:disabled)').first();
    if(await input.count()){
     const queryTrigger=page.locator('[data-topbar-group=query][data-compact] > button');
     if(await queryTrigger.isVisible()&&!await input.isVisible())await queryTrigger.click();
@@ -432,19 +428,19 @@ try {
  }
  if(nginxController){
   await page.setViewportSize({width:1440,height:900});
-  const logsTab=page.locator('header [role=tab]').filter({hasText:'Logs'});
+  const logsTab=page.locator('[data-module-menu] [role=tab]').filter({hasText:'Logs'});
   if(!await logsTab.isVisible())await page.locator('[data-topbar-group=tabs] > [data-topbar-trigger]').click();
   await logsTab.click();
   await page.locator('#log-auto').check();
   await expect.poll(()=>nginxReads.filter(path=>path.endsWith('/logs')).length).toBeGreaterThan(0);
-  await page.locator('header [role=tab]').first().click();
+  await page.locator('[data-module-menu] [role=tab]').first().click();
   await page.waitForTimeout(200);
   const logReads=nginxReads.filter(path=>path.endsWith('/logs')).length;
   await page.waitForTimeout(5200);
   expect(nginxReads.filter(path=>path.endsWith('/logs')).length).toBe(logReads);
   await expect(page.locator('#perf-workers')).toHaveValue('5');
-  await expect(page.locator('header #nginx-ai-overview')).toHaveCount(1);
-  await expect(page.locator('header #nginx-ai-overview')).toHaveCount(1);
+  await expect(page.locator('.lxp-module-shell #nginx-ai-overview')).toHaveCount(1);
+  await expect(page.locator('.lxp-module-shell #nginx-ai-overview')).toHaveCount(1);
   const actionTrigger=page.locator('[data-topbar-group=actions][data-compact] > button');if(await actionTrigger.isVisible())await actionTrigger.click();
   const ai=await page.locator('#nginx-ai-overview').boundingBox(),settings=await page.locator('#workspace-quick-settings').boundingBox();
   expect(ai).not.toBeNull();expect(settings).not.toBeNull();await page.keyboard.press('Escape');
@@ -452,7 +448,8 @@ try {
    await page.setViewportSize({width,height:900});await page.waitForTimeout(150);
    const overflow=await page.locator('#panel-overview').evaluate(el=>el.scrollWidth>el.clientWidth+1);expect(overflow).toBe(false);
    const gaps=await page.locator('.nginx-summary-column').evaluateAll(cols=>cols.flatMap(col=>{const children=[...col.children];return children.slice(1).map((node,index)=>node.getBoundingClientRect().top-children[index].getBoundingClientRect().bottom);}));
-   for(const gap of gaps)expect(Math.abs(gap-12)).toBeLessThan(2);
+   // Below 1024 px the cards become sections divided by a line.
+   if(width>1024)for(const gap of gaps)expect(Math.abs(gap-12)).toBeLessThan(2);
    const conf=await page.locator('[data-nginx-global-config]').boundingBox(),workspace=await page.locator('.nginx-summary-columns').boundingBox();
    expect(Math.abs(conf.width-workspace.width)).toBeLessThan(2);
    if(width===1440){
@@ -466,7 +463,7 @@ try {
   await page.screenshot({path:path.join(frontend,'.cache/nginx-summary.png')});
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/?module=nginx&controller=1&hosting=1');
   await page.waitForFunction(()=>!!window.qa);
-  await expect(page.locator('header [role=tab]')).toHaveCount(3);
+  await expect(page.locator('[data-module-menu] [role=tab]')).toHaveCount(3);
   await expect(page.locator('#form-perf,.svc-btn,#conf-preview')).toHaveCount(0);
   console.log('NGINX summary, logs, draft preservation and hosting permissions OK');
  }

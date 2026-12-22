@@ -5,6 +5,7 @@ import { hasOwnModuleLayout } from "./module-presentation";
  * state continue to belong to the module. */
 import { mountModuleTableLayout } from "./module-table-layout";
 import { mountFilesTopbar } from "./files-topbar";
+import { tabIcon } from "./module-icons";
 
 const TAB_SELECTOR = "button.tab-btn, button.mail-main-tab, button.repo-tab-btn, button.cf-tab, button.db-tab, button[role='tab'], button[data-tab], button[data-mail-main-tab]";
 const ACTION_SELECTOR = [
@@ -27,7 +28,7 @@ function visibleInModule(node: HTMLElement, root: HTMLElement): boolean {
     if (element.hidden || element.getAttribute("aria-hidden") === "true" || element.classList.contains("hidden") || element.classList.contains("sr-only")) return false;
     if (element instanceof HTMLDialogElement && !element.open) return false;
     if (element.style.display === "none") return false;
-    if (!element.hasAttribute("data-module-intro") && !element.hasAttribute("data-module-topbar-source") && !element.hasAttribute("data-module-topbar-source-row") && getComputedStyle(element).display === "none") return false;
+    if (!element.hasAttribute("data-module-intro") && !element.hasAttribute("data-module-topbar-source") && !element.hasAttribute("data-module-topbar-source-row") && !element.hasAttribute("data-module-native-source-row") && getComputedStyle(element).display === "none") return false;
   }
   return true;
 }
@@ -44,8 +45,37 @@ function primaryTabs(root: HTMLElement): HTMLButtonElement[] {
 }
 
 function selected(button: HTMLButtonElement): boolean {
-  if (button.getAttribute("aria-selected") === "true" || button.getAttribute("aria-current") === "page") return true;
-  return button.classList.contains("border-primary") || button.classList.contains("text-primary") || button.classList.contains("bg-card");
+  // A declared state wins: some modules style their inactive tabs with bg-card.
+  if (button.hasAttribute("aria-selected")) return button.getAttribute("aria-selected") === "true";
+  if (button.getAttribute("aria-current") === "page") return true;
+  return button.classList.contains("border-primary") || button.classList.contains("text-primary") || button.classList.contains("bg-card")
+    || (button.classList.contains("bg-background") && button.classList.contains("shadow-sm"));
+}
+
+/** The tab's name without its counter badge. */
+function tabTitle(button: HTMLElement): string {
+  const copy = button.cloneNode(true) as HTMLElement;
+  for (const node of copy.querySelectorAll("[id$='-count'], .rounded-full")) node.remove();
+  return copy.textContent?.trim() || button.getAttribute("aria-label") || button.title || "";
+}
+
+/** Menu entries are an icon followed by their label; narrow menus hide the latter. */
+function menuContent(copy: HTMLButtonElement, icon: string): Node[] {
+  const own = copy.querySelector(":scope > i.ti, :scope > svg");
+  const mark = document.createElement("i");
+  mark.className = `ti ${icon}`;
+  mark.setAttribute("aria-hidden", "true");
+  own?.remove();
+  const label = document.createElement("span");
+  label.className = "lxp-drawer-nav-label";
+  for (const node of [...copy.childNodes]) {
+    if (node.nodeType !== Node.TEXT_NODE) { label.append(node); continue; }
+    if (!node.textContent?.trim()) continue;
+    const text = document.createElement("span");
+    text.textContent = node.textContent.trim();
+    label.append(text);
+  }
+  return [mark, label];
 }
 
 function setAttr(node: HTMLElement, name: string, value: string | null) {
@@ -57,11 +87,15 @@ function setAttr(node: HTMLElement, name: string, value: string | null) {
  * attributes are written and the cloned content is rebuilt only when the
  * source markup changed, so the header does not repaint (or restart the tab
  * indicator) on every unrelated module mutation. */
-function updateProxy(copy: HTMLButtonElement, button: HTMLButtonElement, kind: "tab" | "action", markup: WeakMap<HTMLButtonElement, string>) {
+function updateProxy(copy: HTMLButtonElement, button: HTMLButtonElement, kind: "tab" | "action", markup: WeakMap<HTMLButtonElement, string>, module: string) {
   if (copy.disabled !== button.disabled) copy.disabled = button.disabled;
   setAttr(copy, "aria-label", button.getAttribute("aria-label") || button.textContent?.trim() || null);
-  setAttr(copy, "title", button.title || null);
+  const title = kind === "tab" ? tabTitle(button) : "";
+  const icon = kind === "tab" ? [...button.querySelector(":scope > i.ti")?.classList ?? []].find(name => name.startsWith("ti-")) ?? `ti-${tabIcon(module, button)}` : "";
+  setAttr(copy, "title", button.title || title || null);
   if (kind === "tab") {
+    setAttr(copy, "data-tab-title", title);
+    setAttr(copy, "data-tab-icon", icon);
     const active = String(selected(button));
     setAttr(copy, "aria-selected", active);
     setAttr(copy, "data-active", active);
@@ -75,6 +109,7 @@ function updateProxy(copy: HTMLButtonElement, button: HTMLButtonElement, kind: "
     element.removeAttribute("aria-controls");
     element.removeAttribute("aria-labelledby");
   }
+  if (kind === "tab") copy.replaceChildren(...menuContent(copy, icon));
 }
 
 /** True when `container` already shows exactly `next` in this order (the
@@ -119,7 +154,7 @@ export function mountModuleTopbar(root: HTMLElement, drawer: HTMLElement): () =>
     if (!copy) {
       const created = document.createElement("button");
       created.type = "button";
-      created.className = kind === "tab" ? "lxp-workspace-header-tab" : "lxp-workspace-header-action";
+      created.className = kind === "tab" ? "lxp-drawer-nav-item" : "lxp-workspace-header-action";
       created.dataset.moduleHeaderProxy = kind;
       if (kind === "tab") created.setAttribute("role", "tab");
       created.addEventListener("click", () => {
@@ -137,7 +172,7 @@ export function mountModuleTopbar(root: HTMLElement, drawer: HTMLElement): () =>
       proxies.set(button, created);
       copy = created;
     }
-    updateProxy(copy, button, kind, markup);
+    updateProxy(copy, button, kind, markup, root.dataset.internalModule ?? "");
     return copy;
   };
   const sync = () => {
@@ -206,15 +241,17 @@ export function mountModuleTopbar(root: HTMLElement, drawer: HTMLElement): () =>
       placedTabsIn = tabsContainer;
     }
     placedTabs = tabButtons;
-    const uniform = !!drawer.querySelector("[data-uniform-topbar]");
-    setAttr(tabsSlot, "role", !uniform && !terminalRow && tabButtons.length ? "tablist" : "presentation");
-    if (uniform) tabsSlot.removeAttribute("data-rubber-tabs");
+    const menu = !terminalRow && tabButtons.length > 0;
+    setAttr(tabsSlot, "role", menu ? "tablist" : "presentation");
+    setAttr(tabsSlot, "aria-orientation", menu ? "vertical" : null);
+    tabsSlot.toggleAttribute("data-rubber-tabs", menu);
     tabsSlot.onkeydown = (event) => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.defaultPrevented) return;
       const index = tabButtons.indexOf(document.activeElement as HTMLButtonElement);
-      if (index < 0) return;
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+      if (index < 0 || (!step && event.key !== "Home" && event.key !== "End")) return;
       event.preventDefault();
-      const next = tabButtons[(index + (event.key === "ArrowRight" ? 1 : -1) + tabButtons.length) % tabButtons.length];
+      const next = tabButtons[event.key === "Home" ? 0 : event.key === "End" ? tabButtons.length - 1 : (index + step! + tabButtons.length) % tabButtons.length];
       next.focus();
       next.click();
     };
@@ -238,6 +275,7 @@ export function mountModuleTopbar(root: HTMLElement, drawer: HTMLElement): () =>
     desktopTerminal?.removeEventListener("change", sync);
     restoreTerminal();
     tabsSlot.replaceChildren();
+    tabsSlot.removeAttribute("data-rubber-tabs");
     actionsSlot.replaceChildren();
     if (ownsSummary) controlsSlot?.replaceChildren();
     tabsSlot.onkeydown = null;

@@ -126,7 +126,7 @@ export function ConfigPanel({
       aria-label={cfg.regionAria}
     >
       <div className="flex h-full min-h-0 w-full">
-          <nav data-rubber-tabs aria-orientation="vertical" className="flex w-14 shrink-0 flex-col gap-1 border-r border-border bg-muted/20 p-2 @xl:w-40" aria-label={cfg.regionAria}>
+          <nav data-rubber-tabs aria-orientation="vertical" className="lxp-drawer-nav" aria-label={cfg.regionAria}>
             {(["general", "categories", "tags"] as ConfigSubtab[]).map((sub) => (
               <button
                 key={sub}

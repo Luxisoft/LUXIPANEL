@@ -1,0 +1,58 @@
+/** Neutral answers so every module paints its normal state without a backend. */
+const MiB = 1048576, GiB = 1024 * MiB, now = Date.now(), date = new Date(now - 36e5).toISOString();
+const rows = (n, make) => Array.from({ length: n }, (_, i) => make(i + 1));
+const limits = { uploadMaxBytes: 512 * MiB, snapshotsEnabled: true, snapshotMaxBytes: 8 * MiB, snapshotMaxPerPath: 10, snapshotMaxTotal: 500, sharingEnabled: true, shareMaxExpiryMin: 1440, sharePasswordRequired: false };
+const snapshot = { ts: now, hostname: 'servidor-de-pruebas', cpu: { usagePercent: 32, loadAvg1m: 1.2, cores: 4 }, memory: { usagePercent: 61, usedBytes: 5 * GiB, freeBytes: 3 * GiB, totalBytes: 8 * GiB }, disk: { usagePercent: 73, usedBytes: 117 * GiB, availableBytes: 43 * GiB, totalBytes: 160 * GiB }, network: { rxBytesPerSec: 24000, txBytesPerSec: 12000 }, topProcesses: { cpu: [], mem: [] } };
+const watchdog = { enabled: true, cpuPercent: 95, memPercent: 92, sustainedSeconds: 300, intervalSeconds: 15, bootGraceMinutes: 10, cooldownMinutes: 60 };
+const answers = [
+  [/ui\/releases\/contributors$/, { items: rows(3, i => ({ login: 'persona-' + i, url: '#', avatarUrl: '', contributions: 5 + i })), unavailable: false }],
+  [/ui\/releases\/branches\/[^/]+$/, { name: 'developer', commit: 'abcdef12345678901', updateAvailable: true, ahead: 3, installable: true, notes: rows(3, i => ({ id: 'n' + i, title: 'Mejora de los paneles laterales ' + i, changes: ['El menú queda a la izquierda', 'Las listas cargan más rápido'], date })), commits: rows(3, i => ({ sha: 'abcdef' + i, message: 'Cambio de ejemplo', author: 'admin', date, url: '#' })) }],
+  [/ui\/community$/, { items: [], unread: 0 }],
+  [/dev-log|module-dev\/(logs|incidents)|incidents$/, { items: [], sources: [], modules: [], total: 0, page: 1, pages: 1, pageSize: 25 }],
+  [/files\/config$/, { ...limits, ceilings: limits }],
+  [/files\/config\/effective$/, limits],
+  [/monitor\/(snapshot|system)$/, snapshot],
+  [/monitor\/history$/, { points: Array.from({ length: 30 }, (_, i) => ({ ...snapshot, ts: now - (30 - i) * 12e4, cpu: { ...snapshot.cpu, usagePercent: 20 + i } })), samples: [], range: '1h' }],
+  [/monitor\/watchdog$/, { installed: true, active: true, config: watchdog, status: { installed: true, active: true }, ...watchdog }],
+  [/monitor\/assistant-admission$/, { config: { memPercent: 85 } }],
+  [/mail\/server-settings$/, { selectedTargetId: '' }],
+  [/codebase-graph\/projects$/, { availability: { available: true }, projects: [{ id: 'p1', title: 'Tienda en línea', path: '/var/www/tienda', status: 'ready' }] }],
+  [/databases\/engines$/, [{ type: 'postgresql', label: 'PostgreSQL', installed: true, running: true, version: '17.2' }, { type: 'mysql', label: 'MariaDB', installed: false, running: false, version: null }]],
+  [/databases\/list$/, [{ name: 'tienda', type: 'postgresql', tables: 24, sizeBytes: 42 * MiB }, { name: 'reservas_del_restaurante', type: 'postgresql', tables: 8, sizeBytes: 3 * MiB }]],
+  [/obsidian\/vaults$/, [{ id: 'v1', name: 'Notas del proyecto', path: '/home/usuario/notas-del-proyecto', exists: true, noteCount: 12, createdAt: date, updatedAt: date, canWrite: true }]],
+  [/obsidian\/vaults\/[^/]+\/tree$/, { folders: ['Reuniones'], notes: [{ path: 'Inicio.md', name: 'Inicio', sizeBytes: 900, modifiedAt: date, canWrite: true }] }],
+  [/obsidian\/preferences$/, { viewMode: 'split', fontSize: 14 }],
+  [/server-alerts\/channels$/, { publicKey: '', devices: { web: 2, mobile: 1 } }],
+  [/server-alerts\/me\/preferences$/, { enabled: true, manual: true, scheduled: true, metrics: true, web: true, mobile: true, channels: { web: true, mobile: true }, kinds: {} }],
+  [/server-alerts\/history$/, { items: [{ id: 'h1', title: 'Copia de seguridad terminada', createdAt: date, panel: 'sent', web: 'sent', mobile: 'skipped' }], total: 1, page: 1 }],
+  [/firewall\/status$/, { active: true, installed: true, defaults: { incoming: 'deny', outgoing: 'allow' }, rules: 2 }],
+  [/fail2ban\/jails$/, [{ name: 'sshd', enabled: true, bannedIps: ['203.0.113.10', '203.0.113.24'], banned: ['203.0.113.10'], currentlyBanned: 2, totalBanned: 14 }]],
+  [/ui\/releases$/, { currentVersion: '2.1.2', installed: { tag: 'v2.1.2', commit: '70a773ac0000' }, latest: { tag: 'v2.1.2', name: 'LUXIPANEL 2.1.2' }, releases: [] }],
+  [/webhooks\/events$/, ['deploy.finished', 'alert.firing', 'backup.completed']],
+  [/nginx\/(status|overview|summary)$/, { running: true, active: true, version: '1.26.3', configOk: true, sites: { active: 4, total: 5 }, activeSites: 4, totalSites: 5, httpsSites: 3 }],
+  [/totp\/status$/, { enabled: false }], [/recovery\/status$/, { configured: false, enabled: false }],
+];
+const tables = [
+  [/\/users$/, rows(6, i => ({ id: 'u' + i, username: 'usuario_' + i, displayName: 'Persona de ejemplo ' + i, uid: 1000 + i, home: '/home/usuario_' + i, shell: '/bin/bash', groups: ['www-data'], locked: i === 3, status: 'active' }))],
+  [/\/accounts$/, rows(5, i => ({ id: 'a' + i, address: `contacto${i}@ejemplo.com`, domain: 'ejemplo.com', enabled: true, active: true, quotaMb: 1024, usedMb: 120 * i, createdAt: date }))],
+  [/\/(jobs|cron)$/, rows(5, i => ({ id: 'j' + i, schedule: '*/15 * * * *', command: '/usr/local/bin/tarea-de-ejemplo --numero ' + i, user: 'root', enabled: true, comment: 'Tarea ' + i }))],
+  [/\/backups$/, rows(3, i => ({ id: 'b' + i, status: 'completed', startedAt: date, completedAt: date, provider: 'local', sizeBytes: i * GiB, type: 'full' }))],
+  [/\/webhooks$/, rows(3, i => ({ id: 'w' + i, url: 'https://ejemplo.com/avisos/' + i, events: ['deploy.finished'], enabled: true, createdAt: date }))],
+];
+// The assistant reads bare envelopes; one with every collection suits all of them.
+const agent = i => ({ id: 'a' + i, agentId: 'a' + i, name: 'Agente de ejemplo ' + i, role: 'worker', roleId: null, teamId: 't1', provider: 'claude', model: 'claude-opus', description: 'Revisa los cambios y prepara el informe semanal del proyecto', color: '#3b82f6', createdAt: date, updatedAt: date, enabled: true, allowedTools: null, skills: [], tags: [], version: '1.0.0', author: 'ejemplo', systemPrompt: 'Ayuda con el proyecto.' });
+const assistant = { ok: true, agents: rows(5, agent), roles: [], teams: [{ id: 't1', name: 'Equipo de la tienda', leaderAgentId: 'a1', agentIds: ['a1', 'a2'], createdAt: date, updatedAt: date }], templates: [], projects: [{ id: 'p1', title: 'Tienda en línea', path: '/var/www/tienda', provider: 'claude', createdAt: date, updatedAt: date }], modules: rows(6, i => ({ moduleId: 'modulo' + i, dataPanels: [], suggestedPrompts: [], key: 'modulo' + i, id: 'modulo' + i, name: 'Módulo ' + i, title: 'Módulo ' + i, description: 'Permite consultar y cambiar los datos de este módulo', enabled: i % 2 === 0, tools: [{ name: 'modulo.leer', description: 'Leer datos', enabled: true, sensitive: false }] })), entries: rows(10, i => ({ id: i, ts: date, provider: 'claude', tool: 'files.read_file', success: i !== 3, durationMs: 120 * i, username: 'admin', ...(i === 3 ? { error: 'La carpeta no existe o no tienes permiso para abrirla' } : {}) })), total: 24, providers: ['claude', 'codex'], specs: [], profiles: [], capabilities: { canPublish: true }, assignments: [], effective: null, skills: [], conversations: [], items: [], files: [], images: [], users: ['admin'], tokens: [], models: [], byProvider: [], daily: [], days: [], usage: [], savings: { rawInput: 0, sentInput: 0, savedTokens: 0, calls: 0 }, quota: null, totalUsd: 0, chatFinished: true, structure: { nodes: [], files: [] }, nodes: [], servers: [], tasks: [], ping: {}, summary: { session: { tokens: 0, calls: 0, costUsd: 0 }, weekly: { tokens: 0, calls: 0, costUsd: 0 }, sessionHours: 5, budgets: { session: 0, weekly: 0 }, estimated: true }, children: [], commands: [], snippets: [], categories: [] };
+export async function apiMock(route) {
+  const url = new URL(route.request().url()), path = url.pathname.replace(/^\/panel(?=\/api\/)/, '');
+  const json = body => route.fulfill({ json: body });
+  if (/stream|\/ws\b/.test(path)) return route.fulfill({ status: 204, body: '' });
+  if (path === '/api/session') return json({ ok: true, user: { kind: 'admin', username: 'admin', permissions: { sidebar: ['*'], actions: ['*'], views: ['*'] } } });
+  if (path.includes('/system-deps')) return json({ ok: true, data: { module: 'qa', dependencies: [], allRequiredInstalled: true, anyInstalled: true } });
+  if (path.startsWith('/api/ai/stats/')) return route.fulfill({ status: 503, json: { ok: false, error: 'Sin datos' } });
+  if (path.startsWith('/api/ai/')) return json(assistant);
+  if (path.endsWith('/module-dev/logs')) return json({ items: [{ id: 'a'.repeat(24), severity: 'error', state: 'new', source: 'backend', module: 'ejemplo', message: 'La conexión con el servicio se cerró antes de recibir la respuesta completa', firstSeen: date, lastSeen: date, count: 3 }], total: 1, page: 1, modules: ['ejemplo'], sources: ['backend'], summary: { error: 1, warn: 0, fatal: 0 } });
+  const known = answers.find(([match]) => match.test(path)) ?? tables.find(([match]) => match.test(path));
+  // An empty list also answers like an empty object, so it suits both kinds of reader.
+  const data = known?.[1] ?? [];
+  return json({ ok: true, data, items: [], entries: [], total: Array.isArray(data) ? data.length : 0, providers: [] });
+}

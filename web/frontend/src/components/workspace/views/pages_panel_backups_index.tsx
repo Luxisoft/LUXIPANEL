@@ -82,7 +82,7 @@ export default function pages_panel_backups_index(props: any) {
             <div className="flex h-full min-h-0 w-full @container">
               <nav
                 aria-label={t.backups.settings.sections}
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+                className="lxp-drawer-nav"
               >
                 <button
                   type="button"
@@ -150,7 +150,7 @@ export default function pages_panel_backups_index(props: any) {
                       <button
                         type="button"
                         id="s-backup-dir-browse"
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 text-sm font-medium hover:bg-accent"
+                        className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 text-sm font-medium hover:bg-accent"
                       >
                         <i
                           className="ti ti-folder-search text-base"

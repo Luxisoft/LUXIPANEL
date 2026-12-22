@@ -47,7 +47,7 @@ export default function components_panel_repository_store_RepositorySettingsDraw
           className="flex h-full min-h-0 w-full @container"
         >
           <nav
-            className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+            className="lxp-drawer-nav"
             role="tablist"
             aria-label={ui.title}
             aria-orientation="vertical"

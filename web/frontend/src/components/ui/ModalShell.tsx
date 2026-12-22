@@ -34,7 +34,7 @@ export type ModalShellProps = {
   /**
    * Presentation:
    *   * `"drawer"` (default) — anchored to the RIGHT edge, full height, slides
-   *     in from the right. Width: 40vw on ≥1024px, 60vw on 640–1023px, 100vw
+   *     in from the right. Width: 40vw above 1024px, up to 720px on tablets, 100vw
    *     below 640px. Rounded only on its left (inner) edge.
    *   * `"centered"` — legacy centered card (opt-out for viewers/nav that must
    *     stay centered or full-bleed).
@@ -118,12 +118,12 @@ export type ModalShellProps = {
  * `@container` (F-16). Exported so the two drawers that must keep their own
  * card (`ProjectModalView` — `overlayRef` focus guard + spinner;
  * `TeamTemplatesModal` — deliberately non-dismissable wizard) stop re-typing the
- * `40vw / 60vw / 100vw`, `h-dvh`, `rounded-l-[0.3rem]`, `slide-in-from-right`
+ * width, `h-dvh`, `rounded-l-[0.3rem]`, `slide-in-from-right`
  * chain. They anchor with `absolute` inside their own overlay, so the position
  * class stays at the call site.
  */
 export const DRAWER_CARD_BASE =
-  "inset-y-0 right-0 h-dvh w-[40vw] max-lg:w-[60vw] max-sm:w-full " +
+  "inset-y-0 right-0 h-dvh w-[40vw] max-[1024px]:w-[min(100vw,720px)] max-sm:w-full " +
   "flex flex-col border-l border-border bg-card shadow-2xl " +
   "rounded-l-[0.3rem] max-sm:rounded-none";
 

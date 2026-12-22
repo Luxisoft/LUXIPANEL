@@ -1,0 +1,76 @@
+// The assistant's and chat's React drawers with a simulated API: every section
+// is opened, measured and saved in .cache/react-drawers.
+// Run: node scripts/qa-react-drawers.mjs [names|all] [390,768] [--light]
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { apiMock } from './qa-drawer-frame-api.mjs';
+import { audit } from './qa-drawer-frame-audit.mjs';
+const frontend = path.resolve(import.meta.dirname, '..');
+const require = createRequire(path.join(frontend, 'package.json'));
+const { createServer } = await import(require.resolve('vite'));
+const { default: tailwind } = await import(require.resolve('@tailwindcss/vite'));
+const { chromium } = require('@playwright/test');
+const args = process.argv.slice(2), [names = 'all', sizes = '390,768'] = args.filter(a => !a.startsWith('--')), theme = args.includes('--light') ? 'light' : 'dark';
+const all = ['settings', 'project', 'newproject', 'profile', 'agents', 'team', 'teamadd', 'templates', 'attach', 'directory', 'chatsettings', 'media', 'newchat', 'versions', 'columns'];
+const out = path.join(frontend, '.cache/react-drawers'); mkdirSync(out, { recursive: true });
+const entry = `
+import {createElement as h,useState} from 'react';import {createRoot} from 'react-dom/client';
+import '/src/styles/starwind.css';import '/src/styles/motion.css';import '/src/styles/modal-drawer.css';import '/src/styles/reactbits-kit.css';import '/src/styles/panel-workspace.css';import '/src/styles/reactbits-controls.css';
+import {startNativeControls} from '/src/components/reactbits-controls/native-controls.ts';
+import {AssistantI18nProvider,mergeAssistantMessages} from '/src/components/floating-assistant/i18n.tsx';import {ChatI18nProvider} from '/src/components/messenger/i18n.tsx';
+import assistant from '/src/i18n/es/assistant.ts';import chat from '/src/i18n/es/chat.ts';
+import {agentsTabFallback} from '/src/components/floating-assistant/agents-tab/messages.ts';
+startNativeControls();const teamMessages=agentsTabFallback.teams;
+const none=()=>{},date=new Date().toISOString();
+const agents=Array.from({length:6},(_,i)=>({id:'a'+i,name:'Agente de ejemplo '+(i+1),role:'worker',teamId:i<3?'t1':null,provider:'claude',model:'claude-opus',description:'Revisa los cambios y prepara el informe semanal del proyecto',color:'#3b82f6',createdAt:date,updatedAt:date,enabled:true,allowedTools:null,skills:[]}));
+const team={id:'t1',name:'Equipo de la tienda',leaderAgentId:'a0',agentIds:['a0','a1','a2'],createdAt:date,updatedAt:date};
+const project={id:'p1',title:'Tienda en línea',path:'/var/www/tienda',provider:'claude',icon:'ti-folder',children:[],createdAt:date,updatedAt:date};
+const provider=active=>({mode:'cli',active,api:{hasApiKey:true,apiKeyHint:'••••1234',model:'modelo'},cli:{installed:true,loggedIn:true}});
+const config={enabled:true,activeProvider:'claude',defaultChatProvider:'claude',defaultChatModel:'claude-opus',providers:{claude:provider(true),codex:provider(false),gemini:provider(false),deepseek:provider(false),grok:provider(false),minimax:provider(false)},voice:{enabled:true,capabilities:{stt:'openai',tts:'openai'}}};
+const messages=mergeAssistantMessages(assistant),chatMessages=chat.chat??chat;
+const views={
+ settings:async()=>{const {AssistantSettingsModal:V}=await import('/src/components/floating-assistant/AssistantSettingsModal.tsx');return function S(){const [section,set]=useState('general');return h(V,{open:true,section,locale:'es',config,dataTableI18n:null,onClose:none,onSectionChange:set,onConfigChange:none});};},
+ project:async()=>{const {ProjectModal:V}=await import('/src/components/floating-assistant/ProjectModal.tsx');return ()=>h(V,{project,allProjects:[project],locale:'es',onClose:none,onSaved:none,onDeleted:none});},
+ newproject:async()=>{const {ProjectModal:V}=await import('/src/components/floating-assistant/ProjectModal.tsx');return ()=>h(V,{project:null,allProjects:[project],locale:'es',onClose:none,onSaved:none});},
+ profile:async()=>{const {AgentProfileDialog:V}=await import('/src/components/floating-assistant/AgentProfileDialog.tsx');return ()=>h(V,{projectId:'p1',locale:'es',onClose:none});},
+ agents:async()=>{const {ProjectAgentsDialog:V}=await import('/src/components/floating-assistant/ProjectAgentsDialog.tsx');return ()=>h(V,{projectId:'p1',locale:'es',onClose:none,onLaunchAgent:none});},
+ team:async()=>{const {TeamEditModal:V}=await import('/src/components/floating-assistant/TeamEditModal.tsx');return ()=>h(V,{team,agents,teams:[team],t:teamMessages,onClose:none,onSaved:none});},
+ teamadd:async()=>{const {TeamAddAgentsModal:V}=await import('/src/components/floating-assistant/TeamAddAgentsModal.tsx');return ()=>h(V,{team,agents,teams:[team],t:teamMessages,onClose:none,onSaved:none});},
+ templates:async()=>{const {TeamTemplatesModal:V}=await import('/src/components/floating-assistant/TeamTemplatesModal.tsx');return ()=>h(V,{locale:'es',onClose:none,onCreated:none});},
+ attach:async()=>{const {AttachmentSourceModal:V}=await import('/src/components/floating-assistant/AttachmentSourceModal.tsx');return ()=>h(V,{open:true,support:{images:true,pdf:true,text:true,accept:'image/*',mimes:['image/png'],extensions:['.png']},provider:'claude',mode:'cli',onClose:none,onPickLocal:none,onAttachServerFiles:async()=>{}});},
+ directory:async()=>{const {DirectoryPicker:V}=await import('/src/components/floating-assistant/DirectoryPicker.tsx');return ()=>h(V,{initialPath:'/var/www',onClose:none,onSelect:none});},
+ chatsettings:async()=>{const {ChatSettingsDrawer:V,CHAT_SETTINGS_ORDER}=await import('/src/components/messenger/ChatSettingsDrawer.tsx');return function S(){const [section,set]=useState(CHAT_SETTINGS_ORDER[0]);return h(V,{section,onSectionChange:set,onClose:none,isAdmin:true});};},
+ media:async()=>{const {ConversationMediaDrawer:V}=await import('/src/components/messenger/ConversationMediaDrawer.tsx');return ()=>h(V,{conversation:{id:'c1',kind:'group',title:'Equipo',members:['admin']},locale:'es',onClose:none});},
+ newchat:async()=>{const {NewChatDialog:V}=await import('/src/components/messenger/NewChatDialog.tsx');return ()=>h(V,{onClose:none,onCreate:none,directory:{users:agents.map(a=>({username:a.name.toLowerCase().replaceAll(' ','.'),displayName:a.name})),groups:[]}});},
+ versions:async()=>{const {default:V}=await import('/src/components/panel-releases/CommunityActivity.tsx');const L=(await import('/src/i18n/es/panelLayout.ts').catch(()=>({default:{}}))).default;const labels=new Proxy(L.releases??L.panelReleases??{},{get:(t,k)=>t[k]??String(k)});const branches=['main','developer','modules'].map((name,i)=>({name,commit:'abcdef1234567890'+i,updateAvailable:i>0,ahead:i*3,behind:0,commits:[],compatible:true}));const status={currentVersion:'2.1.2',installed:{tag:'v2.1.2',commit:'70a773ac'},latest:{tag:'v2.1.3',name:'LUXIPANEL 2.1.3',publishedAt:date},releases:[{tag:'v2.1.3',name:'LUXIPANEL 2.1.3',publishedAt:date},{tag:'v2.1.2',name:'LUXIPANEL 2.1.2',publishedAt:date}],updateAvailable:true,comparisonKnown:true,canInstall:true,branches};setTimeout(()=>window.dispatchEvent(new CustomEvent('luxipanel:releases-open',{detail:{branch:'developer'}})),600);return ()=>h(V,{labels,locale:'es',status,installedVersion:'2.1.2',canInstall:true,busy:false,error:'',onInstall:none});},
+ columns:async()=>{const {ColumnSettingsDialog:V}=await import('/src/components/ui/data-table/ColumnSettingsDialog.tsx');const columns=['Nombre','Dominio','Estado','Uso de disco','Fecha de creación'].map((header,i)=>({id:'c'+i,key:'c'+i,header,label:header}));setTimeout(()=>document.querySelector('dialog')?.showModal(),500);return ()=>h(V,{title:'Configurar tabla',columnsAndOrderLabel:'Columnas y orden',resultsPerPageLabel:'Resultados por página',i18n:new Proxy({},{get:(_,k)=>String(k)}),columns,visibility:{},pageSize:10,pageSizeOptions:[10,25,50],showPageSize:true,onToggle:none,onReorder:none,onPageSizeChange:none,onClose:none});},
+};
+views[new URLSearchParams(location.search).get('v')]().then(V=>createRoot(document.getElementById('host')).render(h(AssistantI18nProvider,{value:messages},h(ChatI18nProvider,{value:chatMessages},h(V)))));
+`;
+const server = await createServer({
+  configFile: false, envDir: false, root: frontend, publicDir: 'public', cacheDir: path.join(frontend, '.cache/drawer-frame-vite'), logLevel: 'silent',
+  optimizeDeps: { include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-table', 'motion/react', 'motion', 'clsx', 'mermaid', 'tailwind-merge', 'vaul', '@hugeicons/core-free-icons', '@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-web-links'] },
+  resolve: { dedupe: ['react', 'react-dom'], alias: [{ find: /^react$/, replacement: require.resolve('react') }, { find: /^react-dom$/, replacement: require.resolve('react-dom') }, { find: '@', replacement: path.join(frontend, 'src') }] },
+  plugins: [{ name: 'fixture', resolveId: id => id === '/qa.js' ? '\0qa.js' : null, load: id => id === '\0qa.js' ? entry : null,
+    configureServer(s) { s.middlewares.use((req, res, next) => { if (!req.url.startsWith('/?')) return next(); res.setHeader('Content-Type', 'text/html'); res.end(`<!doctype html><html lang="es" class="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="host"></div><script type="module" src="/qa.js"></script></body></html>`); }); } }, tailwind()],
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+});
+let browser;
+try {
+  await server.listen(); const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+  browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  for (const size of sizes.split(',').map(Number)) for (const name of names === 'all' ? all : names.split(',')) {
+    const page = await browser.newPage({ viewport: { width: size, height: size < 600 ? 844 : 1024 } }); page.setDefaultTimeout(3000); const errors = [];
+    page.on('pageerror', e => errors.push(e.message.slice(0, 160))); await page.route('**/api/**', apiMock);
+    const step = async label => { await page.waitForTimeout(350); const faults = await page.evaluate(audit); await page.screenshot({ path: path.join(out, `${name}-${size}-${theme}-${label.replace(/[^\w-]+/g, '_')}.png`) }); console.log(`${name}@${size} ${label}: ${faults.length ? '\n    ' + faults.slice(0, 6).join('\n    ') : 'ok'}`); };
+    try {
+      await page.goto(`${base}/?v=${name}`, { timeout: 25000 }); await page.waitForSelector('[role="dialog"],dialog[open]', { timeout: 15000 });
+      const menu = page.locator('[role="dialog"] .lxp-drawer-nav button'), n = await menu.count(); if (!n) await step('vista');
+      for (let i = 0; i < n; i++) { const label = await menu.nth(i).getAttribute('title') || await menu.nth(i).textContent(); await menu.nth(i).click(); await step(`${i + 1}-${label.slice(0, 24)}`); }
+    } catch (e) { errors.push(e.message.split('\n')[0]); await page.screenshot({ path: path.join(out, `${name}-${size}-${theme}-ERROR.png`) }); }
+    if (errors.length) console.log(`${name}@${size} errores:\n    ${[...new Set(errors)].join('\n    ')}`);
+    await page.close();
+  }
+} finally { await browser?.close(); await server.close(); }
+process.exit(0);

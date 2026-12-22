@@ -483,7 +483,7 @@ export default function components_settings_SettingsCredentialsPanel(
               {/** ── hCaptcha (site key + secret; protege el login del panel) ── */}
               <div
                 id="cred-card-hcaptcha"
-                className="rounded-xl border border-border bg-card overflow-hidden"
+                className="col-span-full rounded-xl border border-border bg-card overflow-hidden"
                 data-lxp-collapse
               >
                 <div

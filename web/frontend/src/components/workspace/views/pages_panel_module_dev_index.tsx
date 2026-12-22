@@ -56,7 +56,7 @@ export default function pages_panel_module_dev_index(props: any) {
           >
             <section className="flex h-full min-h-0 w-full @container">
               <nav
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+                className="lxp-drawer-nav"
                 aria-label={md.settingsUi.title}
               >
                 <button
@@ -77,7 +77,7 @@ export default function pages_panel_module_dev_index(props: any) {
               >
                 <section
                   data-moduledev-settings-panel="table"
-                  className="space-y-5 px-1 py-4 @xl:px-6"
+                  className="space-y-5 px-3 py-4 @xl:px-6"
                 >
                   <section className="space-y-2.5">
                     <h3 className="text-sm font-semibold">

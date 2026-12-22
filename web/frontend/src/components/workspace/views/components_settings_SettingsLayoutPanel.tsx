@@ -32,7 +32,7 @@ export default function components_settings_SettingsLayoutPanel(props: any) {
             className="rounded-xl border border-border bg-card overflow-hidden"
             data-lxp-collapse
           >
-            <div className="group flex items-center gap-x-4 px-5 py-4 transition-colors hover:bg-muted/40">
+            <div className="group flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 transition-colors hover:bg-muted/40">
               <button
                 type="button"
                 data-lxp-collapse-toggle
@@ -51,7 +51,7 @@ export default function components_settings_SettingsLayoutPanel(props: any) {
                   </span>
                 </span>
               </button>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="order-last flex w-full flex-wrap items-center gap-2 @3xl:order-none @3xl:w-auto @3xl:shrink-0">
                 <button
                   id="btn-reset-layout"
                   type="button"

@@ -10,14 +10,19 @@ export function isMixedModuleContent(root: HTMLElement, table: HTMLElement): boo
   return [...root.querySelectorAll<HTMLElement>('form,textarea,input:not([type=hidden]),select,pre,article,[data-module-card],section.border,div.border')].some(node =>
     outsideTable(node) && !node.contains(table) && (node.matches('form,textarea,input,select') || !!node.textContent?.trim()));
 }
+const isSection = (node: HTMLElement) => node.dataset.moduleSurface === 'inner' || [...node.children].some(child => (child as HTMLElement).dataset.moduleSurface === 'inner');
+function divide(stack: HTMLElement, root: HTMLElement) {
+  const children = ([...stack.children] as HTMLElement[]).filter(node => !excluded(node, root) && !node.hasAttribute('data-module-native-source-row') && !!(node.childElementCount || node.textContent?.trim()));
+  children.forEach((node, index) => { if (index && isSection(node) && !node.closest('[data-module-table]')) node.setAttribute('data-module-divided', ''); });
+}
 /** Decorate existing semantic groups; never move controller or React-owned nodes. */
 export function layoutModuleContent(root: HTMLElement, mode: "table" | "mixed" | "content") {
   if (hasOwnModuleLayout(root.dataset.internalModule) || !root.querySelector('[data-module-content-root]')) return;
   root.setAttribute('data-module-uniform-content', '');
   root.dataset.moduleLayout = mode;
   root.toggleAttribute('data-module-workspace', ['terminal','files','mail/[id]/inbox','codebase-graph','project-map','chat','module-dev/logs'].includes(root.dataset.internalModule ?? '') || !![...root.querySelectorAll<HTMLElement>('#panel-logs')].find(node => !excluded(node, root)));
-  for (const node of root.querySelectorAll('[data-module-surface],[data-module-stack],[data-module-pane],[data-module-card-body],[data-module-content-frame]')) {
-    node.removeAttribute('data-module-surface'); node.removeAttribute('data-module-stack'); node.removeAttribute('data-module-pane'); node.removeAttribute('data-module-card-body'); node.removeAttribute('data-module-content-frame');
+  for (const node of root.querySelectorAll('[data-module-surface],[data-module-stack],[data-module-pane],[data-module-card-body],[data-module-content-frame],[data-module-divided]')) {
+    node.removeAttribute('data-module-divided'); node.removeAttribute('data-module-surface'); node.removeAttribute('data-module-stack'); node.removeAttribute('data-module-pane'); node.removeAttribute('data-module-card-body'); node.removeAttribute('data-module-content-frame');
   }
   if (mode === 'table') return;
   const content = root.querySelector<HTMLElement>('[data-module-content-root]')!;
@@ -44,5 +49,9 @@ export function layoutModuleContent(root: HTMLElement, mode: "table" | "mixed" |
       if (excluded(node, root) || node.closest('[data-module-table]')) continue;
       if (node.hasAttribute('data-module-surface') || [...node.children].some(child => child.hasAttribute('data-module-surface')) || /\b(grid|space-y-(?:3|4|5|6|8|10|12))\b/.test(node.className)) { const style = getComputedStyle(node); node.dataset.moduleStack = style.display === 'grid' ? 'grid' : style.display === 'flex' && style.flexDirection === 'row' ? 'row' : 'column'; }
     }
+    // Tablets and phones draw a line above a section only when something precedes it.
+    const oneColumn = (node: HTMLElement) => !/ \S/.test(getComputedStyle(node).gridTemplateColumns.trim());
+    for (const stack of pane.querySelectorAll<HTMLElement>('[data-module-stack="column"],[data-module-stack="grid"]')) if (stack.dataset.moduleStack === 'column' || oneColumn(stack)) divide(stack, root);
+    if (pane.dataset.moduleStack === 'column') divide(pane, root);
   }
 }

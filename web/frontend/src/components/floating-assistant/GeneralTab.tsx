@@ -53,7 +53,7 @@ export function GeneralTab({ config, onConfigChange }: GeneralTabProps) {
     "mt-2 w-full rounded-[0.3rem] border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 px-3 @xl:px-0">
       {/* Default tabs (dashboard + chat sidebar). */}
       <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
         <div>

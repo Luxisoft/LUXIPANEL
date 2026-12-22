@@ -59,7 +59,8 @@ export default function pages_panel_monitor_index(props: any) {
           >
             <div className="flex h-full min-h-0 w-full @container">
               <nav
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+                className="lxp-drawer-nav"
+                aria-orientation="vertical"
                 role="tablist"
                 aria-label={ms.sectionsLabel}
               >

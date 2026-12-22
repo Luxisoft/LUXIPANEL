@@ -56,7 +56,7 @@ export default function pages_panel_databases_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52">
+              <nav data-rubber-tabs aria-orientation="vertical" className="lxp-drawer-nav">
                 <button
                   type="button"
                   data-db-settings-nav="tabla"

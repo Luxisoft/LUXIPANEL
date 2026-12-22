@@ -29,7 +29,7 @@ export default function components_settings_SettingsSecurityPanel(props: any) {
               <p className="text-xs text-muted-foreground mb-4">
                 {t.settings.security.loginMethodsDesc}
               </p>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 @3xl:grid-cols-3">
                 {/** Passkey */}
                 <label className="login-method-card flex items-start gap-3 rounded-xl border-2 border-border p-4 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                   <input

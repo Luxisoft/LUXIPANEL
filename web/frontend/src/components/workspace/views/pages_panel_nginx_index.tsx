@@ -75,7 +75,7 @@ export default function pages_panel_nginx_index(props: any) {
                 role="tablist"
                 aria-orientation="vertical"
                 aria-label={t.nginx.settings.title}
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+                className="lxp-drawer-nav"
               >
                 <button
                   type="button"

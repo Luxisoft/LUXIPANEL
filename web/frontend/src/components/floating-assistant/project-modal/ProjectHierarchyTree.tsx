@@ -205,7 +205,7 @@ export function ProjectHierarchyTree({ project, allProjects, onNavigate, onCreat
       <div className="flex items-center justify-between gap-2">
         <div><span className="block text-xs font-medium text-foreground">Estructura de proyectos</span>
           <p className="text-[11px] text-muted-foreground">{members.length - 1} subproyecto(s) · <span className="max-sm:hidden">Arrastra para ordenar o anidar</span><span className="sm:hidden">Usa Acciones para ordenar o anidar</span></p></div>
-        <button type="button" onClick={() => onCreateChild(project)} disabled={!mutable(project)} className="rounded-md border border-primary/45 px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10">+ Subproyecto</button>
+        <button type="button" onClick={() => onCreateChild(project)} disabled={!mutable(project)} className="shrink-0 whitespace-nowrap rounded-md border border-primary/45 px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10">+ Subproyecto</button>
       </div>
       {error && <p role="alert" className="rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive">{error}</p>}
       <div className="max-h-[28rem] overflow-auto rounded-lg border border-border/60 bg-card/40 p-2" role="tree" aria-label="Jerarquía de proyectos">

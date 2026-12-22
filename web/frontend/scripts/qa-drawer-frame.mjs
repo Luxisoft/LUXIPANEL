@@ -1,0 +1,100 @@
+// Real InternalModuleHost, real controllers, simulated API. For every module it
+// opens each tab, each settings section and each secondary drawer, measures the
+// layout and saves a screenshot in .cache/drawer-frame.
+// Run: node scripts/qa-drawer-frame.mjs users,cron [390,768] [--no-shots] [--dialogs] [--light]
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { internalModuleControllers } from './internal-module-controllers.mjs';
+import { apiMock } from './qa-drawer-frame-api.mjs';
+import { audit } from './qa-drawer-frame-audit.mjs';
+const frontend = path.resolve(import.meta.dirname, '..');
+const require = createRequire(path.join(frontend, 'package.json'));
+const { createServer } = await import(require.resolve('vite'));
+const { default: tailwind } = await import(require.resolve('@tailwindcss/vite'));
+const { chromium } = require('@playwright/test');
+const args = process.argv.slice(2), flags = new Set(args.filter(a => a.startsWith('--'))), [names = '', sizes = '390,768'] = args.filter(a => !a.startsWith('--'));
+const registry = readFileSync(path.join(frontend, 'src/components/workspace/module-registry.ts'), 'utf8');
+const all = [...registry.matchAll(/^  (?:"([^"]+)"|(\w+)): \{/gm)].map(m => m[1] || m[2]);
+const modules = names && names !== 'all' ? names.split(',') : all;
+const out = path.join(frontend, '.cache/drawer-frame'); mkdirSync(out, { recursive: true });
+const theme = flags.has('--light') ? 'light' : 'dark';
+const entry = `
+import {createElement as h} from 'react';import {createRoot} from 'react-dom/client';
+import '/src/styles/starwind.css';import '/src/styles/motion.css';import '/src/styles/modal-drawer.css';import '/src/styles/reactbits-kit.css';import '/src/styles/panel-workspace.css';import '/src/styles/settings-credentials.css';import '/src/styles/reactbits-controls.css';
+import '/src/lib/tabler-svg-fallback.ts';
+import {startNativeControls} from '/src/components/reactbits-controls/native-controls.ts';
+import Host from '/src/components/workspace/InternalModuleHost.tsx';
+startNativeControls();
+createRoot(document.getElementById('host')).render(h(Host,{locale:'es',user:{kind:'admin',username:'admin',owner:'',modules:['*'],permissions:{sidebar:['*'],actions:['*'],views:['*']}},labels:{module:'Módulo',loadingModule:'Cargando',close:'Cerrar',settings:'Configuración',retry:'Reintentar',unavailable:'No disponible'}}));
+`;
+const page_ = `<!doctype html><html lang="es" class="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div data-workspace-shell><div id="host"></div></div><script type="module" src="/qa.js"></script><script type="module" src="/scripts/terminal-mobile-fullwidth.20261004-2.js"></script></body></html>`;
+const server = await createServer({
+  configFile: false, envDir: false, root: frontend, publicDir: 'public', cacheDir: path.join(frontend, '.cache/drawer-frame-vite'), logLevel: 'error',
+  optimizeDeps: { include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@tanstack/react-table', 'motion/react', 'motion', 'clsx', 'mermaid', 'tailwind-merge', 'vaul', '@hugeicons/core-free-icons', '@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-web-links'] },
+  resolve: { dedupe: ['react', 'react-dom'], alias: [{ find: /^react$/, replacement: require.resolve('react') }, { find: /^react-dom$/, replacement: require.resolve('react-dom') }, { find: '@', replacement: path.join(frontend, 'src') }] },
+  plugins: [{ name: 'qa-public', enforce: 'pre', transform(code, id) { if (id.includes('virtual:lxp-controller/') || id.endsWith('/floating-terminal/editor.ts')) return code.replace(/(?<!typeof )import\(\s*("\/scripts\/[^"]+")\s*\)/g, 'import(/* @vite-ignore */ String($1))'); } },
+    internalModuleControllers(), { name: 'fixture', resolveId: id => id === '/qa.js' ? '\0qa.js' : null, load: id => id === '\0qa.js' ? entry : null,
+      configureServer(s) { s.middlewares.use((req, res, next) => { if (!/^\/panel(\/|$|\?)/.test(req.url) || req.url.includes('/api/')) return next(); res.setHeader('Content-Type', 'text/html'); res.end(page_); }); } }, tailwind()],
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+});
+const report = {}; let browser;
+const started = Date.now();
+try {
+  await server.listen(); const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+  browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  for (const size of sizes.split(',').map(Number)) {
+    const context = await browser.newContext({ viewport: { width: size, height: size < 600 ? 844 : 1024 } });
+    await context.route('**/api/**', route => apiMock(route));
+    for (const name of modules) {
+      const page = await context.newPage(); page.setDefaultTimeout(4000); const errors = [];
+      page.on('pageerror', e => errors.push(e.message.slice(0, 160)));
+      const slug = name.replace(/[^\w-]+/g, '_'), rows = report[`${name}@${size}`] = {};
+      const step = async label => { await page.waitForTimeout(250); rows[label] = await page.evaluate(audit); if (!flags.has('--no-shots')) await page.screenshot({ path: path.join(out, `${slug}-${size}-${theme}-${label.replace(/[^\w-]+/g, '_')}.png`) }); };
+      try {
+        const route = registry.match(new RegExp(`^  (?:"${name.replace(/[[\]/]/g, '\\$&')}"|${/^\w+$/.test(name) ? name : '_'}): \\{\\s*route: "([^"]+)"`, 'm'))[1].replace('[id]', '1').replace('[owner]', 'openai').replace('[repo]', 'sample');
+        await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        await page.waitForSelector('.lxp-internal-module [data-panel-content]', { timeout: 15000 });
+        await page.waitForTimeout(700);
+        const tabs = page.locator('[data-module-menu] [role=tab]'), count = await tabs.count();
+        if (!count) await step('vista');
+        // On phone and tablet the terminal moves its tabs and tools to floating buttons.
+        if (name === 'terminal' && size <= 1024) for (const id of ['tabs', 'snippets', 'history']) {
+          const toggle = page.locator(`#terminal-mobile-${id}-toggle`);
+          if (!await toggle.isVisible()) { errors.push('sin botón móvil ' + id); continue; }
+          await page.addStyleTag({ content: '#lxp-terminal-loading{display:none!important}' }); await toggle.click(); await step('movil-' + id); await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+        }
+        for (let i = 0; i < count; i++) {
+          const title = await tabs.nth(i).getAttribute('data-tab-title'); await tabs.nth(i).click({ timeout: 1500 }).catch(() => errors.push('no abre ' + title));
+          await page.waitForTimeout(120); const heading = await page.locator('#workspace-quick-title').textContent();
+          // Table actions open from the ⋮ of the selection header.
+          const tableMenu = page.locator('[data-module-table] thead button[aria-haspopup]:visible').first();
+          if (flags.has('--table-menu') && await tableMenu.count()) {
+            await tableMenu.click(); const items = await page.locator('[data-topbar-content]:popover-open button:visible').allTextContents();
+            if (!items.length) errors.push('menú de tabla vacío en ' + title); else console.log('   ⋮', title, '→', items.map(t => t.trim()).filter(Boolean).join(' | '));
+            await step(`menu-${title}`); await page.keyboard.press('Escape');
+          }
+          await step(`${i + 1}-${title}`); if (heading !== title) rows[`${i + 1}-${title}`].push(`título «${heading}»`);
+        }
+        const settings = page.locator('#workspace-quick-settings');
+        if (await settings.isVisible().catch(() => false)) {
+          await settings.click(); await page.waitForTimeout(350);
+          const items = page.locator('dialog[open] .lxp-drawer-nav button'), n = await items.count();
+          if (!n) await step('config');
+          for (let i = 0; i < n; i++) if (await items.nth(i).isVisible()) { const label = await items.nth(i).getAttribute('title') || String(i); await items.nth(i).click({ timeout: 1500 }).catch(() => errors.push('no abre ' + label)); await step(`config-${i + 1}-${label}`); }
+          await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); await page.waitForTimeout(250);
+        }
+        if (flags.has('--dialogs')) {
+          const ids = await page.evaluate(() => [...document.querySelectorAll('dialog:not([data-lxp-module-settings])')].map(d => d.id).filter(Boolean));
+          for (const id of ids) { await page.evaluate(id => { document.querySelectorAll('dialog[open]').forEach(d => { d.removeAttribute('open'); }); const d = document.getElementById(id); d.removeAttribute('open'); d.showModal(); d.querySelectorAll('.hidden').forEach(() => {}); }, id).catch(e => errors.push(id + ' ' + e.message.slice(0, 80))); await step('dialogo-' + id); await page.evaluate(id => HTMLDialogElement.prototype.close.call(document.getElementById(id)), id); await page.waitForTimeout(130); }
+        }
+      } catch (e) { errors.push(e.message.split('\n')[0]); await page.screenshot({ path: path.join(out, `${slug}-${size}-${theme}-ERROR.png`) }).catch(() => {}); }
+      if (errors.length) rows.errores = [...new Set(errors)];
+      await page.close();
+    }
+    await context.close();
+  }
+} finally { await browser?.close(); await server.close(); }
+writeFileSync(path.join(out, `report-${modules.length === all.length ? 'all' : modules[0].replace(/\W+/g, '_')}.json`), JSON.stringify(report, null, 1));
+for (const [key, rows] of Object.entries(report)) { console.log(`\n== ${key} (${Object.keys(rows).length})`); for (const [label, faults] of Object.entries(rows)) if (faults.length) console.log(`  ${label}: ${faults.length}\n    ${faults.slice(0, 5).join('\n    ')}`); }
+console.log('segundos', Math.round((Date.now() - started) / 1000)); process.exit(0);

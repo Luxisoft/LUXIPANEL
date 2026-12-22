@@ -39,7 +39,7 @@ export default function components_ui_SettingsSectionLayout(props: any) {
           role="tablist"
           aria-orientation="vertical"
           aria-label={label}
-          className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+          className="lxp-drawer-nav"
         >
           {sections.map((section: any, index: number) => (
             <Fragment>

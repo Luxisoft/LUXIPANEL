@@ -86,7 +86,7 @@ export default function pages_panel_server_alerts_index(props: any) {
             <div className="flex h-full min-h-0 w-full @container">
               <nav
                 aria-label={sa.settings.sections}
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+                className="lxp-drawer-nav"
               >
                 <button
                   type="button"
@@ -425,7 +425,7 @@ export default function pages_panel_server_alerts_index(props: any) {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 p-4">
-                  <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+                  <p className="min-w-48 flex-1 text-sm text-muted-foreground">
                     {sa?.overview?.help??
                       "Configura tus avisos y comprueba la entrega antes de crear una programación."}
                   </p>
