@@ -30,7 +30,12 @@ const expo = {
     "connected": "Connected as",
     "notConnected": "Not connected",
     "loading": "Checking account...",
-    "setToken": "Configure token"
+    "setToken": "Configure token",
+    "testTitle": "Test projects",
+    "testHint": "Open the test server QR and scan it with the development app installed on your phone.",
+    "openQr": "Open test QR",
+    "live": "Live",
+    "starting": "Starting…"
   },
   "quota": {
     "title": "Build quota",

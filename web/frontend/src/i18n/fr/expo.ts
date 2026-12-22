@@ -30,7 +30,12 @@ const expo = {
     "connected": "Connecté en tant que",
     "notConnected": "Non connecté",
     "loading": "Vérification du compte...",
-    "setToken": "Configurer le jeton"
+    "setToken": "Configurer le jeton",
+    "testTitle": "Tester les projets",
+    "testHint": "Ouvrez le QR du serveur de test et scannez-le avec l'application de développement installée sur votre téléphone.",
+    "openQr": "Ouvrir le QR de test",
+    "live": "En direct",
+    "starting": "Démarrage…"
   },
   "quota": {
     "title": "Quota de builds",

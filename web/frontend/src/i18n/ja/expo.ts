@@ -30,7 +30,12 @@ const expo = {
     "connected": "接続中のアカウント",
     "notConnected": "未接続",
     "loading": "アカウントを確認しています...",
-    "setToken": "トークンを設定"
+    "setToken": "トークンを設定",
+    "testTitle": "プロジェクトをテスト",
+    "testHint": "テストサーバーのQRを開き、スマートフォンにインストールした開発用アプリでスキャンしてください。",
+    "openQr": "テスト用QRを開く",
+    "live": "ライブ",
+    "starting": "起動中…"
   },
   "quota": {
     "title": "ビルドのクォータ",

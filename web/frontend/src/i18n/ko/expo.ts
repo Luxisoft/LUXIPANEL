@@ -30,7 +30,12 @@ const expo = {
     "connected": "다음으로 연결됨",
     "notConnected": "연결되지 않음",
     "loading": "계정 확인 중...",
-    "setToken": "토큰 설정"
+    "setToken": "토큰 설정",
+    "testTitle": "프로젝트 테스트",
+    "testHint": "테스트 서버 QR을 열고 휴대폰에 설치된 개발용 앱으로 스캔하세요.",
+    "openQr": "테스트 QR 열기",
+    "live": "라이브",
+    "starting": "시작 중…"
   },
   "quota": {
     "title": "빌드 할당량",

@@ -11,6 +11,7 @@ import { loadEnvVars } from "./env";
 import { loadStoreCredentials } from "./store";
 import { loadQuota } from "./account";
 import { liveSessionMarkup, renderLiveSessionCanvases, refreshLiveSessions } from "./live-sessions";
+import { renderProjectCards, renderProjectCardsMessage } from "./project-cards";
 
 function selectionKey(): string {
   const user = document.getElementById("messenger-link")?.getAttribute("data-me") || "user";
@@ -50,6 +51,7 @@ export async function loadProjects() {
   if (targetGeneration !== S.targetGeneration || $("expo-root") !== root) return;
   if (!res.ok) {
     view.innerHTML = `<div class="px-4 py-6 text-sm text-destructive">${esc(res.error ?? t("common.error", "Error"))}</div>`;
+    renderProjectCardsMessage(res.error ?? t("common.error", "Error"), true);
     return;
   }
   S.projects = res.data ?? [];
@@ -74,6 +76,7 @@ export function renderProjects() {
   if (S.projects.length === 0) {
     view.innerHTML = `<div class="px-4 py-10 text-center text-sm text-muted-foreground">${esc(t("projects.empty", "No se han detectado proyectos Expo en este servidor."))}</div>`;
     renderReadiness();
+    renderProjectCards();
     return;
   }
   const rows = S.projects
@@ -114,6 +117,7 @@ export function renderProjects() {
   view.innerHTML = rows;
   void renderLiveSessionCanvases();
   renderReadiness();
+  renderProjectCards();
 }
 
 export async function installProjectDependencies(project: ExpoProject): Promise<void> {
