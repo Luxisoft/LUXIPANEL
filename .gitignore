@@ -96,6 +96,7 @@ node_modules/
 /web/frontend/public/scripts/extracted/lib/tabs.js
 /web/frontend/public/scripts/extracted/lib/crud.js
 /web/frontend/public/scripts/extracted/lib/assistant-request.js
+/web/frontend/public/scripts/extracted/lib/bulk-action.js
 /web/frontend/public/scripts/extracted/lib/confirm.js
 /web/frontend/public/scripts/extracted/lib/i18n-client.js
 /web/frontend/public/scripts/extracted/lib/escape.js
