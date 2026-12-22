@@ -159,3 +159,29 @@ describe("fetchCliAccountUsage — per-server cache", () => {
     expect(await fetchCliAccountUsage(makeExecutor("srv-codex", execOk(snapshot)), "codex")).toBeNull();
   });
 });
+
+describe("fetchCliAccountUsage — credential homes", () => {
+  beforeEach(() => clearCliQuotaCache());
+  afterEach(() => clearCliQuotaCache());
+
+  const commandOf = (exec: Executor["exec"]) => JSON.stringify(vi.mocked(exec).mock.calls[0]);
+
+  it("searches the panel process user's home on the panel host, which has no SSH login", async () => {
+    const { userInfo } = await import("node:os");
+    const user = userInfo().username;
+    const claudeExec = execOk("__NO_CREDS__");
+    await fetchCliAccountUsage(makeExecutor("local", claudeExec, ""), "claude");
+    expect(commandOf(claudeExec)).toContain(`/home/${user}/.claude/.credentials.json`);
+    const minimaxExec = execOk("__NO_TOKEN__");
+    await fetchCliAccountUsage(makeExecutor("local", minimaxExec, ""), "minimax");
+    expect(commandOf(minimaxExec)).toContain(`/home/${user}/.config/luxipanel/claude-minimax.env`);
+  });
+
+  it("uses the SSH login on a remote target and never the panel process user", async () => {
+    const { userInfo } = await import("node:os");
+    const exec = execOk("__NO_CREDS__");
+    await fetchCliAccountUsage(makeExecutor("srv-remote", exec, "operator"), "claude");
+    expect(commandOf(exec)).toContain("/home/operator/.claude/.credentials.json");
+    if (userInfo().username !== "operator") expect(commandOf(exec)).not.toContain(`/home/${userInfo().username}/`);
+  });
+});
