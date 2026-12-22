@@ -103,6 +103,13 @@ describe("Expo Go or development build in the QR drawer", () => {
     expect(checked()).toBe("expoGo");
   });
 
+  it("treats the secure exps:// tunnel URL as Expo Go", () => {
+    S.projects = [suco];
+    S.devSessions.set(suco.path, { status: "running", url: "exps://c-team-abc.on.expo.app" });
+    renderProjectCards();
+    expect(document.querySelector("[role='status']")?.textContent).toContain("Expo Go");
+  });
+
   it("labels the live badge with the app that opens it", () => {
     S.projects = [suco];
     S.devSessions.set(suco.path, { status: "running", url: goUrl });

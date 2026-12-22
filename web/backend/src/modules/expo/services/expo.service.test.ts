@@ -252,6 +252,14 @@ describe("expoService.startDevClient — Expo Go or development build", () => {
     expect(state.launches).toBe(1);
   });
 
+  it("recognizes the secure exps:// tunnel URL of newer SDKs as Expo Go", async () => {
+    const secure = "exps://c-team-abc.on.expo.app";
+    const { executor, state } = makeExecutor({ isActive: [true], expUrl: [secure] });
+    const res = await expoService.startDevClient(executor, { path: "/srv/app", client: "expoGo" });
+    expect(res).toMatchObject({ url: secure, client: "expoGo", messageCode: "alreadyRunning" });
+    expect(state.launches).toBe(0);
+  });
+
   it("reuses a server already running in the requested mode", async () => {
     const { executor, state } = makeExecutor({ isActive: [true], expUrl: [EXPO_GO_URL] });
     const res = await expoService.startDevClient(executor, { path: "/srv/app", client: "expoGo" });
