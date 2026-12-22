@@ -188,6 +188,14 @@ declare module "/scripts/extracted/lib/sudo.js*" {
   ): Promise<T>;
 }
 
+declare module "/scripts/extracted/lib/keyed-list.js*" {
+  export * from "@/lib/keyed-list";
+}
+
+declare module "/scripts/extracted/lib/dirty-form.js*" {
+  export * from "@/lib/dirty-form";
+}
+
 declare module "/scripts/extracted/lib/table-pages.js*" {
   export * from "@/lib/table-pages";
 }

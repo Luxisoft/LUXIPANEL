@@ -1,6 +1,7 @@
 // Mailbox inbox viewer — message list + single-message reader (fetch, render
 // rows, open a message into the viewer with HTML iframe / text fallback +
 // attachments). Owns the last-fetch cache and the open-generation guard.
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import {
   api,
   resolvePanelApiPath,
@@ -116,16 +117,26 @@ export async function loadMessages(
   S.totalMessages = data.total ?? messages.length;
   lastLoadedMessages = messages;
 
+  // The last message of the page was removed: show the previous page.
+  if (messages.length === 0 && S.currentPage > 1 && S.totalMessages > 0) {
+    S.currentPage = Math.max(1, Math.min(S.currentPage - 1, Math.ceil(S.totalMessages / PAGE_SIZE)));
+    await loadMessages(options);
+    return;
+  }
+
   if (messages.length === 0) {
-    S.currentUid = null;
-    document.getElementById("viewer-empty")!.classList.remove("hidden");
-    document.getElementById("viewer-content")!.classList.add("hidden");
-    list.innerHTML = `<div class="flex flex-col items-center justify-center p-8 text-center">
+    // A background refresh never closes the message being read.
+    if (showLoading) {
+      S.currentUid = null;
+      document.getElementById("viewer-empty")!.classList.remove("hidden");
+      document.getElementById("viewer-content")!.classList.add("hidden");
+    }
+    patchMarkup(list, `<div class="flex flex-col items-center justify-center p-8 text-center">
       <i class="ti ti-inbox-off text-2xl text-muted-foreground/40 mb-2"></i>
       <p class="text-xs text-muted-foreground">${fallback("inbox.noMessages", "Sin mensajes")}</p>
-    </div>`;
+    </div>`);
   } else {
-    list.innerHTML = messages.map((m) => renderMessageRow(m)).join("");
+    patchMarkup(list, messages.map((m) => renderMessageRow(m)).join(""));
   }
 
   // Folder count badge
@@ -182,7 +193,7 @@ function renderMessageRow(m: any): string {
   const previewEsc = escapeHtml(String(m.preview || m.snippet || ""));
   const dateStrEsc = escapeHtml(String(dateStr));
   return `
-    <div data-mail-uid="${Number(m.uid) || 0}" tabindex="0" role="button" onclick="openMessage(${Number(m.uid) || 0})"
+    <div data-key="${Number(m.uid) || 0}" data-mail-uid="${Number(m.uid) || 0}" tabindex="0" role="button" onclick="openMessage(${Number(m.uid) || 0})"
       class="msg-row p-3 cursor-pointer transition-colors hover:bg-accent ${S.currentUid === m.uid ? "bg-primary/5 border-l-2 border-primary" : ""} ${unread ? "bg-muted/20" : ""}">
       <div class="flex items-center justify-between gap-2 mb-1">
         <span class="text-xs ${unread ? "font-semibold text-foreground" : "font-medium text-muted-foreground"} truncate">${fromEsc}</span>
@@ -202,7 +213,7 @@ function renderMessageRow(m: any): string {
 function rerenderMessageList() {
   const list = document.getElementById("messages-list");
   if (!list || lastLoadedMessages.length === 0) return;
-  list.innerHTML = lastLoadedMessages.map((m) => renderMessageRow(m)).join("");
+  patchMarkup(list, lastLoadedMessages.map((m) => renderMessageRow(m)).join(""));
 }
 
 function renderMessageBody(msg: any) {
@@ -459,8 +470,11 @@ document.addEventListener("lxp:module:dispose", invalidateMessageLoads);
 
 document.addEventListener("lxp:module:visibility", () => {
   if (document.hidden) {
+    // Hiding the drawer stops a load in progress. A message already on screen
+    // stays, with its scroll position and any passphrase being typed.
     resumeUid = reader.isLoading ? S.currentUid : null;
-    invalidateMessageLoads();
+    if (resumeUid !== null) invalidateMessageLoads();
+    else ++listGeneration;
   } else if (resumeUid !== null && resumeUid === S.currentUid) {
     const uid = resumeUid;
     resumeUid = null;

@@ -148,6 +148,12 @@ const panelLayout = {
     "switchFailedStatus": "Не удалось сменить сервер ({detail}).",
     "switchFailedAlert": "Не удалось установить соединение с новым сервером: {detail}",
     "connectionErrorTitle": "Ошибка подключения",
+    "unsavedTitle": "Несохранённые изменения",
+    "unsavedMessage": "Есть несохранённые изменения. При смене сервера они будут потеряны.",
+    "unsavedConfirm": "Сменить сервер",
+    "unsavedCancel": "Продолжить редактирование",
+    "newVersion": "Доступна новая версия панели. Сохраните изменения перед обновлением.",
+    "newVersionReload": "Обновить",
     "returnButton": "Назад",
     "returnTitle": "Вернуться к локальному серверу"
   },

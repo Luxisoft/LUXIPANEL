@@ -1,3 +1,4 @@
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { hasStartupShell } from "/scripts/extracted/lib/startup-state.js";
 import { acquireChatStream } from "/scripts/extracted/lib/chat-event-stream.js";
 /**
@@ -576,21 +577,21 @@ function renderList(): void {
   if (!list) return;
 
   if (state.conversations.length === 0) {
-    list.innerHTML = `
+    patchMarkup(list, `
       <li class="px-4 py-8 text-center text-xs text-muted-foreground">
         <i class="ti ti-message-off text-2xl block mx-auto mb-2"></i>
         ${escapeHtml(t.empty)}
-      </li>`;
+      </li>`);
     return;
   }
 
-  list.innerHTML = state.conversations.slice(0, 12).map((c) => {
+  patchMarkup(list, state.conversations.slice(0, 12).map((c) => {
     const icon = c.kind === "dm" ? null : "ti-users";
     const avatar = icon
       ? `<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><i class="ti ${icon} text-base"></i></div>`
       : `<div class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-xs font-bold">${escapeHtml(initialsOf(c.displayTitle))}${c.online ? `<span class="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-500"></span>` : ""}</div>`;
     return `
-      <li class="chat-row group relative flex cursor-pointer gap-3 px-4 py-3 transition-colors hover:bg-accent ${c.unread ? "bg-primary/[0.04]" : ""}" data-id="${escapeHtml(c.id)}">
+      <li data-key="${escapeHtml(c.id)}" class="chat-row group relative flex cursor-pointer gap-3 px-4 py-3 transition-colors hover:bg-accent ${c.unread ? "bg-primary/[0.04]" : ""}" data-id="${escapeHtml(c.id)}">
         ${avatar}
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between gap-2">
@@ -601,7 +602,7 @@ function renderList(): void {
         </div>
         ${c.unread ? `<span class="absolute right-3 top-3 h-2 w-2 rounded-full bg-primary"></span>` : ""}
       </li>`;
-  }).join("");
+  }).join(""));
 }
 
 function setConversations(rows: unknown): void {
@@ -666,7 +667,7 @@ async function loadList(): Promise<void> {
   }
   const res = await api("GET", "/api/chat/conversations");
   if (!res.ok || !res.json || !Array.isArray(res.json.data)) {
-    if (list) list.innerHTML = `<li class="px-4 py-6 text-center text-xs text-destructive">${escapeHtml(t.errorLoad)}</li>`;
+    if (list && !showListError(list, t.errorLoad)) list.innerHTML = `<li class="px-4 py-6 text-center text-xs text-destructive">${escapeHtml(t.errorLoad)}</li>`;
     return;
   }
   setConversations(res.json.data);

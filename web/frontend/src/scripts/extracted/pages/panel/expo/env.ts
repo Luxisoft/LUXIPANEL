@@ -22,7 +22,7 @@ export async function loadEnvVars() {
   setExpoTableLoading(EXPO_ENV_TABLE_ID, true);
   const body: Record<string, unknown> = { path: project.path };
   if (project.projectId) body.projectId = project.projectId;
-  const res = await envPages.read<ExpoEnvVar[]>(params=>{const query=JSON.parse(params.tableWindow!);const f=S.envFilters;query.filters.push(...[{key:"name",type:"text",value:f.text.trim()},{key:"scope",type:"select",value:f.scope},{key:"visibility",type:"select",value:f.visibility},{key:"environments",type:"text",value:f.environment}].filter(filter=>filter.value));return api.post<ExpoEnvVar[]>("/api/expo/env-list",body,{params:{...params,tableWindow:JSON.stringify(query)}});},JSON.stringify([body,S.envFilters]));
+  const res = await envPages.read<ExpoEnvVar[]>(params=>{const query=JSON.parse(params.tableWindow!);const f=S.envFilters;query.filters.push(...[{key:"name",type:"text",value:f.text.trim()},{key:"scope",type:"select",value:f.scope},{key:"visibility",type:"select",value:f.visibility},{key:"environments",type:"text",value:f.environment}].filter(filter=>filter.value));return api.post<ExpoEnvVar[]>("/api/expo/env-list",body,{params:{...params,tableWindow:JSON.stringify(query)}});},JSON.stringify(body),JSON.stringify(S.envFilters));
   if(res.code==="TARGET_SCOPE_CHANGED")return;
   if (targetGeneration !== S.targetGeneration || S.currentProject?.path !== project.path) return;
   if (!res.ok) {
@@ -33,7 +33,6 @@ export async function loadEnvVars() {
     return;
   }
   S.envVars = res.data ?? [];
-  S.envVarsPage = 0;
   renderEnvVars();
 }
 

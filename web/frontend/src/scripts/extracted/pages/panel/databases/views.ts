@@ -76,24 +76,29 @@ export function resetView() {
 
 // ── Rows ─────────────────────────────────────────────────────────────────────
 let rowsGeneration = 0;
-let rowsLoading = false, rowsWindowVersion=0, rowsWindowContext="";
+let rowsLoading = false, rowsAppending = false, rowsWindowVersion=0, rowsWindowContext="", rowsWindowQuery="", rowsLoaded=false;
 export async function loadRows(append = false) {
   const nextContext=`${resolveTargetScope()}:${state.engine}:${state.database}:${state.table}`;
   if(append && rowsWindowContext!==nextContext) append=false;
   if (!state.engine || !state.database || !state.table || (append && rowsLoading)) return;
   const generation = ++rowsGeneration;
   const context = nextContext;
-  rowsWindowContext=context;
+  // Same table and query = refresh: re-read what is loaded and patch it in place.
+  const query=JSON.stringify([state.limit,state.rowSorting]);
+  const sameTable=rowsLoaded && rowsWindowContext===context, refreshing=!append && sameTable && rowsWindowQuery===query;
+  const target=refreshing ? state.rows.length+(rowsLoading && rowsAppending ? state.limit*2 : 0) : 0;
+  rowsWindowContext=context; rowsWindowQuery=query; rowsAppending=append;
+  if(!append && !sameTable) rowsLoaded=false;
   const current = () => generation === rowsGeneration && context === `${resolveTargetScope()}:${state.engine}:${state.database}:${state.table}`;
   rowsLoading = true;
   const previous = append ? [...state.rows] : [];
   let offset = append ? previous.length : 0;
-  if (!append) setDbLoading(DB_ROWS_TABLE_ID, true);
-  const pending = { window: true, version:append ? rowsWindowVersion : ++rowsWindowVersion, total: previous.length, hasMore: true, loading: true, error: null, canPrev: false, canNext: false, info: "" };
+  if (!append && !sameTable) setDbLoading(DB_ROWS_TABLE_ID, true, true);
+  const pending = { window: true, version:append || refreshing ? rowsWindowVersion : ++rowsWindowVersion, total: sameTable ? dbCache[DB_ROWS_TABLE_ID]?.pagination?.total ?? state.rows.length : previous.length, hasMore: true, loading: true, error: null, canPrev: false, canNext: false, info: "" };
   window.dispatchEvent(new CustomEvent("lxp:data-table:set-pagination", { detail: { tableId: DB_ROWS_TABLE_ID, ...pending } }));
   let hasMore = false, total = previous.length;
   try {
-    for (let page = 0; page < 2; page++) {
+    for (let page = 0; page < 2 || previous.length < target; page++) {
       const params = new URLSearchParams({engine: state.engine, database: state.database, table: state.table, limit: String(state.limit), offset: String(offset)});
       const sort = state.rowSorting[0];
       if (sort) {
@@ -111,8 +116,9 @@ export async function loadRows(append = false) {
       if (!hasMore) break;
     }
     state.rows = previous;
+    rowsLoaded = true;
     state.offset = 0;
-    publishDb(DB_ROWS_TABLE_ID, dynColumns(state.rowColumns), dynRows(state.rowColumns, previous),
+    publishDb(DB_ROWS_TABLE_ID, dynColumns(state.rowColumns), dynRows(state.rowColumns, previous, state.primaryKey),
       { window: true, version:rowsWindowVersion, total, hasMore, loading: false, error: null, canPrev: false, canNext: hasMore, info: "" });
     updateToolbar();
   } catch (error) {
@@ -127,14 +133,18 @@ export async function loadRows(append = false) {
 }
 
 // ── Structure ─────────────────────────────────────────────────────────────────
+let structureContext = "";
 export async function loadStructure() {
   if (!state.engine || !state.database || !state.table) return;
-  setDbLoading(DB_STRUCT_TABLE_ID, true);
+  const context = `${resolveTargetScope()}:${state.engine}:${state.database}:${state.table}`;
+  if (structureContext !== context) setDbLoading(DB_STRUCT_TABLE_ID, true, true);
+  structureContext = context;
   // Reuse the cached column metadata when available; otherwise fetch it.
   if (state.columns.length === 0) await loadColumnsMeta();
   const cols: ColumnInfo[] = state.columns;
   const rows = cols.map((c, idx) => ({
     id: idx,
+    _rowKey: c.name,
     // Columnas FIJAS (accessorKey espejo de buildDbStructureColumns).
     name: c.key === "PRI" ? `🔑 ${c.name}` : c.name,
     type: c.dataType,

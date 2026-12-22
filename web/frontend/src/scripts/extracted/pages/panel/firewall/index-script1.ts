@@ -1,3 +1,5 @@
+import { fillField } from "/scripts/extracted/lib/dirty-form.js";
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
   import { watchModuleData } from "/scripts/extracted/lib/live-data.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
   import { awaitJob } from "/scripts/extracted/lib/job-poll.js?v=1";
@@ -125,7 +127,8 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     const enabled = d?.ufw?.active ?? false;
     const logLevel = document.getElementById("fw-log-level") as HTMLSelectElement | null;
     const currentLevel = String(d?.ufw?.logging || "").match(/\b(off|low|medium|high|full)\b/i)?.[1]?.toLowerCase();
-    if (logLevel && currentLevel) logLevel.value = currentLevel;
+    // The level is saved with its own button: keep a choice not saved yet.
+    if (logLevel && currentLevel) fillField(logLevel, currentLevel);
     const label = document.getElementById("fw-status-label");
     const icon = document.getElementById("fw-icon");
     const policy = document.getElementById("fw-policy");
@@ -153,7 +156,9 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     if (myRun !== rulesRun || !isActiveRun(epoch)) return;
     if (!res.ok) {
       const el = document.getElementById("rules-list");
-      if (el) el.textContent = res.error || t("runtime.rulesLoadError", "No se pudieron cargar las reglas.");
+      const message = res.error || t("runtime.rulesLoadError", "No se pudieron cargar las reglas.");
+      if (showListError(el, message)) return;
+      if (el) el.textContent = message;
       renderPagination(document.getElementById("rules-pagination"), 0, 0, () => {});
       return;
     }
@@ -173,16 +178,17 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     rulesPage = page.page;
     renderPagination(document.getElementById("rules-pagination"), rulesPage, visible.length, next => { rulesPage = next; renderRules(); });
     if (visible.length === 0) {
-      el.innerHTML = `<div class="px-5 py-5 text-center text-sm text-muted-foreground">${firewallRules.length ? t("runtime.noMatchingRules", "Ninguna regla coincide con el filtro.") : t("empty.noRules", "Sin reglas")}</div>`;
+      patchMarkup(el, `<div class="px-5 py-5 text-center text-sm text-muted-foreground">${firewallRules.length ? t("runtime.noMatchingRules", "Ninguna regla coincide con el filtro.") : t("empty.noRules", "Sin reglas")}</div>`);
       return;
     }
-    el.innerHTML = page.items.map((r: any) => {
+    // UFW renumbers rules after a deletion, so the number is not an identity.
+    patchMarkup(el, page.items.map((r: any) => {
       const action = String(r.action ?? "").toUpperCase();
       const allowish = action === "ALLOW" || action === "LIMIT";
       const badgeCls = allowish ? "bg-emerald-500/10 text-emerald-500" : "bg-destructive/10 text-destructive";
       const dest = r.to && String(r.to).trim() ? esc(r.to) : t("labels.any", "any");
       return `
-      <div class="flex items-center justify-between px-5 py-2.5">
+      <div data-key="${esc(JSON.stringify([r.action, r.to, r.from, r.comment]))}" class="flex items-center justify-between px-5 py-2.5">
         <div class="flex items-center gap-3">
           <span class="inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${badgeCls}">
             ${esc(action || "ALLOW")}
@@ -198,7 +204,7 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
           <i class="ti ti-trash text-sm"></i>
         </button>
       </div>`;
-    }).join("");
+    }).join(""));
   }
 
   async function loadJails() {
@@ -208,7 +214,9 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     if (myRun !== jailsRun || !isActiveRun(epoch)) return;
     if (!res.ok) {
       const el = document.getElementById("jails-list");
-      if (el) el.textContent = res.error || t("runtime.statusError", "No se pudo consultar el estado");
+      const message = res.error || t("runtime.statusError", "No se pudo consultar el estado");
+      if (showListError(el, message)) return;
+      if (el) el.textContent = message;
       renderPagination(document.getElementById("jails-pagination"), 0, 0, () => {});
       return;
     }
@@ -227,7 +235,7 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     jailsPage = page.page;
     renderPagination(document.getElementById("jails-pagination"), jailsPage, entries.length, next => { jailsPage = next; renderJails(); });
     if (entries.length === 0) {
-      el.innerHTML = `<div class="px-5 py-5 text-center text-sm text-muted-foreground">${t("empty.noJails", "Sin jails activos")}</div>`;
+      patchMarkup(el, `<div class="px-5 py-5 text-center text-sm text-muted-foreground">${t("empty.noJails", "Sin jails activos")}</div>`);
       return;
     }
     const groups = new Map<any, string[]>();
@@ -235,10 +243,10 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
       if (!groups.has(entry.jail)) groups.set(entry.jail, []);
       if (entry.ip) groups.get(entry.jail)!.push(entry.ip);
     }
-    el.innerHTML = [...groups].map(([j, ips]) => {
+    patchMarkup(el, [...groups].map(([j, ips]) => {
       const count = j.currentlyBanned ?? j.bannedIPs?.length ?? 0;
       return `
-      <div class="px-5 py-3">
+      <div data-key="${esc(j.name)}" class="px-5 py-3">
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-sm font-medium">${esc(j.name)}</span>
           <span class="text-xs text-muted-foreground">${fmt(t("labels.bannedCount", "{count} baneadas"), { count })}</span>
@@ -249,7 +257,7 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
             <button onclick="unbanIp('${escapeJsAttr(j.name)}', '${escapeJsAttr(ip)}')" class="text-xs text-primary hover:underline">${t("actions.unban", "desbanear")}</button>
           </div>`).join("")}
       </div>`;
-    }).join("");
+    }).join(""));
   }
 
   (window as any).analyzeRuleWithAssistant = (number: number) => {

@@ -39,6 +39,7 @@ export async function loadUsers(background = false) {
     const lastLoginIso = sess?.lastLogin ?? null;
     return {
       ...u,
+      _rowKey: u.username, // the panel id appears later, once metadata exists
       groupsLabel: groupList.length > 0 ? groupList.join(", ") : "—",
       modulesLabel: moduleList.length > 0 ? moduleList.join(", ") : "—",
       uidGid: `${u.systemUid ?? "-"} / ${u.systemGid ?? "-"}`,

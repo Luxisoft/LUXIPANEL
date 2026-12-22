@@ -148,6 +148,12 @@ const panelLayout = {
     "switchFailedStatus": "サーバーを切り替えられませんでした ({detail})。",
     "switchFailedAlert": "新しいサーバーへの接続を確立できませんでした: {detail}",
     "connectionErrorTitle": "接続エラー",
+    "unsavedTitle": "未保存の変更",
+    "unsavedMessage": "未保存の変更があります。サーバーを切り替えると失われます。",
+    "unsavedConfirm": "サーバーを切り替える",
+    "unsavedCancel": "編集を続ける",
+    "newVersion": "パネルの新しいバージョンがあります。更新する前に変更を保存してください。",
+    "newVersionReload": "更新",
     "returnButton": "戻る",
     "returnTitle": "ローカルサーバーに戻る"
   },

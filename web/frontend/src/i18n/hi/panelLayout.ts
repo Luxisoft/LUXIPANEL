@@ -148,6 +148,12 @@ const panelLayout = {
     "switchFailedStatus": "सर्वर नहीं बदल सका ({detail}).",
     "switchFailedAlert": "नए सर्वर से कनेक्शन स्थापित नहीं हो सका: {detail}",
     "connectionErrorTitle": "कनेक्शन त्रुटि",
+    "unsavedTitle": "सहेजे नहीं गए बदलाव",
+    "unsavedMessage": "कुछ बदलाव सहेजे नहीं गए हैं। सर्वर बदलने पर वे खो जाएंगे।",
+    "unsavedConfirm": "सर्वर बदलें",
+    "unsavedCancel": "संपादन जारी रखें",
+    "newVersion": "पैनल का नया संस्करण उपलब्ध है। अपडेट करने से पहले अपने बदलाव सहेजें।",
+    "newVersionReload": "अपडेट करें",
     "returnButton": "वापस",
     "returnTitle": "स्थानीय सर्वर पर लौटें"
   },

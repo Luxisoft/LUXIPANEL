@@ -424,7 +424,7 @@ import { syncTerminalThemeControls, applyTerminalThemeToSessions } from "./theme
       countEl.textContent = hist.length > visibleHist.length ? `${visibleHist.length} / ${hist.length}` : String(visibleHist.length);
 
       const items = visibleHist.map((cmd, i) => ({
-        id: `cmd-${hist.length - 1 - i}`,          // estable: índice en getHistory()
+        id: `cmd-${cmd}`,                          // estable: el historial no repite comandos
         rawIndex: hist.length - 1 - i,
         command: cmd,
       }));

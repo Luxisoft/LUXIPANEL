@@ -2,7 +2,7 @@
 // Copyright (C) 2026 LUXISOFT
 import * as React from "react";
 import { DATATABLE_EVENTS } from "@/lib/datatable-events";
-import { rowsEqual } from "./helpers";
+import { reconcileRows } from "./helpers";
 import type { DataTableColumnConfig, DataTableFilterConfig, RowData } from "./types";
 
 export type ExtPageState = { canPrev: boolean; canNext: boolean; info: string; window?: boolean; version?: number; serverQuery?: boolean; total?: number; totals?: Record<string,number>; hasMore?: boolean; loading?: boolean; error?: string | null };
@@ -35,6 +35,7 @@ export function useDataTableWindowEvents({
   setExtPage,
   setFilters,
 }: Params) {
+  const delivered = React.useRef(false);
   React.useEffect(() => {
     const handler = (event: Event) => {
       const customEvent = event as CustomEvent<{ tableId: string; data: RowData[] }>;
@@ -42,10 +43,9 @@ export function useDataTableWindowEvents({
       onData?.();
       setLoaded(true);
       const nextData = Array.isArray(customEvent.detail.data) ? customEvent.detail.data : [];
-      // Bail si las filas son las mismas por id+contenido. Evita
-      // re-renders innecesarios cuando el origen vanilla re-emite el
-      // mismo dataset (p.ej. respuesta a `lxp:data-table:ready`).
-      setRows((prev) => (rowsEqual(prev, nextData) ? prev : nextData));
+      delivered.current = true;
+      // Un refresco sólo toca los registros añadidos, editados o quitados.
+      setRows((prev) => reconcileRows(prev, nextData));
     };
 
     window.addEventListener(DATATABLE_EVENTS.SET_DATA, handler as EventListener);
@@ -81,8 +81,12 @@ export function useDataTableWindowEvents({
     // Optional explicit control: a page script can show/hide the skeleton
     // around a refetch via `lxp:data-table:set-loading`.
     const onLoading = (event: Event) => {
-      const ce = event as CustomEvent<{ tableId: string; loading: boolean }>;
+      const ce = event as CustomEvent<{ tableId: string; loading: boolean; reset?: boolean }>;
       if (ce.detail?.tableId !== tableId || ((event as any).__lxpModuleRoot && (event as any).__lxpModuleRoot !== tableRoot?.current?.closest("[data-internal-module]"))) return;
+      // Con datos ya visibles, recargar no los oculta (`aria-busy` lo indica).
+      // `reset` = otra fuente (servidor, base de datos, zona…): sus filas no valen.
+      if (ce.detail.loading && ce.detail.reset) { delivered.current = false; setRows((prev) => (prev.length ? [] : prev)); }
+      if (ce.detail.loading && delivered.current) return;
       setLoaded(!ce.detail.loading);
     };
     window.addEventListener(DATATABLE_EVENTS.SET_LOADING, onLoading as EventListener);

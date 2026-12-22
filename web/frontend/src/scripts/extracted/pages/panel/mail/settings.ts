@@ -1,3 +1,5 @@
+import { fillField } from "/scripts/extracted/lib/dirty-form.js";
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { loadAccountCatalog } from "./account-catalog";
 // Mail page — settings modal views (routing/redirect/default-address/archive/
 // encryption/outbound), main tab switching + counts, and their bindings.
@@ -39,10 +41,10 @@ function renderArchiveRows() {
   const container = document.getElementById("mail-archive-domain-rows");
   if (!container) return;
   const ds = S.mailArchiveSettings?.domains ?? {};
-  container.innerHTML = (S.domains || []).map((domain) => {
+  patchMarkup(container, (S.domains || []).map((domain) => {
     const row = ds[domain] ?? { ...(S.mailArchiveSettings?.defaults ?? { incoming: false, outgoingMailingList: false, outgoing: false }), retentionDays: 0, customRetentionDays: null };
     const showCustom = row.retentionDays === "custom";
-    return `<div class="rounded-lg border border-border p-3">
+    return `<div data-key="${escapeAttr(domain)}" data-keep-edits class="rounded-lg border border-border p-3">
       <div class="mb-2 text-sm font-medium">${escapeHtml(domain)}</div>
       <div class="space-y-2 text-sm">
         <label class="flex items-center gap-2"><input type="checkbox" data-arch-domain="${escapeAttr(domain)}" data-arch-field="incoming" ${row.incoming ? "checked" : ""}/> ${t("archive.fields.incomingEmail", "Incoming Email Messages")}</label>
@@ -55,7 +57,7 @@ function renderArchiveRows() {
         </div>
       </div>
     </div>`;
-  }).join("");
+  }).join(""));
 }
 
 function renderEncryptionRows() {
@@ -105,14 +107,14 @@ async function loadArchiveSettings() {
   const di = document.getElementById("mail-archive-default-incoming") as HTMLInputElement | null;
   const dol = document.getElementById("mail-archive-default-outgoing-list") as HTMLInputElement | null;
   const doo = document.getElementById("mail-archive-default-outgoing") as HTMLInputElement | null;
-  if (di) di.checked = !!d.incoming;
-  if (dol) dol.checked = !!d.outgoingMailingList;
-  if (doo) doo.checked = !!d.outgoing;
+  fillField(di, !!d.incoming);
+  fillField(dol, !!d.outgoingMailingList);
+  fillField(doo, !!d.outgoing);
   renderArchiveRows();
   const browser = document.getElementById("mail-archive-browse-domain") as HTMLSelectElement | null;
   if (browser) {
     const previous = browser.value;
-    browser.innerHTML = S.domains.map((domain) => `<option value="${escapeAttr(domain)}">${escapeHtml(domain)}</option>`).join("");
+    patchMarkup(browser, S.domains.map((domain) => `<option value="${escapeAttr(domain)}">${escapeHtml(domain)}</option>`).join(""));
     if (S.domains.includes(previous)) browser.value = previous;
   }
   void loadArchivedMessages();
@@ -125,18 +127,20 @@ async function loadArchivedMessages() {
   const root = document.getElementById("mail-archive-message-rows");
   const error = document.getElementById("mail-archive-browse-error");
   if (!root || !domain) return;
-  root.textContent = ui("loadingMessages", "Cargando mensajes…");
+  const query = `${domain}/${direction}`;
+  if (root.dataset.query !== query) root.textContent = ui("loadingMessages", "Cargando mensajes…");
   const response = await api.get<ArchivedMessage[]>(`/api/mail/archive/${encodeURIComponent(domain)}/messages?direction=${direction}&limit=100`);
   if (!response.ok || !response.data) {
-    root.textContent = "";
+    if (root.dataset.query !== query) root.textContent = "";
     if (error) { error.textContent = response.error ?? ui("archiveBrowseError", "No se pudo consultar el archivo"); error.classList.remove("hidden"); }
     return;
   }
   if (error) { error.textContent = ""; error.classList.add("hidden"); }
   const accounts = (await loadAccountCatalog()).filter((account) => account.address.toLowerCase().endsWith(`@${domain.toLowerCase()}`));
-  root.innerHTML = response.data.length ? response.data.map((item) => {
+  root.dataset.query = query;
+  patchMarkup(root, response.data.length ? response.data.map((item) => {
     const key = `${encodeURIComponent(domain)}/messages/${direction}/${item.folder}/${encodeURIComponent(item.name)}`;
-    return `<div class="rounded-md border border-border p-2 text-xs" data-archive-key="${escapeAttr(key)}">
+    return `<div class="rounded-md border border-border p-2 text-xs" data-key="${escapeAttr(key)}" data-archive-key="${escapeAttr(key)}">
       <div class="font-medium">${escapeHtml(item.subject || ui("noSubject", "(sin asunto)"))}</div>
       <div class="text-muted-foreground">${escapeHtml(item.sender)} → ${escapeHtml(item.recipient)}</div>
       <div class="text-muted-foreground">${new Date(item.receivedAt * 1000).toLocaleString(pageLocale())} · ${(item.size / 1024).toLocaleString(pageLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KiB</div>
@@ -144,7 +148,7 @@ async function loadArchivedMessages() {
       <select data-archive-account class="rounded border border-border bg-background px-1" aria-label="${escapeAttr(ui("restoreMailbox", "Buzón de restauración"))}">${accounts.map((account) => `<option value="${account.id}">${escapeHtml(account.address)}</option>`).join("")}</select>
       <button type="button" data-archive-restore class="rounded border border-border px-2 py-1" ${accounts.length ? "" : "disabled"}>${escapeHtml(ui("restore", "Restaurar"))}</button></div>
     </div>`;
-  }).join("") : `<p class="text-xs text-muted-foreground">${escapeHtml(ui("noArchivedMessages", "No hay mensajes archivados en esta vista."))}</p>`;
+  }).join("") : `<p class="text-xs text-muted-foreground">${escapeHtml(ui("noArchivedMessages", "No hay mensajes archivados en esta vista."))}</p>`);
 }
 
 function outboundMsg(text: string, error = false) {

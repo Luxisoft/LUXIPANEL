@@ -1,4 +1,5 @@
 // Files page — projects submodule (code-move from index-script1.ts; no behavior change).
+import { hasPatchedEntries, patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { updateGitButtonState } from "./git";
 import { fmt, t } from "./i18n";
 import { filterProjects, renderFiles } from "./listing";
@@ -96,7 +97,7 @@ import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=
       if (txt) txt.textContent = query
         ? fmt(t("empty.noProjectsForQuery", "No se encontraron proyectos para \"{query}\"."), { query })
         : t("empty.noProjects", "No se encontraron proyectos en este servidor.");
-      container.innerHTML = "";
+      patchMarkup(container, "");
       showProjectsState("empty");
       updateProjectsControls();
       return;
@@ -105,7 +106,7 @@ import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=
     const countEl = document.getElementById("projects-count");
     if (countEl) countEl.textContent = fmt(normalized.length === 1 ? t("labels.projectCountOne", "{n} proyecto") : t("labels.projectCountMany", "{n} proyectos"), { n: normalized.length });
 
-    container.innerHTML = normalized.map((p: any) => {
+    patchMarkup(container, normalized.map((p: any) => {
       const url = typeof p.url === "string" ? p.url : "";
       const repoIcon = /github\.com/i.test(url) ? "ti-brand-github"
         : /gitlab\./i.test(url) ? "ti-brand-gitlab"
@@ -118,7 +119,7 @@ import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=
         ? `<p class="text-xs text-muted-foreground/90 mb-3 line-clamp-2" title="${escapeHtml(p.description)}">${escapeHtml(p.description)}</p>`
         : "";
       return `
-        <div class="flex flex-col rounded-lg border border-border bg-card p-4 hover:border-primary/40 transition-all">
+        <div data-key="${escapeHtml(p.path ?? "")}" class="flex flex-col rounded-lg border border-border bg-card p-4 hover:border-primary/40 transition-all">
           <div class="flex items-center gap-2 mb-1">
             <i class="ti ${repoIcon} text-lg ${repoIcon === "ti-brand-github" ? "" : "text-muted-foreground"} shrink-0"></i>
             <h3 class="font-semibold text-sm truncate">${escapeHtml(p.name ?? "")}</h3>
@@ -136,7 +137,7 @@ import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=
             <i class="ti ti-robot mr-1" aria-hidden="true"></i>Vincular / abrir en Agentes IA
           </button>
         </div>`;
-    }).join("");
+    }).join(""));
     showProjectsState("list");
     updateProjectsControls();
   }
@@ -186,13 +187,16 @@ import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=
   }
 
   export async function loadProjects() {
-    showProjectsState("loading");
+    const container = document.getElementById("projects-container");
+    if (!hasPatchedEntries(container)) showProjectsState("loading");
     try {
       const res = await api.get<any>("/api/files/projects");
+      if (!res.ok && showListError(container, res.error || t("toasts.loadProjectsError", "Error al cargar proyectos."))) return;
       const projects = res.data || [];
       S.currentProjects = Array.isArray(projects) ? projects : [];
       renderProjects(S.currentProjects);
     } catch {
+      if (showListError(container, t("toasts.loadProjectsError", "Error al cargar proyectos."))) return;
       S.currentProjects = [];
       const txt = document.getElementById("projects-empty-text");
       if (txt) txt.textContent = t("toasts.loadProjectsError", "Error al cargar proyectos.");
@@ -207,7 +211,7 @@ import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=
     if (projectsScanBusy) return;
     projectsScanBusy = true;
     updateProjectsControls();
-    showProjectsState("loading");
+    if (!hasPatchedEntries(document.getElementById("projects-container"))) showProjectsState("loading");
     try {
       const res = await api.post("/api/files/scan-projects", {});
       const count = Number((res as any)?.data?.count ?? 0);

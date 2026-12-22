@@ -89,7 +89,7 @@ export async function loadBuilds() {
     const query=JSON.parse(params.tableWindow!);
     query.filters.push(...Object.entries(S.buildFilters).filter(([,value])=>value).map(([key,value])=>({key:key==="from"||key==="to" ? "createdAt" : key,type:key==="from" ? "gte" : key==="to" ? "lte" : "select",value:key==="to" ? value+"T23:59:59.999Z" : value})));
     return api.post<ExpoBuild[]>("/api/expo/build-list",body,{params:{tableWindow:JSON.stringify(query)}});
-  },JSON.stringify([project.path,S.buildFilters]));
+  },project.path,JSON.stringify(S.buildFilters));
   if(res.code === "TARGET_SCOPE_CHANGED") return;
   buildFacets=res.meta?.tableWindow?.facets ?? {};
   if (targetGeneration !== S.targetGeneration || S.currentProject?.path !== project.path) return;
@@ -101,7 +101,6 @@ export async function loadBuilds() {
     return;
   }
   S.builds = res.data ?? [];
-  S.buildsPage = 0;
   renderBuilds();
 }
 

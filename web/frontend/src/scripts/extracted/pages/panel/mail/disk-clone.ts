@@ -1,3 +1,4 @@
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { loadAccountCatalog } from "./account-catalog";
 // Mail page — per-account disk usage dialog + mailbox clone dialog.
 // Registers window.openDiskUsageDialog/diskDeleteByDate/diskCopyByDate/openCloneDialog.
@@ -16,13 +17,13 @@ function renderDiskUsageRows(folders: DiskUsageFolder[]) {
   if (!tbody) return;
 
   if (!folders.length) {
-    tbody.innerHTML = `
+    patchMarkup(tbody, `
       <tr>
         <td colspan="5" class="px-4 py-8 text-center text-sm text-muted-foreground">
           ${t("empty.noFolders", "No se encontraron carpetas para esta cuenta.")}
         </td>
       </tr>
-    `;
+    `);
     return;
   }
 
@@ -32,11 +33,12 @@ function renderDiskUsageRows(folders: DiskUsageFolder[]) {
   const fromValue = toDateInputValue(fromDefault);
   const toValue = toDateInputValue(now);
 
-  tbody.innerHTML = folders.map((folder, index) => {
-    const rowId = `disk-row-${index}`;
+  // The date range belongs to the folder, not to its position in the list.
+  patchMarkup(tbody, folders.map((folder) => {
+    const rowId = `disk-row-${encodeURIComponent(folder.path).replace(/[^\w-]/g, "_")}`;
     const encodedFolder = encodeURIComponent(folder.path);
     return `
-      <tr class="border-b border-border last:border-0">
+      <tr data-key="${encodedFolder}" class="border-b border-border last:border-0">
         <td class="px-4 py-2">${folder.path}</td>
         <td class="px-4 py-2 text-muted-foreground">${folder.messageCount}</td>
         <td class="px-4 py-2 text-muted-foreground">${folder.sizeFormatted}</td>
@@ -65,7 +67,7 @@ function renderDiskUsageRows(folders: DiskUsageFolder[]) {
         </td>
       </tr>
     `;
-  }).join("");
+  }).join(""));
 }
 
 async function fillDiskDestinationAccounts(excludeAccountId: number) {
@@ -90,11 +92,12 @@ async function fillDiskDestinationAccounts(excludeAccountId: number) {
 }
 
 const diskPages=createTablePages({tableId:"disk-usage-tbody",events:window,scope:resolveTargetScope,reload:()=>S.diskUsageAccountId && loadDiskUsage(S.diskUsageAccountId),field:"folders",rowKey:row=>row.path ?? row.folder ?? row.name});
+let shownDiskAccount: number | null = null;
 async function loadDiskUsage(accountId: number) {
   const errorEl = document.getElementById("disk-usage-error");
   const totalEl = document.getElementById("disk-total-usage");
   if (errorEl) errorEl.classList.add("hidden");
-  if (totalEl) totalEl.textContent = t("labels.loading", "Cargando...");
+  if (totalEl && shownDiskAccount !== accountId) { totalEl.textContent = t("labels.loading", "Cargando..."); renderDiskUsageRows([]); }
 
   const res = await diskPages.read<{ totalFormatted: string; folders: DiskUsageFolder[] }>(params=>api.get(`/api/mail/${accountId}/disk-usage`,{params}),String(accountId));
   if(res.code==="TARGET_SCOPE_CHANGED")return;
@@ -104,13 +107,13 @@ async function loadDiskUsage(accountId: number) {
       errorEl.textContent = res.error ?? t("errors.diskUsageLoadFailed", "No se pudo cargar el disk usage");
       errorEl.classList.remove("hidden");
     }
-    renderDiskUsageRows([]);
     return;
   }
 
   const payload = res.data as any;
   const folders = Array.isArray(payload?.folders) ? payload.folders as DiskUsageFolder[] : [];
   if (totalEl) totalEl.textContent = `${t("labels.total", "Total")}: ${payload?.totalFormatted ?? "-"}`;
+  shownDiskAccount = accountId;
   renderDiskUsageRows(folders);
 }
 

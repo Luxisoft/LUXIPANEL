@@ -3,6 +3,7 @@
 // Credenciales Git (gestión movida desde el módulo Files) ─────────────────────
 // Misma CRUD que tenía el modal del módulo Files, ahora aquí. Endpoints propios
 // del módulo files (gateados por su permiso; el tab Credenciales es admin-only).
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js";
 import { escapeHtmlCred, showToast, t } from "./cred-dom";
@@ -19,23 +20,23 @@ async function loadGitCreds(): Promise<void> {
   if (!list) return;
   let res: any;
   try { res = await api.get("/api/files/git/credentials"); }
-  catch { list.innerHTML = `<div class="text-sm text-destructive">${t("git.loadError", "No se pudieron cargar las credenciales")}</div>`; return; }
-  if (!res?.ok) { list.innerHTML = `<div class="text-sm text-destructive">${escapeHtmlCred(res?.error || t("git.errorFallback", "Error"))}</div>`; return; }
+  catch { if (!showListError(list, t("git.loadError", "No se pudieron cargar las credenciales"))) list.innerHTML = `<div class="text-sm text-destructive">${t("git.loadError", "No se pudieron cargar las credenciales")}</div>`; return; }
+  if (!res?.ok) { if (!showListError(list, res?.error || t("git.errorFallback", "Error"))) list.innerHTML = `<div class="text-sm text-destructive">${escapeHtmlCred(res?.error || t("git.errorFallback", "Error"))}</div>`; return; }
   if (res.data?.enabled === false) {
-    list.innerHTML = `<div class="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">${t("git.disabled", "Las credenciales están deshabilitadas: configura")} <span class="font-mono">GIT_ENCRYPTION_KEY</span> ${t("git.disabledSuffix", "en el backend.")}</div>`;
+    patchMarkup(list, `<div class="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">${t("git.disabled", "Las credenciales están deshabilitadas: configura")} <span class="font-mono">GIT_ENCRYPTION_KEY</span> ${t("git.disabledSuffix", "en el backend.")}</div>`);
     return;
   }
   const creds: Array<{ id: string; label: string; type: string; host: string; username?: string }> = res.data?.credentials || [];
   gitCredsCache = creds;
-  if (creds.length === 0) { list.innerHTML = `<div class="text-xs text-muted-foreground">${t("git.empty", "Sin credenciales guardadas.")}</div>`; return; }
-  list.innerHTML = creds.map((c) => `
-    <div class="flex items-center justify-between gap-2 border-b border-border py-1.5 last:border-0${gitEditingId === c.id ? " rounded-md bg-primary/5" : ""}">
+  if (creds.length === 0) { patchMarkup(list, `<div class="text-xs text-muted-foreground">${t("git.empty", "Sin credenciales guardadas.")}</div>`); return; }
+  patchMarkup(list, creds.map((c) => `
+    <div data-key="${escapeHtmlCred(c.id)}" class="flex items-center justify-between gap-2 border-b border-border py-1.5 last:border-0${gitEditingId === c.id ? " rounded-md bg-primary/5" : ""}">
       <span class="min-w-0 truncate text-sm"><span class="rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase">${escapeHtmlCred(c.type)}</span> <span class="font-medium">${escapeHtmlCred(c.label)}</span> <span class="text-xs text-muted-foreground">${escapeHtmlCred(c.host)}${c.username ? " · " + escapeHtmlCred(c.username) : ""}</span></span>
       <span class="flex shrink-0 items-center gap-1">
         <button type="button" data-git-cred-edit="${escapeHtmlCred(c.id)}" class="rounded-md border border-border px-2 py-0.5 text-xs font-medium hover:bg-accent">${t("git.edit", "Editar")}</button>
         <button type="button" data-git-cred-del="${escapeHtmlCred(c.id)}" class="rounded-md border border-border px-2 py-0.5 text-xs text-destructive hover:bg-destructive/10">${t("git.delete", "Eliminar")}</button>
       </span>
-    </div>`).join("");
+    </div>`).join(""));
 }
 
 /** Reset the add/edit form back to "create" mode (clear fields + edit state). */

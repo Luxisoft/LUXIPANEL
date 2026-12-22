@@ -1,6 +1,7 @@
 // Settings page — per-user auth: login methods, passkeys, recovery codes, 2FA/TOTP,
 // the audit log, hCaptcha credential and audit-event labels. Gated by
 // CAN_MANAGE_LOCAL_AUTH; managed sessions get read-only UI.
+import { hasPatchedEntries, patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm, openPrompt } from "/scripts/extracted/lib/confirm.js?v=3";
 import { ensurePlatformAuthenticatorOrGuide } from "/scripts/extracted/lib/webauthn-guide.js";
@@ -325,14 +326,19 @@ export async function loadPasskeysSettings() {
   const skeleton = document.getElementById("passkeys-settings-skeleton")!;
   const list = document.getElementById("passkeys-settings-list")!;
   const empty = document.getElementById("passkeys-settings-empty")!;
-  skeleton.classList.remove("hidden");
-  list.classList.add("hidden");
-  empty.classList.add("hidden");
+  if (!hasPatchedEntries(list)) {
+    skeleton.classList.remove("hidden");
+    list.classList.add("hidden");
+    empty.classList.add("hidden");
+  }
 
   const res = await api.get<any>("/api/auth/passkeys");
   skeleton.classList.add("hidden");
 
+  if (!res.ok && showListError(list, res.error ?? t("common.error", "Error"))) return;
   if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) {
+    patchMarkup(list, "");
+    list.classList.add("hidden");
     empty.classList.remove("hidden");
     bumpSecurityBadge(0);
     return;
@@ -341,10 +347,11 @@ export async function loadPasskeysSettings() {
   const keys = res.data as Passkey[];
   bumpSecurityBadge(keys.length);
   list.classList.remove("hidden");
-  list.innerHTML = keys
+  empty.classList.add("hidden");
+  const created = patchMarkup(list, keys
     .map(
       (k) => `
-      <div class="flex items-center justify-between rounded-lg border border-border bg-background px-4 py-2.5">
+      <div data-key="${escapeHtml(k.id)}" class="flex items-center justify-between rounded-lg border border-border bg-background px-4 py-2.5">
         <div class="flex min-w-0 items-center gap-3">
           <i class="ti ti-fingerprint text-blue-500 text-base"></i>
           <div class="min-w-0">
@@ -362,9 +369,10 @@ export async function loadPasskeysSettings() {
         </div>
       </div>`
     )
-    .join("");
+    .join(""));
+  const buttons = (selector: string) => created.flatMap((row) => Array.from(row.querySelectorAll<HTMLButtonElement>(selector)));
 
-  list.querySelectorAll<HTMLButtonElement>(".btn-rename-passkey-settings").forEach((btn) => {
+  buttons(".btn-rename-passkey-settings").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const key = keys.find((k) => k.id === btn.dataset.passkeyId);
       if (!key || btn.disabled) return;
@@ -374,7 +382,7 @@ export async function loadPasskeysSettings() {
     });
   });
 
-  list.querySelectorAll<HTMLButtonElement>(".btn-delete-passkey-settings").forEach((btn) => {
+  buttons(".btn-delete-passkey-settings").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = btn.dataset.passkeyId;
       if (!id) return;
@@ -692,21 +700,27 @@ export async function loadAuditLogSettings() {
   const skeleton = document.getElementById("audit-settings-skeleton")!;
   const list = document.getElementById("audit-settings-list")!;
   const empty = document.getElementById("audit-settings-empty")!;
-  skeleton.classList.remove("hidden");
-  list.classList.add("hidden");
-  empty.classList.add("hidden");
+  if (!hasPatchedEntries(list)) {
+    skeleton.classList.remove("hidden");
+    list.classList.add("hidden");
+    empty.classList.add("hidden");
+  }
 
   const res = await api.get<any>("/api/preferences/audit-log");
   skeleton.classList.add("hidden");
 
+  if (!res.ok && showListError(list, res.error ?? t("common.error", "Error"))) return;
   if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) {
+    patchMarkup(list, "");
+    list.classList.add("hidden");
     empty.classList.remove("hidden");
     return;
   }
 
   const entries = res.data as AuditEntry[];
   list.classList.remove("hidden");
-  list.innerHTML = entries
+  empty.classList.add("hidden");
+  patchMarkup(list, entries
     .slice(0, 50)
     .map((e) => {
       const ok = !e.severity || e.severity === "info";
@@ -715,7 +729,7 @@ export async function loadAuditLogSettings() {
         ? ""
         : parsed.toLocaleString(document.documentElement.lang || undefined, { dateStyle: "short", timeStyle: "short" });
       return `
-      <div class="flex items-center justify-between py-3 first:pt-0 last:pb-0">
+      <div data-key="${escapeHtml(`${e.createdAt}:${e.eventType}`)}" class="flex items-center justify-between py-3 first:pt-0 last:pb-0">
         <div class="flex items-center gap-3">
           <span class="flex h-7 w-7 items-center justify-center rounded-full ${ok ? "bg-emerald-500/10" : "bg-destructive/10"}">
             <i class="ti ${ok ? "ti-check text-emerald-500" : "ti-x text-destructive"} text-xs"></i>
@@ -728,5 +742,5 @@ export async function loadAuditLogSettings() {
         <span class="text-xs text-muted-foreground">${when}</span>
       </div>`;
     })
-    .join("");
+    .join(""));
 }

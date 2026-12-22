@@ -490,6 +490,38 @@ import { LOCAL_TARGET_SCOPE, api } from "/scripts/extracted/lib/api-client.js?v=
    *  the tree or hasn't been loaded yet (a later lazy expand fetches fresh).
    *  Used after mutations (rename/delete/compress/paste/…) so the tree mirrors
    *  the table even when the affected item lives in another expanded folder. */
+  /** Add, replace and remove only the entries that changed, so open branches,
+   *  focus and scroll survive. */
+  function patchTreeChildren(childrenEl: HTMLElement, path: string, dirs: any[], files: any[], depth: number): void {
+    const visible = (entries: any[]) => treeHiddenVisible() ? entries : entries.filter((entry) => !isHiddenEntry(entry));
+    const rowOf = (node: Element) => node.querySelector(":scope > [data-tree-row]");
+    const current = new Map(Array.from(childrenEl.querySelectorAll<HTMLElement>(":scope > [data-tree-path]"))
+      .map((node) => [node.getAttribute("data-tree-path"), node]));
+    const wanted = [
+      ...visible(dirs).map((entry) => makeTreeNode(treeJoin(path, entry.name), String(entry.name), depth)),
+      ...visible(files).map((entry) => makeTreeFileNode(treeJoin(path, entry.name), entry, depth)),
+    ].map((next) => {
+      const node = current.get(next.getAttribute("data-tree-path"));
+      if (!node || node.dataset.treeFile !== next.dataset.treeFile) return next;
+      // An open folder differs only in its arrow; a file, in its git state.
+      return next.dataset.treeFile !== "1" || rowOf(node)?.innerHTML === rowOf(next)?.innerHTML ? node : next;
+    });
+    const keep = new Set<Element>(wanted);
+    for (const node of Array.from(childrenEl.children)) if (!keep.has(node)) node.remove();
+    wanted.forEach((node, index) => { if (childrenEl.children[index] !== node) childrenEl.insertBefore(node, childrenEl.children[index] ?? null); });
+    if (!wanted.length) {
+      childrenEl.innerHTML = `<div class="py-1 text-xs text-muted-foreground" style="padding-left:${depth * BRANCH_STEP + 22}px">${escapeHtml(t("tree.empty", "Vacío"))}</div>`;
+    }
+  }
+
+  /** Re-read every loaded branch in place; build the tree when there is none. */
+  function refreshFilesTree(): void {
+    const loaded = Array.from(document.querySelectorAll<HTMLElement>("#files-tree [data-tree-path]"))
+      .filter((node) => treeChildrenEl(node)?.dataset.loaded === "1");
+    if (!loaded.length) { void buildFilesTree(); return; }
+    requestTreeRefresh(loaded.map((node) => node.getAttribute("data-tree-path") || "/"));
+  }
+
   export async function refreshTreeDir(dirPath: string): Promise<void> {
     if (!document.getElementById("files-tree")) return;
     const key = treeNormalize(dirPath);
@@ -498,10 +530,15 @@ import { LOCAL_TARGET_SCOPE, api } from "/scripts/extracted/lib/api-client.js?v=
     if (!node || node.getAttribute("data-tree-file") === "1") return;
     const childrenEl = treeChildrenEl(node);
     if (!childrenEl || childrenEl.dataset.loaded !== "1") return;
-    childrenEl.dataset.loaded = "0";
     if (node.getAttribute("data-expanded") === "1") {
-      await expandTreeNode(node); // re-fetch + re-render, twisty stays open
+      const { dirs, files } = await fetchTreeChildren(key);
+      // Not cached means the read failed: the branch on screen is still useful.
+      if (!treeChildrenCache.has(key) || !childrenEl.isConnected) return;
+      patchTreeChildren(childrenEl, key, dirs, files, Number(node.dataset.depth || "0") + 1);
+      if (highlightedTreePath) highlightTreeCurrent(highlightedTreePath);
+      else syncTreeBranchGeometry();
     } else {
+      childrenEl.dataset.loaded = "0";
       childrenEl.innerHTML = ""; // collapsed: drop stale nodes, next expand refetches
       syncTreeBranchGeometry();
     }
@@ -1014,7 +1051,7 @@ import { LOCAL_TARGET_SCOPE, api } from "/scripts/extracted/lib/api-client.js?v=
           onTreeResultClick(ev);
         });
       }
-      document.getElementById("files-tree-refresh")?.addEventListener("click", () => { void buildFilesTree(); });
+      document.getElementById("files-tree-refresh")?.addEventListener("click", refreshFilesTree);
       document.getElementById("files-tree-set-root")?.addEventListener("click", setTreeRootInteractive);
     }
     if (!filesTreePathListenerBound) {

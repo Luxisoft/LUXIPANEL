@@ -148,6 +148,12 @@ const panelLayout = {
     "switchFailedStatus": "تعذّر تغيير الخادم ({detail}).",
     "switchFailedAlert": "تعذّر إنشاء اتصال بالخادم الجديد: {detail}",
     "connectionErrorTitle": "خطأ في الاتصال",
+    "unsavedTitle": "تغييرات غير محفوظة",
+    "unsavedMessage": "توجد تغييرات غير محفوظة. ستفقدها إذا بدّلت الخادم.",
+    "unsavedConfirm": "تبديل الخادم",
+    "unsavedCancel": "متابعة التعديل",
+    "newVersion": "يتوفر إصدار جديد من اللوحة. احفظ تغييراتك قبل التحديث.",
+    "newVersionReload": "تحديث",
     "returnButton": "رجوع",
     "returnTitle": "العودة إلى الخادم المحلي"
   },

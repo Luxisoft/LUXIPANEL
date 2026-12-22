@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LUXISOFT
 // Credentials tab — generic token/API-key cards (Cloudflare, Expo, OpenClaw,
 // GitHub repo-store) + managed cards (Asistente IA / Backups "Administrar").
+import { fillField } from "/scripts/extracted/lib/dirty-form.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js";
 import { requestAssistant } from "/scripts/extracted/lib/assistant-request.js?v=1";
@@ -51,7 +52,7 @@ export async function loadTokenCard(card: HTMLElement, snapshot?: Record<string,
   // Campo extra OPCIONAL del contrato genérico (p.ej. ElevenLabs → Voice ID
   // por defecto): se rellena con el valor que devuelve el propio GET.
   const extra = card.querySelector<HTMLInputElement>(".cred-extra");
-  if (extra) extra.value = String(readField(res.data, extra.dataset.credExtraGet ?? "") ?? "");
+  if (extra) fillField(extra, String(readField(res.data, extra.dataset.credExtraGet ?? "") ?? ""));
   // Nota viva opcional (`data-cred-note-get`): un resumen legible que devuelve
   // el propio GET — hoy el plan de Tolqia y sus límites. Sin valor, se oculta.
   const note = card.querySelector<HTMLElement>(".cred-note");

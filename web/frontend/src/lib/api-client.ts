@@ -558,7 +558,12 @@ async function coordinatedRequest<T>(method: string, path: string, body?: unknow
   if (method !== "GET") {
     browserVersionedData().invalidate(() => true);
     cache.clear();
-    try { return await request<T>(method, path, body, options); }
+    const send = () => request<T>(method, path, body, options);
+    // Set by lib/dirty-form: a successful save leaves its form without pending
+    // changes. Tests, previews and lookups sent with POST save nothing.
+    const trackSave = (globalThis as { __lxpTrackSave?: (run: typeof send) => Promise<ApiResponse<T>> }).__lxpTrackSave;
+    const saves = !/(test|preview|validate|check|search|suggest|query|scan|visit|status)(\/|\?|$)/i.test(path);
+    try { return trackSave && saves ? await trackSave(send) : await send(); }
     finally { browserVersionedData().invalidate(() => true); cache.clear(); }
   }
   const scheduler = browserReadScheduler();

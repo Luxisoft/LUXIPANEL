@@ -1,5 +1,6 @@
 // Databases page — database + table navigation (left tree): list databases,
 // list tables, select handlers, column metadata fetch, list highlighting.
+import { hasPatchedEntries, patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openPrompt } from "/scripts/extracted/lib/confirm.js";
 import { $, esc, fmtBytes, t, showToast } from "./dom";
@@ -10,29 +11,33 @@ import { resetView, setTab, updateToolbar } from "./views";
 export async function loadDatabases() {
   const el = $("db-databases");
   if (!el || !state.engine) return;
-  el.innerHTML = `<p class="px-3 py-3 text-xs text-muted-foreground">${t("loading.generic", "Cargando…")}</p>`;
+  const engine = state.engine;
+  const refreshing = el.dataset.source === engine && hasPatchedEntries(el);
+  if (!refreshing) el.innerHTML = `<p class="px-3 py-3 text-xs text-muted-foreground">${t("loading.generic", "Cargando…")}</p>`;
   const res = await api.get<DatabaseInfo[]>(`/api/databases/list?engine=${encodeURIComponent(state.engine)}`);
   if (!res.ok) {
+    if (refreshing && showListError(el, res.error ?? t("errors.detectEngines", "Error al detectar motores"))) return;
     el.innerHTML = `<p class="px-3 py-3 text-xs text-destructive">${esc(res.error ?? t("errors.detectEngines", "Error al detectar motores"))}</p>`;
     return;
   }
+  if (engine !== state.engine) return;
+  el.dataset.source = engine;
   const dbs: DatabaseInfo[] = res.data ?? [];
   if (dbs.length === 0) {
-    el.innerHTML = `<p class="px-3 py-3 text-xs text-muted-foreground">${t("empty.noDatabases", "Sin bases de datos.")}</p>`;
+    patchMarkup(el, `<p class="px-3 py-3 text-xs text-muted-foreground">${t("empty.noDatabases", "Sin bases de datos.")}</p>`);
     return;
   }
-  el.innerHTML = dbs
+  const created = patchMarkup(el, dbs
     .map(
-      (d) => `<button data-db="${esc(d.name)}"
+      (d) => `<button data-key="${esc(d.name)}" data-db="${esc(d.name)}"
         class="db-item flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left hover:bg-accent">
         <span class="flex items-center gap-2 truncate"><i class="ti ti-database text-sm text-muted-foreground"></i><span class="truncate">${esc(d.name)}</span></span>
         <span class="shrink-0 text-[10px] text-muted-foreground">${d.tables != null ? `${d.tables} ${t("labels.tbl", "tbl")}` : ""}</span>
       </button>`,
     )
-    .join("");
-  el.querySelectorAll<HTMLButtonElement>(".db-item").forEach((btn) => {
-    btn.addEventListener("click", () => selectDatabase(btn.dataset.db!));
-  });
+    .join("")) as HTMLButtonElement[];
+  created.forEach((btn) => btn.addEventListener("click", () => selectDatabase(btn.dataset.db!)));
+  if (refreshing && state.database) highlightList("db-databases", "db", state.database);
 }
 
 export async function createDatabase() {
@@ -64,31 +69,35 @@ async function selectDatabase(name: string) {
 async function loadTables() {
   const el = $("db-tables");
   if (!el || !state.engine || !state.database) return;
-  el.innerHTML = `<p class="px-3 py-3 text-xs text-muted-foreground">${t("loading.generic", "Cargando…")}</p>`;
+  const source = `${state.engine}/${state.database}`;
+  const refreshing = el.dataset.source === source && hasPatchedEntries(el);
+  if (!refreshing) el.innerHTML = `<p class="px-3 py-3 text-xs text-muted-foreground">${t("loading.generic", "Cargando…")}</p>`;
   const res = await api.get<TableInfo[]>(
     `/api/databases/tables?engine=${encodeURIComponent(state.engine)}&database=${encodeURIComponent(state.database)}`,
   );
   if (!res.ok) {
+    if (refreshing && showListError(el, res.error ?? t("errors.detectEngines", "Error al detectar motores"))) return;
     el.innerHTML = `<p class="px-3 py-3 text-xs text-destructive">${esc(res.error ?? t("errors.detectEngines", "Error al detectar motores"))}</p>`;
     return;
   }
+  if (source !== `${state.engine}/${state.database}`) return;
+  el.dataset.source = source;
   const tables: TableInfo[] = res.data ?? [];
   if (tables.length === 0) {
-    el.innerHTML = `<p class="px-3 py-3 text-xs text-muted-foreground">${t("empty.noTables", "Sin tablas.")}</p>`;
+    patchMarkup(el, `<p class="px-3 py-3 text-xs text-muted-foreground">${t("empty.noTables", "Sin tablas.")}</p>`);
     return;
   }
-  el.innerHTML = tables
+  const created = patchMarkup(el, tables
     .map(
-      (tbl) => `<button data-table="${esc(tbl.name)}"
+      (tbl) => `<button data-key="${esc(tbl.name)}" data-table="${esc(tbl.name)}"
         class="db-item flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left hover:bg-accent">
         <span class="flex items-center gap-2 truncate"><i class="ti ti-table text-sm text-muted-foreground"></i><span class="truncate">${esc(tbl.name)}</span></span>
         <span class="shrink-0 text-[10px] text-muted-foreground">${tbl.rows != null ? `${tbl.rows}` : ""} · ${fmtBytes(tbl.sizeBytes)}</span>
       </button>`,
     )
-    .join("");
-  el.querySelectorAll<HTMLButtonElement>(".db-item").forEach((btn) => {
-    btn.addEventListener("click", () => void selectTable(btn.dataset.table!));
-  });
+    .join("")) as HTMLButtonElement[];
+  created.forEach((btn) => btn.addEventListener("click", () => void selectTable(btn.dataset.table!)));
+  if (refreshing && state.table) highlightList("db-tables", "table", state.table);
 }
 
 async function selectTable(name: string) {

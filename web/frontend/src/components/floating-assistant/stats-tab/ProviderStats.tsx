@@ -139,9 +139,10 @@ export function ProviderStats({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider, projectId]);
 
+  const historyKey=useRef(""), historyRows=useRef(rows);
+  historyRows.current=rows;
   const reload = useCallback(async () => {
     const run=++historyGeneration.current, scope=resolveTargetScope();
-    setHistoryVersion(previous=>previous+1);
     historyPending.current=true;setLoading(true);setHistoryError(null);
     const f: UsageStatsFilter = {
       provider,
@@ -153,6 +154,11 @@ export function ProviderStats({
       sort,
       limit: historyQuery.pageSize*2,
     };
+    // Repeating the same query refreshes the loaded records and keeps the page.
+    const key=JSON.stringify([f,historyQuery,targetVersion]), refreshing=historyKey.current===key;
+    if(!refreshing)setHistoryVersion(previous=>previous+1);
+    historyKey.current=key;
+    if(refreshing)f.limit=Math.max(historyQuery.pageSize*2,historyRows.current.length);
     historyRequest.current={...f,model:historyQuery.model || f.model,mode:historyQuery.mode,sortBy:historyQuery.sortBy,sort:historyQuery.sort || f.sort};
     // Same filter as the current period except date window: same length ending
     // the day before `from` (or the previous 30 days when no `from` is set).

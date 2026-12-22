@@ -1,4 +1,5 @@
 // Cron page — AI agent jobs (state, list, filters/sort, dialog, submit).
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js?v=3";
 import { escapeJsAttr } from "/scripts/extracted/lib/escape.js";
@@ -134,7 +135,11 @@ import { listClasses, wireListView } from "./list-view";
   export async function loadAgents() {
     const res = await api.get<any>("/api/cron/ai-jobs");
     const el = $("agents-list")!;
-    if (!res.ok) { el.innerHTML = `<div class="px-5 py-8 text-center text-sm text-destructive">${t("toasts.loadError", "Error al cargar")}</div>`; return; }
+    if (!res.ok) {
+      const message = t("toasts.loadError", "Error al cargar");
+      if (!showListError(el, message)) el.innerHTML = `<div class="px-5 py-8 text-center text-sm text-destructive">${message}</div>`;
+      return;
+    }
     agents = (res.data as any[]) ?? [];
     // Drop selections that no longer exist (deleted elsewhere).
     for (const id of [...selectedAgents]) if (!agents.some((a) => a.id === id)) selectedAgents.delete(id);
@@ -154,7 +159,7 @@ import { listClasses, wireListView } from "./list-view";
       const sel = $(id) as HTMLSelectElement | null; if (!sel) return;
       const cur = sel.value;
       const first = sel.options[0]?.outerHTML ?? `<option value=""></option>`;
-      sel.innerHTML = first + values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+      patchMarkup(sel, first + values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join(""));
       sel.value = values.includes(cur) ? cur : "";
     };
     fill("af-category", uniq(agents.map((a) => a.category)));
@@ -197,20 +202,20 @@ import { listClasses, wireListView } from "./list-view";
   export function renderAgents() {
     const el = $("agents-list"); if (!el) return;
     if (agents.length === 0) {
-      el.innerHTML = `<div class="px-5 py-10 text-center text-sm text-muted-foreground"><i class="ti ti-robot mb-2 block text-3xl opacity-40"></i>${t("agents.empty", "Sin jobs configurados")}</div>`;
+      patchMarkup(el, `<div class="px-5 py-10 text-center text-sm text-muted-foreground"><i class="ti ti-robot mb-2 block text-3xl opacity-40"></i>${t("agents.empty", "Sin jobs configurados")}</div>`);
       syncAgentsSelectAllState();
       return;
     }
     const view = visibleAgents();
     if (view.length === 0) {
-      el.innerHTML = `<div class="px-5 py-10 text-center text-sm text-muted-foreground"><i class="ti ti-filter-off mb-2 block text-3xl opacity-40"></i>${t("agents.noMatch", "Sin coincidencias con los filtros")}</div>`;
+      patchMarkup(el, `<div class="px-5 py-10 text-center text-sm text-muted-foreground"><i class="ti ti-filter-off mb-2 block text-3xl opacity-40"></i>${t("agents.noMatch", "Sin coincidencias con los filtros")}</div>`);
       syncAgentsSelectAllState();
       return;
     }
     const pg = paginate(view, agentsPage);
     agentsPage = pg.page;
     const classes = listClasses("agents");
-    el.innerHTML = `<div role="list" class="${classes.collection}">` + pg.slice.map((a) => {
+    patchMarkup(el, `<div role="list" data-key="list" data-patch-children class="${classes.collection}">` + pg.slice.map((a) => {
       const statusDot = a.running ? `<span class="text-amber-500">${t("agents.statusRunning", "● en ejecución")}</span>`
         : a.lastStatus === "ok" ? `<span class="text-emerald-500">${t("agents.statusOk", "● último OK")}</span>`
         : a.lastStatus === "error" ? `<span class="text-destructive">${t("agents.statusError", "● último error")}</span>`
@@ -225,7 +230,7 @@ import { listClasses, wireListView } from "./list-view";
       const tagsBadge = (a.tags ?? []).length ? `<span class="text-muted-foreground">${(a.tags as string[]).map((t) => `#${esc(t)}`).join(" ")}</span>` : "";
       const prompt = esc((a.prompt || "").trim());
       return `
-      <article role="listitem" class="${classes.entry}">
+      <article role="listitem" data-key="${esc(a.id)}" class="${classes.entry}">
         <div class="flex min-w-0 items-start gap-3">
           <label class="flex cursor-pointer items-center pt-0.5">
           <input type="checkbox" aria-label="${esc(a.name)}" class="agent-pick h-4 w-4 rounded border-input" data-id="${esc(a.id)}" ${selectedAgents.has(a.id) ? "checked" : ""} />
@@ -263,7 +268,7 @@ import { listClasses, wireListView } from "./list-view";
           <button onclick="deleteAgent('${escapeJsAttr(a.id)}','${escapeJsAttr(a.name)}')" class="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" title="${t("actions.delete", "Eliminar")}"><i class="ti ti-trash text-sm"></i></button>
         </div>
       </article>`;
-    }).join("") + `</div>` + pagerHtml(pg.page, pg.totalPages, pg.total, "agentsGoPage");
+    }).join("") + `</div>` + pagerHtml(pg.page, pg.totalPages, pg.total, "agentsGoPage"));
     syncAgentsSelectAllState();
   }
 

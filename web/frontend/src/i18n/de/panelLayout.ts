@@ -148,6 +148,12 @@ const panelLayout = {
     "switchFailedStatus": "Serverwechsel fehlgeschlagen ({detail}).",
     "switchFailedAlert": "Verbindung zum neuen Server konnte nicht hergestellt werden: {detail}",
     "connectionErrorTitle": "Verbindungsfehler",
+    "unsavedTitle": "Nicht gespeicherte Änderungen",
+    "unsavedMessage": "Es gibt nicht gespeicherte Änderungen. Sie gehen verloren, wenn du den Server wechselst.",
+    "unsavedConfirm": "Server wechseln",
+    "unsavedCancel": "Weiter bearbeiten",
+    "newVersion": "Eine neue Version des Panels ist verfügbar. Speichere deine Änderungen vor dem Aktualisieren.",
+    "newVersionReload": "Aktualisieren",
     "returnButton": "Zurück",
     "returnTitle": "Zum lokalen Server zurückkehren"
   },

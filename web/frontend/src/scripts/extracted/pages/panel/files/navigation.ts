@@ -1,12 +1,12 @@
 // Files page — navigation submodule (code-move from index-script1.ts; no behavior change).
 import { updateGitButtonState } from "./git";
 import { fmt, t } from "./i18n";
-import { cancelDirectoryListing, clearSelection, loadDirectoryListing, setViewMode } from "./listing";
+import { cancelDirectoryListing, clearSelection, expireDirSizes, isListedFolder, loadDirectoryListing, pruneSelection, setViewMode } from "./listing";
 import { emitFilesPathChanged, getActiveFilesManager, persistFilesManagers, renderFilesManagerTabs } from "./manager-tabs";
 import { escapeAttr, escapeHtml } from "./paths";
 import { ensureFileAccessPolicy, filesCan } from "./perm-gating";
 import { exitContentResults } from "./search-replace";
-import { S, dirSizeKnown, navHistory, selected } from "./state";
+import { S, dirSizeKnown, navHistory } from "./state";
 import { updateBackButton } from "./target-scope";
 import { setRouteLoading, setStatus, showToast } from "./toast";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
@@ -119,9 +119,13 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
   (window as any).navigate = async (path: string, opts: { skipHistory?: boolean } = {}) => {
     const epoch = ++navigationEpoch;
     const target = S.activeTargetScope, manager = S.activeFilesManagerId;
-    cancelDirectoryListing();
+    // Listing the same folder again keeps rows, selection, sizes and scroll.
+    let refreshing = isListedFolder(path);
+    if (refreshing) S.listingVersion++;
+    else cancelDirectoryListing();
     await ensureFileAccessPolicy();
     if (epoch !== navigationEpoch || target !== S.activeTargetScope || manager !== S.activeFilesManagerId) return;
+    refreshing = refreshing && isListedFolder(path);
     // Navigating (breadcrumb, editable path bar, openProject…) leaves the
     // projects view back to the file list — the only toolbar exit while the
     // view buttons are hidden in projects mode.
@@ -135,12 +139,15 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     S.currentPath = path;
     S.isSearchMode = false;
     // Drop folder sizes from the previous directory; cancel in-flight hydration.
-    dirSizeKnown.clear();
     S.dirSizeNav++;
-    clearSelection();
-    setStatus(fmt(t("status.loadingPath", "Cargando {path}..."), { path }));
-    setRouteLoading(true);
-    renderBreadcrumb(path);
+    if (refreshing) expireDirSizes();
+    else {
+      dirSizeKnown.clear();
+      clearSelection();
+      setStatus(fmt(t("status.loadingPath", "Cargando {path}..."), { path }));
+      setRouteLoading(true);
+      renderBreadcrumb(path);
+    }
 
     let res: any;
     try {
@@ -185,6 +192,8 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
       setRouteLoading(false);
       return;
     }
+
+    if (refreshing) pruneSelection();
 
     // Enable/disable the Git button for this directory (cached, non-blocking).
     void updateGitButtonState(path);

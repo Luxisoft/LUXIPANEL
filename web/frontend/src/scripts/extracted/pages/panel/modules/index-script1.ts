@@ -1,3 +1,4 @@
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { MODULE_ICON_SVGS } from "/scripts/extracted/lib/module-icons.generated.js";
 import { animateViewEnter, tabDirection } from "/scripts/extracted/lib/dom.js";
 import { getCsrfToken, resolvePanelApiPath, CSRF_HEADER_NAME, scopeHeaders } from "/scripts/extracted/lib/api-client.js";
@@ -248,6 +249,7 @@ async function fetchModules() {
     renderGrid();
   } catch {
     if (epoch !== moduleFetchGeneration || scope !== JSON.stringify(scopeHeaders())) return;
+    if (showListError(grid, t("errors.loadSubtitle", "No se pudo obtener la lista de módulos"))) return;
     if (grid) grid.innerHTML = `<div class="col-span-full flex flex-col items-center py-16 text-center">
       <i class="ti ti-alert-circle text-3xl text-destructive mb-3"></i>
       <p class="font-medium text-destructive">${t("errors.loadTitle", "Error al cargar los módulos")}</p>
@@ -282,15 +284,16 @@ function renderGrid() {
     return textMatch && categoryMatch && statusMatch && tabMatch;
   });
   if (!visible.length) {
-    gridEl.innerHTML = "";
+    patchMarkup(gridEl, "");
     emptyEl.classList.remove("hidden");
     emptyEl.classList.add("flex");
     return;
   }
   emptyEl.classList.add("hidden");
   emptyEl.classList.remove("flex");
-  gridEl.innerHTML = visible.map(renderCard).join("");
-  gridEl.querySelectorAll("[data-toggle-id]").forEach((el) => {
+  const created = patchMarkup(gridEl, visible.map(renderCard).join(""));
+  const added = (selector: string) => created.flatMap((node) => Array.from(node.querySelectorAll(selector)));
+  added("[data-toggle-id]").forEach((el) => {
     el.addEventListener("change", async (event) => {
       const input = event.currentTarget as HTMLInputElement;
       const id = input.dataset.toggleId;
@@ -298,7 +301,7 @@ function renderGrid() {
       await toggleModule(id, input.checked);
     });
   });
-  gridEl.querySelectorAll("[data-toggle-fab-id]").forEach((el) => {
+  added("[data-toggle-fab-id]").forEach((el) => {
     el.addEventListener("change", async (event) => {
       const input = event.currentTarget as HTMLInputElement;
       const id = input.dataset.toggleFabId;
@@ -348,7 +351,7 @@ function renderCard(module: ModuleInfo) {
   const statusBadge = enabled
     ? `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>${t("labels.statusVisible", "Visible en el menú")}</span>`
     : `<span class="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"><span class="h-1.5 w-1.5 rounded-full bg-muted-foreground"></span>${t("labels.statusHidden", "Oculto")}</span>`;
-  return `<div class="mod-card flex flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/20" draggable="true" data-module-id="${escapeHtml(module.id)}">
+  return `<div class="mod-card flex flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/20" draggable="true" data-key="${escapeHtml(module.id)}" data-module-id="${escapeHtml(module.id)}">
     <div class="flex items-start gap-3">
       <button type="button" class="mod-drag-handle mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 hover:bg-accent hover:text-foreground cursor-grab active:cursor-grabbing" title="${t("labels.dragHandle", "Arrastrar para reordenar")}" aria-label="${t("labels.dragHandle", "Arrastrar para reordenar")}">
         <i class="ti ti-grip-vertical text-base"></i>

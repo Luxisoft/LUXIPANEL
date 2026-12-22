@@ -1,4 +1,5 @@
 // Expo page — project list, EAS link, create-app wizard and OTA update dialog.
+import { hasPatchedEntries, patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { openPrompt } from "/scripts/extracted/lib/confirm.js";
 import { awaitJob } from "/scripts/extracted/lib/job-poll.js";
@@ -10,7 +11,7 @@ import { loadBuilds } from "./builds";
 import { loadEnvVars } from "./env";
 import { loadStoreCredentials } from "./store";
 import { loadQuota } from "./account";
-import { liveSessionMarkup, renderLiveSessionCanvases, refreshLiveSessions } from "./live-sessions";
+import { renderLiveSessions, refreshLiveSessions } from "./live-sessions";
 import { renderProjectCards, renderProjectCardsMessage } from "./project-cards";
 
 function selectionKey(): string {
@@ -38,7 +39,7 @@ export async function loadProjects() {
   const root = $("expo-root");
   const view = $("expo-projects");
   if (!view) return;
-  view.innerHTML = projectsSkeleton();
+  if (!S.projects.length || !hasPatchedEntries(view)) view.innerHTML = projectsSkeleton();
   let res = await api.get<ExpoProject[]>("/api/expo/projects");
   // Initial CSRF/bridge hydration can invalidate the first read. Retry only
   // that cancellation while the same module and selected server remain live.
@@ -50,6 +51,7 @@ export async function loadProjects() {
   }
   if (targetGeneration !== S.targetGeneration || $("expo-root") !== root) return;
   if (!res.ok) {
+    if (S.projects.length && showListError(view, res.error ?? t("common.error", "Error"))) return;
     view.innerHTML = `<div class="px-4 py-6 text-sm text-destructive">${esc(res.error ?? t("common.error", "Error"))}</div>`;
     renderProjectCardsMessage(res.error ?? t("common.error", "Error"), true);
     return;
@@ -74,18 +76,17 @@ export function renderProjects() {
   const view = $("expo-projects");
   if (!view) return;
   if (S.projects.length === 0) {
-    view.innerHTML = `<div class="px-4 py-10 text-center text-sm text-muted-foreground">${esc(t("projects.empty", "No se han detectado proyectos Expo en este servidor."))}</div>`;
+    patchMarkup(view, `<div class="px-4 py-10 text-center text-sm text-muted-foreground">${esc(t("projects.empty", "No se han detectado proyectos Expo en este servidor."))}</div>`);
     renderReadiness();
     renderProjectCards();
     return;
   }
   const rows = S.projects
-    .map((p, idx) => {
+    .map((p) => {
       const missingExpo = p.runtime?.expoInstalled !== true;
       const missingNgrok = p.runtime?.ngrokInstalled !== true;
       const installing = S.installingPath === p.path;
       const blocked = missingExpo ? "disabled aria-disabled=\"true\"" : "";
-      const qrBlocked = missingExpo || missingNgrok ? "disabled aria-disabled=\"true\"" : "";
       const missingLabel = missingExpo
         ? t("projects.dependenciesMissing", "Faltan dependencias del proyecto (expo)")
         : t("projects.ngrokMissing", "Falta @expo/ngrok para el QR");
@@ -94,7 +95,7 @@ export function renderProjects() {
         ? `<span class="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-500">${esc(t("projects.linked", "Vinculado"))}</span>`
         : `<span class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">${esc(t("projects.unlinked", "Sin vincular"))}</span>`;
       const selected = S.currentProject?.path === p.path;
-      return `<div data-expo-project-path="${esc(p.path)}" class="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${selected ? "bg-primary/5" : ""}">
+      return `<div data-key="${esc(p.path)}" data-expo-project-path="${esc(p.path)}" class="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${selected ? "bg-primary/5" : ""}">
         <div class="min-w-0">
           <p class="truncate text-sm font-medium">${esc(p.name)}</p>
           <p class="truncate font-mono text-[11px] text-muted-foreground" title="${esc(p.path)}">${esc(p.projectId || p.path)}</p>
@@ -102,22 +103,22 @@ export function renderProjects() {
           ${S.installErrorPath === p.path && S.installLog ? `<pre class="mt-2 max-h-28 max-w-xl overflow-auto whitespace-pre-wrap text-[11px] text-destructive">${esc(S.installLog)}</pre>` : ""}
         </div>
         <div class="flex flex-wrap items-start gap-1.5">
-          <button data-idx="${idx}" class="expo-select inline-flex items-center gap-1 rounded-md border ${selected ? "border-primary bg-primary/10 text-primary" : "border-border bg-background"} px-2 py-1 text-[11px] font-medium hover:bg-accent" aria-pressed="${selected}">${esc(selected ? t("projects.selected", "Seleccionado") : t("projects.select", "Ver proyecto"))}</button>
-          ${missingExpo || missingNgrok ? `<button data-idx="${idx}" class="expo-install inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-700 disabled:opacity-50" ${installing ? "disabled" : ""}><i class="ti ${installing ? "ti-loader-2 animate-spin" : "ti-download"} text-sm"></i> ${esc(t(installing ? "projects.installing" : "projects.installDependencies", installing ? "Instalando…" : "Instalar dependencias"))}</button>` : ""}
-          <button data-idx="${idx}" ${blocked} class="expo-build-dev inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.buildDev", "Build dev"))}"><i class="ti ti-flask text-sm"></i> ${esc(t("projects.buildDev", "Build dev"))}</button>
-          <button data-idx="${idx}" ${blocked} class="expo-build-prod inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.buildProd", "Build prod"))}"><i class="ti ti-rocket text-sm"></i> ${esc(t("projects.buildProd", "Build prod"))}</button>
-          <div data-expo-session-path="${esc(p.path)}">${liveSessionMarkup(p, idx, qrBlocked, installHint)}</div>
-          <button data-idx="${idx}" ${blocked} class="expo-submit-play inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.submitPlay", "Subir a Play Store"))}"><i class="ti ti-brand-google-play text-sm"></i> ${esc(t("projects.playButton", "Play"))}</button>
-          <button data-idx="${idx}" ${blocked} class="expo-submit-apple inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.submitApple", "Subir a App Store"))}"><i class="ti ti-brand-apple text-sm"></i> ${esc(t("projects.appStoreButton", "App Store"))}</button>
-          <button data-idx="${idx}" ${blocked} class="expo-ota inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.ota", "Publicar update"))}"><i class="ti ti-cloud-upload text-sm"></i> OTA</button>
+          <button class="expo-select inline-flex items-center gap-1 rounded-md border ${selected ? "border-primary bg-primary/10 text-primary" : "border-border bg-background"} px-2 py-1 text-[11px] font-medium hover:bg-accent" aria-pressed="${selected}">${esc(selected ? t("projects.selected", "Seleccionado") : t("projects.select", "Ver proyecto"))}</button>
+          ${missingExpo || missingNgrok ? `<button class="expo-install inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-700 disabled:opacity-50" ${installing ? "disabled" : ""}><i class="ti ${installing ? "ti-loader-2 animate-spin" : "ti-download"} text-sm"></i> ${esc(t(installing ? "projects.installing" : "projects.installDependencies", installing ? "Instalando…" : "Instalar dependencias"))}</button>` : ""}
+          <button ${blocked} class="expo-build-dev inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.buildDev", "Build dev"))}"><i class="ti ti-flask text-sm"></i> ${esc(t("projects.buildDev", "Build dev"))}</button>
+          <button ${blocked} class="expo-build-prod inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.buildProd", "Build prod"))}"><i class="ti ti-rocket text-sm"></i> ${esc(t("projects.buildProd", "Build prod"))}</button>
+          <div data-expo-session-path="${esc(p.path)}"></div>
+          <button ${blocked} class="expo-submit-play inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.submitPlay", "Subir a Play Store"))}"><i class="ti ti-brand-google-play text-sm"></i> ${esc(t("projects.playButton", "Play"))}</button>
+          <button ${blocked} class="expo-submit-apple inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.submitApple", "Subir a App Store"))}"><i class="ti ti-brand-apple text-sm"></i> ${esc(t("projects.appStoreButton", "App Store"))}</button>
+          <button ${blocked} class="expo-ota inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" title="${missingExpo ? installHint : esc(t("projects.ota", "Publicar update"))}"><i class="ti ti-cloud-upload text-sm"></i> OTA</button>
         </div>
       </div>`;
     })
     .join("");
-  view.innerHTML = rows;
-  void renderLiveSessionCanvases();
+  patchMarkup(view, rows);
+  // Session cells and cards are filled apart, so a poll never touches the row.
+  renderLiveSessions();
   renderReadiness();
-  renderProjectCards();
 }
 
 export async function installProjectDependencies(project: ExpoProject): Promise<void> {

@@ -54,8 +54,8 @@ export type TableRow = Record<string, unknown>;
 export interface TableFeed {
   /** Cache the rows and push them if the table already announced READY. */
   publish(tableId: string, rows: TableRow[]): void;
-  /** Toggle the table's loading overlay. */
-  setLoading(tableId: string, loading: boolean): void;
+  /** Mark a fetch. Visible rows stay unless `reset` says they belong to another source. */
+  setLoading(tableId: string, loading: boolean, reset?: boolean): void;
   /**
    * Listen for READY on the owned table ids and flush whatever is cached.
    * Idempotent — a second call is a no-op, so it is safe to run from `init()`.
@@ -97,9 +97,9 @@ export function createTableFeed(tableIds: readonly string[]): TableFeed {
       cache[tableId] = Array.isArray(rows) ? rows : [];
       if (ready[tableId]) dispatch(tableId, cache[tableId]);
     },
-    setLoading(tableId: string, loading: boolean): void {
+    setLoading(tableId: string, loading: boolean, reset = false): void {
       window.dispatchEvent(
-        new CustomEvent(DATATABLE_EVENTS.SET_LOADING, { detail: { tableId, loading } }),
+        new CustomEvent(DATATABLE_EVENTS.SET_LOADING, { detail: { tableId, loading, reset } }),
       );
     },
     bindReady(): void {

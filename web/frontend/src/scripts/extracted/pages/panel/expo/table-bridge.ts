@@ -13,8 +13,8 @@ export function publishExpoRows(tableId: string, rows: Record<string, unknown>[]
   feed.publish(tableId, rows);
 }
 
-export function setExpoTableLoading(tableId: string, loading: boolean) {
-  feed.setLoading(tableId, loading);
+export function setExpoTableLoading(tableId: string, loading: boolean, reset = false) {
+  feed.setLoading(tableId, loading, reset);
 }
 
 export function bindExpoTableReady() {

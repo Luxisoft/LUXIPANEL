@@ -1,3 +1,4 @@
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { createTablePages } from "/scripts/extracted/lib/table-pages.js";
   import { watchModuleData } from "/scripts/extracted/lib/live-data.js";
 import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=20260506a";
@@ -315,11 +316,11 @@ const gatewayPages = createTablePages({ tableId: "gateway-table", events: window
     availableEvents = (res.data as any)?.events ?? res.data ?? [];
     const container = document.getElementById("events-checkboxes");
     if (!container) return;
-    container.innerHTML = availableEvents.map((e: string) => `
-      <label class="flex items-center gap-2 rounded-lg border border-border p-2 cursor-pointer hover:bg-accent text-xs">
+    patchMarkup(container, availableEvents.map((e: string) => `
+      <label data-key="${esc(e)}" data-keep-edits class="flex items-center gap-2 rounded-lg border border-border p-2 cursor-pointer hover:bg-accent text-xs">
         <input type="checkbox" name="wh-event" value="${esc(e)}" class="h-3.5 w-3.5 rounded border-input text-primary" />
         <span>${esc(e)}</span>
-      </label>`).join("");
+      </label>`).join(""));
   }
 
   async function loadWebhooks() {

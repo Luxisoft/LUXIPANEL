@@ -8,6 +8,7 @@
  * customer server reads the updated schedule.json on its next 60s tick.
  */
 
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
 import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
@@ -127,6 +128,7 @@ function makeGroupRow(module: string, rows: RowDTO[]): HTMLTableRowElement {
   const tr = document.createElement("tr");
   tr.className = "cache-group-row cursor-pointer select-none border-b border-border/40 bg-muted/30 hover:bg-muted/50";
   tr.dataset.group = module;
+  tr.dataset.key = `group:${module}`;
 
   const td = document.createElement("td");
   td.colSpan = SKELETON_CELLS;
@@ -137,7 +139,6 @@ function makeGroupRow(module: string, rows: RowDTO[]): HTMLTableRowElement {
     <span class="text-[10px] text-muted-foreground">${rows.length} ${rows.length === 1 ? t("modulesCache.collectionSingular", "colección") : t("modulesCache.collectionPlural", "colecciones")} · ${active} ${active === 1 ? t("modulesCache.activeSingular", "activa") : t("modulesCache.activePlural", "activas")}${bytes > 0 ? ` · ${fmtBytes(bytes)}` : ""}</span>
   </div>`;
   tr.appendChild(td);
-  tr.addEventListener("click", () => toggleGroup(module, tr));
   return tr;
 }
 
@@ -146,6 +147,7 @@ function makeRow(row: RowDTO): HTMLTableRowElement {
   tr.className = "border-b border-border/40 last:border-0";
   tr.dataset.module = row.module;
   tr.dataset.collection = row.collection;
+  tr.dataset.key = `${row.module}/${row.collection}`;
   // Miembro de su grupo: nace oculto si el módulo está colapsado (también
   // cubre el replaceWith() tras guardar una fila).
   tr.dataset.groupMember = row.module;
@@ -287,8 +289,8 @@ async function loadModules() {
     loadI18n();
     const tbody = $<HTMLTableSectionElement>("cache-modules-rows");
     if (!tbody) return;
-    // Skeleton visual en vez de texto "Cargando…".
-    showSkeletonRows();
+    // Skeleton visual en vez de texto "Cargando…"; con datos, se quedan.
+    if (!hasRealData()) showSkeletonRows();
     setStatus("");
     try {
       const res = await api.get<RowDTO[]>(ENDPOINT);
@@ -297,26 +299,27 @@ async function loadModules() {
         if (a.module === b.module) return a.collection.localeCompare(b.collection);
         return a.module.localeCompare(b.module);
       });
-      tbody.innerHTML = "";
       const byModule = new Map<string, RowDTO[]>();
       for (const row of sorted) {
         const list = byModule.get(row.module) ?? [];
         list.push(row);
         byModule.set(row.module, list);
       }
+      let html = "";
       for (const [module, rows] of byModule) {
-        tbody.appendChild(makeGroupRow(module, rows));
-        for (const row of rows) {
-          const tr = makeRow(row);
-          tbody.appendChild(tr);
-          wireRowEvents(tr, row);
-        }
+        html += makeGroupRow(module, rows).outerHTML + rows.map((row) => makeRow(row).outerHTML).join("");
+      }
+      const rowsByKey = new Map(sorted.map((row) => [`${row.module}/${row.collection}`, row]));
+      for (const tr of patchMarkup(tbody, html) as HTMLTableRowElement[]) {
+        const row = rowsByKey.get(tr.dataset.key ?? "");
+        if (row) wireRowEvents(tr, row);
+        else tr.addEventListener("click", () => toggleGroup(tr.dataset.group ?? "", tr));
       }
       setStatus(
         fmt(t("modulesCache.loadedSummary", "{count} colecciones cacheables en {modules} módulos. Los cambios se aplican en la siguiente vuelta del recolector (≤60s)."), { count: sorted.length, modules: byModule.size }),
       );
     } catch (err) {
-      tbody.innerHTML = "";
+      if (!hasRealData()) tbody.innerHTML = "";
       const message = err instanceof Error ? err.message : String(err);
       setStatus(fmt(t("modulesCache.loadError", "Error: {message}"), { message }), "error");
     } finally {

@@ -34,6 +34,8 @@ const assetLoaders = {
 };
 
 const entries = [
+  { entry: "src/lib/keyed-list.ts", outfile: "public/scripts/extracted/lib/keyed-list.js", target: "es2022" },
+  { entry: "src/lib/dirty-form.ts", outfile: "public/scripts/extracted/lib/dirty-form.js", target: "es2022" },
   { entry: "src/lib/table-pages.ts", outfile: "public/scripts/extracted/lib/table-pages.js", bundle: true, target: "es2022" },
   {
     entry: "src/scripts/reactbits-controls.ts",

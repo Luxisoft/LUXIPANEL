@@ -45,23 +45,39 @@ export function withSentinels(ids: string[]): string[] {
   return ["_select", ...ids];
 }
 
-// Igualdad superficial de dos datasets de filas: misma longitud y, por índice,
-// misma referencia o mismo `id` + mismas claves + mismos valores (===). Sirve
-// para no re-setear `rows` cuando el origen re-emite un dataset equivalente,
-// lo que dispararía renders extra y `autoResetPageIndex`.
-export function rowsEqual(prev: RowData[], next: RowData[]): boolean {
-  if (prev.length !== next.length) return false;
-  for (let i = 0; i < prev.length; i++) {
-    if (prev[i] === next[i]) continue;
-    const p = prev[i];
-    const n = next[i];
-    if (!p || !n || p.id !== n.id) return false;
-    const pk = Object.keys(p);
-    const nk = Object.keys(n);
-    if (pk.length !== nk.length) return false;
-    for (const k of pk) {
-      if (p[k] !== n[k]) return false;
-    }
-  }
-  return true;
+/** Structural equality of plain cell data. React nodes, functions and class instances compare by reference. */
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((item, index) => sameValue(item, b[index]));
+  const proto = Object.getPrototypeOf(a);
+  if ((proto !== Object.prototype && proto !== null) || Object.getPrototypeOf(b) !== proto || "$$typeof" in a) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length
+    && keys.every((key) => Object.hasOwn(b, key) && sameValue((a as RowData)[key], (b as RowData)[key]));
+}
+
+/** Declared identity of a row; `_rowKey` wins when `id` can change between reads. */
+export function rowKeyOf(row: RowData): string {
+  return String(row._rowKey ?? row.id ?? row._id ?? row.name ?? row.address ?? row.username ?? row.number ?? "");
+}
+
+/**
+ * Merge a refreshed dataset into the visible one: unchanged rows keep their
+ * object identity, so only added, edited and removed records are touched.
+ * Returns `prev` itself when nothing changed.
+ */
+export function reconcileRows(prev: RowData[], next: RowData[]): RowData[] {
+  if (prev === next) return prev;
+  const byKey = new Map<string, RowData | null>();
+  // Repeated keys identify nobody: those rows only match at the same position.
+  for (const row of prev) { const key = rowKeyOf(row); byKey.set(key, byKey.has(key) ? null : row); }
+  const used = new Set<RowData>();
+  const merged = next.map((row, index) => {
+    const key = rowKeyOf(row), previous = (key ? byKey.get(key) : null) ?? prev[index];
+    if (!previous || used.has(previous) || !sameValue(previous, row)) return row;
+    used.add(previous);
+    return previous;
+  });
+  return merged.length === prev.length && merged.every((row, index) => row === prev[index]) ? prev : merged;
 }

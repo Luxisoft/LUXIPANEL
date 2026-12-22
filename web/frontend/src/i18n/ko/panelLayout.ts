@@ -148,6 +148,12 @@ const panelLayout = {
     "switchFailedStatus": "서버를 변경할 수 없습니다 ({detail}).",
     "switchFailedAlert": "새 서버에 연결할 수 없습니다: {detail}",
     "connectionErrorTitle": "연결 오류",
+    "unsavedTitle": "저장되지 않은 변경 사항",
+    "unsavedMessage": "저장되지 않은 변경 사항이 있습니다. 서버를 전환하면 사라집니다.",
+    "unsavedConfirm": "서버 전환",
+    "unsavedCancel": "계속 편집",
+    "newVersion": "패널의 새 버전이 있습니다. 업데이트하기 전에 변경 사항을 저장하세요.",
+    "newVersionReload": "업데이트",
     "returnButton": "돌아가기",
     "returnTitle": "로컬 서버로 돌아가기"
   },

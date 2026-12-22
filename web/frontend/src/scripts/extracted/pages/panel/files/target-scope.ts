@@ -33,6 +33,12 @@ import { LOCAL_TARGET_SCOPE, api, resolveTargetScope } from "/scripts/extracted/
 
   const draftsByTarget = new Map<string, { tabs: OpenTab[]; activeTabPath: string }>();
 
+  export function hasUnsavedFiles(): boolean {
+    if (!document.getElementById("files-browser")) return false;
+    commitActiveTabFromEditor();
+    return S.openTabs.some((tab) => tab.dirty);
+  }
+
   export async function confirmFilesTargetSwitch(): Promise<boolean> {
     if (!document.getElementById("files-browser")) return true;
     commitActiveTabFromEditor();

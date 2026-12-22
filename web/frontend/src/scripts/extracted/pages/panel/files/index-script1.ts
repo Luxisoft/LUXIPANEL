@@ -12,7 +12,7 @@ import { onFilesDepsStatus, renderProjects } from "./projects";
 import { exitContentResults, runContentSearch, runNameSearch, updateSearchModeUI } from "./search-replace";
 import { S, selected } from "./state";
 import { clearMediaViewer, mediaNav, syncEditorWorkspaceView } from "./editor";
-import { confirmFilesTargetSwitch, hasTargetScopeChanged, persistTargetScope, resetStateForTargetSwitch, resolveCurrentTargetScope, syncTargetScopeFromSession } from "./target-scope";
+import { confirmFilesTargetSwitch, hasUnsavedFiles, hasTargetScopeChanged, persistTargetScope, resetStateForTargetSwitch, resolveCurrentTargetScope, syncTargetScopeFromSession } from "./target-scope";
 import { setStatus } from "./toast";
 import { clearTreeSearch, initFilesSettingsRoots, initFilesTree, scheduleTreeSearch } from "./tree";
 import { renderFavRootSelect, renderTreeExpansionModeOptions } from "./tree";
@@ -23,10 +23,13 @@ import { syncFileShortcutInputs } from "./shortcuts";
 import { restoreDraftsForTarget } from "./target-scope";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { initModuleDeps } from "/scripts/extracted/lib/module-deps.js?v=20260609a";
+import { TARGET_SWITCH_GUARDS_EVENT, UNSAVED_CHECK_EVENT } from "/scripts/extracted/lib/dirty-form.js";
 import { SESSION_REFRESHED_EVENT } from "/scripts/extracted/lib/panel-events.js";
 
 import "./navigation";
 import "./context-menu";
+
+  let unsavedListeners: AbortController | undefined;
 
 
   // ── Init ──────────────────────────────────────────────────
@@ -40,7 +43,17 @@ import "./context-menu";
     // the way the old time-based cooldown did (that left re-entered tabs empty).
     if (browserEl.dataset.lxpFilesInit === "1") return;
     browserEl.dataset.lxpFilesInit = "1";
-    (window as any).__filesBeforeTargetSwitch = confirmFilesTargetSwitch;
+    unsavedListeners?.abort();
+    unsavedListeners = new AbortController();
+    window.addEventListener(TARGET_SWITCH_GUARDS_EVENT, (event) => {
+      const detail = (event as CustomEvent).detail;
+      if (!hasUnsavedFiles()) return;
+      // The save dialog lives in this module: with the drawer hidden it could
+      // not be answered, so leave the question to the shared confirmation.
+      if (document.hidden) detail.unsaved = true;
+      else detail.guards.push(confirmFilesTargetSwitch);
+    }, { signal: unsavedListeners.signal });
+    window.addEventListener(UNSAVED_CHECK_EVENT, (event) => { if (hasUnsavedFiles()) event.preventDefault(); }, { signal: unsavedListeners.signal });
     loadI18n();
     // Reset de flags que guardan bindings DOM. El DOM se reemplaza en
     // cada nav SPA → estos flags quedaban true del visit anterior y los

@@ -2,12 +2,13 @@
 // action that opens the dev-client QR drawer for on-device testing.
 // Reuses the projects-list state (`S.projects`, `S.devSessions`, `S.devPending`)
 // and the delegated `.expo-install` / `.expo-card-qr` handlers in bind.ts.
+import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { S } from "./state";
 import type { ExpoProject } from "./state";
 import { $, t, esc } from "./dom";
 import { clientLabel, clientOfUrl } from "./client-mode";
 
-function cardMarkup(project: ExpoProject, idx: number): string {
+function cardMarkup(project: ExpoProject): string {
   const missingExpo = project.runtime?.expoInstalled !== true;
   const missingNgrok = project.runtime?.ngrokInstalled !== true;
   const blocked = missingExpo || missingNgrok;
@@ -31,11 +32,11 @@ function cardMarkup(project: ExpoProject, idx: number): string {
   const install = blocked
     ? `<div class="flex flex-col items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2">
         <span class="text-[11px] text-amber-600">${esc(hint)}</span>
-        <button data-idx="${idx}" class="expo-install inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-700 disabled:opacity-50" ${installing ? "disabled" : ""}><i class="ti ${installing ? "ti-loader-2 animate-spin" : "ti-download"} text-sm" aria-hidden="true"></i> ${esc(t(installing ? "projects.installing" : "projects.installDependencies", installing ? "Instalando…" : "Instalar dependencias"))}</button>
+        <button class="expo-install inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-700 disabled:opacity-50" ${installing ? "disabled" : ""}><i class="ti ${installing ? "ti-loader-2 animate-spin" : "ti-download"} text-sm" aria-hidden="true"></i> ${esc(t(installing ? "projects.installing" : "projects.installDependencies", installing ? "Instalando…" : "Instalar dependencias"))}</button>
       </div>`
     : "";
   const disabled = blocked || pending;
-  return `<article data-expo-card-path="${esc(project.path)}" class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4">
+  return `<article data-key="${esc(project.path)}" data-expo-card-path="${esc(project.path)}" class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4">
     <div class="flex items-start gap-3">
       <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><i class="ti ti-device-mobile text-xl" aria-hidden="true"></i></span>
       <div class="min-w-0 flex-1">
@@ -45,7 +46,7 @@ function cardMarkup(project: ExpoProject, idx: number): string {
       </div>
     </div>
     ${install}
-    <button data-idx="${idx}" ${disabled ? 'disabled aria-disabled="true"' : ""} title="${esc(blocked ? hint : t("account.openQr", "Abrir QR de pruebas"))}" aria-label="${esc(`${t("account.openQr", "Abrir QR de pruebas")} — ${project.name}`)}" class="expo-card-qr mt-auto inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"><i class="ti ti-qrcode text-base" aria-hidden="true"></i> ${esc(t("account.openQr", "Abrir QR de pruebas"))}</button>
+    <button ${disabled ? 'disabled aria-disabled="true"' : ""} title="${esc(blocked ? hint : t("account.openQr", "Abrir QR de pruebas"))}" aria-label="${esc(`${t("account.openQr", "Abrir QR de pruebas")} — ${project.name}`)}" class="expo-card-qr mt-auto inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"><i class="ti ti-qrcode text-base" aria-hidden="true"></i> ${esc(t("account.openQr", "Abrir QR de pruebas"))}</button>
   </article>`;
 }
 
@@ -57,15 +58,11 @@ export function renderProjectCards(): void {
   const markup = S.projects.length === 0
     ? `<div class="${fullWidth} text-muted-foreground">${esc(t("projects.empty", "No se han detectado proyectos Expo en este servidor."))}</div>`
     : S.projects.map(cardMarkup).join("");
-  // Skip identical re-renders (15 s session poll) so focus and hover survive.
-  if (view.dataset.cardsMarkup === markup) return;
-  view.innerHTML = markup;
-  view.dataset.cardsMarkup = markup;
+  patchMarkup(view, markup);
 }
 
 export function renderProjectCardsMessage(message: string, error = false): void {
   const view = $("expo-project-cards");
   if (!view) return;
-  view.innerHTML = `<div class="${fullWidth} ${error ? "text-destructive" : "text-muted-foreground"}">${esc(message)}</div>`;
-  view.dataset.cardsMarkup = "";
+  patchMarkup(view, `<div class="${fullWidth} ${error ? "text-destructive" : "text-muted-foreground"}">${esc(message)}</div>`);
 }

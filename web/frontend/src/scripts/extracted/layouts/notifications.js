@@ -1,3 +1,4 @@
+import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
 import { hasStartupShell } from "/scripts/extracted/lib/startup-state.js";
 /**
  * Panel notifications — bell dropdown + SSE feed.
@@ -234,15 +235,15 @@ function renderList() {
     : state.items.filter((n) => n.source === state.filter);
 
   if (filtered.length === 0) {
-    list.innerHTML = `
+    patchMarkup(list, `
       <li class="px-4 py-8 text-center text-xs text-muted-foreground">
         <i class="ti ti-bell-off text-2xl block mx-auto mb-2"></i>
         ${escapeHtml(state.filter === "all" ? i18n.empty : i18n.emptyFiltered)}
-      </li>`;
+      </li>`);
     return;
   }
 
-  list.innerHTML = filtered.map((n) => {
+  patchMarkup(list, filtered.map((n) => {
     const sev = severityFor(n.severity);
     const wrapClass = n.read ? "opacity-70 hover:opacity-100" : "bg-primary/[0.04]";
     const moduleChip = n.module
@@ -258,7 +259,7 @@ function renderList() {
       : `<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full ${sev.dot}" aria-hidden="true"></span>`;
     return `
       <li class="notification-row group relative flex cursor-pointer gap-3 px-4 py-3 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none ${wrapClass}"
-          data-id="${escapeHtml(n.id)}" role="button" tabindex="0" aria-label="${escapeHtml(n.title)}">
+          data-key="${escapeHtml(n.id)}" data-id="${escapeHtml(n.id)}" role="button" tabindex="0" aria-label="${escapeHtml(n.title)}">
         <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${sev.dot}/15">
           <i class="ti ${escapeHtml(sev.icon)} text-sm ${sev.text}"></i>
         </div>
@@ -282,7 +283,7 @@ function renderList() {
           <i class="ti ti-x text-xs"></i>
         </button>
       </li>`;
-  }).join("");
+  }).join(""));
 }
 
 function setItems(items) {
@@ -337,13 +338,14 @@ async function refreshUnreadCount() {
 
 async function loadList() {
   const list = document.getElementById("notifications-list");
-  if (list) {
+  // Reopening the drawer refreshes what is already there.
+  if (list && !ensureState().initialLoaded) {
     list.innerHTML = `<li class="px-4 py-6 text-center text-xs text-muted-foreground"><i class="ti ti-loader-2 animate-spin"></i> ${escapeHtml(t().loading)}</li>`;
   }
   const res = await api("GET", "/api/notifications?pageSize=50");
   if (res.stale) return;
   if (!res.ok || !res.json || !Array.isArray(res.json.data)) {
-    if (list) {
+    if (list && !showListError(list, t().errorLoad)) {
       list.innerHTML = `<li class="px-4 py-6 text-center text-xs text-destructive">${escapeHtml(t().errorLoad)}</li>`;
     }
     return;
