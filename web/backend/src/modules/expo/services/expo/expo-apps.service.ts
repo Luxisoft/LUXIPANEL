@@ -93,6 +93,78 @@ export function deduplicateExpoProjects(projects: ExpoProject[]): ExpoProject[] 
   return [...byProjectId.values(), ...unlinked];
 }
 
+/** Git identity of a discovered project directory (empty fields outside git). */
+export interface ExpoRepositoryInfo {
+  /** Repository top level that contains the project. */
+  top: string;
+  /** True for a linked worktree (its top level holds a `.git` file). */
+  worktree: boolean;
+  /** `remote.origin.url` of that repository. */
+  origin: string;
+}
+
+const normalizeOrigin = (origin: string): string =>
+  origin.trim().toLowerCase()
+    .replace(/^git@([^:]+):/, "$1/")
+    .replace(/^(?:https?|ssh|git):\/\/(?:[^@/]+@)?/, "")
+    .replace(/\.git$/, "")
+    .replace(/\/+$/, "");
+
+/** Worktrees, release builds and clones of one repository are the same app:
+ * keep a single row per (origin, folder inside the repository). Projects outside
+ * git or without an origin are kept as they are.
+ */
+export function collapseRepositoryCopies(
+  projects: ExpoProject[],
+  repositories: Map<string, ExpoRepositoryInfo>,
+): ExpoProject[] {
+  const score = (p: ExpoProject) => {
+    const info = repositories.get(p.path);
+    return Number(!!p.projectId) * 8 + Number(info ? !info.worktree : true) * 4 +
+      Number(p.runtime?.expoInstalled === true) * 2 + Number(p.runtime?.ngrokInstalled === true);
+  };
+  const preferred = (a: ExpoProject, b: ExpoProject): ExpoProject => {
+    const difference = score(a) - score(b);
+    if (difference !== 0) return difference > 0 ? a : b;
+    if (a.path.length !== b.path.length) return a.path.length < b.path.length ? a : b;
+    return a.path.localeCompare(b.path) <= 0 ? a : b;
+  };
+  const groups = new Map<string, ExpoProject>();
+  const order: Array<string | ExpoProject> = [];
+  for (const project of projects) {
+    const info = repositories.get(project.path);
+    const origin = info ? normalizeOrigin(info.origin) : "";
+    const top = info?.top.replace(/\/+$/, "") ?? "";
+    if (!origin || !top || (project.path !== top && !project.path.startsWith(top + "/"))) {
+      order.push(project);
+      continue;
+    }
+    const key = origin + "\n" + project.path.slice(top.length).replace(/^\/+/, "");
+    const existing = groups.get(key);
+    if (!existing) order.push(key);
+    groups.set(key, existing ? preferred(existing, project) : project);
+  }
+  return order.map(item => (typeof item === "string" ? groups.get(item)! : item));
+}
+
+/** One shell pass that prints the git identity of every directory (tab separated). */
+export function repositoryInfoCommand(dirs: string[]): string {
+  const list = dirs.map(quoteArg).join(" ");
+  return `for d in ${list}; do ` +
+    `top=$(git -c safe.directory='*' -C "$d" rev-parse --show-toplevel 2>/dev/null); wt=0; url=""; ` +
+    `if [ -n "$top" ]; then [ -f "$top/.git" ] && wt=1; url=$(git -c safe.directory='*' -C "$top" config --get remote.origin.url 2>/dev/null); fi; ` +
+    `printf '%s\\t%s\\t%s\\t%s\\n' "$d" "$top" "$wt" "$url"; done`;
+}
+
+export function parseRepositoryInfo(stdout: string): Map<string, ExpoRepositoryInfo> {
+  const result = new Map<string, ExpoRepositoryInfo>();
+  for (const line of stdout.split("\n")) {
+    const [dir, top = "", worktree = "0", origin = ""] = line.split("\t");
+    if (dir) result.set(dir, { top, worktree: worktree.trim() === "1", origin: origin.trim() });
+  }
+  return result;
+}
+
 /** An opt-out marker excludes archived trees without deleting review work. */
 export function projectScanCommand(roots: string[], ignoredRoots: string[] = [], markersOnly = false): string {
   const rootsArg = roots.map(quoteArg).join(" ");
@@ -164,9 +236,13 @@ export const expoAppsService = {
       const project = await detectExpoProject(executor, dir).catch(() => null);
       if (project) projects.push(project);
     }
+    // Worktrees, release builds and clones of one repository show as one app.
+    const repositories = projects.length
+      ? parseRepositoryInfo((await sh(executor, repositoryInfoCommand(projects.map(p => p.path)), SCAN_TIMEOUT_MS).catch(() => null))?.stdout ?? "")
+      : new Map<string, ExpoRepositoryInfo>();
     // A copied checkout must not create another row for the same EAS app.
     // Linked projects first, then alphabetical — stable for the UI.
-    return deduplicateExpoProjects(projects).sort(
+    return deduplicateExpoProjects(collapseRepositoryCopies(projects, repositories)).sort(
       (a, b) => Number(!a.projectId) - Number(!b.projectId) || a.name.localeCompare(b.name) || a.path.localeCompare(b.path),
     );
   },
