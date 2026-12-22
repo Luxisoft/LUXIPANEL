@@ -50,6 +50,18 @@ def ports(source):
     return result
 
 
+def pm2_runs_panel():
+    """The updater activates through PM2; refuse installations run by another supervisor."""
+    try:
+        rows = json.loads(subprocess.check_output([PM2, "jlist"], text=True, timeout=15))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return False
+    if not isinstance(rows, list):
+        return False
+    names = [row.get("name") for row in rows if isinstance(row, dict)]
+    return all(names.count("luxipanel-" + area) == 1 for area in ("backend", "frontend"))
+
+
 def healthy(source):
     backend_port, frontend_port = ports(source)
     try:
@@ -278,6 +290,9 @@ def main(root, tag, branch=None, expected_commit=None):
         commit = None
         checkout_changed = False
         try:
+            if not pm2_runs_panel():
+                raise RuntimeError("Este panel no se ejecuta con PM2 (por ejemplo, lo gestionan unidades systemd); "
+                                   "el actualizador no puede activarlo. Actualiza con el procedimiento del servidor.")
             changed = local_changes(root)
             if changed:
                 raise RuntimeError("Cambios locales preservados; resuélvelos antes de actualizar: " + ", ".join(changed[:20]))
@@ -286,6 +301,8 @@ def main(root, tag, branch=None, expected_commit=None):
                 raise RuntimeError("Espacio insuficiente: se requieren al menos 5 GiB libres")
             old_branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=root, text=True).strip()
             commit = fetch_revision(root, tag, branch, expected_commit)
+            if not branch and subprocess.run(["git", "merge-base", "--is-ancestor", commit, old_head], cwd=root, check=False).returncode == 0:
+                raise RuntimeError("Esta versión ya está incluida en la instalación actual; no se instala una revisión anterior")
             if branch:
                 installed_commit = prior.get("commit") if isinstance(prior, dict) else old_head
                 if not isinstance(installed_commit, str) or not re.fullmatch(r"[a-f0-9]{40}", installed_commit):
@@ -298,11 +315,11 @@ def main(root, tag, branch=None, expected_commit=None):
             # commit contained in its official upstream branch, is recoverable.
             if not isinstance(prior, dict) or prior.get("commit") != old_head:
                 history_branch = old_branch if old_branch in BRANCHES else "main"
-                run(["git", "fetch", "--no-tags", UPSTREAM, f"refs/heads/{history_branch}:refs/luxipanel/install-history"], root, timeout=180)
+                run(["git", "fetch", "--no-tags", UPSTREAM, f"+refs/heads/{history_branch}:refs/luxipanel/install-history"], root, timeout=180)
                 if subprocess.run(["git", "merge-base", "--is-ancestor", old_head, "refs/luxipanel/install-history"], cwd=root, check=False).returncode != 0:
                     raise RuntimeError("Commits personalizados preservados; intégralos antes de actualizar")
             if not branch:
-                run(["git", "fetch", "--no-tags", UPSTREAM, "refs/heads/main:refs/luxipanel/upstream-main"], root, timeout=180)
+                run(["git", "fetch", "--no-tags", UPSTREAM, "+refs/heads/main:refs/luxipanel/upstream-main"], root, timeout=180)
                 if subprocess.run(["git", "merge-base", "--is-ancestor", commit, "refs/luxipanel/upstream-main"], cwd=root, check=False).returncode != 0:
                     raise RuntimeError("La Release no pertenece al historial oficial de main")
             if branch:

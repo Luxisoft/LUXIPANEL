@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 spec=importlib.util.spec_from_file_location('manager',Path(__file__).with_name('release-manager.py'));manager=importlib.util.module_from_spec(spec);spec.loader.exec_module(manager)
 def git(root,*args):return subprocess.check_output(['git',*args],cwd=root,text=True,stderr=subprocess.DEVNULL).strip()
+REAL_PM2_CHECK=manager.pm2_runs_panel
 class ReleaseTests(unittest.TestCase):
  def setUp(self):
   self.temp=tempfile.TemporaryDirectory();self.base=Path(self.temp.name);self.root=self.base/'root';self.root.mkdir();self.remote=self.base/'remote.git'
@@ -16,7 +17,7 @@ class ReleaseTests(unittest.TestCase):
    (self.root/area/'dist').mkdir(parents=True);(self.root/area/'dist/asset').write_text('old');(self.root/area/'.env').write_text('LOCAL_VALUE=preserved\n')
    (self.release/area/'dist').mkdir(parents=True);(self.release/area/'dist/asset').write_text('new')
   self.pm2=self.base/'pm2';self.pm2.write_text('fixture')
-  self.patches=[patch.object(manager,'UPSTREAM',str(self.remote)),patch.object(manager,'PM2',str(self.pm2)),patch.object(manager.shutil,'disk_usage',return_value=types.SimpleNamespace(free=10*1024**3))]
+  self.patches=[patch.object(manager,'UPSTREAM',str(self.remote)),patch.object(manager,'PM2',str(self.pm2)),patch.object(manager.shutil,'disk_usage',return_value=types.SimpleNamespace(free=10*1024**3)),patch.object(manager,'pm2_runs_panel',return_value=True)]
   for p in self.patches:p.start()
  def tearDown(self):
   for p in self.patches:p.stop()
@@ -45,6 +46,26 @@ class ReleaseTests(unittest.TestCase):
    with self.assertRaisesRegex(RuntimeError,'Commits personalizados'):manager.main(self.root,'v1.0.1')
    activate.assert_not_called()
   self.assertEqual(git(self.root,'rev-parse','HEAD'),head)
+ def test_runtime_not_run_by_pm2_is_never_built_or_activated(self):
+  with patch.object(manager,'pm2_runs_panel',return_value=False),patch.object(manager,'activate') as activate,patch.object(manager,'fetch_revision') as fetch:
+   with self.assertRaisesRegex(RuntimeError,'no se ejecuta con PM2'):manager.main(self.root,'v1.0.1')
+   activate.assert_not_called();fetch.assert_not_called()
+  self.assertEqual(git(self.root,'rev-parse','HEAD'),self.old);self.assertEqual(json.loads((self.root/'.releases/state.json').read_text())['operation']['status'],'failed')
+ def test_release_already_contained_in_checkout_is_not_downgraded(self):
+  git(self.root,'merge','--ff-only',self.commit);(self.root/'newer').write_text('x');git(self.root,'add','newer');git(self.root,'commit','-m','newer');git(self.root,'push',str(self.remote),'main');head=git(self.root,'rev-parse','HEAD')
+  with patch.object(manager,'activate') as activate:
+   with self.assertRaisesRegex(RuntimeError,'ya está incluida'):manager.main(self.root,'v1.0.1')
+   activate.assert_not_called()
+  self.assertEqual(git(self.root,'rev-parse','HEAD'),head)
+ def test_stale_history_ref_is_refreshed_instead_of_failing(self):
+  stale=git(self.root,'commit-tree',git(self.root,'rev-parse','HEAD^{tree}'),'-m','rewritten');git(self.root,'update-ref','refs/luxipanel/install-history',stale)
+  with patch.object(manager,'activate'):manager.main(self.root,'v1.0.1')
+  self.assertEqual(git(self.root,'rev-parse','refs/luxipanel/install-history'),git(self.root,'ls-remote',str(self.remote),'refs/heads/main').split()[0])
+ def test_pm2_detection_requires_both_panel_processes(self):
+  rows=[{'name':'luxipanel-backend'},{'name':'luxipanel-frontend'}]
+  for value,expected in [(rows,True),(rows[:1],False),(rows+rows[:1],False),([{'name':'tolqia'}],False),({},False)]:
+   with self.subTest(value=value),patch.object(manager.subprocess,'check_output',return_value=json.dumps(value)):
+    self.assertEqual(REAL_PM2_CHECK(),expected)
  def test_partial_static_switch_restores_first_directory(self):
   real=manager.os.replace
   def fail(src,dest):
