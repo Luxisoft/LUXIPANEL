@@ -17,12 +17,10 @@ import { type ChatPaneVM } from "./use-chat-pane";
 import { ViewTransition } from "@/components/ui/ViewTransition";
 import { createPortal } from "react-dom";
 import { useEffect, useRef } from "react";
-import { useIsMobile } from "./use-is-mobile";
 import { ContextSelect } from "./ContextSelect";
 import { assistantMenuTarget, useProjectPicker } from "./use-project-picker";
 
 export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
-  const mobileNavigation = useIsMobile(1024);
   const historyLabel = useAssistantI18n().statsTab.history;
   const historyMessages = useAssistantI18n().assistantErrorBoundary;
   const scrollOffsets = useRef(new WeakMap<Element, number>());
@@ -540,7 +538,7 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
           {searchingHistory ? (ct.loadingMore ?? "Cargando…") : (ct.pagerNext ?? "Página siguiente")}
         </button>}
         <div className="lxp-history-create-actions" data-history-create-actions>
-          {mobileNavigation ? <>{newProjectButton}{projectSelect}{newChatButton}{newRootChatButton}</> : <>{newChatButton}{newRootChatButton}{newProjectButton}{projectSelect}</>}
+          {newChatButton}{newRootChatButton}{newProjectButton}{projectSelect}
         </div>
       </aside>;
   return <>

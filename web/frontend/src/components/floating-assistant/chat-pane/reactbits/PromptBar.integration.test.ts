@@ -141,9 +141,9 @@ it("opens advanced settings directly without changing the draft", async () => {
   await act(async () => { root.unmount(); });
 });
 
-it("places mobile settings before History and opens them directly", async () => {
+it("places mobile settings after the conversations menu and opens them directly", async () => {
   const nav = document.createElement("header");
-  nav.innerHTML = '<span id="workspace-chat-plus-control"></span><button id="workspace-history-toggle">Historial</button>';
+  nav.innerHTML = '<button id="workspace-history-toggle">Historial</button><span id="workspace-chat-plus-control"></span>';
   const host = document.createElement("div");
   document.body.append(nav, host);
   const root = createRoot(host);
@@ -155,7 +155,7 @@ it("places mobile settings before History and opens them directly", async () => 
     models: [], efforts: [],
   })));
   const settings = nav.querySelector<HTMLButtonElement>('[data-search-target="chat-prompt-settings"]')!;
-  expect(settings.closest('#workspace-chat-plus-control')?.nextElementSibling?.id).toBe('workspace-history-toggle');
+  expect(settings.closest('#workspace-chat-plus-control')?.previousElementSibling?.id).toBe('workspace-history-toggle');
   expect(host.querySelector('.prompt-bar__input-row [data-search-target="chat-prompt-settings"]')).toBeNull();
   await act(async () => settings.click());
   expect(onOpenSettings).toHaveBeenCalledOnce();

@@ -502,8 +502,6 @@ const workspaceToolGroups = navGroups.map((group) => ({
         </div>
         {moduleDrawerOpen && <span class="lxp-workspace-drawer-settings" data-module-header-settings></span>}
 
-        {workspaceShell && !moduleDrawerOpen && <span id="workspace-chat-plus-control" class="lxp-chat-plus-control"></span>}
-
         {workspaceShell && !moduleDrawerOpen && <button
           id="workspace-history-toggle"
           type="button"
@@ -513,7 +511,9 @@ const workspaceToolGroups = navGroups.map((group) => ({
           aria-controls="server-context-rail"
           aria-expanded="false"
           onclick="window.dispatchEvent(new CustomEvent('lxp:workspace:toggle-server'))"
-        ><i class="ti ti-history text-xl" aria-hidden="true"></i></button>}
+        ><i class="ti ti-menu-2 text-xl" aria-hidden="true"></i></button>}
+
+        {workspaceShell && !moduleDrawerOpen && <span id="workspace-chat-plus-control" class="lxp-chat-plus-control"></span>}
 
         {workspaceShell && !moduleDrawerOpen && <span id="workspace-chat-navbar-controls" class="lxp-chat-navbar-controls"></span>}
         {workspaceShell && !moduleDrawerOpen && <ReleaseBanner client:load isAdmin={isAdminUser} labels={t.panelLayout.community} locale={locale} />}
@@ -945,7 +945,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
   })();
 </script>}
 <!-- Cierre animado de todos los <dialog> nativos (modal-drawer.css + motion.css). -->
-{!embed && <script type="module" src="/scripts/chat-mobile-refine.20261015-1.js"></script>}
+{!embed && <script type="module" src="/scripts/chat-mobile-refine.20261222-1.js"></script>}
 {!embed && <script type="module" src="/scripts/terminal-mobile-fullwidth.20261004-2.js"></script>}
 <script type="module" src="/scripts/extracted/layouts/dialog-motion.js?v=20260930-fast-close"></script>
 {!embed && <script type="module" src="/scripts/extracted/layouts/super-search.js?v=20261016-branches"></script>}
