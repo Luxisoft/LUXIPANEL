@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { moduleIcon } from "./module-icons";
 import { hasOwnModuleLayout } from "./module-presentation";
@@ -64,13 +65,13 @@ export default function ModuleShell({ title, moduleKey, labels, context, setting
       </button>
     </header>
     <div className="lxp-module-shell">
-      {withMenu && <nav ref={menu} className="lxp-drawer-nav" data-module-menu aria-label={title}>
+      {withMenu && <DrawerNav ref={menu} data-module-menu aria-label={title}>
         {!ownLayout && <div key="tabs" data-module-header-tabs-slot className="lxp-module-menu-tabs" />}
         {!active && moduleKey && <div key="view" className="lxp-module-menu-tabs"><button type="button" className="lxp-drawer-nav-item" aria-current="page" title={title} aria-label={title}>
           <i className={`ti ti-${moduleIcon(moduleKey)}`} aria-hidden="true" /><span className="lxp-drawer-nav-label">{title}</span>
         </button></div>}
         {settings("lxp-drawer-nav-item lxp-module-menu-settings")}
-      </nav>}
+      </DrawerNav>}
       <div className="lxp-module-main">
         {ownLayout ? <div key={moduleId} ref={bar} className="lxp-module-bar" data-own-layout-bar={moduleId}>
           <div data-module-header-tabs-slot className="lxp-workspace-header-tabs" />

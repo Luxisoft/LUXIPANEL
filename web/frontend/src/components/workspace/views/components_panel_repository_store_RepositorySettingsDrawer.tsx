@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/components/panel-repository-store/RepositorySettingsDrawer.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -46,8 +47,7 @@ export default function components_panel_repository_store_RepositorySettingsDraw
           data-repo-settings-tabs
           className="flex h-full min-h-0 w-full @container"
         >
-          <nav
-            className="lxp-drawer-nav"
+          <DrawerNav
             role="tablist"
             aria-label={ui.title}
             aria-orientation="vertical"
@@ -81,7 +81,7 @@ export default function components_panel_repository_store_RepositorySettingsDraw
                 </button>
               </Fragment>
             ))}
-          </nav>
+          </DrawerNav>
 
           <div className="min-w-0 flex-1 overflow-y-auto p-5">
             <form

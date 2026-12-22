@@ -31,8 +31,9 @@ not a content card. Remove vacated source toolbar rows and wrapper padding so a
 pane has one outer inset. Declare `role="tabpanel"` on controller-owned body panes
 so shared layout and the audit cover them.
 
-Module configuration drawers use the same frame: `lxp-drawer-nav` on the left and
-the active section in the title bar. Keep their IDs, events and responsive labels.
+Module configuration drawers use the same frame: `DrawerNav` (left menu; a floating
+button with a dropdown at 1024 px and below) and the active section in the title bar.
+Never write the `<nav>` by hand: leave room for the button at the end of the scroll. Keep their IDs, events and responsive labels.
 Main content normalization must exclude `dialog`, `[data-lxp-module-settings]`
 and `[data-view-settings-modal]`, including portalled React settings. Shared
 auxiliary drawer padding must not affect module settings. Validate settings

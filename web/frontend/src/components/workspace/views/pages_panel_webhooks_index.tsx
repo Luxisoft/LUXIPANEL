@@ -1,3 +1,4 @@
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { ModuleSection,ModuleSubsections } from "../ModuleSections";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/webhooks/index.astro.
@@ -119,7 +120,7 @@ export default function pages_panel_webhooks_index(props: any) {
             hideFooter={true}
           >
             <section className="flex h-full min-h-0 w-full @container">
-              <nav data-rubber-tabs aria-orientation="vertical" className="lxp-drawer-nav">
+              <DrawerNav data-rubber-tabs aria-orientation="vertical">
                 {WH_SETTINGS_SECTIONS.map((sec: any,i: number) => (
                   <Fragment>
                     <button
@@ -142,7 +143,7 @@ export default function pages_panel_webhooks_index(props: any) {
                     </button>
                   </Fragment>
                 ))}
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-4 py-4 @container">
                 {WH_SETTINGS_SECTIONS.map((sec: any,i: number) => (
                   <Fragment>

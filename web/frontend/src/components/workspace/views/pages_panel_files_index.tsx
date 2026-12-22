@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/files/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -54,8 +55,7 @@ export default function pages_panel_files_index(props: any) {
             hideFooter={true}
           >
             <section className="flex h-full min-h-0 w-full @container">
-              <nav
-                className="lxp-drawer-nav"
+              <DrawerNav
                 aria-orientation="vertical"
                 role="tablist"
                 aria-label={t.files.settings.modalTitle}
@@ -110,7 +110,7 @@ export default function pages_panel_files_index(props: any) {
                     </button>
                   </Fragment>
                 )}
-              </nav>
+              </DrawerNav>
 
               <div className="min-w-0 flex-1 space-y-4 overflow-y-auto px-3 py-4 @xl:px-6">
                 <div data-files-settings-panel="general" className="space-y-4">

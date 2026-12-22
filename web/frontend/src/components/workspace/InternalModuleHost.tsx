@@ -462,6 +462,8 @@ export default function InternalModuleHost({
         return;
       if (document.querySelector('dialog[open]:not([style*="display: none"])'))
         return;
+      // An open dropdown closes first.
+      if (drawer.current?.querySelector("[popover]:popover-open")) return;
       event.preventDefault();
       event.stopPropagation();
       close();

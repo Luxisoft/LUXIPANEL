@@ -107,7 +107,9 @@ los drawers de módulo el mismo esqueleto, en cualquier tamaño:
 
 - **Barra superior** (56 px): icono y título de la pestaña activa, y cerrar.
 - **Menú izquierdo** (`lxp-drawer-nav`): pestañas del módulo y, al final, su
-  configuración. Con espacio muestra icono y nombre; en móvil, solo iconos.
+  configuración. En tablet y móvil (≤1024 px) no ocupa columna: `DrawerNav`
+  convierte ese mismo `<nav>` en un desplegable que abre un botón flotante abajo a
+  la derecha, sin duplicar entradas. Sin al menos dos opciones no hay botón.
 - **Cabecera del contenido**: búsqueda y filtros a la izquierda, acciones, estado y
   herramientas a la derecha. Sin controles no ocupa espacio; lo que no cabe pasa al
   desplegable de cada grupo.
@@ -119,7 +121,7 @@ traen. Los slots con `display:contents` no reciben indicador Rubber propio.
 Archivos y Terminal usan la misma barra y menú; sus carpetas y sesiones abiertas
 quedan en la cabecera del contenido y su interior no se normaliza. La bandeja y
 redactar no llevan menú: sus carpetas ya lo son, o son una sola tarea.
-Los drawers de configuración usan también `lxp-drawer-nav`, y `useDrawerSection`
+Los drawers de configuración usan también `DrawerNav`, y `useDrawerSection`
 pone en su barra el nombre y el icono de la sección activa.
 
 En tablet y móvil (≤1024 px) las cajas decorativas pierden borde y relleno y las
@@ -810,8 +812,9 @@ de código junto a tablas también determinan una pestaña mixta; los grupos de
 botones no se usan como tarjeta exterior. Los wrappers de pestañas trasladadas al
 topbar se colapsan sin alterar los nodos ni sus listeners.
 
-Module configuration drawers use the same frame: `lxp-drawer-nav` on the left and
-the active section in the title bar. Keep their IDs, events and responsive labels.
+Module configuration drawers use the same frame: `DrawerNav` (left menu; a floating
+button with a dropdown at 1024 px and below) and the active section in the title bar.
+Never write the `<nav>` by hand: leave room for the button at the end of the scroll. Keep their IDs, events and responsive labels.
 Main content normalization must exclude `dialog`, `[data-lxp-module-settings]`
 and `[data-view-settings-modal]`, including portalled React settings. Shared
 auxiliary drawer padding must not affect module settings. Validate settings

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/cron/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -105,7 +106,7 @@ export default function pages_panel_cron_index(props: any) {
             ></span>
             <div className="flex h-full min-h-0 w-full @container">
               {/* Menú lateral izquierdo (estilo Agentes IA / DrawerSectionNav). */}
-              <nav data-rubber-tabs aria-orientation="vertical" className="lxp-drawer-nav">
+              <DrawerNav data-rubber-tabs aria-orientation="vertical">
                 <button
                   type="button"
                   data-ps-tab="cats"
@@ -151,7 +152,7 @@ export default function pages_panel_cron_index(props: any) {
                     {c.settings.service}
                   </span>
                 </button>
-              </nav>
+              </DrawerNav>
 
               {/* Columna de contenido */}
               <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">

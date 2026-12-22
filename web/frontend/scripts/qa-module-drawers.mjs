@@ -44,6 +44,9 @@ const loaders=import.meta.glob('/src/components/workspace/views/pages_panel_*.ts
 const views=Object.fromEntries(Object.entries(${JSON.stringify(registeredViews)}).map(([name,file])=>[name,loaders[file]]));
 createRoot(document.querySelector('header').parentElement.insertBefore(document.createElement('div'),document.querySelector('header'))).render(h(ModuleShell,{title:name,moduleKey:name,labels:{search:'Buscar y filtrar',filters:'Filtros',actions:'Acciones',context:'Contexto',tools:'Herramientas',settings:'Configuración',close:'Cerrar'},settingsAvailable:true,onSettings:()=>document.querySelector('[data-view-settings-modal] > button,#mail-settings-modal-trigger,[data-module-toolbar] button')?.click(),onClose:()=>{}}));
 document.querySelector('header').remove();
+// This fixture keeps the body outside ModuleShell, so its floating menu button has no
+// content area to sit in; qa-drawer-frame.mjs covers it in the real host.
+document.head.append(Object.assign(document.createElement('style'),{textContent:'.lxp-drawer-nav-toggle{display:none!important}'}));
 const root=document.getElementById('module');const body=document.createElement('div');body.className='lxp-workspace-quick-body';root.before(body);body.append(root);root.dataset.internalModule=name;document.getElementById('drawer').dataset.module=name;
 root.innerHTML='';const scope=createControllerScope(root,new URL('/panel/'+name,location.href));
 const context=createViewContext({scope,url:new URL('/panel/'+name,location.href),user:{kind:new URLSearchParams(location.search).has('hosting')?'hosting':'admin',username:'admin',modules:['*'],permissions:{sidebar:['*'],actions:['*'],views:['*']}},locale:'${qaLocale}',messages,params:{id:'qa',owner:'qa',repo:'sample'}});

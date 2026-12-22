@@ -3,13 +3,14 @@
 /**
  * DrawerSectionNav — the left section menu of the panel's "wide" drawers
  * (Ajustes de Agentes IA, Nuevo/Editar proyecto). One shared component so the
- * two drawers never drift apart: `.lxp-drawer-nav` (modal-drawer.css), icon-only until
+ * two drawers never drift apart: `DrawerNav`, a dropdown on tablet and phone; icon-only until
  * the drawer is wide enough for labels, `aria-current` on the active item and
  * the panel's 200ms ease-out colour transition.
  *
  * Usage: the drawer body is `flex h-full min-h-0` → `<DrawerSectionNav …>` +
  * a `min-w-0 flex-1 overflow-y-auto … @container` content column.
  */
+import { DrawerNav } from "./DrawerNav";
 import { cn } from "@/lib/utils";
 
 export type DrawerSectionItem = {
@@ -30,7 +31,7 @@ export type DrawerSectionNavProps = {
 
 export function DrawerSectionNav({ items, activeId, onSelect, className }: DrawerSectionNavProps) {
   return (
-    <nav data-rubber-tabs aria-orientation="vertical" className={cn("lxp-drawer-nav", className)}>
+    <DrawerNav data-rubber-tabs aria-orientation="vertical" className={className}>
       {items.map((item) => {
         const isActive = item.id === activeId;
         return (
@@ -47,6 +48,6 @@ export function DrawerSectionNav({ items, activeId, onSelect, className }: Drawe
           </button>
         );
       })}
-    </nav>
+    </DrawerNav>
   );
 }

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { internalModuleControllers } from './internal-module-controllers.mjs';
 import { apiMock } from './qa-drawer-frame-api.mjs';
-import { audit } from './qa-drawer-frame-audit.mjs';
+import { audit, covered } from './qa-drawer-frame-audit.mjs';
 const frontend = path.resolve(import.meta.dirname, '..');
 const require = createRequire(path.join(frontend, 'package.json'));
 const { createServer } = await import(require.resolve('vite'));
@@ -50,14 +50,22 @@ try {
       const page = await context.newPage(); page.setDefaultTimeout(4000); const errors = [];
       page.on('pageerror', e => errors.push(e.message.slice(0, 160)));
       const slug = name.replace(/[^\w-]+/g, '_'), rows = report[`${name}@${size}`] = {};
-      const step = async label => { await page.waitForTimeout(250); rows[label] = await page.evaluate(audit); if (!flags.has('--no-shots')) await page.screenshot({ path: path.join(out, `${slug}-${size}-${theme}-${label.replace(/[^\w-]+/g, '_')}.png`) }); };
+      const step = async label => { await page.waitForTimeout(250); rows[label] = [...await page.evaluate(audit), ...await page.evaluate(covered)]; if (!flags.has('--no-shots')) await page.screenshot({ path: path.join(out, `${slug}-${size}-${theme}-${label.replace(/[^\w-]+/g, '_')}.png`) }); };
+      // On phone and tablet the menu opens from the floating button.
+      const openMenu = async nav => {
+        const toggle = page.locator(`${nav} + .lxp-drawer-nav-toggle`);
+        if (size > 1024) { if (await toggle.count()) errors.push('botón flotante en escritorio'); return; }
+        if (!await toggle.isVisible()) return;
+        await toggle.click({ timeout: 1500 }); await page.waitForTimeout(60);
+        if (await toggle.getAttribute('aria-expanded') !== 'true') errors.push('el menú no abre');
+      };
       try {
         const route = registry.match(new RegExp(`^  (?:"${name.replace(/[[\]/]/g, '\\$&')}"|${/^\w+$/.test(name) ? name : '_'}): \\{\\s*route: "([^"]+)"`, 'm'))[1].replace('[id]', '1').replace('[owner]', 'openai').replace('[repo]', 'sample');
         await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 25000 });
         await page.waitForSelector('.lxp-internal-module [data-panel-content]', { timeout: 15000 });
         await page.waitForTimeout(700);
         const tabs = page.locator('[data-module-menu] [role=tab]'), count = await tabs.count();
-        if (!count) await step('vista');
+        if (!count) { await step('vista'); if (flags.has('--menu') && size <= 1024) { await openMenu('[data-module-menu]'); await step('menu'); await page.keyboard.press('Escape'); await page.waitForTimeout(80); if (await page.locator('.lxp-workspace-quick-drawer').getAttribute('data-open') !== 'true') errors.push('Escape cierra el drawer'); } }
         // On phone and tablet the terminal moves its tabs and tools to floating buttons.
         if (name === 'terminal' && size <= 1024) for (const id of ['tabs', 'snippets', 'history']) {
           const toggle = page.locator(`#terminal-mobile-${id}-toggle`);
@@ -65,7 +73,7 @@ try {
           await page.addStyleTag({ content: '#lxp-terminal-loading{display:none!important}' }); await toggle.click(); await step('movil-' + id); await page.keyboard.press('Escape'); await page.waitForTimeout(250);
         }
         for (let i = 0; i < count; i++) {
-          const title = await tabs.nth(i).getAttribute('data-tab-title'); await tabs.nth(i).click({ timeout: 1500 }).catch(() => errors.push('no abre ' + title));
+          const title = await tabs.nth(i).getAttribute('data-tab-title'); await openMenu('[data-module-menu]'); if (!i && flags.has('--menu')) await step('menu'); await tabs.nth(i).click({ timeout: 1500 }).catch(() => errors.push('no abre ' + title));
           await page.waitForTimeout(120); const heading = await page.locator('#workspace-quick-title').textContent();
           // Table actions open from the ⋮ of the selection header.
           const tableMenu = page.locator('[data-module-table] thead button[aria-haspopup]:visible').first();
@@ -77,11 +85,11 @@ try {
           await step(`${i + 1}-${title}`); if (heading !== title) rows[`${i + 1}-${title}`].push(`título «${heading}»`);
         }
         const settings = page.locator('#workspace-quick-settings');
-        if (await settings.isVisible().catch(() => false)) {
-          await settings.click(); await page.waitForTimeout(350);
+        if (await settings.evaluate(node => !node.hidden).catch(() => false)) {
+          await openMenu('[data-module-menu]'); await settings.click(); await page.waitForTimeout(350);
           const items = page.locator('dialog[open] .lxp-drawer-nav button'), n = await items.count();
           if (!n) await step('config');
-          for (let i = 0; i < n; i++) if (await items.nth(i).isVisible()) { const label = await items.nth(i).getAttribute('title') || String(i); await items.nth(i).click({ timeout: 1500 }).catch(() => errors.push('no abre ' + label)); await step(`config-${i + 1}-${label}`); }
+          for (let i = 0; i < n; i++) if (await items.nth(i).evaluate(node => !node.hidden)) { await openMenu('dialog[open] .lxp-drawer-nav'); if (!i && flags.has('--menu')) await step('config-menu'); const label = await items.nth(i).getAttribute('title') || String(i); if (n > 1 || size > 1024) await items.nth(i).click({ timeout: 1500 }).catch(() => errors.push('no abre ' + label)); await step(`config-${i + 1}-${label}`); }
           await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); await page.waitForTimeout(250);
         }
         if (flags.has('--dialogs')) {

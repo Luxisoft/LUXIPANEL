@@ -18,7 +18,7 @@ export function audit() {
       if (n.matches('button,a,label') && n.scrollWidth > n.clientWidth + 2 && s.overflowX !== 'visible' && s.textOverflow !== 'ellipsis') faults.push('cortado ' + name(n));
     }
   }
-  const controls = nodes.filter(n => n.matches('button,a[href],input:not([type=hidden]),select,textarea') && !n.closest('[data-uniform-topbar] [data-topbar-content]'));
+  const controls = nodes.filter(n => !n.closest('.lxp-drawer-nav:popover-open') && n.matches('button,a[href],input:not([type=hidden]),select,textarea') && !n.closest('[data-uniform-topbar] [data-topbar-content]'));
   for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length; j++) {
     const a = controls[i], b = controls[j]; if (a.contains(b) || b.contains(a)) continue;
     if ([a, b].some(n => ['absolute', 'fixed', 'sticky'].includes(getComputedStyle(n).position) || n.closest('.absolute,.sticky,thead'))) continue;
@@ -33,3 +33,22 @@ export function audit() {
   if (bar && [...bar.querySelectorAll('button,select,input,a')].length !== 1) faults.push('la barra superior tiene más controles que cerrar');
   return [...new Set(faults)];
 }
+
+/** Controls the floating menu button still covers once everything is scrolled to the end. */
+export const covered = () => {
+  const toggle = [...document.querySelectorAll('.lxp-drawer-nav-toggle')].filter(n => n.getClientRects().length && !n.closest('[inert]')).at(-1);
+  if (!toggle) return [];
+  const root = toggle.closest('dialog,[role="dialog"]') ?? document.body, moved = [];
+  for (const node of root.querySelectorAll('*')) if (node.scrollHeight > node.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(node).overflowY)) { moved.push([node, node.scrollTop]); node.scrollTop = 1e6; }
+  const b = toggle.getBoundingClientRect(), out = [];
+  for (const node of root.querySelectorAll('button,a[href],input:not([type=hidden]),select,textarea')) {
+    if (node === toggle || node.closest('.lxp-drawer-nav,[inert],[popover]:not(:popover-open),dialog:not([open]),.sr-only')) continue;
+    const r = node.getBoundingClientRect(); if (!r.width || !r.height || !node.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true })) continue;
+    if (r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom) {
+      const top = document.elementFromPoint((Math.max(r.left, b.left) + Math.min(r.right, b.right)) / 2, (Math.max(r.top, b.top) + Math.min(r.bottom, b.bottom)) / 2);
+      if (top && toggle.contains(top)) out.push(`tapado ${node.id ? '#' + node.id : node.tagName.toLowerCase()} «${(node.textContent || node.placeholder || '').trim().slice(0, 40)}»`);
+    }
+  }
+  for (const [node, top] of moved) node.scrollTop = top;
+  return out;
+};

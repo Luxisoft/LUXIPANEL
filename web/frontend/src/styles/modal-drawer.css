@@ -529,6 +529,51 @@ html body .lxp-drawer-nav-item:not([aria-current="page"]) { border-color: transp
 @container (min-width: 60rem) {
   .lxp-drawer-nav { width: 13rem; }
 }
+/* Tablet and phone: the menu is a dropdown above a floating button (DrawerNav). */
+.lxp-drawer-nav-toggle { display: none; }
+@media (max-width: 1024px) {
+  .lxp-drawer-nav:not(:popover-open) { display: none; }
+  .lxp-drawer-nav:popover-open {
+    position: fixed;
+    inset: auto var(--drawer-menu-right, 1rem) var(--drawer-menu-bottom, 5rem) auto;
+    width: max-content;
+    min-width: 13rem;
+    max-width: min(20rem, calc(100vw - 2rem));
+    max-height: var(--drawer-menu-height, 70dvh);
+    margin: 0;
+    padding: .375rem;
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 12px 32px rgb(0 0 0 / .3);
+    overscroll-behavior: contain;
+  }
+  .lxp-drawer-nav > button, .lxp-drawer-nav-item { justify-content: flex-start !important; min-height: 2.75rem; }
+  .lxp-drawer-nav > button > span { display: inline !important; white-space: normal; text-align: start; line-height: 1.25; }
+  .lxp-drawer-nav .lxp-drawer-nav-label { display: flex !important; }
+  :has(> .lxp-drawer-nav-toggle) { position: relative; }
+  .lxp-drawer-nav-toggle {
+    position: absolute;
+    inset-block-end: max(1rem, env(safe-area-inset-bottom));
+    right: 1rem;
+    z-index: 11;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 1.375rem;
+    box-shadow: 0 4px 18px rgb(0 0 0 / .3);
+  }
+  .lxp-drawer-nav-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+  /* The last control can always be scrolled clear of the button. */
+  .lxp-drawer-nav-toggle ~ .overflow-y-auto { padding-bottom: 5rem; }
+}
 
 /* Tablet and phone: inside a drawer, a padded card that only groups fields is a
    section with a line above it. Boxes that carry meaning keep their frame:

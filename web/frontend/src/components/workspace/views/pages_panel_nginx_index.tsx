@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/nginx/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -71,11 +72,10 @@ export default function pages_panel_nginx_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav
+              <DrawerNav
                 role="tablist"
                 aria-orientation="vertical"
                 aria-label={t.nginx.settings.title}
-                className="lxp-drawer-nav"
               >
                 <button
                   type="button"
@@ -138,7 +138,7 @@ export default function pages_panel_nginx_index(props: any) {
                     {t.nginx.settings.ai}
                   </span>
                 </button>
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
                 <div
                   id="nginx-settings-sites"

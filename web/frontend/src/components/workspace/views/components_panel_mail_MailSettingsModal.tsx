@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/components/panel-mail/MailSettingsModal.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -76,7 +77,7 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
       >
         <div className="flex h-full min-h-0 w-full @container">
           {/** Menú lateral izquierdo (estilo Agentes IA / DrawerSectionNav). */}
-          <nav data-rubber-tabs aria-orientation="vertical" className="lxp-drawer-nav">
+          <DrawerNav data-rubber-tabs aria-orientation="vertical">
             {settingsNav.map((item: any) => (
               <Fragment>
                 <button
@@ -96,7 +97,7 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                 </button>
               </Fragment>
             ))}
-          </nav>
+          </DrawerNav>
 
           {/** Columna de contenido: cada vista se muestra/oculta por el script. */}
           <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">

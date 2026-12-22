@@ -1314,6 +1314,10 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
 .lxp-module-menu-tabs { position:relative; display:flex; flex-direction:column; flex:none; gap:.25rem; }
 .lxp-module-menu-tabs:empty { display:none; }
 .lxp-module-menu-settings { margin-top:auto; }
+@media (max-width:1024px) {
+  .lxp-module-menu-settings { margin-top:0; }
+  .lxp-module-menu-tabs:not(:empty) ~ .lxp-module-menu-settings:not([hidden]) { margin-top:.375rem; border-top:1px solid var(--border)!important; border-radius:0 0 .5rem .5rem; }
+}
 .lxp-module-bar { display:flex; flex:none; align-items:center; gap:8px; min-height:49px; padding:8px 12px; border-bottom:1px solid var(--border); background:var(--card); }
 .lxp-module-bar[data-bar-empty] { height:0; min-height:0; padding-block:0; border:0; overflow:hidden; }
 .lxp-module-bar[data-own-layout-bar] { flex-wrap:wrap; }
@@ -1455,6 +1459,12 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
   [data-module-uniform-content] [data-module-divided] { border-top:1px solid var(--border)!important; padding-top:16px!important; }
   [data-module-uniform-content] [data-module-stack] { gap:16px; }
   [data-module-uniform-content] [data-lxp-collapse] > :first-child { padding-inline:0; }
+  .lxp-drawer-nav-toggle ~ .lxp-module-main .lxp-internal-module[data-module-uniform-content]:not([data-module-layout='table']) > [data-panel-content] { padding-bottom:80px!important; }
+  .lxp-drawer-nav-toggle ~ .lxp-module-main [data-module-layout='table'] [data-table-pagination] { padding-inline-end:76px!important; min-height:64px; }
+  /* Terminal stacks its own floating buttons above the menu's. */
+  .lxp-workspace-quick-drawer[data-module='terminal'] .lxp-drawer-nav-toggle { bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--lxp-terminal-viewport-inset,0px) + var(--lxp-terminal-keys-height,0px)); }
+  .lxp-workspace-quick-drawer[data-module='terminal']:has(:is(.lxp-terminal-tabs-layer,.lxp-terminal-tools-layer)[data-open='true']) .lxp-module-shell > .lxp-drawer-nav-toggle { display:none; }
+  #workspace-quick-drawer[data-terminal-mobile-tabs]:has(.lxp-drawer-nav-toggle) .lxp-terminal-mobile-actions { right:18px; margin-bottom:58px; }
   .lxp-workspace-quick-body { padding:0; }
   .lxp-workspace-quick-drawer[data-module][data-open] .lxp-workspace-quick-sheet { width:100vw; }
 }

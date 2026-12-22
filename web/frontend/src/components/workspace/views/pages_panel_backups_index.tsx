@@ -1,3 +1,4 @@
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { ModuleSection } from "../ModuleSections";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/backups/index.astro.
@@ -80,9 +81,8 @@ export default function pages_panel_backups_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav
+              <DrawerNav
                 aria-label={t.backups.settings.sections}
-                className="lxp-drawer-nav"
               >
                 <button
                   type="button"
@@ -118,7 +118,7 @@ export default function pages_panel_backups_index(props: any) {
                     {t.backups.settings.tables}
                   </span>
                 </button>
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
                 <section
                   data-backups-settings-view="local"

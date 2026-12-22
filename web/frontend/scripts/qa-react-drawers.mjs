@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { apiMock } from './qa-drawer-frame-api.mjs';
-import { audit } from './qa-drawer-frame-audit.mjs';
+import { audit, covered } from './qa-drawer-frame-audit.mjs';
 const frontend = path.resolve(import.meta.dirname, '..');
 const require = createRequire(path.join(frontend, 'package.json'));
 const { createServer } = await import(require.resolve('vite'));
@@ -63,11 +63,11 @@ try {
   for (const size of sizes.split(',').map(Number)) for (const name of names === 'all' ? all : names.split(',')) {
     const page = await browser.newPage({ viewport: { width: size, height: size < 600 ? 844 : 1024 } }); page.setDefaultTimeout(3000); const errors = [];
     page.on('pageerror', e => errors.push(e.message.slice(0, 160))); await page.route('**/api/**', apiMock);
-    const step = async label => { await page.waitForTimeout(350); const faults = await page.evaluate(audit); await page.screenshot({ path: path.join(out, `${name}-${size}-${theme}-${label.replace(/[^\w-]+/g, '_')}.png`) }); console.log(`${name}@${size} ${label}: ${faults.length ? '\n    ' + faults.slice(0, 6).join('\n    ') : 'ok'}`); };
+    const step = async label => { await page.waitForTimeout(350); const faults = [...await page.evaluate(audit), ...await page.evaluate(covered)]; await page.screenshot({ path: path.join(out, `${name}-${size}-${theme}-${label.replace(/[^\w-]+/g, '_')}.png`) }); console.log(`${name}@${size} ${label}: ${faults.length ? '\n    ' + faults.slice(0, 6).join('\n    ') : 'ok'}`); };
     try {
       await page.goto(`${base}/?v=${name}`, { timeout: 25000 }); await page.waitForSelector('[role="dialog"],dialog[open]', { timeout: 15000 });
       const menu = page.locator('[role="dialog"] .lxp-drawer-nav button'), n = await menu.count(); if (!n) await step('vista');
-      for (let i = 0; i < n; i++) { const label = await menu.nth(i).getAttribute('title') || await menu.nth(i).textContent(); await menu.nth(i).click(); await step(`${i + 1}-${label.slice(0, 24)}`); }
+      for (let i = 0; i < n; i++) { const label = await menu.nth(i).getAttribute('title') || await menu.nth(i).textContent(); const toggle = page.locator('.lxp-drawer-nav-toggle'); if (await toggle.count()) { await toggle.click(); await page.waitForTimeout(60); if (!i) await step('menu'); } await menu.nth(i).click(); await step(`${i + 1}-${label.slice(0, 24)}`); }
     } catch (e) { errors.push(e.message.split('\n')[0]); await page.screenshot({ path: path.join(out, `${name}-${size}-${theme}-ERROR.png`) }); }
     if (errors.length) console.log(`${name}@${size} errores:\n    ${[...new Set(errors)].join('\n    ')}`);
     await page.close();
