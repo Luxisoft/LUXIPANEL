@@ -1,5 +1,5 @@
 /* LuxiPanel Service Worker */
-const SW_VERSION = "luxipanel-v38-20261221-header-tabs-git-credentials";
+const SW_VERSION = "luxipanel-v39-20261221-expo-project-qr-cards";
 const RUNTIME_CACHE = `${SW_VERSION}-runtime`;
 const SHELL_CACHE = `${SW_VERSION}-shell`;
 

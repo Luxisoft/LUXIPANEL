@@ -172,10 +172,13 @@ body dialog#dialog-db-picker[open] > .db-picker-body {
 
 /* Expo QR: equal space above and below keeps the QR centered in the body. */
 body dialog#dlg-expo-qr[open] > div:nth-child(2) {
-  flex: 1 0 auto;
+  /* Shrinkable body: the footer (Detener / Cerrar) must stay on screen. */
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+  grid-template-rows: 1fr auto 1fr;
 }
 
 body dialog#dlg-expo-qr[open] #expo-qr-hint {

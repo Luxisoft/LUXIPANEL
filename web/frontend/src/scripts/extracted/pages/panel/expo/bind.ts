@@ -6,7 +6,7 @@ import type { ExpoProject } from "./state";
 import { t, showToast, $, dlg, refreshWith } from "./dom";
 import { bindExpoTableReady } from "./table-bridge";
 import { openBuildDialog, launchBuild, loadBuilds, cancelBuild, renderBuilds, calState, updateDateRangeLabel, openCalendar, closeCalendar, renderCalendar, applyCalendarRange, clearCalendarRange, onCalendarDayPick } from "./builds";
-import { startDevClient, stopDevClient, showBuildInstallQr } from "./qr";
+import { startDevClient, stopDevClient, showBuildInstallQr, openProjectQr } from "./qr";
 import { showBuildLogs, analyzeLogsWithAI, copyBuildLogs, renderLogLines } from "./logs";
 import { submitToStore, uploadGoogleJson, selectAppleP8, saveAppleCreds, renderStoreTable } from "./store";
 import { openEnvDialog, saveEnvVar, deleteEnvVar, renderEnvVars, loadEnvVars } from "./env";
@@ -90,6 +90,8 @@ export function bindOnce() {
     if (devP) return openBuildDialog(devP, "development");
     const prodP = proj("expo-build-prod");
     if (prodP) return openBuildDialog(prodP, "production");
+    const cardQr = proj("expo-card-qr");
+    if (cardQr) return void openProjectQr(cardQr);
     const qrP = proj("expo-devclient");
     if (qrP) return void startDevClient(qrP);
     const stopP = proj("expo-devclient-stop");
@@ -155,6 +157,9 @@ export function bindOnce() {
         break;
       case "expo-projects-refresh":
         void refreshWith("expo-projects-refresh", loadProjects);
+        break;
+      case "expo-cards-refresh":
+        void refreshWith("expo-cards-refresh", loadProjects);
         break;
       case "expo-projects-link":
         void linkProject();

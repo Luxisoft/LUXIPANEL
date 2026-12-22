@@ -290,7 +290,28 @@ export default function pages_panel_expo_index(props: any) {
               <i className="ti ti-plus text-base"></i> {t.expo.projects.create}
             </button>
           </div>
-        </div></ModuleSection>
+        </div>
+
+        {/** Project test cards: one per detected app, each opens the dev-client QR drawer */}
+        <section className="mb-6 min-w-0">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold">{ex.account.testTitle}</h3>
+              <p className="text-xs text-muted-foreground">{ex.account.testHint}</p>
+            </div>
+            <button
+              id="expo-cards-refresh"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-accent"
+            >
+              <i className="ti ti-refresh text-sm"></i> {t.expo.projects.refresh}
+            </button>
+          </div>
+          <div id="expo-project-cards" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="rounded-xl border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground sm:col-span-2 xl:col-span-3">
+              {t.expo.common.loading}
+            </div>
+          </div>
+        </section></ModuleSection>
 
         {/** Projects */}
         <ModuleSection id="projects"><section className="mb-6 min-w-0 rounded-xl border border-border bg-card overflow-hidden">

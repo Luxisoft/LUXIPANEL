@@ -119,6 +119,26 @@ export async function startDevClient(project: ExpoProject) {
   );
 }
 
+/**
+ * Account-tab cards: show the QR of an already running tunnel in the drawer, or
+ * start one. Never launches a second Metro for a project that is live.
+ */
+export async function openProjectQr(project: ExpoProject) {
+  const session = S.devSessions.get(project.path);
+  if (session?.status !== "running" || !session.url) return startDevClient(project);
+  S.devTestProject = project;
+  openQrDialog(
+    t("devClient.liveTitle", "Probar en vivo (dev-client)"),
+    t("devClient.liveHint", "Inicia un servidor Metro con túnel en el servidor; escanéalo con tu app dev-client para probar con recarga en caliente."),
+    true,
+  );
+  await renderQrResult(
+    session.url,
+    t("devClient.liveScanHint", "Escanea el QR con tu app de desarrollo (dev-client) para probar en vivo con recarga en caliente."),
+    `<span class="break-all">${esc(session.url)}</span>`,
+  );
+}
+
 export async function stopDevClient(project: ExpoProject | null = S.devTestProject) {
   if (!project || S.devPending.has(project.path)) return;
   const generation = S.targetGeneration, root = $("expo-root");

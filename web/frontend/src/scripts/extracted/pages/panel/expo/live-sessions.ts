@@ -2,6 +2,7 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import QRCode from "/scripts/extracted/vendor/qrcode-browser.js?v=2";
 import { S, type ExpoProject, type DevClientStatus } from "./state";
 import { $, t, esc } from "./dom";
+import { renderProjectCards } from "./project-cards";
 
 export function liveSessionMarkup(project: ExpoProject, idx: number, blocked = "", hint = ""): string {
   const session = S.devSessions.get(project.path), pending = S.devPending.has(project.path);
@@ -42,6 +43,7 @@ export function renderLiveSessions() {
     cell.dataset.sessionMarkup = markup;
   });
   void renderLiveSessionCanvases();
+  renderProjectCards();
 }
 
 let refresh: { generation: number; root: HTMLElement; work: Promise<void> } | null = null;
