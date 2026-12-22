@@ -34,7 +34,7 @@ import { mergeAttachments, MAX_TOTAL_ATTACHMENT_BASE64 } from "./attachment-limi
 import { buildOutgoingHistory } from "./outgoing-history";
 import { composerImageSupported, resolvePreferredProvider, type ActiveProviderConfig } from "./providers";
 import { deleteLocalFile, guessMime, pickDocuments, readClipboardImage, type LocalFileAttachment } from "./attachments";
-import type { AssistantContextWindow, ChatAttachment, ChatMsg, ComposerConnector, ConnectorBrowseItem, Project } from "./types";
+import type { AssistantContextWindow, ChatAttachment, ChatMsg, Project } from "./types";
 
 // ─── Runtime por panel (no reactivo: cerrojos, abort, secuencias) ────────────
 
@@ -64,7 +64,6 @@ type PanelRuntime = {
   providersLoaded: boolean;
   diskRestoreAttempted: boolean;
   /** Último token con el que se cargaron los conectores (recarga si cambia). */
-  connectorsToken: string | null;
   /** Secuencias anti-stale de los sondeos (solo aplica la última). */
   runMetaSeq: number;
   convMetaSeq: number;
@@ -99,7 +98,7 @@ function rt(panelId: string): PanelRuntime {
   if (!r) {
     r = {
       token: "", sending: false, abort: null, editPendingTrim: false,
-      providersLoaded: false, diskRestoreAttempted: false, connectorsToken: null,
+      providersLoaded: false, diskRestoreAttempted: false,
       runMetaSeq: 0, convMetaSeq: 0, openSeq: 0, cfgSeq: 0, streamSeq: 0, recovering: new Set(),
       ui: {},
     };
@@ -123,11 +122,6 @@ function configure(panelId: string, opts: { token: string }): void {
   const r = rt(panelId);
   if (r.token && r.token !== opts.token) void stopRealtimeVoice();
   r.token = opts.token;
-  // Conectores Office: una carga por panel/token (antes: effect del pane).
-  if (opts.token && r.connectorsToken !== opts.token) {
-    r.connectorsToken = opts.token;
-    void loadConnectors(panelId);
-  }
 }
 
 /** El pane registra sus aperturas de UI (terminal). Devuelve el cleanup. */
@@ -907,71 +901,6 @@ async function transcribeVoice(panelId: string, base64: string, mime: string): P
   return res?.text ?? "";
 }
 
-// ─── Conectores Office (Drive/OneDrive…) ─────────────────────────────────────
-
-type RawConnector = {
-  id: string; name: string; icon?: string; connected?: boolean;
-  credentialFields?: Array<{ key: string; label: string; type: "text" | "password" | "textarea"; placeholder?: string }>;
-  setup?: { steps?: string[] };
-};
-
-function mapConnector(c: RawConnector): ComposerConnector {
-  return {
-    id: c.id, name: c.name, icon: c.icon ?? "", connected: !!c.connected,
-    fields: (c.credentialFields ?? []).map((f) => ({ key: f.key, label: f.label, type: f.type, placeholder: f.placeholder })),
-    setupSteps: c.setup?.steps,
-  };
-}
-
-async function loadConnectors(panelId: string): Promise<void> {
-  const r = rt(panelId);
-  if (!r.token) return;
-  try {
-    const res = await luxAssistantProxy<{ connectors?: RawConnector[] }>(panelId, r.token, "GET", "/api/ai/connectors");
-    chatStore.patchComposer(panelId, { connectors: (res?.connectors ?? []).map(mapConnector) });
-  } catch { /* módulo gateado / sin conectores: se ignora */ }
-}
-
-async function browseConnector(panelId: string, id: string, query: string): Promise<ConnectorBrowseItem[]> {
-  const r = rt(panelId);
-  if (!r.token) return [];
-  const res = await luxAssistantProxy<{ files?: ConnectorBrowseItem[] }>(
-    panelId, r.token, "GET", `/api/ai/connectors/${encodeURIComponent(id)}/files?query=${encodeURIComponent(query)}`,
-  );
-  return res?.files ?? [];
-}
-
-async function fetchConnectorFile(panelId: string, id: string, fileId: string, name: string): Promise<boolean> {
-  const r = rt(panelId);
-  if (!r.token) return false;
-  const res = await luxAssistantProxy<{ file?: { name?: string; mimeType?: string; dataBase64?: string } }>(
-    panelId, r.token, "POST", `/api/ai/connectors/${encodeURIComponent(id)}/files/fetch`, { fileId, name },
-  );
-  const f = res?.file;
-  if (!f?.dataBase64) return false;
-  return addAttachments(panelId, [
-    { name: f.name ?? name, dataBase64: f.dataBase64 ?? "", mime: f.mimeType ?? guessMime(f.name ?? name) },
-  ]) > 0;
-}
-
-async function connectConnector(panelId: string, id: string, secrets: Record<string, string>): Promise<boolean> {
-  const r = rt(panelId);
-  if (!r.token) return false;
-  const res = await luxAssistantProxy<{ connector?: RawConnector }>(
-    panelId, r.token, "POST", `/api/ai/connectors/${encodeURIComponent(id)}/connect`, { secrets },
-  );
-  await loadConnectors(panelId);
-  return !!res?.connector?.connected;
-}
-
-async function disconnectConnector(panelId: string, id: string): Promise<boolean> {
-  const r = rt(panelId);
-  if (!r.token) return false;
-  await luxAssistantProxy(panelId, r.token, "POST", `/api/ai/connectors/${encodeURIComponent(id)}/disconnect`, {});
-  await loadConnectors(panelId);
-  return true;
-}
-
 // ─── Meta del chat (header) ──────────────────────────────────────────────────
 
 /** Sondea el ID de sesión del proveedor (solo CLI) y la ventana de contexto del
@@ -1102,11 +1031,6 @@ export const chatController = {
   pasteImage,
   clearAttachment,
   transcribeVoice,
-  loadConnectors,
-  browseConnector,
-  fetchConnectorFile,
-  connectConnector,
-  disconnectConnector,
   refreshRunMeta,
   refreshConversationMeta,
   compactNow,

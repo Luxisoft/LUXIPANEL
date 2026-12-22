@@ -8,7 +8,7 @@ rules — all through the official Cloudflare v4 REST API.
 
 - **Only persisted state = the API token**, stored via `settingsRepository`
   (category `cloudflare`, key `cloudflare_api_token`) on the connected
-  server's settings sidecar (openclaw pattern). The raw token is never
+  server's settings sidecar. The raw token is never
   returned to the browser (masked preview only) and never logged.
 - **API client is pure HTTP** (`cloudflare-api.service.ts`): native `fetch`,
   `Authorization: Bearer <token>`, 10s `AbortController` timeout per request,

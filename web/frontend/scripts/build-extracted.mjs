@@ -698,11 +698,6 @@ const entries = [
     external: ["/scripts/extracted/lib/*"],
   },
   {
-    entry: "src/scripts/extracted/pages/panel/bitninja/index-script1.ts",
-    outfile: "public/scripts/extracted/pages/panel/bitninja/index-script1.js",
-    target: "es2020",
-  },
-  {
     entry: "src/scripts/extracted/pages/panel/hosting/index-script1.ts",
     outfile: "public/scripts/extracted/pages/panel/hosting/index-script1.js",
     target: "es2020",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { API_LOCALES } from "./errors.js";
-import { MODULE_MESSAGE_KEYS, apiModuleMessage, localizeCloudflareTokenMessage, localizeGitServiceMessage, localizeRepoCloneStatus, localizeOpenClawTestMessage, localizeImageOptimMessage, localizeTeamTaskFailure } from "./module-messages.js";
+import { MODULE_MESSAGE_KEYS, apiModuleMessage, localizeCloudflareTokenMessage, localizeGitServiceMessage, localizeRepoCloneStatus, localizeImageOptimMessage, localizeTeamTaskFailure } from "./module-messages.js";
 
 describe("module response localization", () => {
   it("supplies every supported locale and falls back to English", () => {
@@ -34,10 +34,7 @@ describe("module response localization", () => {
     expect(localizeGitServiceMessage("en", "fatal: remote rejected")).toBe("fatal: remote rejected");
   });
 
-  it("translates connection results and keeps the HTTP status", () => {
-    expect(localizeOpenClawTestMessage("fr", "Conexión exitosa")).toBe("Connexion réussie");
-    expect(localizeOpenClawTestMessage("ja", "OpenClaw respondió con HTTP 503")).toBe("OpenClaw は HTTP 503 を返しました");
-    expect(localizeOpenClawTestMessage("en", "unexpected protocol detail")).toBe("unexpected protocol detail");
+  it("translates Cloudflare token results", () => {
     expect(localizeCloudflareTokenMessage("en", "Token válido y activo")).toBe("Token is valid and active");
     expect(localizeCloudflareTokenMessage("ja", "El token existe pero su estado es \"expired\"")).toBe("トークンは存在しますが、状態は「expired」です");
   });

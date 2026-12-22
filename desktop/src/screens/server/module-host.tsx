@@ -45,8 +45,6 @@ const ModuleDevModule = lazy(() => import("./module-dev/ModuleDevModule").then((
 const ProjectMapModule = lazy(() => import("./module-dev/ProjectMapModule").then((m) => ({ default: m.ProjectMapModule })));
 const FirewallModule = lazy(() => import("./firewall/FirewallModule").then((m) => ({ default: m.FirewallModule })));
 const DatabasesModule = lazy(() => import("./databases/DatabasesModule").then((m) => ({ default: m.DatabasesModule })));
-const BitNinjaModule = lazy(() => import("./integrations/IntegrationModules").then((m) => ({ default: m.BitNinjaModule })));
-const OpenClawModule = lazy(() => import("./integrations/IntegrationModules").then((m) => ({ default: m.OpenClawModule })));
 const BackupsModule = lazy(() => import("./backups/BackupsModule").then((m) => ({ default: m.BackupsModule })));
 const NginxModule = lazy(() => import("./nginx/NginxModule").then((m) => ({ default: m.NginxModule })));
 const CloudflareModule = lazy(() => import("./cloudflare/CloudflareModule").then((m) => ({ default: m.CloudflareModule })));
@@ -54,12 +52,6 @@ const WebhooksModule = lazy(() => import("./webhooks/WebhooksModule").then((m) =
 const CodebaseGraphModule = lazy(() => import("./codebase-graph/CodebaseGraphModule").then((m) => ({ default: m.CodebaseGraphModule })));
 const HostingModule = lazy(() => import("./hosting/HostingModule").then((m) => ({ default: m.HostingModule })));
 const RepositoryStoreModule = lazy(() => import("./repository-store/RepositoryStoreModule").then((m) => ({ default: m.RepositoryStoreModule })));
-const FilesystemMcpModule = lazy(() => import("./integrations/McpModule").then((m) => ({ default: m.FilesystemMcpModule })));
-const GithubMcpModule = lazy(() => import("./integrations/McpModule").then((m) => ({ default: m.GithubMcpModule })));
-const GoogleDriveMcpModule = lazy(() => import("./integrations/McpModule").then((m) => ({ default: m.GoogleDriveMcpModule })));
-const OnedriveMcpModule = lazy(() => import("./integrations/McpModule").then((m) => ({ default: m.OnedriveMcpModule })));
-const DropboxMcpModule = lazy(() => import("./integrations/McpModule").then((m) => ({ default: m.DropboxMcpModule })));
-const NotionMcpModule = lazy(() => import("./integrations/McpModule").then((m) => ({ default: m.NotionMcpModule })));
 
 /**
  * Registro moduleId → pantalla nativa.
@@ -85,8 +77,6 @@ export const MODULE_COMPONENTS: Record<string, ModuleComponent> = {
   "project-map": ProjectMapModule,
   firewall: FirewallModule,
   databases: DatabasesModule,
-  bitninja: BitNinjaModule,
-  openclaw: OpenClawModule,
   backups: BackupsModule,
   dns: NginxModule,
   cloudflare: CloudflareModule,
@@ -94,12 +84,6 @@ export const MODULE_COMPONENTS: Record<string, ModuleComponent> = {
   "codebase-graph": CodebaseGraphModule,
   hosting: HostingModule,
   "repository-store": RepositoryStoreModule,
-  "filesystem-mcp": FilesystemMcpModule,
-  "github-mcp": GithubMcpModule,
-  "google-drive": GoogleDriveMcpModule,
-  onedrive: OnedriveMcpModule,
-  dropbox: DropboxMcpModule,
-  notion: NotionMcpModule,
 };
 
 /** Placeholder nativo (NUNCA webview) para módulos aún no portados. */

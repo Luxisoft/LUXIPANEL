@@ -2,7 +2,7 @@
 // Copyright (C) 2026 LUXISOFT
 export interface ScanFinding {
   severity: "critical" | "high" | "medium" | "low" | "info";
-  scanner: "bitninja" | "lynis" | "rkhunter" | "chkrootkit" | "ai";
+  scanner: "lynis" | "rkhunter" | "chkrootkit" | "ai";
   title: string;
   description: string;
   path?: string;
@@ -29,8 +29,7 @@ export interface AuditReport {
     generatedAt: Date;
   };
   scanProgress: {
-    bitninja: number; // 0-100
-    lynis: number;
+    lynis: number; // 0-100
     rkhunter: number;
     chkrootkit: number;
     aiAnalysis: number;

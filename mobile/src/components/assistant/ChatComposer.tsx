@@ -17,7 +17,7 @@ import React, { useEffect, useState } from "react";
 import { PanelText as Text } from "../ui/PanelText";
 import { BackHandler, Image, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeft, ArrowUp, ClipboardPaste, Folder, ListPlus, Mic, Paperclip, Plug, Plus, Settings2, Square, X } from "lucide-react-native";
+import { ArrowLeft, ArrowUp, ClipboardPaste, ListPlus, Mic, Paperclip, Plus, Settings2, Square, X } from "lucide-react-native";
 import { getLocaleDirection, getLocaleRowDirection, getLocaleTextAlign, getMessages } from "../../i18n";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
@@ -29,8 +29,6 @@ import { strings } from "./strings";
 import {
   AttachmentLightbox,
   ComposerAlerts,
-  ConnectorBrowseModal,
-  ConnectorsManagerModal,
   SlashCommandPopover,
   VoiceComposerButton,
   slashMatchesFor,
@@ -75,8 +73,6 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
     && (input.trim().length > 0 || composer.attachmentNames.length > 0);
   const realtime = useRealtimeComposer(panelId, composer.realtimeEnabled);
 
-  const [connectorsManagerOpen, setConnectorsManagerOpen] = useState(false);
-  const [browseConnectorId, setBrowseConnectorId] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   // Hay grabación / clip / transcripción en curso dentro de VoiceComposerButton:
   // mientras dure, el slot de acción NO puede cambiar a Enviar (lo desmontaría).
@@ -107,14 +103,11 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
       { key: "audio", name: language?.startsWith("es") ? "Opciones de audio" : "Audio settings", description: language?.startsWith("es") ? "Voz y transcripción" : "Voice and transcription", action: onOpenSettings },
       { key: "settings", name: language?.startsWith("es") ? "Configuración avanzada" : "Advanced settings", description: "", action: onOpenSettings },
     ] : []),
-    ...composer.connectors.filter((item) => item.connected).map((item) => ({ key: `connector-${item.id}`, name: item.name, description: language?.startsWith("es") ? "Consultar archivos" : "Browse files", action: () => setBrowseConnectorId(item.id) })),
-    ...(composer.connectors.length ? [{ key: "connectors", name: language?.startsWith("es") ? "Conectar herramientas" : "Connect tools", description: "", action: () => setConnectorsManagerOpen(true) }] : []),
   ];
   const sourceMatches = sourceToken && !composer.busy
     ? sourceOptions.filter((item) => item.name.toLocaleLowerCase().includes(sourceQuery))
     : [];
   const imageAttachments = composer.attachments.filter((a) => a.mime.startsWith("image/") && a.previewUri);
-  const browseConnector = composer.connectors.find((c) => c.id === browseConnectorId) ?? null;
   // Grabador de voz concreto (envoltura de `expo-audio`): pide permiso de
   // micrófono, graba a `.m4a` y devuelve el clip en base64 para transcribirlo
   // por el túnel. `null` en web/SSR (sin captura); la visibilidad del botón la
@@ -158,7 +151,7 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
                 item.action();
               }}
               style={[styles.sourceRow, { borderBottomColor: tokens.border }]}>
-              {item.key === "audio" ? <Mic size={16} color={tokens.textMuted} /> : item.key === "settings" ? <Settings2 size={16} color={tokens.textMuted} /> : item.key === "connectors" ? <Plug size={16} color={tokens.textMuted} /> : <Folder size={16} color={tokens.textMuted} />}
+              {item.key === "audio" ? <Mic size={16} color={tokens.textMuted} /> : item.key === "settings" ? <Settings2 size={16} color={tokens.textMuted} /> : null}
               <Text style={{ color: tokens.textPrimary, fontSize: 13, fontWeight: "600", flexShrink: 1 }}>{item.name}</Text>
               {item.description ? <Text numberOfLines={1} style={{ color: tokens.textMuted, fontSize: 11, flex: 1, textAlign: "right" }}>{item.description}</Text> : null}
             </Pressable>)}
@@ -208,8 +201,6 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
                   <Mic size={16} color={tokens.textSecondary}/><Text style={[styles.plusMenuItemText, {color: tokens.textPrimary}]}>{realtime.muted ? "Activar micrófono" : "Silenciar micrófono"}</Text>
                 </Pressable> : null}
                 {onOpenSettings ? <Pressable onPress={() => { setPlusOpen(false); onOpenSettings(); }} style={[styles.plusMenuItem, { flexDirection: getLocaleRowDirection(language) }]}><Mic size={16} color={tokens.textSecondary}/><Text style={[styles.plusMenuItemText, { color: tokens.textPrimary }]}>{language?.startsWith("es") ? "Opciones de audio" : "Audio settings"}</Text></Pressable> : null}
-                {composer.connectors.filter((item) => item.connected).map((item) => <Pressable key={item.id} onPress={() => { setPlusOpen(false); setBrowseConnectorId(item.id); }} style={[styles.plusMenuItem, { flexDirection: getLocaleRowDirection(language) }]}><Folder size={16} color={tokens.textSecondary}/><Text numberOfLines={1} style={[styles.plusMenuItemText, { color: tokens.textPrimary, flex: 1 }]}>{item.name}</Text></Pressable>)}
-                {composer.connectors.length > 0 ? <Pressable onPress={() => { setPlusOpen(false); setConnectorsManagerOpen(true); }} style={[styles.plusMenuItem, { flexDirection: getLocaleRowDirection(language) }]}><Plug size={16} color={tokens.textSecondary}/><Text style={[styles.plusMenuItemText, { color: tokens.textPrimary }]}>{language?.startsWith("es") ? "Conectar herramientas" : "Connect tools"}</Text></Pressable> : null}
               </View>
             ) : null}
             <Pressable
@@ -332,27 +323,7 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
             </View>
           );
         })}
-        {/* Modales: gestor de conectores, explorador de archivos, lightbox. */}
-        <ConnectorsManagerModal
-          visible={connectorsManagerOpen}
-          connectors={composer.connectors}
-          t={ct}
-          language={language}
-          tokens={tokens}
-          onClose={() => setConnectorsManagerOpen(false)}
-          onConnect={(id, secrets) => chatController.connectConnector(panelId, id, secrets)}
-          onDisconnect={(id) => chatController.disconnectConnector(panelId, id)}
-        />
-        <ConnectorBrowseModal
-          visible={!!browseConnector}
-          connector={browseConnector}
-          t={ct}
-          language={language}
-          tokens={tokens}
-          onClose={() => setBrowseConnectorId(null)}
-          onBrowse={(id, query) => chatController.browseConnector(panelId, id, query)}
-          onAttach={(id, fileId, name) => chatController.fetchConnectorFile(panelId, id, fileId, name)}
-        />
+        {/* Modal: lightbox. */}
         {lightboxIndex !== null ? (
           <AttachmentLightbox
             images={imageAttachments}

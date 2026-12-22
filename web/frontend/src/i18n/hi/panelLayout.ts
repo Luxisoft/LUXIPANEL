@@ -62,7 +62,6 @@ const panelLayout = {
     "monitor": "मॉनिटर",
     "files": "फ़ाइलें",
     "firewall": "Firewall",
-    "bitninja": "BitNinja",
     "users": "उपयोगकर्ता",
     "assistant": "AI एजेंट",
     "terminal": "टर्मिनल",
@@ -80,7 +79,6 @@ const panelLayout = {
     "ssl": "SSL",
     "webhooks": "Webhooks",
     "hosting": "होस्टिंग",
-    "openclaw": "OpenClaw",
     "preferences": "मेरी प्राथमिकताएँ",
     "moduleDev": "मॉड्यूल डेव",
     "expo": "Expo",
@@ -292,7 +290,6 @@ const panelLayout = {
     "repository-store.tab.cloned": "क्लोन किए गए",
     "repository-store.tab.update": "अपडेट",
     "modules.tab.installed": "इंस्टॉल किए गए",
-    "modules.tab.integrations": "एकीकरण",
     "settings.tab.general": "सामान्य",
     "settings.tab.layout": "डिज़ाइन और ब्रांडिंग",
     "settings.tab.security": "सुरक्षा",
@@ -342,11 +339,6 @@ const panelLayout = {
       "audit": "ऑडिट",
       "rules": "UFW नियम",
       "fail2ban": "Fail2ban"
-    },
-    "bitninja": {
-      "status": "स्थिति",
-      "components": "घटक",
-      "logs": "रिकॉर्ड"
     },
     "mail": {
       "emails": "ईमेल",
@@ -427,9 +419,6 @@ const panelLayout = {
       "webhooks": "वेबहुक",
       "keys": "कुंजियाँ",
       "discovered": "पता लगाए गए"
-    },
-    "openclaw": {
-      "assistant": "सहायक"
     },
     "hosting": {
       "accounts": "खाते",

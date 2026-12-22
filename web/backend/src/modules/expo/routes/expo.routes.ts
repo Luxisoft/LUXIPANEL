@@ -22,7 +22,7 @@ const requireAdmin: RequestHandler = (_req, res, next) => {
 
 // Path-scoped guards: only enforce auth + module gate on the expo URL space,
 // not on every request that falls through this router (same rationale as
-// cloudflare/openclaw — a disabled module must not eat downstream routes).
+// cloudflare — a disabled module must not eat downstream routes).
 router.use("/api/expo", requireAuth, requireModule("expo"));
 
 // ── Config (the token is write-only; reads return a masked preview) ──

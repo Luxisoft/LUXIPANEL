@@ -740,33 +740,6 @@ const assistantPart1 = {
     "snippetsHelp": "يُرشِّح مسبقًا snippets الطرفية المتاحة في محادثات هذا المشروع: اختر فئة، واختياريًا وسومًا من تلك الفئة. بدون فئة = بدون فلتر.",
     "snippetsNoAccess": "تعذّر تحميل snippets الطرفية (يتطلب صلاحية الطرفية).",
     "snippetsNoTags": "لا توجد وسوم لهذه الفئة."
-  },
-  "officeConnectors": {
-    "statusConnected": "متصل",
-    "statusError": "خطأ",
-    "statusConfigured": "مُهيَّأ",
-    "statusDisconnected": "غير متصل",
-    "connectFailed": "تعذّر الاتصال",
-    "disconnectFailed": "تعذّر قطع الاتصال",
-    "managerTitle": "ربط أدوات المكتب",
-    "close": "إغلاق",
-    "managerHint": "عند ربط أداة يظهر زر في الدردشة (بجانب المرفقات) للاستعلام عن ملفاتها وإرفاقها.",
-    "howToConfigure": "كيفية إعداد {name}",
-    "reconfigure": "إعادة الإعداد",
-    "disconnect": "قطع الاتصال",
-    "connect": "اتصال",
-    "requiredMark": " *",
-    "cancel": "إلغاء",
-    "connecting": "جارٍ الاتصال…",
-    "saveAndConnect": "حفظ وتوصيل",
-    "loadFilesFailed": "تعذّر تحميل الملفات",
-    "attachFailed": "تعذّر إرفاق الملف",
-    "searchPlaceholder": "البحث في {name}…",
-    "search": "بحث",
-    "loading": "جارٍ التحميل…",
-    "noResults": "لا توجد نتائج.",
-    "openFolder": "فتح المجلد",
-    "attachToChat": "إرفاق بالمحادثة"
   }
 } as const;
 

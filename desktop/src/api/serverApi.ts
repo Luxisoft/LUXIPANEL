@@ -238,7 +238,7 @@ export async function callServerApi<T = unknown>(panelId: string, token: string,
     try { return await uncachedServerApi<T>(panelId, token, method, path, body); }
     finally { if (getDirectSessionRevision(panelId) === revision) invalidateServerData(panelId); }
   }
-  const catalogKey = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config", "/api/ai/connectors": "connectors" } as Record<string, string>)[path];
+  const catalogKey = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config" } as Record<string, string>)[path];
   const read = async <R,>(requestPath: string): Promise<GatewayResponse<R>> => {
     const revision = getDirectSessionRevision(panelId);
     const key = JSON.stringify([panelId, token, revision, requestPath]);

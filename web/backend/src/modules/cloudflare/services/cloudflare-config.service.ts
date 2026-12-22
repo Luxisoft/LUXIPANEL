@@ -2,7 +2,7 @@
  * Cloudflare config service — API token storage.
  *
  * The token lives in panel_settings under category "cloudflare", key
- * "cloudflare_api_token" (same pattern as the OpenClaw module). It is only
+ * "cloudflare_api_token". It is only
  * ever returned masked; the raw value is consumed server-side by the API
  * client and NEVER logged or shipped to the browser.
  *

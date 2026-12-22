@@ -52,7 +52,7 @@ export function browserReadCache() {
     const cache = createReadCache();
     host[slot] = cache;
     for (const event of ["luxipanel:target-changed", "luxipanel:logout", "luxipanel:session-ended", "luxipanel:permissions-changed",
-      "lxp:assistant:agents-updated", "lxp:assistant:projects-updated", "lxp:assistant:connectors-updated", "lxp:assistant:conversations-updated"]) {
+      "lxp:assistant:agents-updated", "lxp:assistant:projects-updated", "lxp:assistant:conversations-updated"]) {
       window.addEventListener(event, cache.clear);
     }
   }

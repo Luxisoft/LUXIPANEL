@@ -25,7 +25,6 @@ import { statsController } from "../controllers/stats.controller.js";
 import { mcpController } from "../controllers/mcp.controller.js";
 import { mcpPeerController } from "../controllers/mcp-peer.controller.js";
 import { panelPairingController } from "../controllers/panel-pairing.controller.js";
-import { officeConnectorsController } from "../controllers/office-connectors.controller.js";
 import { notifyPrefsController } from "../controllers/notify-prefs.controller.js";
 import { storageController } from "../controllers/storage.controller.js";
 import { realtimeController, rejectTextDuringLiveVoice } from "../controllers/realtime.controller.js";
@@ -267,14 +266,6 @@ protectedRouter.get("/projects/:id/structure/file", projectStructureController.r
 protectedRouter.put("/projects/:id/structure/file", projectStructureController.writeFile);
 protectedRouter.post("/projects/:id/structure/improve", projectStructureController.improve);
 
-// Office connectors (external MCP tools: Google Drive, etc.). Instance-level;
-// connection state + encrypted secrets live on the panel host.
-protectedRouter.get("/connectors", officeConnectorsController.list);
-protectedRouter.post("/connectors/:id/connect", officeConnectorsController.connect);
-protectedRouter.post("/connectors/:id/disconnect", officeConnectorsController.disconnect);
-protectedRouter.put("/connectors/:id/active", officeConnectorsController.setActive);
-protectedRouter.get("/connectors/:id/files", officeConnectorsController.browse);
-protectedRouter.post("/connectors/:id/files/fetch", officeConnectorsController.fetchFile);
 
 // Attachment serving + storage manager.
 protectedRouter.get("/attachments/:id", storageController.serve);
@@ -318,4 +309,3 @@ export { router as aiRouter };
 
 registerModuleOperations("assistant", protectedRouter, { prefix: "/api/ai", include: path => !path.startsWith("/api/ai/realtime/") });
 
-for (const id of ["google-drive", "onedrive", "dropbox", "notion"]) registerModuleOperations(id, protectedRouter, { prefix: "/api/ai", include: path => path.startsWith("/api/ai/connectors/"), fixedParams: { id } });

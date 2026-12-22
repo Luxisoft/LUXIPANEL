@@ -200,7 +200,7 @@ export const SCRIPT = {
 // Tokens/brands/units legitimately kept verbatim across languages.
 // UNION of the two lists the detectors used to carry separately — they had
 // already drifted (one knew JPEG/WebP/nftables/Tailwind, the other knew
-// MCP/OTA/Endpoint/Bucket/OpenClaw), so each detector was flagging the other's
+// MCP/OTA/Endpoint/Bucket), so each detector was flagging the other's
 // vocabulary as untranslated.
 export const TECH_ALLOW = new Set(
   (
@@ -209,13 +209,13 @@ export const TECH_ALLOW = new Set(
     "AWS GCP MB GB KB TB PB KiB MiB GiB RX TX IP IPv4 IPv6 DB SQL ID UID GID PID OK CLI UI UX OS " +
     "VM VMs CDN WAF MTA MX TTL CA CSR PEM RSA ECDSA JWT OAuth SSO mTLS WS WSS TCP UDP QR AI LLM " +
     "LLMs NVMe SSD HDD RAID LVM NTP SFTP FTP SCP HSTS CSP CORS CRON ENV PATH HOME UTC GMT ISO " +
-    "PNG/JPG cron tmux systemd nginx Nginx BitNinja Fail2ban LUXIPANEL LuxiPanel Luxisoft " +
+    "PNG/JPG cron tmux systemd nginx Nginx Fail2ban LUXIPANEL LuxiPanel Luxisoft " +
     "Obsidian Expo EAS Cloudflare GnuPG PGP WhatsApp Linux Unix Ubuntu Debian root sudo Redis " +
     "Postgres PostgreSQL MySQL MariaDB SQLite Docker Certbot Dovecot Postfix OpenSSH OpenSSL " +
     "Argos DeepL Google OpenAI Claude Anthropic Grok Gemini DeepSeek Codex GitHub GitLab " +
     "Bitbucket npm pnpm yarn Node Node.js Vite Astro React Tailwind Webhook Webhooks Passkey " +
     "Passkeys Fail2Ban iptables nftables WireGuard OpenVPN Let's Encrypt Markdown Mermaid email " +
-    "e-mail Email E-mail Ok URL/IP MCP OTA Endpoint Bucket OpenClaw"
+    "e-mail Email E-mail Ok URL/IP MCP OTA Endpoint Bucket"
   )
     .split(/\s+/)
     .filter(Boolean),

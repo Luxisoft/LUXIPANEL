@@ -740,33 +740,6 @@ const assistantPart1 = {
     "snippetsHelp": "Filtert die in den Chats dieses Projekts verfügbaren Terminal-Snippets vor: Wähle eine Kategorie und optional Tags dieser Kategorie. Keine Kategorie = kein Filter.",
     "snippetsNoAccess": "Terminal-Snippets konnten nicht geladen werden (Terminal-Berechtigung erforderlich).",
     "snippetsNoTags": "Diese Kategorie hat keine Tags."
-  },
-  "officeConnectors": {
-    "statusConnected": "Verbunden",
-    "statusError": "Fehler",
-    "statusConfigured": "Konfiguriert",
-    "statusDisconnected": "Nicht verbunden",
-    "connectFailed": "Verbindung fehlgeschlagen",
-    "disconnectFailed": "Trennung fehlgeschlagen",
-    "managerTitle": "Office-Tools verbinden",
-    "close": "Schließen",
-    "managerHint": "Beim Verbinden eines Tools wird im Chat eine Schaltfläche (neben Anhang) angezeigt, um seine Dateien abzufragen und anzuhängen.",
-    "howToConfigure": "So konfigurieren Sie {name}",
-    "reconfigure": "Neu konfigurieren",
-    "disconnect": "Trennen",
-    "connect": "Verbinden",
-    "requiredMark": " *",
-    "cancel": "Abbrechen",
-    "connecting": "Wird verbunden…",
-    "saveAndConnect": "Speichern und verbinden",
-    "loadFilesFailed": "Dateien konnten nicht geladen werden",
-    "attachFailed": "Datei konnte nicht angehängt werden",
-    "searchPlaceholder": "In {name} suchen…",
-    "search": "Suchen",
-    "loading": "Wird geladen…",
-    "noResults": "Keine Ergebnisse.",
-    "openFolder": "Ordner öffnen",
-    "attachToChat": "An Chat anhängen"
   }
 } as const;
 

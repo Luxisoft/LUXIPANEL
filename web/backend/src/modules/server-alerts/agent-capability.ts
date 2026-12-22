@@ -8,7 +8,7 @@
  *
  * Handlers run inside the assistant request scope: per-server reads/writes are
  * wrapped in `runWithExecutor(requireExecutor(), ...)` so the per-target
- * sidecar resolves (cloudflare/openclaw pattern). Immediate sends resolve the
+ * sidecar resolves (cloudflare pattern). Immediate sends resolve the
  * panel host from the instance origin inside the service (no session host in
  * scope), so they work from the assistant too.
  */

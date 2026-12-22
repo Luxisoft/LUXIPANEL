@@ -15,7 +15,6 @@ const routers = {
   'monitor': '../../../modules/monitor/routes/monitor.routes.js',
   'files': '../../../modules/files/routes/files.routes.js',
   'firewall': '../../../modules/firewall/routes/firewall.routes.js',
-  'bitninja': '../../../modules/bitninja/routes/bitninja.routes.js',
   'dns': '../../../modules/nginx/routes/nginx.routes.js',
   'backups': '../../../modules/backup/routes/backup.routes.js',
   'cron': '../../../modules/cron/routes/cron.routes.js',
@@ -25,7 +24,6 @@ const routers = {
   'server-alerts': '../../../modules/server-alerts/routes/server-alerts.routes.js',
   'expo': '../../../modules/expo/routes/expo.routes.js',
   'webhooks': '../../../modules/webhooks/routes/webhooks.routes.js',
-  'openclaw': '../../../modules/openclaw/routes/openclaw.routes.js',
   'hosting': '../../../modules/hosting/routes/hosting.routes.js',
   'terminal': '../../../modules/terminal/routes/terminal.routes.js',
   'module-dev': '../../../modules/module-dev/routes/module-dev.routes.js'
@@ -53,21 +51,19 @@ describe("core management route coverage", () => {
   }, 30_000);
 });
 
-it("covers the entire manager catalog and its connectors at application registration", async () => {
+it("covers the entire manager catalog at application registration", async () => {
   moduleOperationRegistry.resetForTest(); agentCapabilityRegistry._resetForTest();
   const app = { use() {} } as any;
   const { registerAdminModule } = await import("../../modules/admin/index.js");
-  const { registerMCPModule } = await import("../../modules/mcp/index.js");
-  registerAdminModule(app); registerMCPModule(app);
+  registerAdminModule(app);
   // Route owners enroll their own routers; importing assistant routes enrolls
-  // the protected router and fixed connector operations, without booting jobs.
+  // the protected router, without booting jobs.
   await import("../../modules/ai-assistant/routes/ai.routes.js");
   const { aiRouter } = await import("../../modules/ai-assistant/routes/ai.routes.js");
   // Its nested router was already imported by core parity; explicitly re-enroll.
   const protectedLayer = (aiRouter as any).stack.find((layer: any) => layer.handle?.stack?.some((child: any) => child.route?.path === "/projects"));
   expect(protectedLayer).toBeDefined();
   registerModuleOperations("assistant", protectedLayer.handle, { prefix: "/api/ai" });
-  for (const id of ["google-drive", "onedrive", "dropbox", "notion"]) registerModuleOperations(id, protectedLayer.handle, { prefix: "/api/ai", include: path => path.startsWith("/api/ai/connectors/"), fixedParams: { id } });
   for (const [id, file] of Object.entries(routers)) {
     const imported = await import(file.replace("../../../modules/", "../../modules/"));
     const router = Object.values(imported).find(value => typeof value === "function" && Array.isArray((value as any).stack)) as any;

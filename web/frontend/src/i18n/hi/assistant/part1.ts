@@ -740,33 +740,6 @@ const assistantPart1 = {
     "snippetsHelp": "इस प्रोजेक्ट की चैट में उपलब्ध टर्मिनल snippets को पहले से फ़िल्टर करें: एक श्रेणी चुनें और, वैकल्पिक रूप से, उस श्रेणी के टैग। श्रेणी नहीं = फ़िल्टर नहीं।",
     "snippetsNoAccess": "टर्मिनल snippets लोड नहीं हो सके (टर्मिनल अनुमति आवश्यक है)।",
     "snippetsNoTags": "इस श्रेणी में कोई टैग नहीं हैं।"
-  },
-  "officeConnectors": {
-    "statusConnected": "कनेक्टेड",
-    "statusError": "त्रुटि",
-    "statusConfigured": "कॉन्फ़िगर किया गया",
-    "statusDisconnected": "कनेक्ट नहीं",
-    "connectFailed": "कनेक्ट नहीं हो सका",
-    "disconnectFailed": "डिसकनेक्ट नहीं हो सका",
-    "managerTitle": "ऑफ़िस टूल कनेक्ट करें",
-    "close": "बंद करें",
-    "managerHint": "टूल कनेक्ट करने पर चैट में (अटैच के पास) एक बटन दिखेगा जिससे उसकी फ़ाइलें देख और अटैच कर सकते हैं।",
-    "howToConfigure": "{name} को कैसे कॉन्फ़िगर करें",
-    "reconfigure": "पुनः कॉन्फ़िगर करें",
-    "disconnect": "डिसकनेक्ट",
-    "connect": "कनेक्ट",
-    "requiredMark": " *",
-    "cancel": "रद्द करें",
-    "connecting": "कनेक्ट हो रहा है…",
-    "saveAndConnect": "सहेजें और कनेक्ट करें",
-    "loadFilesFailed": "फ़ाइलें लोड नहीं हो सकीं",
-    "attachFailed": "फ़ाइल संलग्न नहीं की जा सकी",
-    "searchPlaceholder": "{name} में खोजें…",
-    "search": "खोजें",
-    "loading": "लोड हो रहा है…",
-    "noResults": "कोई परिणाम नहीं।",
-    "openFolder": "फ़ोल्डर खोलें",
-    "attachToChat": "चैट में संलग्न करें"
   }
 } as const;
 

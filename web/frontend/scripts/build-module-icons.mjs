@@ -13,8 +13,6 @@
 // Los paths provienen de simple-icons v16.23.0 (marcas oficiales, viewBox
 // 0 0 24 24): nginx · cloudflare · obsidian · expo. `dns` es alias de nginx (el
 // catálogo LP y el sidebar identifican el módulo NGINX con el código "dns").
-// (openclaw usa un glifo de langosta inline propio; bitninja NO tiene logo en
-//  simple-icons → sigue con Tabler.)
 // Para actualizar/añadir un logo: reemplaza/añade su path aqui y corre
 // `node scripts/build-module-icons.mjs` (lo invoca `build-extracted`).
 
@@ -60,16 +58,6 @@ const lucideBackupSvg = lucideIconSvg(lucideBackupInner);
 // El módulo aparece como "backup" o "backups" según el sitio.
 svgs.backup = lucideBackupSvg;
 svgs.backups = lucideBackupSvg;
-
-// openclaw NO tiene logo en simple-icons → usamos un glifo de langosta inline
-// propio. MONOCROMO `currentColor` (como nginx/cloudflare/obsidian) para que en
-// el menú/sidebar y el catálogo herede el mismo gris/primary que los demás
-// iconos. Los ojos se "perforan" con una `<mask>` (id estático `oc-claw-eyes`;
-// duplicados en el DOM colapsan al primero, visualmente idéntico) para que se
-// distingan en un solo color.
-const openclawLobsterSvg =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="1em" height="1em" fill="currentColor" style="vertical-align:-0.125em" aria-hidden="true"><mask id="oc-claw-eyes"><rect width="120" height="120" fill="#fff"/><circle cx="45" cy="35" r="5.5" fill="#000"/><circle cx="75" cy="35" r="5.5" fill="#000"/></mask><g mask="url(#oc-claw-eyes)"><path d="M60 10 C30 10 15 35 15 55 C15 75 30 95 45 100 L45 110 L55 110 L55 100 C55 100 60 102 65 100 L65 110 L75 110 L75 100 C90 95 105 75 105 55 C105 35 90 10 60 10Z"/><path d="M20 45 C5 40 0 50 5 60 C10 70 20 65 25 55 C28 48 25 45 20 45Z"/><path d="M100 45 C115 40 120 50 115 60 C110 70 100 65 95 55 C92 48 95 45 100 45Z"/></g><path d="M45 15 Q35 5 30 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M75 15 Q85 5 90 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
-svgs.openclaw = openclawLobsterSvg;
 
 const out =
   brandIconBanner("build-module-icons.mjs") +

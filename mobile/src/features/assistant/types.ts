@@ -150,18 +150,6 @@ export type ApprovalMode = "manual" | "auto" | "plan";
  *  base64 completos siguen en el pane; aquí solo lo necesario para previsualizar. */
 export type ComposerAttachment = { name: string; mime: string; previewUri?: string };
 
-/** Campo de credencial de un conector Office (espejo de `ConnectorCredentialField`). */
-export type ConnectorField = { key: string; label: string; type: "text" | "password" | "textarea"; placeholder?: string };
-
-/** Conector Office (Drive/OneDrive…) para los botones del composer. */
-export type ComposerConnector = {
-  id: string; name: string; icon: string; connected: boolean;
-  /** Campos a rellenar al conectar (form del gestor). */
-  fields?: ConnectorField[];
-  /** Pasos de configuración (guía) — opcional. */
-  setupSteps?: string[];
-};
-
 /** Estado del composer (textarea + adjuntos + cola) publicado por el puente. */
 export type ComposerState = {
   input: string;
@@ -185,8 +173,6 @@ export type ComposerState = {
   queued: string[];
   /** Modo de aprobación seleccionado para el agente. */
   approvalMode: ApprovalMode;
-  /** Conectores Office configurados (para los botones del composer). */
-  connectors: ComposerConnector[];
   /** La grabación de voz está disponible (grabador nativo + STT del servidor). */
   voiceAvailable: boolean;
   realtimeEnabled?: boolean;
@@ -198,9 +184,6 @@ export type ComposerState = {
    *  (paridad con `support.enabled` de `attachmentSupport` en la web). */
   imageAttachSupported: boolean;
 };
-
-/** Fila de archivo devuelta por `browseConnector` (espejo de `ConnectorFile`). */
-export type ConnectorBrowseItem = { id: string; name: string; mimeType: string; isFolder: boolean; size?: number };
 
 /** Ocupación estimada de la ventana de contexto del chat activo (espejo de
  *  `ConversationContext` de la web). Alimenta el medidor "ctx NN%" + el botón

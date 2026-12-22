@@ -140,12 +140,6 @@ export default function pages_panel_firewall_index(props: any) {
                 <h2 className="font-semibold">{fws.relatedModules}</h2>
                 <div className="flex flex-col gap-2 text-xs">
                   <a
-                    href="/panel/bitninja"
-                    className="rounded-lg border border-border px-3 py-2 hover:bg-accent"
-                  >
-                    BitNinja
-                  </a>
-                  <a
                     href="/panel/cloudflare"
                     className="rounded-lg border border-border px-3 py-2 hover:bg-accent"
                   >
@@ -275,24 +269,6 @@ export default function pages_panel_firewall_index(props: any) {
                     className="mb-4 grid gap-2 sm:grid-cols-2"
                   >
                     <div
-                      data-scanner="bitninja"
-                      className="audit-scanner-row flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">BitNinja</p>
-                        <p className="audit-scanner-status text-xs text-muted-foreground">
-                          {t.firewall.securityAudit.scannerChecking}
-                        </p>
-                      </div>
-                      <button
-                        data-scanner-install="bitninja"
-                        className="hidden inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/20"
-                      >
-                        <i className="ti ti-download text-sm"></i>
-                        {t.firewall.securityAudit.btnInstallScanner}
-                      </button>
-                    </div>
-                    <div
                       data-scanner="lynis"
                       className="audit-scanner-row flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2"
                     >
@@ -369,10 +345,6 @@ export default function pages_panel_firewall_index(props: any) {
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-muted-foreground"></span>
-                        <span id="scan-bitninja">BitNinja: 0%</span>
-                      </div>
                       <div className="flex items-center gap-2">
                         <span className="h-2 w-2 rounded-full bg-muted-foreground"></span>
                         <span id="scan-lynis">Lynis: 0%</span>

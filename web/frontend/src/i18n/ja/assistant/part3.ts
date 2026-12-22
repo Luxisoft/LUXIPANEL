@@ -31,9 +31,6 @@ const assistantPart3 = {
     "backup.list_jobs": {
       "title": "設定済みバックアップを一覧表示"
     },
-    "bitninja.status": {
-      "title": "BitNinja ステータス"
-    },
     "cloudflare.status": {
       "title": "Cloudflare ステータス"
     },
@@ -339,12 +336,6 @@ const assistantPart3 = {
     },
     "obsidian.sync_containers": {
       "title": "コンテキストコンテナを同期"
-    },
-    "openclaw.config": {
-      "title": "OpenClaw 設定"
-    },
-    "openclaw.test_connection": {
-      "title": "OpenClaw 接続をテスト"
     },
     "security-audit.last_report": {
       "title": "最新の監査レポート"

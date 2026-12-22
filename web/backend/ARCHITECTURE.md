@@ -34,7 +34,7 @@ La vinculación obligatoria con GitHub se limita a la identidad local de la inst
 
 Controllers → services → repositories → acceso al sistema/sidecars. Declarar y comprobar permisos; no inferir autorización de la visibilidad de un botón. Las operaciones de administración para asistentes se descubren por catálogo y revisión y reutilizan guards vigentes. `shared/module-operations/catalog.ts` y el registro de admin son las referencias de capacidades.
 
-Las familias incluyen administración y usuarios, archivos, correo, bases de datos, nginx, firewall/auditoría/BitNinja, tareas y backups, terminal, monitor, hosting, asistente, Obsidian, repositorios, Expo, MCP, webhooks, notificaciones y módulos comunitarios. El índice de documentación por módulo acompaña esta guía; no fijar un número de módulos como contrato permanente.
+Las familias incluyen administración y usuarios, archivos, correo, bases de datos, nginx, firewall/auditoría, tareas y backups, terminal, monitor, hosting, asistente, Obsidian, repositorios, Expo, MCP, webhooks, notificaciones y módulos comunitarios. El índice de documentación por módulo acompaña esta guía; no fijar un número de módulos como contrato permanente.
 
 ## Cachés y datos en vivo
 

@@ -9,8 +9,6 @@ const modules = {
   },
   "tabs": {
     "all": "전체",
-    "modules": "모듈",
-    "integrations": "통합",
     "visible": "표시됨"
   },
   "stats": {
@@ -47,8 +45,6 @@ const modules = {
     "metaAuthor": "작성자",
     "metaCreatedAt": "생성일",
     "metaUpdatedAt": "최종 업데이트",
-    "kindIntegration": "통합",
-    "kindModule": "모듈",
     "tagFree": "무료",
     "tagLicense": "라이선스 필요",
     "statusVisible": "메뉴에 표시",

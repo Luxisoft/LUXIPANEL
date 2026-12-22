@@ -47,7 +47,6 @@ export const BrandCloudflare = makeBrandIcon(BRAND_SVGS.cloudflare);
 export const BrandObsidian = makeBrandIcon(BRAND_SVGS.obsidian);
 export const BrandExpo = makeBrandIcon(BRAND_SVGS.expo);
 export const BrandBackups = makeBrandIcon(BRAND_SVGS.backups);
-export const BrandOpenclaw = makeBrandIcon(BRAND_SVGS.openclaw);
 
 // ti-users
 export const TablerUsers = makeTablerIcon([

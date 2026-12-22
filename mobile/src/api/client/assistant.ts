@@ -22,7 +22,7 @@ export async function luxAssistantProxy<T = unknown>(panelId: string, token: str
       return { ok: data !== null, data };
     }, listReadTtl(route) ?? 0)).data; } catch { return null; }
   };
-  const key = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config", "/api/ai/connectors": "connectors" } as Record<string, string>)[path];
+  const key = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config" } as Record<string, string>)[path];
   if (key && (unsupported.get(scope) ?? 0) <= Date.now()) {
     const boot = await read<{ catalogs?: Record<string, unknown> }>("/api/ai/bootstrap");
     if (boot?.catalogs?.[key]) return boot.catalogs[key] as T;

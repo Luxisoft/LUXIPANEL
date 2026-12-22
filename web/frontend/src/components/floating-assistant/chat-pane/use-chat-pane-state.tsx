@@ -23,7 +23,7 @@ import {
 import { chatEngine, type ChatTurn } from "../chat-engine";
 import { useAssistantI18n } from "../i18n";
 import { chatUiState } from "../chat-ui-state";
-import { assistantConnectorsApi, type OfficeConnector, type TeamTaskView } from "../assistant-api";
+import { type TeamTaskView } from "../assistant-api";
 import { uiPrefs } from "../ui-prefs";
 import {
   categorizeConversation,
@@ -195,11 +195,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   const [attachments, setAttachments] = useState<ChatAttachment[]>(savedUi.attachments);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [attachSourceOpen, setAttachSourceOpen] = useState(false);
-  // Office connectors (Google Drive, …): connected ones unlock a browse button
-  // next to the attach button. Catalog + status is instance-level (panel host).
-  const [connectors, setConnectors] = useState<OfficeConnector[]>([]);
-  const [connectorsManagerOpen, setConnectorsManagerOpen] = useState(false);
-  const [browseConnectorId, setBrowseConnectorId] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadedCount, setLoadedCount] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -257,17 +252,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   // to a vision-capable model server-side when attachments exist.)
   const support = attachmentSupport(provider, mode, selectedModel || model);
 
-  const refreshConnectors = useCallback(async () => {
-    try {
-      setConnectors(await assistantConnectorsApi.list());
-    } catch {
-      /* connectors are optional — ignore load failures (e.g. module gated) */
-    }
-  }, []);
-  useEffect(() => { if (active && (attachSourceOpen || plusMenuOpen || connectorsManagerOpen || browseConnectorId)) void refreshConnectors(); }, [refreshConnectors, active, attachSourceOpen, plusMenuOpen, connectorsManagerOpen, browseConnectorId]);
-
-  const connectedConnectors = useMemo(() => connectors.filter((c) => c.connected), [connectors]);
-  const browseConnector = connectors.find((c) => c.id === browseConnectorId) ?? null;
   // Voice is API-mode only in v1 (CLI keeps its raw terminal). STT records on the
   // mic button → server transcription → composer; TTS plays an assistant reply.
   const sttAvailable = voice?.capabilities?.stt === "openai";
@@ -748,17 +732,12 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     autoSpeak,
     autosizeTextarea,
     backgroundRunning,
-    browseConnector,
-    browseConnectorId,
     canHoldRecord,
     canRecordAudio,
     chatKey,
     chatLoading,
     compacting,
     confirmDelete,
-    connectedConnectors,
-    connectors,
-    connectorsManagerOpen,
     contentRef,
     convScope,
     conversationsSectionOpen,
@@ -794,7 +773,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     projects,
     projectsSectionOpen,
     purgeDeadConversation,
-    refreshConnectors,
     roles,
     savedUi,
     scrollerRef,
@@ -808,12 +786,9 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     setAttachError,
     setAttachSourceOpen,
     setAttachments,
-    setBrowseConnectorId,
     setChatLoading,
     setCompacting,
     setConfirmDelete,
-    setConnectors,
-    setConnectorsManagerOpen,
     setConvScope,
     setConvos,
     setCtx,

@@ -42,9 +42,7 @@ const log = createModuleLogger("settings-controller");
 const HIDDEN_SETTING_KEYS = new Set([
   "repository_store.github_token",
   "cloudflare_api_token",
-  "openclaw_api_key",
   "expo_token",
-  "bitninja_license_key",
   // hCaptcha secret: like the tokens above, it must never be dumped raw by the
   // generic list endpoints. The sitekey is public and stays visible; the secret
   // is consumed server-side (hcaptcha.service) and only ever shown masked.

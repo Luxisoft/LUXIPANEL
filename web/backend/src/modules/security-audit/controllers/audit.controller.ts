@@ -43,7 +43,7 @@ export const auditController = {
   start: asyncHandler(async (req: Request, res: Response) => {
     const executor = getExecutor(req);
 
-    // Concurrency guard: each audit fires 4 scanners in parallel (60-120s
+    // Concurrency guard: each audit fires 3 scanners in parallel (60-120s
     // timeouts) and rewrites the whole reports sidecar several times over SSH.
     // Refuse to launch another while one is still pending/running (a stale one
     // older than the max scanner window is treated as abandoned).
@@ -65,7 +65,7 @@ export const auditController = {
       startedAt: new Date(),
       findings: [],
       summary: { totalFindings: 0, critical: 0, high: 0, medium: 0, low: 0 },
-      scanProgress: { bitninja: 0, lynis: 0, rkhunter: 0, chkrootkit: 0, aiAnalysis: 0 },
+      scanProgress: { lynis: 0, rkhunter: 0, chkrootkit: 0, aiAnalysis: 0 },
     };
 
     await upsertReport(executor, report);
@@ -106,16 +106,15 @@ export const auditController = {
   /** POST /api/security-audit/scanners/:name/install — install a scanner with defaults. */
   installScanner: asyncHandler(async (req: Request, res: Response) => {
     const name = String(req.params.name ?? "");
-    if (!["bitninja", "lynis", "rkhunter", "chkrootkit"].includes(name)) {
+    if (!["lynis", "rkhunter", "chkrootkit"].includes(name)) {
       throw new ValidationError("Scanner desconocido");
     }
     const executor = getExecutor(req);
     const sudoPassword = typeof req.body?.sudoPassword === "string" ? req.body.sudoPassword : undefined;
-    const licenseKey = typeof req.body?.licenseKey === "string" ? req.body.licenseKey : undefined;
     const data = await scannersService.installScanner(
       executor,
-      name as "bitninja" | "lynis" | "rkhunter" | "chkrootkit",
-      { sudoPassword, licenseKey },
+      name as "lynis" | "rkhunter" | "chkrootkit",
+      { sudoPassword },
     );
     res.json({ ok: data.ok, code: data.code, data });
   }),
@@ -143,7 +142,6 @@ async function runAudit(executor: Executor, report: AuditReport) {
     log.info({ auditId, target: executor.target.id }, "Running security scanners");
     const findings = await scannersService.runAllScanners(executor);
     report.findings = findings;
-    report.scanProgress.bitninja = 100;
     report.scanProgress.lynis = 100;
     report.scanProgress.rkhunter = 100;
     report.scanProgress.chkrootkit = 100;

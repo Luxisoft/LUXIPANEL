@@ -31,9 +31,6 @@ const assistantPart3 = {
     "backup.list_jobs": {
       "title": "구성된 백업 목록"
     },
-    "bitninja.status": {
-      "title": "BitNinja 상태"
-    },
     "cloudflare.status": {
       "title": "Cloudflare 상태"
     },
@@ -339,12 +336,6 @@ const assistantPart3 = {
     },
     "obsidian.sync_containers": {
       "title": "컨텍스트 컨테이너 동기화"
-    },
-    "openclaw.config": {
-      "title": "OpenClaw 구성"
-    },
-    "openclaw.test_connection": {
-      "title": "OpenClaw 연결 테스트"
     },
     "security-audit.last_report": {
       "title": "최신 감사 보고서"

@@ -46,7 +46,7 @@ HARD RULES — never translate/alter:
 - {curly} placeholder tokens (e.g. {domain},{count},{host},{range},{folder},{mode},{name},{email},{path},{size},{rate},{time},{message},{vaultName},{code},{view},{destination},{total},{matched}) — keep verbatim and in place;
 - inline HTML tags/entities inside values (<b>,<strong>,<br>,&gt;,&lt;,&amp;) — keep them and their position, translate only the surrounding words;
 - brands: LUXIPANEL, LuxiPanel, LUXISOFT;
-- tech tokens/acronyms identical across locales: CPU, RAM, SSL, TLS, DNS, NGINX, SSH, UFW, Fail2ban, BitNinja, TOTP, Passkey, API, API Key, PID, UID, GID, SIGTERM, systemd, SMTP, IMAP, POP3, DKIM, SPF, DMARC, S3, R2, AWS, MB, GB, KB, RX, TX, HTTP(S), URL, JSON, cron, tmux, VAPID, INBOX, regex, IMAP/POP3 — and file paths, shell commands, code samples, email/URL examples, numbers, version strings;
+- tech tokens/acronyms identical across locales: CPU, RAM, SSL, TLS, DNS, NGINX, SSH, UFW, Fail2ban, TOTP, Passkey, API, API Key, PID, UID, GID, SIGTERM, systemd, SMTP, IMAP, POP3, DKIM, SPF, DMARC, S3, R2, AWS, MB, GB, KB, RX, TX, HTTP(S), URL, JSON, cron, tmux, VAPID, INBOX, regex, IMAP/POP3 — and file paths, shell commands, code samples, email/URL examples, numbers, version strings;
 - emoji/symbols (⚠ ▲ →) keep as-is.
 Style: concise, idiomatic UI wording for buttons/labels/menus/dialogs; keep it short.
 ${lang.rtl ? 'This is a right-to-left language: translate normally; the UI handles direction; insert no directional control characters.' : ''}

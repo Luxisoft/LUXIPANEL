@@ -740,33 +740,6 @@ const assistantPart1 = {
     "snippetsHelp": "Предварительно фильтрует snippets терминала, доступные в чатах этого проекта: выберите категорию и, при желании, теги этой категории. Без категории = без фильтра.",
     "snippetsNoAccess": "Не удалось загрузить snippets терминала (требуется доступ к терминалу).",
     "snippetsNoTags": "У этой категории нет тегов."
-  },
-  "officeConnectors": {
-    "statusConnected": "Подключено",
-    "statusError": "Ошибка",
-    "statusConfigured": "Настроено",
-    "statusDisconnected": "Не подключено",
-    "connectFailed": "Не удалось подключиться",
-    "disconnectFailed": "Не удалось отключиться",
-    "managerTitle": "Подключить офисные инструменты",
-    "close": "Закрыть",
-    "managerHint": "После подключения инструмента в чате появится кнопка (рядом с прикреплением) для просмотра и прикрепления файлов.",
-    "howToConfigure": "Как настроить {name}",
-    "reconfigure": "Перенастроить",
-    "disconnect": "Отключить",
-    "connect": "Подключить",
-    "requiredMark": " *",
-    "cancel": "Отмена",
-    "connecting": "Подключение…",
-    "saveAndConnect": "Сохранить и подключить",
-    "loadFilesFailed": "Не удалось загрузить файлы",
-    "attachFailed": "Не удалось прикрепить файл",
-    "searchPlaceholder": "Поиск в {name}…",
-    "search": "Поиск",
-    "loading": "Загрузка…",
-    "noResults": "Нет результатов.",
-    "openFolder": "Открыть папку",
-    "attachToChat": "Прикрепить к чату"
   }
 } as const;
 

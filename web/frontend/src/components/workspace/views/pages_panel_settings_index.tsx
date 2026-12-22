@@ -193,9 +193,8 @@ export default function pages_panel_settings_index(props: any) {
   // `user.modules` es el catálogo del ROL, NO los módulos habilitados del panel).
   // Token simple: contrato GET/PUT/DELETE /api/<mod>/config (+ POST /test
   // opcional). Complejas (asistente IA, backups): enlazan a su UI nativa.
-  // `del` = ruta DELETE; por defecto = base, salvo OpenClaw que borra en
-  // /api/openclaw/api-key (NO /config). `gate` = módulo que habilita la tarjeta
-  // (por defecto = id); BitNinja se gatea por su propio módulo.
+  // `del` = ruta DELETE; por defecto = base. `gate` = módulo que habilita la tarjeta
+  // (por defecto = id).
   // Bloque i18n de la tarjeta ElevenLabs (null-safe como `cred` más abajo: si el
   // namespace perdiera el bloque, la tarjeta degrada en vez de tumbar el SSR).
   const credElevenLabs = ((
@@ -231,18 +230,6 @@ export default function pages_panel_settings_index(props: any) {
       docUrl: "https://expo.dev/settings/access-tokens",
     },
     {
-      id: "openclaw",
-      label: "OpenClaw",
-      icon: "ti-robot",
-      base: "/api/openclaw/config",
-      del: "/api/openclaw/api-key",
-      test: "/api/openclaw/test",
-      putKey: "apiKey",
-      setField: "apiKeySet",
-      previewField: "apiKeyPreview",
-      docUrl: "",
-    },
-    {
       id: "repository-store",
       gate: "repository-store|files",
       label: "Git / GitHub",
@@ -254,18 +241,6 @@ export default function pages_panel_settings_index(props: any) {
       setField: "tokenConfigured",
       previewField: "",
       docUrl: "https://github.com/settings/tokens",
-    },
-    {
-      id: "bitninja",
-      label: "BitNinja",
-      icon: "ti-shield-check",
-      base: "/api/bitninja/config",
-      del: "/api/bitninja/config",
-      test: "",
-      putKey: "licenseKey",
-      setField: "tokenSet",
-      previewField: "tokenPreview",
-      docUrl: "https://bitninja.io",
     },
     // ElevenLabs: credencial del módulo Agentes IA (traducción en tiempo real de
     // las audiollamadas) → se gatea por "assistant", no por un módulo propio.
@@ -333,19 +308,6 @@ export default function pages_panel_settings_index(props: any) {
       docUrl:
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
     },
-  ];
-  // Conectores MCP (almacenamiento/Notion) gestionados por el asistente IA vía
-  // /api/ai/connectors. Los campos de credenciales los provee la API
-  // (credentialFields); aquí solo declaramos id/label/icono y el gate.
-  const CONNECTOR_CREDENTIALS = [
-    {
-      id: "google-drive",
-      label: "Google Drive",
-      icon: "ti-brand-google-drive",
-    },
-    { id: "onedrive", label: "OneDrive", icon: "ti-brand-onedrive" },
-    { id: "dropbox", label: "Dropbox", icon: "ti-brand-dropbox" },
-    { id: "notion", label: "Notion", icon: "ti-brand-notion" },
   ];
   // Null-safe: si el namespace i18n perdiera el bloque `credentials` (p.ej. un
   // regen/revert de locales), el tab degrada en vez de tumbar la página (500).
@@ -498,7 +460,6 @@ export default function pages_panel_settings_index(props: any) {
               credGuides={credGuides}
               TOKEN_CREDENTIALS={isAdmin ? TOKEN_CREDENTIALS : []}
               STORAGE_CREDENTIALS={isAdmin ? STORAGE_CREDENTIALS : []}
-              CONNECTOR_CREDENTIALS={isAdmin ? CONNECTOR_CREDENTIALS : []}
               MANAGED_CREDENTIALS={MANAGED_CREDENTIALS}
             />
 

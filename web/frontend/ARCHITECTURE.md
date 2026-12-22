@@ -60,7 +60,7 @@ src/
 - **`pages/panel/<feature>/`** — una carpeta por módulo del backend:
   `files`, `terminal`, `dns`, `ssl`, `mail`, `firewall`, `backups`, `cron`,
   `monitor`, `clamav`, `hosting`, `webhooks`, `users`, `assistant`,
-  `openclaw`, `modules`, `repository-store`, `preferences`, `settings`,
+  `modules`, `repository-store`, `preferences`, `settings`,
   `docs`. Espejo de los módulos de `LUXIPANEL/backend`.
 - **`components/`** — `ui/` (design system), `layout/`, `auth/`,
   `panel-files/` (explorador, Monaco), `floating-terminal/` (terminal flotante).
@@ -313,7 +313,7 @@ Reglas adicionales:
   Si NO se agrega, el `.ts` no se compila y se sirve un `.js` viejo
   committed → confusión total al debuggear. Validar con
   `grep -c "INIT_COOLDOWN_MS" public/scripts/extracted/pages/panel/<mod>/index-script1.js`.
-- **Scripts pre-built sin `.ts` (clamav, openclaw)**: el `.js` está
+- **Scripts pre-built sin `.ts` (clamav)**: el `.js` está
   committed en `public/scripts/extracted/pages/panel/<mod>/`. Editar el
   `.js` directamente y copiar a `dist/client/`. NO agregar a
   `build-extracted.mjs` mientras no haya `.ts` fuente — esbuild fallaría.

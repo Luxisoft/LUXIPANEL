@@ -124,15 +124,6 @@ const settings = {
       "r2Hint": "Identifiant R2 au niveau du compte réutilisable par Sauvegardes : définissez les clés une seule fois ici et choisissez simplement un bucket dans Sauvegardes.",
       "s3Hint": "Identifiant S3 réutilisable par Sauvegardes : définissez les clés une seule fois ici et choisissez simplement un bucket dans Sauvegardes."
     },
-    "connector": {
-      "connect": "Enregistrer et connecter",
-      "disconnect": "Déconnecter",
-      "connected": "Connecté",
-      "configured": "Configuré",
-      "notConnected": "Non connecté",
-      "unavailable": "Nécessite l'activation du module Agents IA",
-      "setupGuide": "Guide de configuration"
-    },
     "help": {
       "tabConfig": "Configurer",
       "tabHelp": "Aide",
@@ -157,15 +148,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Jetons d'accès Expo"
         },
-        "openclaw": {
-          "steps": [
-            "Accédez à openclaw.ai et connectez-vous.",
-            "Générez ou copiez votre clé API depuis le tableau de bord OpenClaw.",
-            "Collez-la dans « Configurer » (ajustez le point de terminaison et le modèle par défaut s'ils diffèrent)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "Accédez à github.com → « Paramètres » → « Paramètres des développeurs » → « Tokens d'accès personnels ».",
@@ -174,15 +156,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "Jetons GitHub"
-        },
-        "bitninja": {
-          "steps": [
-            "Accédez au tableau de bord BitNinja (admin.bitninja.io) et connectez-vous.",
-            "Copiez votre License Key depuis la section licences/serveurs.",
-            "Collez-la dans « Configurer »."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [

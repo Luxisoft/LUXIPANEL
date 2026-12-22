@@ -91,7 +91,7 @@ export type ModalShellProps = {
  * Shared modal chrome: backdrop + Escape-to-close + body pointer-events, plus
  * an optional structured header/body/footer skeleton.
  *
- * The same backdrop chrome was duplicated across `OfficeConnectors.tsx`,
+ * The same backdrop chrome was duplicated across other modals,
  * `ConversationMedia.tsx`, `DashboardTab.tsx`, `StructurePanel.tsx`,
  * `TeamTemplatesModal.tsx` and `AssistantFileEditorModal.tsx`. This component
  * factors out the boilerplate (portal, fixed inset-0 overlay, backdrop click,

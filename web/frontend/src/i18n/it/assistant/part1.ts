@@ -740,33 +740,6 @@ const assistantPart1 = {
     "snippetsHelp": "Pre-filtra gli snippets del terminale disponibili nelle chat di questo progetto: scegli una categoria e, facoltativamente, i tag di quella categoria. Nessuna categoria = nessun filtro.",
     "snippetsNoAccess": "Impossibile caricare gli snippets del terminale (richiede il permesso del terminale).",
     "snippetsNoTags": "Questa categoria non ha tag."
-  },
-  "officeConnectors": {
-    "statusConnected": "Connesso",
-    "statusError": "Errore",
-    "statusConfigured": "Configurato",
-    "statusDisconnected": "Disconnesso",
-    "connectFailed": "Impossibile connettersi",
-    "disconnectFailed": "Impossibile disconnettersi",
-    "managerTitle": "Connetti strumenti office",
-    "close": "Chiudi",
-    "managerHint": "Quando colleghi uno strumento appare un pulsante nella chat (accanto ad allega) per consultare e allegare i suoi file.",
-    "howToConfigure": "Come configurare {name}",
-    "reconfigure": "Riconfigura",
-    "disconnect": "Disconnetti",
-    "connect": "Connetti",
-    "requiredMark": " *",
-    "cancel": "Annulla",
-    "connecting": "Connessione…",
-    "saveAndConnect": "Salva e connetti",
-    "loadFilesFailed": "Impossibile caricare i file",
-    "attachFailed": "Impossibile allegare il file",
-    "searchPlaceholder": "Cerca in {name}…",
-    "search": "Cerca",
-    "loading": "Caricamento…",
-    "noResults": "Nessun risultato.",
-    "openFolder": "Apri cartella",
-    "attachToChat": "Allega alla chat"
   }
 } as const;
 

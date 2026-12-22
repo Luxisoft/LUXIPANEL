@@ -3,7 +3,7 @@
 /**
  * `fetch` bounded by a timeout — the `AbortController` + `setTimeout(abort)` +
  * `clearTimeout` triad written out by hand in a handful of external-API
- * clients (cloudflare, expo, firewall/cloudflare-ips, openclaw). One helper,
+ * clients (cloudflare, expo, firewall/cloudflare-ips). One helper,
  * one behaviour.
  *
  * The helper does NOT swallow the abort: when the timer fires, `fetch` rejects

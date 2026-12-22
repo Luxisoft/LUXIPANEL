@@ -61,7 +61,6 @@ type ModulesCatalogI18n = {
 const MODULE_ICONS: Record<string, string> = {
   admin: "ti-shield-cog",
   backup: "ti-archive",
-  bitninja: "ti-shield-check",
   cron: "ti-clock",
   dashboard: "ti-layout-dashboard",
   databases: "ti-database",
@@ -71,7 +70,6 @@ const MODULE_ICONS: Record<string, string> = {
   mail: "ti-mail",
   monitor: "ti-activity",
   "server-alerts": "ti-bell-ringing",
-  openclaw: "ti-brain",
   "security-audit": "ti-shield-search",
   users: "ti-users",
   webhooks: "ti-webhook",

@@ -4,7 +4,7 @@
  * `makeSecretConfigService()` — the "one integration secret in panel_settings"
  * service, parameterized (B-08).
  *
- * Cloudflare, Expo and BitNinja each shipped a byte-for-byte clone of the same
+ * Cloudflare and Expo each shipped a byte-for-byte clone of the same
  * service (`{tokenSet, tokenPreview}` view, `maskKey()`, `getConfig()` over
  * `settingsRepository.getByCategory`, `save`, `clear` through
  * `serverSettingsService.remove`, and a raw getter). Only the category, the key
@@ -19,7 +19,7 @@
  *    the "deleted" secret on disk and in `GET /api/settings`.
  *  - `get()` throws `AppError(409, <missing.code>)` when the module declares a
  *    `missing` mapping (Cloudflare/Expo), and returns `""` when it does not
- *    (BitNinja, whose installer degrades instead of failing).
+ *    (callers that degrade instead of failing).
  */
 
 import { settingsRepository } from "../repositories/index.js";

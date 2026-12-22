@@ -4,7 +4,7 @@
  * Opens the modal, POSTs to a module's install endpoint, shows the live
  * package-manager log in the modal, and routes sudo-password prompts through
  * the shared `withSudo` flow. Reusable by any module that installs libraries
- * (firewall, bitninja, mail, …).
+ * (firewall, mail, …).
  *
  * Backend contract: the endpoint returns `{ ok, data: { output?: string,
  * code?: "SUDO_PASSWORD_REQUIRED" | "SUDO_PASSWORD_INVALID" } }`. `withSudo`

@@ -29,7 +29,6 @@ import {
   BrandDns,
   BrandExpo,
   BrandObsidian,
-  BrandOpenclaw,
 } from "./tabler-icons";
 
 /**
@@ -62,7 +61,6 @@ export const LUX_MODULES: LuxModule[] = [
   { id: "monitor", route: "monitor", icon: TablerActivity, labelKey: "monitor" },               // ti-activity
   { id: "files", route: "files", icon: TablerFolder, labelKey: "files" },                        // ti-folder
   { id: "firewall", route: "firewall", icon: TablerShieldLock, labelKey: "firewall" },           // ti-shield-lock
-  { id: "bitninja", route: "bitninja", icon: TablerShieldCheck, labelKey: "bitninja" },          // ti-shield-check
   { id: "mail", route: "mail", icon: TablerMail, labelKey: "mail" },                             // ti-mail
   { id: "dns", route: "nginx", icon: BrandDns, labelKey: "dns" },                                // logo nginx (ruta /panel/nginx)
   { id: "backups", route: "backups", icon: BrandBackups, labelKey: "backups" },                  // logo backups
@@ -73,7 +71,6 @@ export const LUX_MODULES: LuxModule[] = [
   { id: "expo", route: "expo", icon: BrandExpo, labelKey: "expo" },                              // logo Expo
   { id: "repository-store", route: "repository-store", icon: TablerBrandGithub, labelKey: "repositoryStore" }, // ti-brand-github
   { id: "webhooks", route: "webhooks", icon: TablerWebhook, labelKey: "webhooks" },              // ti-webhook
-  { id: "openclaw", route: "openclaw", icon: BrandOpenclaw, labelKey: "openclaw" },              // logo OpenClaw
   { id: "hosting", route: "hosting", icon: TablerBuilding, labelKey: "hosting" },
   { id: "project-map", route: "project-map", icon: TablerLayoutDashboard, labelKey: "projectMap" },
   { id: "codebase-graph", route: "codebase-graph", icon: TablerBrain, labelKey: "codebaseGraph" },                // ti-building

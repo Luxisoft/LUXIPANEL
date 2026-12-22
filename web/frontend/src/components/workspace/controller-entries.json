@@ -6,13 +6,6 @@
     ],
     "directory": "src/pages/panel/backups"
   },
-  "pages_panel_bitninja_index": {
-    "scripts": [
-      "\n  import \"/scripts/extracted/pages/panel/bitninja/index-script1.js?v=20261222-subtle-refresh\";\n",
-      "import \"/scripts/extracted/components/ui/view-settings-modal.js?v=20260928-sections\";"
-    ],
-    "directory": "src/pages/panel/bitninja"
-  },
   "pages_panel_chat_index": {
     "scripts": [],
     "directory": "src/pages/panel/chat"
@@ -64,7 +57,7 @@
   },
   "pages_panel_firewall_index": {
     "scripts": [
-      "\n  import \"/scripts/extracted/pages/panel/firewall/index-script1.js?v=20261222-subtle-refresh\";\n",
+      "\n  import \"/scripts/extracted/pages/panel/firewall/index-script1.js?v=20261222-modules-retired\";\n",
       "import \"/scripts/extracted/components/ui/view-settings-modal.js?v=20260928-sections\";"
     ],
     "directory": "src/pages/panel/firewall"
@@ -94,7 +87,7 @@
   },
   "pages_panel_modules_index": {
     "scripts": [
-      "\n  import \"/scripts/extracted/pages/panel/modules/index-script1.js?v=20261222-subtle-refresh\";\n"
+      "\n  import \"/scripts/extracted/pages/panel/modules/index-script1.js?v=20261222-modules-retired\";\n"
     ],
     "directory": "src/pages/panel/modules"
   },
@@ -119,12 +112,6 @@
       "import \"/scripts/extracted/components/ui/view-settings-modal.js?v=20260928-sections\";"
     ],
     "directory": "src/pages/panel/obsidian"
-  },
-  "pages_panel_openclaw_index": {
-    "scripts": [
-      "\n  import \"/scripts/extracted/pages/panel/openclaw/index-script1.js\";\n"
-    ],
-    "directory": "src/pages/panel/openclaw"
   },
   "pages_panel_preferences_index": {
     "scripts": [
@@ -158,7 +145,7 @@
   "pages_panel_settings_index": {
     "scripts": [
       "\n  // LUXIPANEL is standalone: the panel is never auth-managed by an external\n  // license server, and every user manages their OWN passkeys/recovery/2FA on\n  // the connected server. `CAN_MANAGE_LOCAL_AUTH` (read by settings/state.ts)\n  // is therefore always true here.\n  window.__LUXIPANEL_CAN_MANAGE_LOCAL_AUTH__ = true;\n",
-      "\n  import \"/scripts/extracted/pages/panel/settings/index-script1.js?v=20261222-table-menu\";\n  import \"/scripts/extracted/pages/panel/settings/modules-cache.js?v=20261222-subtle-refresh\";\n  import \"/scripts/extracted/pages/panel/settings/credentials-script1.js?v=20261222-subtle-refresh\";\n  import \"/scripts/extracted/pages/panel/settings/servers-script1.js?v=20261222-table-menu\";\n"
+      "\n  import \"/scripts/extracted/pages/panel/settings/index-script1.js?v=20261222-table-menu\";\n  import \"/scripts/extracted/pages/panel/settings/modules-cache.js?v=20261222-subtle-refresh\";\n  import \"/scripts/extracted/pages/panel/settings/credentials-script1.js?v=20261222-modules-retired\";\n  import \"/scripts/extracted/pages/panel/settings/servers-script1.js?v=20261222-table-menu\";\n"
     ],
     "directory": "src/pages/panel/settings"
   },

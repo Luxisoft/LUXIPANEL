@@ -16,7 +16,6 @@ const CANONICAL_MODULES = [
   "dns", "backups", "cron", "webhooks",
   // Previously MISSING from the stale VALID_MODULES literal:
   "obsidian", "databases", "cloudflare", "expo", "hosting", "terminal",
-  "bitninja", "openclaw",
 ];
 
 vi.mock("../../auth/services/role-permissions.service.js", () => ({

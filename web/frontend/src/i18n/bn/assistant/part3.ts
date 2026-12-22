@@ -31,9 +31,6 @@ const assistantPart3 = {
     "backup.list_jobs": {
       "title": "কনফিগার করা ব্যাকআপ তালিকা"
     },
-    "bitninja.status": {
-      "title": "BitNinja স্ট্যাটাস"
-    },
     "cloudflare.status": {
       "title": "Cloudflare স্ট্যাটাস"
     },
@@ -339,12 +336,6 @@ const assistantPart3 = {
     },
     "obsidian.sync_containers": {
       "title": "প্রসঙ্গ কন্টেইনার সিংক করুন"
-    },
-    "openclaw.config": {
-      "title": "OpenClaw কনফিগারেশন"
-    },
-    "openclaw.test_connection": {
-      "title": "OpenClaw সংযোগ পরীক্ষা করুন"
     },
     "security-audit.last_report": {
       "title": "সর্বশেষ অডিট রিপোর্ট"

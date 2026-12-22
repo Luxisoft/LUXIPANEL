@@ -19,10 +19,6 @@ const moduleCatalog = {
     "name": "ফায়ারওয়াল",
     "description": "UFW নিয়ম ব্যবস্থাপনা এবং IP ব্লকিং।"
   },
-  "bitninja": {
-    "name": "BitNinja",
-    "description": "সমন্বিত নিরাপত্তা এজেন্ট: WAF, anti-DoS, ম্যালওয়্যার শনাক্তকরণ এবং IP রেপুটেশন।"
-  },
   "assistant": {
     "name": "AI এজেন্ট",
     "description": "ডায়াগনস্টিক ও অটোমেশনের জন্য AI সহকারী।"
@@ -67,10 +63,6 @@ const moduleCatalog = {
     "name": "ওয়েবহুক",
     "description": "প্যানেল ইভেন্টের HTTP নোটিফিকেশন।"
   },
-  "openclaw": {
-    "name": "OpenClaw",
-    "description": "মডেল সিলেক্টরসহ OpenClaw AI-তে সংযোগ।"
-  },
   "hosting": {
     "name": "হোস্টিং",
     "description": "সাইট, vhost এবং সহায়তাকৃত ডিপ্লয়মেন্ট।"
@@ -82,30 +74,6 @@ const moduleCatalog = {
   "module-dev": {
     "name": "আমার মডিউল",
     "description": "আপনার মার্কেটপ্লেস মডিউলের লাইফসাইকেল: পর্যালোচনার অবস্থা, জমা, টেস্ট এবং প্রাইভেট প্রিভিউ।"
-  },
-  "filesystem-mcp": {
-    "name": "Filesystem MCP",
-    "description": "ফাইলসিস্টেম অপারেশনের জন্য MCP।"
-  },
-  "github-mcp": {
-    "name": "GitHub MCP",
-    "description": "GitHub API-এর বিরুদ্ধে অপারেশনের জন্য MCP।"
-  },
-  "google-drive": {
-    "name": "Google Drive",
-    "description": "সহকারীর চ্যাট থেকে আপনার Google Drive-এর ডকুমেন্ট খুঁজুন এবং সংযুক্ত করুন।"
-  },
-  "onedrive": {
-    "name": "OneDrive",
-    "description": "চ্যাট থেকে Microsoft OneDrive / SharePoint-এর ফাইল অ্যাক্সেস করুন।"
-  },
-  "dropbox": {
-    "name": "Dropbox",
-    "description": "চ্যাট থেকে Dropbox-এর ফাইল খুঁজুন এবং সংযুক্ত করুন।"
-  },
-  "notion": {
-    "name": "Notion",
-    "description": "চ্যাট থেকে Notion-এর পেজ এবং ডেটাবেস দেখুন।"
   }
 } as const;
 

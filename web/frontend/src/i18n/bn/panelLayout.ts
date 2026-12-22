@@ -62,7 +62,6 @@ const panelLayout = {
     "monitor": "মনিটর",
     "files": "ফাইলস",
     "firewall": "Firewall",
-    "bitninja": "BitNinja",
     "users": "ব্যবহারকারী",
     "assistant": "AI এজেন্ট",
     "terminal": "টার্মিনাল",
@@ -80,7 +79,6 @@ const panelLayout = {
     "ssl": "SSL",
     "webhooks": "Webhooks",
     "hosting": "হোস্টিং",
-    "openclaw": "OpenClaw",
     "preferences": "আমার পছন্দ",
     "moduleDev": "মডিউল ডেভ",
     "expo": "Expo",
@@ -292,7 +290,6 @@ const panelLayout = {
     "repository-store.tab.cloned": "ক্লোন করা",
     "repository-store.tab.update": "আপডেট",
     "modules.tab.installed": "ইনস্টল করা",
-    "modules.tab.integrations": "ইন্টিগ্রেশন",
     "settings.tab.general": "সাধারণ",
     "settings.tab.layout": "নকশা ও ব্র্যান্ডিং",
     "settings.tab.security": "নিরাপত্তা",
@@ -342,11 +339,6 @@ const panelLayout = {
       "audit": "নিরীক্ষা",
       "rules": "UFW নিয়মাবলী",
       "fail2ban": "Fail2ban"
-    },
-    "bitninja": {
-      "status": "অবস্থা",
-      "components": "উপাদান",
-      "logs": "রেকর্ড"
     },
     "mail": {
       "emails": "ইমেইলসমূহ",
@@ -427,9 +419,6 @@ const panelLayout = {
       "webhooks": "ওয়েবহুক",
       "keys": "কী",
       "discovered": "শনাক্তকৃত"
-    },
-    "openclaw": {
-      "assistant": "সহকারী"
     },
     "hosting": {
       "accounts": "অ্যাকাউন্ট",

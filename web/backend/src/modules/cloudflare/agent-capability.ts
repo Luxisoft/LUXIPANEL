@@ -5,7 +5,7 @@
  * Handlers run inside the assistant request scope: anything that touches
  * settingsRepository (the stored token) is wrapped in
  * `runWithExecutor(requireExecutor(), ...)` so the per-target settings
- * sidecar resolves correctly (openclaw pattern).
+ * sidecar resolves correctly.
  */
 
 import type { AgentCapability } from "../../shared/agent-capability/index.js";

@@ -19,7 +19,7 @@ import {
  *   await runInstall({ id: "firewall", endpoint: "/api/firewall/install", body: {...} });
  *
  * The helper resolves elements by the `id` prop, so the same component can be
- * dropped into any module (firewall, bitninja, mail, …). Sudo prompting is
+ * dropped into any module (firewall, mail, …). Sudo prompting is
  * handled by the helper via the shared `withSudo` flow.
  *
  * Element id contract (derived from `id`):

@@ -42,30 +42,6 @@ export default function pages_panel_modules_index(props: any) {
               </span>
             </button>
             <button
-              id="tab-modules"
-              className="tab-btn inline-flex items-center gap-2 border-b-2 border-transparent px-4 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground"
-            >
-              <span>{t.modules.tabs.modules}</span>
-              <span
-                id="tab-modules-count"
-                className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold"
-              >
-                —
-              </span>
-            </button>
-            <button
-              id="tab-integrations"
-              className="tab-btn inline-flex items-center gap-2 border-b-2 border-transparent px-4 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground"
-            >
-              <span>{t.modules.tabs.integrations}</span>
-              <span
-                id="tab-integrations-count"
-                className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold"
-              >
-                —
-              </span>
-            </button>
-            <button
               id="tab-installed"
               className="tab-btn inline-flex items-center gap-2 border-b-2 border-transparent px-4 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground"
             >

@@ -10,7 +10,7 @@ export * from "./assistant-api/voice";
 export * from "./assistant-api/agent-stream";
 export * from "./assistant-api/team";
 export * from "./assistant-api/modules";
-export * from "./assistant-api/connectors";
+export * from "./assistant-api/notify-prefs";
 export * from "./assistant-api/skills";
 export * from "./assistant-api/conversations";
 export * from "./assistant-api/storage";

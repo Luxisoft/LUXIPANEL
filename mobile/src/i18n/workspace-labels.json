@@ -4,7 +4,6 @@
       "monitor": "Monitor",
       "files": "Archivos",
       "firewall": "Firewall",
-      "bitninja": "BitNinja",
       "users": "Usuarios",
       "assistant": "Agentes IA",
       "terminal": "Terminal",
@@ -22,7 +21,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "Hosting",
-      "openclaw": "OpenClaw",
       "preferences": "Mis preferencias",
       "moduleDev": "Dev de módulos",
       "expo": "Expo",
@@ -93,11 +91,6 @@
         "audit": "Auditoría",
         "rules": "Reglas UFW",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "Estado",
-        "components": "Componentes",
-        "logs": "Registro"
       },
       "mail": {
         "emails": "Correos",
@@ -179,9 +172,6 @@
         "keys": "Claves",
         "discovered": "Detectados"
       },
-      "openclaw": {
-        "assistant": "Asistente"
-      },
       "hosting": {
         "accounts": "Cuentas",
         "new": "Nueva cuenta"
@@ -225,7 +215,6 @@
       "monitor": "Monitor",
       "files": "Files",
       "firewall": "Firewall",
-      "bitninja": "BitNinja",
       "users": "Users",
       "assistant": "AI Agents",
       "terminal": "Terminal",
@@ -243,7 +232,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "Hosting",
-      "openclaw": "OpenClaw",
       "preferences": "My preferences",
       "moduleDev": "Module Dev",
       "expo": "Expo",
@@ -314,11 +302,6 @@
         "audit": "Audit",
         "rules": "UFW rules",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "Status",
-        "components": "Components",
-        "logs": "Log"
       },
       "mail": {
         "emails": "Mail",
@@ -400,9 +383,6 @@
         "keys": "Keys",
         "discovered": "Discovered"
       },
-      "openclaw": {
-        "assistant": "Assistant"
-      },
       "hosting": {
         "accounts": "Accounts",
         "new": "New account"
@@ -446,7 +426,6 @@
       "monitor": "Moniteur",
       "files": "Fichiers",
       "firewall": "Pare-feu",
-      "bitninja": "BitNinja",
       "users": "Utilisateurs",
       "assistant": "Agents IA",
       "terminal": "Terminal",
@@ -464,7 +443,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "Hébergement",
-      "openclaw": "OpenClaw",
       "preferences": "Mes préférences",
       "moduleDev": "Dev de modules",
       "expo": "Expo",
@@ -535,11 +513,6 @@
         "audit": "Audit",
         "rules": "Règles UFW",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "État",
-        "components": "Composants",
-        "logs": "Enregistrement"
       },
       "mail": {
         "emails": "E-mails",
@@ -621,9 +594,6 @@
         "keys": "Clés",
         "discovered": "Détectés"
       },
-      "openclaw": {
-        "assistant": "Assistant"
-      },
       "hosting": {
         "accounts": "Comptes",
         "new": "Nouveau compte"
@@ -667,7 +637,6 @@
       "monitor": "Überwachung",
       "files": "Dateien",
       "firewall": "Firewall",
-      "bitninja": "BitNinja",
       "users": "Benutzer",
       "assistant": "KI-Agenten",
       "terminal": "Terminal",
@@ -685,7 +654,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "Hosting",
-      "openclaw": "OpenClaw",
       "preferences": "Meine Einstellungen",
       "moduleDev": "Modul-Dev",
       "expo": "Expo",
@@ -756,11 +724,6 @@
         "audit": "Prüfung",
         "rules": "UFW-Regeln",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "Status",
-        "components": "Komponenten",
-        "logs": "Datensatz"
       },
       "mail": {
         "emails": "E-Mails",
@@ -842,9 +805,6 @@
         "keys": "Schlüssel",
         "discovered": "Erkannt"
       },
-      "openclaw": {
-        "assistant": "Assistent"
-      },
       "hosting": {
         "accounts": "Konten",
         "new": "Neues Konto"
@@ -888,7 +848,6 @@
       "monitor": "Monitoraggio",
       "files": "File",
       "firewall": "Firewall",
-      "bitninja": "BitNinja",
       "users": "Utenti",
       "assistant": "Agenti IA",
       "terminal": "Terminale",
@@ -906,7 +865,6 @@
       "ssl": "SSL",
       "webhooks": "Webhook",
       "hosting": "Hosting",
-      "openclaw": "OpenClaw",
       "preferences": "Le mie preferenze",
       "moduleDev": "Dev moduli",
       "expo": "Expo",
@@ -977,11 +935,6 @@
         "audit": "Verifica",
         "rules": "Regole UFW",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "Stato",
-        "components": "Componenti",
-        "logs": "Record"
       },
       "mail": {
         "emails": "Email",
@@ -1063,9 +1016,6 @@
         "keys": "Chiavi",
         "discovered": "Rilevati"
       },
-      "openclaw": {
-        "assistant": "Assistente"
-      },
       "hosting": {
         "accounts": "Account",
         "new": "Nuovo account"
@@ -1109,7 +1059,6 @@
       "monitor": "Monitoramento",
       "files": "Arquivos",
       "firewall": "Firewall",
-      "bitninja": "BitNinja",
       "users": "Usuários",
       "assistant": "Agentes IA",
       "terminal": "Terminal",
@@ -1127,7 +1076,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "Alojamento",
-      "openclaw": "OpenClaw",
       "preferences": "Minhas preferências",
       "moduleDev": "Dev de módulos",
       "expo": "Expo",
@@ -1198,11 +1146,6 @@
         "audit": "Auditoria",
         "rules": "Regras UFW",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "Status",
-        "components": "Componentes",
-        "logs": "Registo"
       },
       "mail": {
         "emails": "E-mails",
@@ -1284,9 +1227,6 @@
         "keys": "Chaves",
         "discovered": "Detectados"
       },
-      "openclaw": {
-        "assistant": "Assistente"
-      },
       "hosting": {
         "accounts": "Contas",
         "new": "Nova conta"
@@ -1330,7 +1270,6 @@
       "monitor": "المراقبة",
       "files": "الملفات",
       "firewall": "جدار الحماية",
-      "bitninja": "BitNinja",
       "users": "المستخدمون",
       "assistant": "وكلاء الذكاء الاصطناعي",
       "terminal": "الطرفية",
@@ -1348,7 +1287,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "الاستضافة",
-      "openclaw": "OpenClaw",
       "preferences": "تفضيلاتي",
       "moduleDev": "تطوير الوحدات",
       "expo": "Expo",
@@ -1419,11 +1357,6 @@
         "audit": "تدقيق",
         "rules": "قواعد UFW",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "الحالة",
-        "components": "المكوّنات",
-        "logs": "سجل"
       },
       "mail": {
         "emails": "البريد الإلكتروني",
@@ -1505,9 +1438,6 @@
         "keys": "المفاتيح",
         "discovered": "المكتشفة"
       },
-      "openclaw": {
-        "assistant": "المساعد"
-      },
       "hosting": {
         "accounts": "الحسابات",
         "new": "حساب جديد"
@@ -1551,7 +1481,6 @@
       "monitor": "মনিটর",
       "files": "ফাইলস",
       "firewall": "Firewall",
-      "bitninja": "BitNinja",
       "users": "ব্যবহারকারী",
       "assistant": "AI এজেন্ট",
       "terminal": "টার্মিনাল",
@@ -1569,7 +1498,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "হোস্টিং",
-      "openclaw": "OpenClaw",
       "preferences": "আমার পছন্দ",
       "moduleDev": "মডিউল ডেভ",
       "expo": "Expo",
@@ -1640,11 +1568,6 @@
         "audit": "নিরীক্ষা",
         "rules": "UFW নিয়মাবলী",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "অবস্থা",
-        "components": "উপাদান",
-        "logs": "রেকর্ড"
       },
       "mail": {
         "emails": "ইমেইলসমূহ",
@@ -1726,9 +1649,6 @@
         "keys": "কী",
         "discovered": "শনাক্তকৃত"
       },
-      "openclaw": {
-        "assistant": "সহকারী"
-      },
       "hosting": {
         "accounts": "অ্যাকাউন্ট",
         "new": "নতুন অ্যাকাউন্ট"
@@ -1772,7 +1692,6 @@
       "monitor": "मॉनिटर",
       "files": "फ़ाइलें",
       "firewall": "Firewall",
-      "bitninja": "BitNinja",
       "users": "उपयोगकर्ता",
       "assistant": "AI एजेंट",
       "terminal": "टर्मिनल",
@@ -1790,7 +1709,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "होस्टिंग",
-      "openclaw": "OpenClaw",
       "preferences": "मेरी प्राथमिकताएँ",
       "moduleDev": "मॉड्यूल डेव",
       "expo": "Expo",
@@ -1861,11 +1779,6 @@
         "audit": "ऑडिट",
         "rules": "UFW नियम",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "स्थिति",
-        "components": "घटक",
-        "logs": "रिकॉर्ड"
       },
       "mail": {
         "emails": "ईमेल",
@@ -1947,9 +1860,6 @@
         "keys": "कुंजियाँ",
         "discovered": "पता लगाए गए"
       },
-      "openclaw": {
-        "assistant": "सहायक"
-      },
       "hosting": {
         "accounts": "खाते",
         "new": "नया खाता"
@@ -1993,7 +1903,6 @@
       "monitor": "モニター",
       "files": "ファイル",
       "firewall": "ファイアウォール",
-      "bitninja": "BitNinja",
       "users": "ユーザー",
       "assistant": "AIエージェント",
       "terminal": "ターミナル",
@@ -2011,7 +1920,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "ホスティング",
-      "openclaw": "OpenClaw",
       "preferences": "マイ設定",
       "moduleDev": "モジュール開発",
       "expo": "Expo",
@@ -2082,11 +1990,6 @@
         "audit": "監査",
         "rules": "UFWルール",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "状態",
-        "components": "コンポーネント",
-        "logs": "レコード"
       },
       "mail": {
         "emails": "メール",
@@ -2168,9 +2071,6 @@
         "keys": "キー",
         "discovered": "検出済み"
       },
-      "openclaw": {
-        "assistant": "アシスタント"
-      },
       "hosting": {
         "accounts": "アカウント",
         "new": "新規アカウント"
@@ -2214,7 +2114,6 @@
       "monitor": "모니터",
       "files": "파일",
       "firewall": "방화벽",
-      "bitninja": "BitNinja",
       "users": "사용자",
       "assistant": "AI 에이전트",
       "terminal": "터미널",
@@ -2232,7 +2131,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "호스팅",
-      "openclaw": "OpenClaw",
       "preferences": "내 환경설정",
       "moduleDev": "모듈 개발",
       "expo": "Expo",
@@ -2303,11 +2201,6 @@
         "audit": "감사",
         "rules": "UFW 규칙",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "상태",
-        "components": "구성 요소",
-        "logs": "레코드"
       },
       "mail": {
         "emails": "이메일",
@@ -2389,9 +2282,6 @@
         "keys": "키",
         "discovered": "감지됨"
       },
-      "openclaw": {
-        "assistant": "어시스턴트"
-      },
       "hosting": {
         "accounts": "계정",
         "new": "새 계정"
@@ -2435,7 +2325,6 @@
       "monitor": "Монитор",
       "files": "Файлы",
       "firewall": "Firewall",
-      "bitninja": "BitNinja",
       "users": "Пользователи",
       "assistant": "ИИ-агенты",
       "terminal": "Терминал",
@@ -2453,7 +2342,6 @@
       "ssl": "SSL",
       "webhooks": "Webhooks",
       "hosting": "Хостинг",
-      "openclaw": "OpenClaw",
       "preferences": "Мои настройки",
       "moduleDev": "Разработка модулей",
       "expo": "Expo",
@@ -2524,11 +2412,6 @@
         "audit": "Аудит",
         "rules": "Правила UFW",
         "fail2ban": "Fail2ban"
-      },
-      "bitninja": {
-        "status": "Состояние",
-        "components": "Компоненты",
-        "logs": "Запись"
       },
       "mail": {
         "emails": "Почтовые ящики",
@@ -2609,9 +2492,6 @@
         "webhooks": "Вебхуки",
         "keys": "Ключи",
         "discovered": "Обнаруженные"
-      },
-      "openclaw": {
-        "assistant": "Ассистент"
       },
       "hosting": {
         "accounts": "Учётные записи",

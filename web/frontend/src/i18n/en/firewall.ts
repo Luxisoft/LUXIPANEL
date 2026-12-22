@@ -82,7 +82,6 @@ const firewall = {
     "findingsCount": "{n} findings found",
     "completedAt": "Completed in {time}",
     "scanAiProgress": "AI analysis: {pct}%",
-    "scanBitNinjaProgress": "BitNinja: {pct}%",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%",

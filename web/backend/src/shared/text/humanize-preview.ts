@@ -6,9 +6,9 @@
  * notificaciones / push.
  *
  * Motivación (2026-08-25): la campana mostraba cuerpos como
- * `{ "overallRisk": "medium", "keyThreats": ["BitNinja no está …"] }` o el log
+ * `{ "overallRisk": "medium", "keyThreats": ["Fail2ban no está …"] }` o el log
  * de consola con secuencias ANSI. Ninguno es legible para el operador. Aquí
- * traducimos ese payload a `Riesgo: medio · Amenazas: BitNinja no está … (+2)`.
+ * traducimos ese payload a `Riesgo: medio · Amenazas: Fail2ban no está … (+2)`.
  *
  * Puro y sin dependencias: se usa desde el módulo `ai-assistant` (emisores de
  * eventos) y desde `notifications`. No conoce i18n todavía — el texto de las

@@ -740,33 +740,6 @@ const assistantPart1 = {
     "snippetsHelp": "এই প্রকল্পের চ্যাটে উপলব্ধ টার্মিনাল snippets আগে থেকে ফিল্টার করুন: একটি বিভাগ বেছে নিন এবং ঐচ্ছিকভাবে সেই বিভাগের ট্যাগ। বিভাগ ছাড়া = কোনো ফিল্টার নেই।",
     "snippetsNoAccess": "টার্মিনাল snippets লোড করা যায়নি (টার্মিনাল অনুমতি প্রয়োজন)।",
     "snippetsNoTags": "এই বিভাগে কোনো ট্যাগ নেই।"
-  },
-  "officeConnectors": {
-    "statusConnected": "সংযুক্ত",
-    "statusError": "ত্রুটি",
-    "statusConfigured": "কনফিগার করা হয়েছে",
-    "statusDisconnected": "সংযুক্ত নয়",
-    "connectFailed": "সংযোগ করা যায়নি",
-    "disconnectFailed": "সংযোগ বিচ্ছিন্ন করা যায়নি",
-    "managerTitle": "অফিস টুল সংযুক্ত করুন",
-    "close": "বন্ধ করুন",
-    "managerHint": "টুল সংযুক্ত করলে চ্যাটে (সংযুক্তির পাশে) একটি বোতাম দেখাবে যা দিয়ে ফাইল দেখা ও সংযুক্ত করা যাবে।",
-    "howToConfigure": "{name} কনফিগার করার পদ্ধতি",
-    "reconfigure": "পুনরায় কনফিগার করুন",
-    "disconnect": "সংযোগ বিচ্ছিন্ন করুন",
-    "connect": "সংযুক্ত করুন",
-    "requiredMark": " *",
-    "cancel": "বাতিল",
-    "connecting": "সংযোগ হচ্ছে…",
-    "saveAndConnect": "সংরক্ষণ ও সংযুক্ত করুন",
-    "loadFilesFailed": "ফাইল লোড করা যায়নি",
-    "attachFailed": "ফাইল সংযুক্ত করা যায়নি",
-    "searchPlaceholder": "{name}-এ অনুসন্ধান করুন…",
-    "search": "অনুসন্ধান",
-    "loading": "লোড হচ্ছে…",
-    "noResults": "কোনো ফলাফল নেই।",
-    "openFolder": "ফোল্ডার খুলুন",
-    "attachToChat": "চ্যাটে সংযুক্ত করুন"
   }
 } as const;
 

@@ -124,15 +124,6 @@ const settings = {
       "r2Hint": "Учётные данные R2 уровня учётной записи используются резервным копированием: установите ключи один раз здесь и просто выберите бакет в резервном копировании.",
       "s3Hint": "Учётные данные S3, используемые резервным копированием: установите ключи один раз здесь и просто выберите бакет в резервном копировании."
     },
-    "connector": {
-      "connect": "Сохранить и подключиться",
-      "disconnect": "Отключиться",
-      "connected": "Подключено",
-      "configured": "Настроено",
-      "notConnected": "Не подключено",
-      "unavailable": "Требуется включение модуля ИИ-агенты",
-      "setupGuide": "Руководство по настройке"
-    },
     "help": {
       "tabConfig": "Настройка",
       "tabHelp": "Помощь",
@@ -157,15 +148,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Токены доступа Expo"
         },
-        "openclaw": {
-          "steps": [
-            "Перейдите на openclaw.ai и войдите в систему.",
-            "Сгенерируйте или скопируйте API key из панели OpenClaw.",
-            "Вставьте его в поле «Настройка» (при необходимости скорректируйте endpoint и модель по умолчанию)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "Перейдите на github.com → «Settings» → «Developer settings» → «Personal access tokens».",
@@ -174,15 +156,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "Токены GitHub"
-        },
-        "bitninja": {
-          "steps": [
-            "Перейдите в панель BitNinja (admin.bitninja.io) и войдите в систему.",
-            "Скопируйте License Key из раздела лицензий/серверов.",
-            "Вставьте его в поле «Настройка»."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [

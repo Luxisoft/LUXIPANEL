@@ -124,15 +124,6 @@ const settings = {
       "r2Hint": "アカウントレベルのR2認証情報はバックアップによって再利用されます。キーを一度ここに設定すると、バックアップでバケットを選択するだけです。",
       "s3Hint": "S3認証情報はバックアップによって再利用されます。キーを一度ここに設定すると、バックアップでバケットを選択するだけです。"
     },
-    "connector": {
-      "connect": "保存して接続",
-      "disconnect": "切断",
-      "connected": "接続済み",
-      "configured": "構成済み",
-      "notConnected": "未接続",
-      "unavailable": "AIエージェントモジュールが有効である必要があります",
-      "setupGuide": "セットアップガイド"
-    },
     "help": {
       "tabConfig": "構成",
       "tabHelp": "ヘルプ",
@@ -157,15 +148,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Expoアクセストークン"
         },
-        "openclaw": {
-          "steps": [
-            "openclaw.ai にログインします。",
-            "OpenClaw のダッシュボードから API キーを生成またはコピーします。",
-            "「構成」タブに貼り付けます（エンドポイントやデフォルトモデルが異なる場合は調整してください）。"
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "github.com →「Settings」→「Developer settings」→「Personal access tokens」を開きます。",
@@ -174,15 +156,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "GitHubトークン"
-        },
-        "bitninja": {
-          "steps": [
-            "BitNinja パネル（admin.bitninja.io）にログインします。",
-            "ライセンス/サーバーセクションからライセンスキーをコピーします。",
-            "「構成」タブに貼り付けます。"
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [

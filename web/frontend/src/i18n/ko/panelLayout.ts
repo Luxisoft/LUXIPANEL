@@ -62,7 +62,6 @@ const panelLayout = {
     "monitor": "모니터",
     "files": "파일",
     "firewall": "방화벽",
-    "bitninja": "BitNinja",
     "users": "사용자",
     "assistant": "AI 에이전트",
     "terminal": "터미널",
@@ -80,7 +79,6 @@ const panelLayout = {
     "ssl": "SSL",
     "webhooks": "Webhooks",
     "hosting": "호스팅",
-    "openclaw": "OpenClaw",
     "preferences": "내 환경설정",
     "moduleDev": "모듈 개발",
     "expo": "Expo",
@@ -292,7 +290,6 @@ const panelLayout = {
     "repository-store.tab.cloned": "복제됨",
     "repository-store.tab.update": "업데이트",
     "modules.tab.installed": "설치됨",
-    "modules.tab.integrations": "통합",
     "settings.tab.general": "일반",
     "settings.tab.layout": "디자인 및 브랜딩",
     "settings.tab.security": "보안",
@@ -342,11 +339,6 @@ const panelLayout = {
       "audit": "감사",
       "rules": "UFW 규칙",
       "fail2ban": "Fail2ban"
-    },
-    "bitninja": {
-      "status": "상태",
-      "components": "구성 요소",
-      "logs": "레코드"
     },
     "mail": {
       "emails": "이메일",
@@ -427,9 +419,6 @@ const panelLayout = {
       "webhooks": "웹훅",
       "keys": "키",
       "discovered": "감지됨"
-    },
-    "openclaw": {
-      "assistant": "어시스턴트"
     },
     "hosting": {
       "accounts": "계정",

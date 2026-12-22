@@ -19,10 +19,6 @@ const moduleCatalog = {
     "name": "ファイアウォール",
     "description": "UFW ルールの管理と IP のブロック。"
   },
-  "bitninja": {
-    "name": "BitNinja",
-    "description": "総合セキュリティエージェント：WAF、anti-DoS、マルウェア検出、IP レピュテーション。"
-  },
   "assistant": {
     "name": "AIエージェント",
     "description": "診断と自動化のための AI アシスタント。"
@@ -67,10 +63,6 @@ const moduleCatalog = {
     "name": "Webhook",
     "description": "パネルのイベントを HTTP で通知。"
   },
-  "openclaw": {
-    "name": "OpenClaw",
-    "description": "モデルセレクタ付きの OpenClaw AI への接続。"
-  },
   "hosting": {
     "name": "ホスティング",
     "description": "サイト、vhost、アシスト付きデプロイ。"
@@ -82,30 +74,6 @@ const moduleCatalog = {
   "module-dev": {
     "name": "マイモジュール",
     "description": "マーケットプレイス向けモジュールのライフサイクル：レビュー状況、提出、テスト、プライベートプレビュー。"
-  },
-  "filesystem-mcp": {
-    "name": "Filesystem MCP",
-    "description": "ファイルシステム操作のための MCP。"
-  },
-  "github-mcp": {
-    "name": "GitHub MCP",
-    "description": "GitHub API に対する操作のための MCP。"
-  },
-  "google-drive": {
-    "name": "Google Drive",
-    "description": "アシスタントのチャットから Google Drive のドキュメントを検索して添付。"
-  },
-  "onedrive": {
-    "name": "OneDrive",
-    "description": "チャットから Microsoft OneDrive / SharePoint のファイルにアクセス。"
-  },
-  "dropbox": {
-    "name": "Dropbox",
-    "description": "チャットから Dropbox のファイルを検索して添付。"
-  },
-  "notion": {
-    "name": "Notion",
-    "description": "チャットから Notion のページやデータベースを参照。"
   }
 } as const;
 

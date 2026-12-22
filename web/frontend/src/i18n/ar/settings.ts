@@ -124,15 +124,6 @@ const settings = {
       "r2Hint": "بيانات اعتماد R2 على مستوى الحساب قابلة لإعادة الاستخدام بواسطة النسخ الاحتياطية: عيّن المفاتيح مرة واحدة هنا واختر bucket في النسخ الاحتياطية.",
       "s3Hint": "بيانات اعتماد S3 قابلة لإعادة الاستخدام بواسطة النسخ الاحتياطية: عيّن المفاتيح مرة واحدة هنا واختر bucket في النسخ الاحتياطية."
     },
-    "connector": {
-      "connect": "الحفظ والاتصال",
-      "disconnect": "قطع الاتصال",
-      "connected": "متصل",
-      "configured": "مكتمل",
-      "notConnected": "غير متصل",
-      "unavailable": "يتطلب تفعيل وحدة وكلاء الذكاء الاصطناعي",
-      "setupGuide": "دليل الإعداد"
-    },
     "help": {
       "tabConfig": "تكوين",
       "tabHelp": "مساعدة",
@@ -157,15 +148,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "رموز وصول Expo"
         },
-        "openclaw": {
-          "steps": [
-            "ادخل إلى openclaw.ai وسجّل الدخول.",
-            "ولّد مفتاح API أو انسخه من لوحة OpenClaw.",
-            "الصقه في «تكوين» (اضبط endpoint والنموذج الافتراضي إذا اختلفا)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "ادخل إلى github.com ← «Settings» ← «Developer settings» ← «Personal access tokens».",
@@ -174,15 +156,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "رموز GitHub"
-        },
-        "bitninja": {
-          "steps": [
-            "ادخل إلى لوحة BitNinja (admin.bitninja.io) وسجّل الدخول.",
-            "انسخ License Key من قسم التراخيص/الخوادم.",
-            "الصقه في «تكوين»."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [

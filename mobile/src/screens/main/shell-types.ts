@@ -57,8 +57,8 @@ export type ActionsSheetNav = {
 // Módulos oficiales con pantalla React Native. El selector sólo anuncia estos.
 export const NATIVE_MODULE_IDS = new Set<string>([
   "chat", "preferences", "assistant", "terminal", "users", "monitor", "files", "server-alerts", "cron", "expo", "obsidian", "mail", "modules", "settings",
-  "firewall", "bitninja", "dns", "backups", "databases", "cloudflare", "repository-store", "webhooks",
-  "openclaw", "hosting", "module-dev", "project-map", "codebase-graph",
+  "firewall", "dns", "backups", "databases", "cloudflare", "repository-store", "webhooks",
+  "hosting", "module-dev", "project-map", "codebase-graph",
 ]);
 export type NativeModuleSession = { panelId: string; moduleId: string; selectedView?: string; viewRevision?: number };
 

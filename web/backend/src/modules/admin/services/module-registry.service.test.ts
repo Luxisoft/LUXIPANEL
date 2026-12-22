@@ -50,10 +50,10 @@ describe("moduleRegistryService", () => {
     expect(repositoryStore?.tag).toBe("free");
     expect(repositoryStore?.icon).toBe("brand-github");
 
-    const fs = moduleRegistryService.getById("filesystem-mcp");
-    expect(fs?.kind).toBe("mcp_server");
-    expect(fs?.icon).toBe("folder");
-    expect(fs?.configFields?.[0]?.key).toBe("rootPath");
+    // Retired on 2026-12-22: they must not come back to the catalog.
+    for (const id of ["bitninja", "openclaw", "google-drive", "onedrive", "dropbox", "notion", "filesystem-mcp", "github-mcp"]) {
+      expect(moduleRegistryService.getById(id), id).toBeUndefined();
+    }
   });
 
   it("resolves dependency order so prerequisites come first", () => {

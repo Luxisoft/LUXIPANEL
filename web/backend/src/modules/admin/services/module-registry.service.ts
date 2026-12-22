@@ -48,7 +48,6 @@ const DEFAULT_ENABLED_MODULES = new Set<string>([
   "dns",
   "mail",
   "hosting",
-  "openclaw",
   "repository-store",
   "terminal",
   // Herramienta de dev gratuita en instalaciones nuevas. OJO: en instalaciones
@@ -124,20 +123,6 @@ const CATALOG: Record<string, CatalogEntry> = {
     color: "red",
     category: "security",
     features: ["Reglas UFW", "Bloqueo IP", "Control centralizado", "Protección básica"],
-  },
-  bitninja: {
-    name: "BitNinja",
-    description: "Agente de seguridad integral: WAF, anti-DoS, detección de malware y reputación de IP.",
-    tag: "premium",
-    icon: "shield-check",
-    color: "violet",
-    category: "security",
-    features: [
-      "Instalación con la license key del cliente",
-      "Estado del agente y de sus componentes",
-      "Control del servicio (iniciar / detener / reiniciar)",
-      "Activar / desactivar componentes de protección",
-    ],
   },
   assistant: {
     name: "Assistant",
@@ -308,20 +293,6 @@ const CATALOG: Record<string, CatalogEntry> = {
       "Reintentos controlados",
     ],
   },
-  openclaw: {
-    name: "OpenClaw",
-    description: "Conexión a OpenClaw AI con selector de modelo.",
-    tag: "premium",
-    icon: "robot",
-    color: "violet",
-    category: "developer",
-    features: [
-      "Conexión a OpenClaw AI",
-      "API key cifrada en panel_settings",
-      "Selector de modelo por defecto",
-      "Prueba de conectividad integrada",
-    ],
-  },
   hosting: {
     name: "Hosting",
     description: "Sitios, vhosts y despliegues asistidos.",
@@ -368,123 +339,6 @@ const CATALOG: Record<string, CatalogEntry> = {
     permissions: { sidebar: ["module-dev"], views: ["panel.module-dev"] },
   },
 
-  // ── Local MCPs (kind=mcp_server) ────────────────────────────────────────
-  "filesystem-mcp": {
-    name: "Filesystem MCP",
-    description: "MCP para operaciones de filesystem.",
-    tag: "premium",
-    icon: "folder",
-    color: "amber",
-    category: "developer",
-    kind: "mcp_server",
-    features: ["Listar directorios", "Leer archivos", "Escribir archivos", "Eliminar archivos"],
-    configFields: [
-      {
-        key: "rootPath",
-        label: "Ruta raíz permitida",
-        type: "text",
-        placeholder: "/home/user",
-        required: true,
-        hint: "Directorio base para operaciones (ej: /home/user para limitar acceso)",
-      },
-    ],
-  },
-  "github-mcp": {
-    name: "GitHub MCP",
-    description: "MCP para operaciones contra la API de GitHub.",
-    tag: "premium",
-    icon: "brand-github",
-    color: "slate",
-    category: "developer",
-    kind: "mcp_server",
-    features: ["Listar repos", "Crear issues", "Ver PRs", "Ejecutar workflows"],
-    configFields: [
-      {
-        key: "githubToken",
-        label: "Token de GitHub",
-        type: "password",
-        placeholder: "ghp_xxxxxxxxxxxxxx",
-        required: true,
-        hint: "Token personal de acceso (Settings > Developer settings > Personal access tokens)",
-      },
-      {
-        key: "owner",
-        label: "Owner de repositorio",
-        type: "text",
-        placeholder: "Luxisoft",
-        required: true,
-        hint: "Usuario u organización dueña del repositorio",
-      },
-    ],
-  },
-
-  // ── Office-tool connectors (kind=mcp_server) ────────────────────────────
-  // External MCP servers the assistant can browse from the chat. Same enable/
-  // disable protocol as any module; credentials are saved locally and the MCP
-  // is launched by the office-connectors runtime.
-  "google-drive": {
-    name: "Google Drive",
-    description: "Busca y adjunta documentos de tu Google Drive desde el chat del asistente.",
-    tag: "free",
-    icon: "brand-google-drive",
-    color: "amber",
-    category: "developer",
-    kind: "mcp_server",
-    features: ["Buscar documentos", "Adjuntar archivos al chat"],
-    configFields: [
-      {
-        key: "GDRIVE_CREDENTIALS",
-        label: "Credenciales OAuth (JSON)",
-        type: "textarea",
-        placeholder: '{"client_id":"…","client_secret":"…","refresh_token":"…"}',
-        required: true,
-        hint: "Pega el JSON de credenciales OAuth con un refresh_token de Google Drive.",
-        helpUrl: "https://developers.google.com/oauthplayground/",
-        helpUrlLabel: "Generar refresh_token con OAuth Playground",
-      },
-    ],
-  },
-  "onedrive": {
-    name: "OneDrive",
-    description: "Accede a archivos de Microsoft OneDrive / SharePoint desde el chat.",
-    tag: "free",
-    icon: "brand-onedrive",
-    color: "blue",
-    category: "developer",
-    kind: "mcp_server",
-    features: ["Buscar archivos", "Adjuntar al chat"],
-    configFields: [
-      { key: "ONEDRIVE_CLIENT_ID", label: "Client ID", type: "text", required: true },
-      { key: "ONEDRIVE_CLIENT_SECRET", label: "Client Secret", type: "password", required: true },
-      { key: "ONEDRIVE_REFRESH_TOKEN", label: "Refresh token", type: "password", required: true },
-    ],
-  },
-  "dropbox": {
-    name: "Dropbox",
-    description: "Busca y adjunta archivos de Dropbox desde el chat.",
-    tag: "free",
-    icon: "brand-dropbox",
-    color: "blue",
-    category: "developer",
-    kind: "mcp_server",
-    features: ["Buscar archivos", "Adjuntar al chat"],
-    configFields: [
-      { key: "DROPBOX_ACCESS_TOKEN", label: "Access token", type: "password", required: true },
-    ],
-  },
-  "notion": {
-    name: "Notion",
-    description: "Consulta páginas y bases de datos de Notion desde el chat.",
-    tag: "free",
-    icon: "brand-notion",
-    color: "slate",
-    category: "developer",
-    kind: "mcp_server",
-    features: ["Buscar páginas", "Adjuntar al chat"],
-    configFields: [
-      { key: "NOTION_API_KEY", label: "Integration token", type: "password", required: true },
-    ],
-  },
   "codebase-graph": {
     name: "Codebase Graph",
     description:

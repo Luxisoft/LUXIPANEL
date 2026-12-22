@@ -124,15 +124,6 @@ const settings = {
       "r2Hint": "Credenziale R2 a livello di account riutilizzabile dai Backup: imposta le chiavi una sola volta qui e scegli semplicemente un bucket nei Backup.",
       "s3Hint": "Credenziale S3 riutilizzabile dai Backup: imposta le chiavi una sola volta qui e scegli semplicemente un bucket nei Backup."
     },
-    "connector": {
-      "connect": "Salva e connetti",
-      "disconnect": "Disconnetti",
-      "connected": "Connesso",
-      "configured": "Configurato",
-      "notConnected": "Non connesso",
-      "unavailable": "Richiede il modulo Agenti IA abilitato",
-      "setupGuide": "Guida alla configurazione"
-    },
     "help": {
       "tabConfig": "Configura",
       "tabHelp": "Aiuto",
@@ -157,15 +148,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Token di accesso Expo"
         },
-        "openclaw": {
-          "steps": [
-            "Vai su openclaw.ai e accedi.",
-            "Genera o copia la tua API key dal pannello di OpenClaw.",
-            "Incollala in «Configura» (regola endpoint e modello predefinito se diversi)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "Vai su github.com → «Settings» → «Developer settings» → «Personal access tokens».",
@@ -174,15 +156,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "Token GitHub"
-        },
-        "bitninja": {
-          "steps": [
-            "Vai al pannello BitNinja (admin.bitninja.io) e accedi.",
-            "Copia la tua License Key dalla sezione licenze/server.",
-            "Incollala in «Configura»."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [

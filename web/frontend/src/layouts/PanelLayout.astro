@@ -878,7 +878,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
   type="module"
   define:vars={{ locale, canLoadInstalledModules, canAccessSettings, canAccessUsers, sidebarPermissions, isAdminUser, directSession, workspaceShell }}
 >
-  import initScript from "/scripts/extracted/layouts/PanelLayout-define-vars-script1.js?v=20261222-subtle-refresh";
+  import initScript from "/scripts/extracted/layouts/PanelLayout-define-vars-script1.js?v=20261222-modules-retired";
   if (workspaceShell) await Promise.all([
     import("/scripts/extracted/layouts/workspace-module-nav.js?v=20261112-firewall-tabs"),
   ]);

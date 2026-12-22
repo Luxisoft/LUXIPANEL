@@ -19,10 +19,6 @@ const moduleCatalog = {
     "name": "फ़ायरवॉल",
     "description": "UFW नियमों का प्रबंधन और IP अवरोधन।"
   },
-  "bitninja": {
-    "name": "BitNinja",
-    "description": "संपूर्ण सुरक्षा एजेंट: WAF, anti-DoS, मैलवेयर पहचान और IP प्रतिष्ठा।"
-  },
   "assistant": {
     "name": "AI एजेंट",
     "description": "निदान और स्वचालन के लिए AI असिस्टेंट।"
@@ -67,10 +63,6 @@ const moduleCatalog = {
     "name": "वेबहुक",
     "description": "पैनल इवेंट्स की HTTP सूचनाएँ।"
   },
-  "openclaw": {
-    "name": "OpenClaw",
-    "description": "मॉडल सिलेक्टर के साथ OpenClaw AI से कनेक्शन।"
-  },
   "hosting": {
     "name": "होस्टिंग",
     "description": "साइटें, vhosts और सहायता-प्राप्त डिप्लॉयमेंट।"
@@ -82,30 +74,6 @@ const moduleCatalog = {
   "module-dev": {
     "name": "मेरे मॉड्यूल",
     "description": "आपके मार्केटप्लेस मॉड्यूल का जीवनचक्र: समीक्षा स्थिति, सबमिशन, टेस्ट और निजी प्रीव्यू।"
-  },
-  "filesystem-mcp": {
-    "name": "Filesystem MCP",
-    "description": "फ़ाइलसिस्टम ऑपरेशनों के लिए MCP।"
-  },
-  "github-mcp": {
-    "name": "GitHub MCP",
-    "description": "GitHub API के विरुद्ध ऑपरेशनों के लिए MCP।"
-  },
-  "google-drive": {
-    "name": "Google Drive",
-    "description": "असिस्टेंट चैट से अपने Google Drive के दस्तावेज़ खोजें और संलग्न करें।"
-  },
-  "onedrive": {
-    "name": "OneDrive",
-    "description": "चैट से Microsoft OneDrive / SharePoint की फ़ाइलों तक पहुँचें।"
-  },
-  "dropbox": {
-    "name": "Dropbox",
-    "description": "चैट से Dropbox की फ़ाइलें खोजें और संलग्न करें।"
-  },
-  "notion": {
-    "name": "Notion",
-    "description": "चैट से Notion के पेज और डेटाबेस देखें।"
   }
 } as const;
 

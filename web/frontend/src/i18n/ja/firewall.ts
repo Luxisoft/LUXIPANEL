@@ -90,7 +90,6 @@ const firewall = {
     "moreFindingsCount": "+{n} 件の検出",
     "from": "送信元",
     "any": "すべて",
-    "scanBitNinjaProgress": "BitNinja: {pct}%",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%"

@@ -10,7 +10,6 @@
  * reusando los endpoints propios de cada módulo:
  *   - Cloudflare        GET/PUT/DELETE /api/cloudflare/config  (+ POST /test)
  *   - Expo              GET/PUT/DELETE /api/expo/config
- *   - OpenClaw          GET/PUT/DELETE /api/openclaw/config     (+ POST /test)
  *   - GitHub (repo)     GET/PUT/DELETE /api/admin/repository-store/config
  * Cada tarjeta declara su contrato vía data-attributes (base/test/putKey/…),
  * así que NO hay lógica por-módulo aquí.

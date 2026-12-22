@@ -31,9 +31,6 @@ const assistantPart3 = {
     "backup.list_jobs": {
       "title": "Список настроенных резервных копий"
     },
-    "bitninja.status": {
-      "title": "Статус BitNinja"
-    },
     "cloudflare.status": {
       "title": "Статус Cloudflare"
     },
@@ -339,12 +336,6 @@ const assistantPart3 = {
     },
     "obsidian.sync_containers": {
       "title": "Синхронизировать контейнеры контекста"
-    },
-    "openclaw.config": {
-      "title": "Конфигурация OpenClaw"
-    },
-    "openclaw.test_connection": {
-      "title": "Проверить подключение OpenClaw"
     },
     "security-audit.last_report": {
       "title": "Последний отчёт аудита"

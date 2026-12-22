@@ -597,7 +597,6 @@ to `server.ts`):
 | security-audit | `security-audit.last_report`, `security-audit.ssh_posture` | — |
 | users | `users.list` | — |
 | hosting | `hosting.list_accounts` | — |
-| openclaw | `openclaw.config`, `openclaw.test_connection` | — |
 | dashboard | `dashboard.overview` | `dashboard.snapshot` |
 | module-dev | 12 tools `module-dev.*` (validate_manifest, run_checks, run_tests, list/status, submit/resubmit, unpublish/republish, preview_install/uninstall, link_project) | — |
 | browser | `browser.discover_urls`, `browser.check`, `browser.screenshot` (Chromium headless en el target; QA visual) | — |

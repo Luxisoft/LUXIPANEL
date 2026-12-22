@@ -13,7 +13,7 @@ En la UI forma parte del set **Firewall** (por eso las rutas se protegen con
 ```
 models/audit-report.model.ts   AuditReport, ScanFinding (tipos)
 services/
-  scanners.service.ts          corre bitninja/lynis/rkhunter/chkrootkit + install
+  scanners.service.ts          corre lynis/rkhunter/chkrootkit + install
   ai-analyzer.service.ts       análisis IA (piezas puras + orquestador)
   index.ts                     barrel de servicios
 controllers/audit.controller.ts  start / report / reports / scanners / install
@@ -34,7 +34,7 @@ agent-capability.ts            tools IA (read-only): last_report, ssh_posture
 | GET  | `/reports` | Últimos 20 informes (más reciente primero). |
 | GET  | `/report/:id` | Un informe por id (404 tipado si no existe). |
 | GET  | `/scanners` | Mapa `{scanner: instalado?}`. |
-| POST | `/scanners/:name/install` | Instala un scanner (bitninja requiere licenseKey). CSRF. |
+| POST | `/scanners/:name/install` | Instala un scanner. CSRF. |
 
 Errores: siempre tipados desde `shared/errors` (`ValidationError`,
 `NotFoundError`); nunca `res.status().json` crudo.

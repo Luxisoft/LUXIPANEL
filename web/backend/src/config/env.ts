@@ -600,12 +600,6 @@ COOKIE_SECURE: boolStrTrue,
   // ranges stay blocked. Only enable on a single-node LAN administrator box.
   SERVERS_ALLOW_PRIVATE: boolStr,
 
-  // --- BitNinja ---
-  /** Optional SHA-256 (64 hex) integrity pin for the remote BitNinja installer
-   *  script. When set, the install aborts (fail-closed) if the downloaded
-   *  install.sh doesn't match; absent → prior behavior (run with a WARN). */
-  BITNINJA_INSTALLER_SHA256: z.string().optional(),
-
   // --- Tolqia (audio calls with real-time translation) ---
   // The calls engine runs as its OWN service (pm2 `tolqia`, 127.0.0.1:4500);
   // LUXIPANEL is only an integrator: it mints rooms/tokens over the S2S API and

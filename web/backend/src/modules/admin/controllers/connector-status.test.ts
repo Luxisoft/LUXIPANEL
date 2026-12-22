@@ -3,7 +3,6 @@ vi.mock("../repositories/settings.repository.js", () => ({ settingsRepository: {
 vi.mock("../services/module-registry.service.js", () => ({ moduleRegistryService: {} }));
 vi.mock("../../../shared/executor/index.js", () => ({ getExecutor: vi.fn(), runOnPanelHost: vi.fn() }));
 vi.mock("../../backup/repositories/provider-credentials.repository.js", () => ({ providerCredentialsRepository: {} }));
-vi.mock("../../ai-assistant/services/office-connectors.service.js", () => ({ officeConnectorsService: {} }));
 vi.mock("../../ai-assistant/services/integrations.service.js", () => ({ assistantIntegrationsService: {} }));
 vi.mock("../../chat/services/tolqia-account.service.js", () => ({ tolqiaAccountService: {} }));
 import { projectConnectorStatuses } from "./connector-status.controller.js";

@@ -53,8 +53,8 @@ const BUTTON_PERMS = new Set([
 /** Catálogo básico embebido (réplica del FALLBACK_CATALOG del web) usado cuando
  *  el endpoint no está disponible. */
 const FALLBACK_CATALOG: PermissionCatalog = {
-  sidebarItems: ["dashboard", "mail", "monitor", "files", "firewall", "assistant", "dns", "backups", "cron", "webhooks", "ssl", "users", "modules", "settings", "preferences", "hosting", "openclaw", "repository-store", "notifications", "search", "server-switcher"],
-  views: ["panel.dashboard", "panel.mail", "panel.monitor", "panel.files", "panel.firewall", "panel.assistant", "panel.dns", "panel.backups", "panel.cron", "panel.webhooks", "panel.ssl", "panel.users", "panel.modules", "panel.settings", "panel.preferences", "panel.hosting", "panel.openclaw", "panel.repository-store", "panel.notifications", "panel.search", "panel.server-switcher"],
+  sidebarItems: ["dashboard", "mail", "monitor", "files", "firewall", "assistant", "dns", "backups", "cron", "webhooks", "ssl", "users", "modules", "settings", "preferences", "hosting", "repository-store", "notifications", "search", "server-switcher"],
+  views: ["panel.dashboard", "panel.mail", "panel.monitor", "panel.files", "panel.firewall", "panel.assistant", "panel.dns", "panel.backups", "panel.cron", "panel.webhooks", "panel.ssl", "panel.users", "panel.modules", "panel.settings", "panel.preferences", "panel.hosting", "panel.repository-store", "panel.notifications", "panel.search", "panel.server-switcher"],
   actions: ["users.view", "users.create", "users.edit", "users.delete", "roles.view", "roles.create", "roles.edit", "roles.delete", "files.view", "files.read", "files.write", "files.upload", "files.delete", "files.rename", "files.chmod", "files.chown", "terminal.view", "terminal.open", "terminal.manage"],
   commandGroups: ["filesystem", "process", "network", "services", "packages", "users", "archives", "development", "monitoring", "misc"],
   modules: [

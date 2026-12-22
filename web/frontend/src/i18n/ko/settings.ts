@@ -124,15 +124,6 @@ const settings = {
       "r2Hint": "계정 수준 R2 자격 증명은 백업에서 재사용할 수 있습니다. 여기에서 키를 한 번 설정하고 백업에서 버킷만 선택하세요.",
       "s3Hint": "S3 자격 증명은 백업에서 재사용할 수 있습니다. 여기에서 키를 한 번 설정하고 백업에서 버킷만 선택하세요."
     },
-    "connector": {
-      "connect": "저장 및 연결",
-      "disconnect": "연결 끊기",
-      "connected": "연결됨",
-      "configured": "구성됨",
-      "notConnected": "연결되지 않음",
-      "unavailable": "AI 에이전트 모듈이 활성화되어야 합니다",
-      "setupGuide": "설정 가이드"
-    },
     "help": {
       "tabConfig": "구성",
       "tabHelp": "도움말",
@@ -157,15 +148,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Expo 액세스 토큰"
         },
-        "openclaw": {
-          "steps": [
-            "openclaw.ai에 로그인합니다.",
-            "OpenClaw 패널에서 API 키를 생성하거나 복사합니다.",
-            "«구성»에 붙여넣으세요 (엔드포인트와 기본 모델이 다른 경우 조정하세요)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "github.com → «Settings» → «Developer settings» → «Personal access tokens»으로 이동합니다.",
@@ -174,15 +156,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "GitHub 토큰"
-        },
-        "bitninja": {
-          "steps": [
-            "BitNinja 패널(admin.bitninja.io)에 로그인합니다.",
-            "라이선스/서버 섹션에서 라이선스 키를 복사합니다.",
-            "«구성»에 붙여넣으세요."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [

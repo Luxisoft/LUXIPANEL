@@ -475,7 +475,7 @@ export default function pages_panel_cloudflare_index(props: any) {
             </Fragment>
           )}
 
-          {/** Config tab (openclaw-style API token card) */}
+          {/** Config tab (API token card) */}
           {showCfView("config")&&(
             <Fragment>
               <div id="cf-pane-config" role="tabpanel" className="hidden p-4">

@@ -740,33 +740,6 @@ const assistantPart1 = {
     "snippetsHelp": "このプロジェクトのチャットで利用できるターミナルSnippetsを事前にフィルターします。カテゴリを選び、必要に応じてそのカテゴリのタグを選択してください。カテゴリなし＝フィルターなし。",
     "snippetsNoAccess": "ターミナルSnippetsを読み込めませんでした（ターミナル権限が必要です）。",
     "snippetsNoTags": "このカテゴリにはタグがありません。"
-  },
-  "officeConnectors": {
-    "statusConnected": "接続済み",
-    "statusError": "エラー",
-    "statusConfigured": "設定済み",
-    "statusDisconnected": "未接続",
-    "connectFailed": "接続できませんでした",
-    "disconnectFailed": "切断できませんでした",
-    "managerTitle": "オフィスツールを接続",
-    "close": "閉じる",
-    "managerHint": "ツールを接続すると、チャット画面（添付ボタンの隣）にボタンが表示され、ファイルを参照・添付できます。",
-    "howToConfigure": "{name} の設定方法",
-    "reconfigure": "再設定",
-    "disconnect": "切断",
-    "connect": "接続",
-    "requiredMark": " *",
-    "cancel": "キャンセル",
-    "connecting": "接続中…",
-    "saveAndConnect": "保存して接続",
-    "loadFilesFailed": "ファイルを読み込めませんでした",
-    "attachFailed": "ファイルを添付できませんでした",
-    "searchPlaceholder": "{name} を検索…",
-    "search": "検索",
-    "loading": "読み込み中…",
-    "noResults": "結果なし。",
-    "openFolder": "フォルダを開く",
-    "attachToChat": "チャットに添付"
   }
 } as const;
 

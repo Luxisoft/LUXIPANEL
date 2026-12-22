@@ -86,7 +86,7 @@ export function NativeFirewallScreen({ panelId, token, onBack }: { panelId: stri
     title={nativeText("Firewall")}
     action={{get label() { return nativeText("Añadir regla"); },onPress:()=>setCreateOpen(true)}}
     settingsPages={[
-      {key:"related",get label() { return nativeText("Relacionados"); },content:<RelatedModuleSettings modules={["bitninja","cloudflare"]}/>},
+      {key:"related",get label() { return nativeText("Relacionados"); },content:<RelatedModuleSettings modules={["cloudflare"]}/>},
       {key:"rules",get label() { return nativeText("Reglas"); },content:<Field label={nativeText("Filtrar por acción")}><Select value={ruleFilter} onChange={setRuleFilter} options={[{value:"all",get label() { return nativeText("Todas"); }},...['ALLOW','DENY','REJECT','LIMIT'].map(value=>({value,label:nativeOptionLabel(value)}))]}/></Field>},
       {key:"logging",get label() { return nativeText("Registro"); },content:<View style={{gap:12}}><Field label={nativeText("Nivel de registro")}><Select value={logLevel} onChange={setLogLevel} options={['off','low','medium','high','full'].map(value=>({value,label:nativeOptionLabel(value)}))}/></Field><Button label={nativeText("Guardar")} loading={busy} onPress={()=>void mutate("PUT","/api/firewall/logging",{level:logLevel})}/>{mutationError?<Text style={{color:colors.danger}}>{localizeServerError(mutationError)}</Text>:null}{message?<Text style={{color:colors.brand}}>{message}</Text>:null}</View>},
     ]}

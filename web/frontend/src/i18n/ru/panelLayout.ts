@@ -62,7 +62,6 @@ const panelLayout = {
     "monitor": "Монитор",
     "files": "Файлы",
     "firewall": "Firewall",
-    "bitninja": "BitNinja",
     "users": "Пользователи",
     "assistant": "ИИ-агенты",
     "terminal": "Терминал",
@@ -80,7 +79,6 @@ const panelLayout = {
     "ssl": "SSL",
     "webhooks": "Webhooks",
     "hosting": "Хостинг",
-    "openclaw": "OpenClaw",
     "preferences": "Мои настройки",
     "moduleDev": "Разработка модулей",
     "expo": "Expo",
@@ -292,7 +290,6 @@ const panelLayout = {
     "repository-store.tab.cloned": "Клонированные",
     "repository-store.tab.update": "Обновления",
     "modules.tab.installed": "Установленные",
-    "modules.tab.integrations": "Интеграции",
     "settings.tab.general": "Общие",
     "settings.tab.layout": "Дизайн и брендинг",
     "settings.tab.security": "Безопасность",
@@ -342,11 +339,6 @@ const panelLayout = {
       "audit": "Аудит",
       "rules": "Правила UFW",
       "fail2ban": "Fail2ban"
-    },
-    "bitninja": {
-      "status": "Состояние",
-      "components": "Компоненты",
-      "logs": "Запись"
     },
     "mail": {
       "emails": "Почтовые ящики",
@@ -427,9 +419,6 @@ const panelLayout = {
       "webhooks": "Вебхуки",
       "keys": "Ключи",
       "discovered": "Обнаруженные"
-    },
-    "openclaw": {
-      "assistant": "Ассистент"
     },
     "hosting": {
       "accounts": "Учётные записи",

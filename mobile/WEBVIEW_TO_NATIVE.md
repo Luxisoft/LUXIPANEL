@@ -31,14 +31,12 @@ Los 27 destinos oficiales tienen pantalla React Native. Se reutiliza la sesión 
 | Módulos | Catálogo, estado y administración del registro de módulos |
 | Ajustes | Configuración, seguridad, credenciales, apariencia, sistema, zona horaria, caché, integraciones, Git/SSH y registro de servidores |
 | Firewall | UFW, reglas, logging, rangos Cloudflare, jails/ban/unban y auditoría de seguridad |
-| BitNinja | Estado, instalación, configuración y controles |
 | Nginx/DNS | Sitios, formularios static/PHP/proxy, previews, balanceo, configuración, rendimiento, logs y certificados/renovación |
 | Backups | Historial, creación, descarga, destinos/credenciales, fuentes/DB, horarios, retención y cambio de carpeta con preview |
 | Bases de datos | Motores, bases/tablas/columnas/filas, SQL, inserción/edición/eliminación por clave primaria y exportación SQL |
 | Cloudflare | Cuenta/zonas, DNS, caché/purga, IP access rules y seguridad/SSL |
 | Repositorios | Catálogo, favoritos, clones/vinculación, actualizaciones, detalles/README, token y preferencias |
 | Webhooks | Webhooks/entregas, descubrimiento, receptores y estructura de datos, claves de acceso y claves API |
-| OpenClaw | Estado, configuración y herramientas de control disponibles en su API |
 | Hosting | Cuentas, cuotas, auditoría, planes y matriz de permisos, aislamiento y proveedores |
 | Mis módulos | Publicación/revisión, checks/tests, manifests, previews/tools, proyecto y diagnóstico/reparaciones/aprobaciones |
 | Mapa de proyectos | Mapa guardado/generación, estado, pestañas y diagramas de flujo SVG nativos |
@@ -194,8 +192,6 @@ auxiliar sigue usando el solapamiento real del teclado.
 | `cloudflare` | `NativeCloudflareScreen` |
 | `webhooks` | `NativeWebhooksScreen` |
 | `dns` | `NativeNginxScreen` |
-| `bitninja` | `NativeBitNinjaScreen` |
-| `openclaw` | `NativeOpenClawScreen` |
 | `codebase-graph` | `NativeCodebaseGraphScreen` |
 | `repository-store` | `NativeRepositoryStoreScreen` |
 | `hosting` | `NativeHostingScreen` |

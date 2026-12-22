@@ -740,33 +740,6 @@ const assistantPart1 = {
     "snippetsHelp": "Préfiltre les snippets de terminal disponibles dans les chats de ce projet : choisissez une catégorie et, éventuellement, des étiquettes de cette catégorie. Sans catégorie = sans filtre.",
     "snippetsNoAccess": "Impossible de charger les snippets de terminal (permission de terminal requise).",
     "snippetsNoTags": "Cette catégorie n'a pas d'étiquettes."
-  },
-  "officeConnectors": {
-    "statusConnected": "Connecté",
-    "statusError": "Erreur",
-    "statusConfigured": "Configuré",
-    "statusDisconnected": "Non connecté",
-    "connectFailed": "Impossible de se connecter",
-    "disconnectFailed": "Impossible de déconnecter",
-    "managerTitle": "Connecter les outils bureautiques",
-    "close": "Fermer",
-    "managerHint": "Lors de la connexion d'un outil, un bouton apparaît dans le chat (à côté de la pièce jointe) pour consulter et joindre ses fichiers.",
-    "howToConfigure": "Comment configurer {name}",
-    "reconfigure": "Reconfigurer",
-    "disconnect": "Déconnecter",
-    "connect": "Connecter",
-    "requiredMark": " *",
-    "cancel": "Annuler",
-    "connecting": "Connexion…",
-    "saveAndConnect": "Enregistrer et connecter",
-    "loadFilesFailed": "Impossible de charger les fichiers",
-    "attachFailed": "Impossible de joindre le fichier",
-    "searchPlaceholder": "Rechercher dans {name}…",
-    "search": "Rechercher",
-    "loading": "Chargement…",
-    "noResults": "Aucun résultat.",
-    "openFolder": "Ouvrir le dossier",
-    "attachToChat": "Joindre au chat"
   }
 } as const;
 

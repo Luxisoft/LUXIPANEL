@@ -12,7 +12,6 @@ import { formatAssistantMessage } from "./i18n";
 import { ProjectModal } from "./ProjectModal";
 import { AssistantFileEditorModal } from "./AssistantFileEditorModal";
 import { ImageCarousel, AttachmentsBrowser } from "./ConversationMedia";
-import { ConnectorsManagerModal, ConnectorBrowseModal } from "./OfficeConnectors";
 import { AttachmentSourceModal } from "./AttachmentSourceModal";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { useChatPane, type ChatPaneProps } from "./chat-pane/use-chat-pane";
@@ -51,12 +50,9 @@ export function ChatPane(props: ChatPaneProps) {
     addFiles,
     attachSourceOpen,
     attachments,
-    browseConnector,
     browserOpen,
     confirmDelete,
     confirmDeleteConversation,
-    connectors,
-    connectorsManagerOpen,
     convAttachments,
     convImages,
     ct,
@@ -70,15 +66,12 @@ export function ChatPane(props: ChatPaneProps) {
     model,
     projects,
     provider,
-    refreshConnectors,
     reloadProjects,
     selectedModel,
     setAttachSourceOpen,
     setAttachments,
-    setBrowseConnectorId,
     setBrowserOpen,
     setConfirmDelete,
-    setConnectorsManagerOpen,
     setCurrentProjectId,
     setEditorPath,
     setGalleryIndex,
@@ -167,21 +160,6 @@ export function ChatPane(props: ChatPaneProps) {
         />
       )}
 
-      {/* Conectores de oficina: gestor de conexiones + navegador de archivos. */}
-      {connectorsManagerOpen && (
-        <ConnectorsManagerModal
-          connectors={connectors}
-          onClose={() => setConnectorsManagerOpen(false)}
-          onChanged={() => void refreshConnectors()}
-        />
-      )}
-      {browseConnector && (
-        <ConnectorBrowseModal
-          connector={browseConnector}
-          onClose={() => setBrowseConnectorId(null)}
-          onAttach={(file) => setAttachments((prev) => [...prev, file])}
-        />
-      )}
       {support.enabled && (
         <AttachmentSourceModal
           open={attachSourceOpen}

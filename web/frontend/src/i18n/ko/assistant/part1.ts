@@ -740,33 +740,6 @@ const assistantPart1 = {
     "snippetsHelp": "이 프로젝트의 채팅에서 사용할 수 있는 터미널 Snippets를 미리 필터링합니다. 카테고리를 선택하고, 선택적으로 해당 카테고리의 태그를 선택하세요. 카테고리 없음 = 필터 없음.",
     "snippetsNoAccess": "터미널 Snippets를 불러오지 못했습니다 (터미널 권한 필요).",
     "snippetsNoTags": "이 카테고리에는 태그가 없습니다."
-  },
-  "officeConnectors": {
-    "statusConnected": "연결됨",
-    "statusError": "오류",
-    "statusConfigured": "구성됨",
-    "statusDisconnected": "연결 안 됨",
-    "connectFailed": "연결하지 못했습니다",
-    "disconnectFailed": "연결 해제에 실패했습니다",
-    "managerTitle": "오피스 도구 연결",
-    "close": "닫기",
-    "managerHint": "도구를 연결하면 채팅 창에 버튼이 표시되어(첨부 옆) 파일을 조회하고 첨부할 수 있습니다.",
-    "howToConfigure": "{name} 구성 방법",
-    "reconfigure": "재구성",
-    "disconnect": "연결 해제",
-    "connect": "연결",
-    "requiredMark": " *",
-    "cancel": "취소",
-    "connecting": "연결 중…",
-    "saveAndConnect": "저장 후 연결",
-    "loadFilesFailed": "파일을 불러오지 못했습니다",
-    "attachFailed": "파일을 첨부하지 못했습니다",
-    "searchPlaceholder": "{name}에서 검색…",
-    "search": "검색",
-    "loading": "불러오는 중…",
-    "noResults": "결과 없음.",
-    "openFolder": "폴더 열기",
-    "attachToChat": "채팅에 첨부"
   }
 } as const;
 

@@ -220,19 +220,6 @@
     "hi": "डायग्नोस्टिक्स",
     "ar": "التشخيص"
   },
-  "Líneas del registro": {
-    "es": "Líneas del registro",
-    "en": "Log lines",
-    "fr": "Lignes du journal",
-    "pt": "Linhas do registo",
-    "it": "Righe del log",
-    "ru": "Строки журнала",
-    "zh": "日志行数",
-    "ko": "로그 줄 수",
-    "ja": "ログの行数",
-    "hi": "लॉग पंक्तियाँ",
-    "ar": "أسطر السجل"
-  },
   "Módulos relacionados": {
     "es": "Módulos relacionados",
     "en": "Related modules",
@@ -245,32 +232,6 @@
     "ja": "関連モジュール",
     "hi": "संबंधित मॉड्यूल",
     "ar": "وحدات ذات صلة"
-  },
-  "Firewall y auditoría": {
-    "es": "Firewall y auditoría",
-    "en": "Firewall and audit",
-    "fr": "Pare-feu et audit",
-    "pt": "Firewall e auditoria",
-    "it": "Firewall e verifica",
-    "ru": "Файрвол и аудит",
-    "zh": "防火墙与审计",
-    "ko": "방화벽 및 감사",
-    "ja": "ファイアウォールと監査",
-    "hi": "फ़ायरवॉल और ऑडिट",
-    "ar": "الجدار الناري والتدقيق"
-  },
-  "Control del servicio": {
-    "es": "Control del servicio",
-    "en": "Service Control",
-    "fr": "Contrôle du service",
-    "pt": "Controle do serviço",
-    "it": "Controllo servizio",
-    "ru": "Управление службой",
-    "zh": "服务控制",
-    "ko": "서비스 제어",
-    "ja": "サービスコントロール",
-    "hi": "सेवा नियंत्रण",
-    "ar": "التحكم في الخدمة"
   },
   "Detenido": {
     "es": "Detenido",
@@ -310,58 +271,6 @@
     "ja": "再起動",
     "hi": "पुनः प्रारंभ करें",
     "ar": "إعادة التشغيل"
-  },
-  "Componentes": {
-    "es": "Componentes",
-    "en": "Components",
-    "fr": "Composants",
-    "pt": "Componentes",
-    "it": "Componenti",
-    "ru": "Компоненты",
-    "zh": "组件",
-    "ko": "구성 요소",
-    "ja": "コンポーネント",
-    "hi": "घटक",
-    "ar": "المكوّنات"
-  },
-  "Instalar BitNinja": {
-    "es": "Instalar BitNinja",
-    "en": "Install BitNinja",
-    "fr": "Installer BitNinja",
-    "pt": "Instalar BitNinja",
-    "it": "Installa BitNinja",
-    "ru": "Установить BitNinja",
-    "zh": "安装 BitNinja",
-    "ko": "BitNinja 설치",
-    "ja": "BitNinjaをインストール",
-    "hi": "BitNinja इंस्टॉल करें",
-    "ar": "تثبيت BitNinja"
-  },
-  "Registro reciente": {
-    "es": "Registro reciente",
-    "en": "Recent log",
-    "fr": "Journal récent",
-    "pt": "Registo recente",
-    "it": "Log recente",
-    "ru": "Последний журнал",
-    "zh": "最近日志",
-    "ko": "최근 로그",
-    "ja": "最近のログ",
-    "hi": "हाल का लॉग",
-    "ar": "السجل الأخير"
-  },
-  "Sin registros.": {
-    "es": "Sin registros.",
-    "en": "No records.",
-    "fr": "Aucun enregistrement.",
-    "pt": "Sem registros.",
-    "it": "Nessun record.",
-    "ru": "Записей нет.",
-    "zh": "暂无日志。",
-    "ko": "기록 없음.",
-    "ja": "レコードがありません。",
-    "hi": "कोई रिकॉर्ड नहीं।",
-    "ar": "لا توجد سجلات."
   },
   "Zona": {
     "es": "Zona",
@@ -1714,19 +1623,6 @@
     "ja": "更新を設定",
     "hi": "नवीनीकरण सेट करें",
     "ar": "إعداد التجديد"
-  },
-  "Configuración guardada.": {
-    "es": "Configuración guardada.",
-    "en": "Settings saved.",
-    "fr": "Paramètres enregistrés.",
-    "pt": "Definições guardadas.",
-    "it": "Impostazioni salvate.",
-    "ru": "Настройки сохранены.",
-    "zh": "配置已保存。",
-    "ko": "설정이 저장되었습니다.",
-    "ja": "設定を保存しました。",
-    "hi": "सेटिंग सहेज दी गई हैं।",
-    "ar": "تم حفظ الإعدادات."
   },
   "Clave API": {
     "es": "Clave API",
@@ -3132,58 +3028,6 @@
     "hi": "संदेश भेजें",
     "ar": "إرسال رسالة"
   },
-  "Conectores del asistente": {
-    "es": "Conectores del asistente",
-    "en": "Assistant connectors",
-    "fr": "Connecteurs de l’assistant",
-    "pt": "Conectores do assistente",
-    "it": "Connettori dell’assistente",
-    "ru": "Коннекторы помощника",
-    "zh": "助手连接器",
-    "ko": "어시스턴트 커넥터",
-    "ja": "アシスタントのコネクター",
-    "hi": "सहायक कनेक्टर",
-    "ar": "موصلات المساعد"
-  },
-  "Eliminar las credenciales y desconectar este conector.": {
-    "es": "Eliminar las credenciales y desconectar este conector.",
-    "en": "Delete the credentials and disconnect this connector.",
-    "fr": "Supprimer les identifiants et déconnecter ce connecteur.",
-    "pt": "Excluir as credenciais e desconectar este conector.",
-    "it": "Elimina le credenziali e disconnetti questo connettore.",
-    "ru": "Удалить учётные данные и отключить этот коннектор.",
-    "zh": "删除凭据并断开此连接器。",
-    "ko": "자격 증명을 삭제하고 이 커넥터의 연결을 해제합니다.",
-    "ja": "認証情報を削除して、このコネクターを切断します。",
-    "hi": "क्रेडेंशियल हटाकर इस कनेक्टर का कनेक्शन बंद करें।",
-    "ar": "حذف بيانات الاعتماد وفصل هذا الموصل."
-  },
-  "Activar herramientas del conector": {
-    "es": "Activar herramientas del conector",
-    "en": "Enable connector tools",
-    "fr": "Activer les outils du connecteur",
-    "pt": "Ativar ferramentas do conector",
-    "it": "Abilita gli strumenti del connettore",
-    "ru": "Включить инструменты коннектора",
-    "zh": "启用连接器工具",
-    "ko": "커넥터 도구 활성화",
-    "ja": "コネクターツールを有効化",
-    "hi": "कनेक्टर उपकरण सक्रिय करें",
-    "ar": "تفعيل أدوات الموصل"
-  },
-  "Explorar archivos": {
-    "es": "Explorar archivos",
-    "en": "Browse files",
-    "fr": "Parcourir les fichiers",
-    "pt": "Explorar arquivos",
-    "it": "Sfoglia file",
-    "ru": "Обзор файлов",
-    "zh": "浏览文件",
-    "ko": "파일 탐색",
-    "ja": "ファイルを参照",
-    "hi": "फ़ाइलें देखें",
-    "ar": "تصفح الملفات"
-  },
   "Buscar archivos": {
     "es": "Buscar archivos",
     "en": "Search files",
@@ -3196,32 +3040,6 @@
     "ja": "ファイルを検索",
     "hi": "फ़ाइलें खोजें",
     "ar": "البحث عن ملفات"
-  },
-  "Obtener archivo": {
-    "es": "Obtener archivo",
-    "en": "Get file",
-    "fr": "Obtenir le fichier",
-    "pt": "Obter arquivo",
-    "it": "Ottieni file",
-    "ru": "Получить файл",
-    "zh": "获取文件",
-    "ko": "파일 가져오기",
-    "ja": "ファイルを取得",
-    "hi": "फ़ाइल प्राप्त करें",
-    "ar": "جلب الملف"
-  },
-  "Identificador de archivo": {
-    "es": "Identificador de archivo",
-    "en": "File ID",
-    "fr": "Identifiant du fichier",
-    "pt": "ID do arquivo",
-    "it": "ID del file",
-    "ru": "Идентификатор файла",
-    "zh": "文件 ID",
-    "ko": "파일 ID",
-    "ja": "ファイル ID",
-    "hi": "फ़ाइल ID",
-    "ar": "معرف الملف"
   },
   "Obtener": {
     "es": "Obtener",
@@ -3704,32 +3522,6 @@
     "hi": "समय-सारणी बनाएँ",
     "ar": "إنشاء جدولة"
   },
-  "Actualizar automáticamente": {
-    "es": "Actualizar automáticamente",
-    "en": "Refresh automatically",
-    "fr": "Actualiser automatiquement",
-    "pt": "Atualizar automaticamente",
-    "it": "Aggiorna automaticamente",
-    "ru": "Обновлять автоматически",
-    "zh": "自动刷新",
-    "ko": "자동 새로 고침",
-    "ja": "自動更新",
-    "hi": "अपने आप ताज़ा करें",
-    "ar": "تحديث تلقائي"
-  },
-  "Agente de seguridad del servidor": {
-    "es": "Agente de seguridad del servidor",
-    "en": "Server security agent",
-    "fr": "Agent de sécurité du serveur",
-    "pt": "Agente de segurança do servidor",
-    "it": "Agente di sicurezza del server",
-    "ru": "Агент безопасности сервера",
-    "zh": "服务器安全代理",
-    "ko": "서버 보안 에이전트",
-    "ja": "サーバーのセキュリティエージェント",
-    "hi": "सर्वर सुरक्षा एजेंट",
-    "ar": "وكيل أمان الخادم"
-  },
   "Contraseña sudo (si se requiere)": {
     "es": "Contraseña sudo (si se requiere)",
     "en": "Sudo password (if required)",
@@ -3781,123 +3573,6 @@
     "ja": "{name} を停止",
     "hi": "{name} रोकें",
     "ar": "إيقاف {name}"
-  },
-  "El agente dejará de proteger el servidor.": {
-    "es": "El agente dejará de proteger el servidor.",
-    "en": "The agent will stop protecting the server.",
-    "fr": "L’agent cessera de protéger le serveur.",
-    "pt": "O agente deixará de proteger o servidor.",
-    "it": "L’agente smetterà di proteggere il server.",
-    "ru": "Агент перестанет защищать сервер.",
-    "zh": "代理将停止保护服务器。",
-    "ko": "에이전트가 서버 보호를 중지합니다.",
-    "ja": "エージェントはサーバーの保護を停止します。",
-    "hi": "एजेंट सर्वर की सुरक्षा बंद कर देगा।",
-    "ar": "سيتوقف الوكيل عن حماية الخادم."
-  },
-  "Desactivar componente": {
-    "es": "Desactivar componente",
-    "en": "Disable component",
-    "fr": "Désactiver le composant",
-    "pt": "Desativar componente",
-    "it": "Disabilita componente",
-    "ru": "Отключить компонент",
-    "zh": "禁用组件",
-    "ko": "구성 요소 비활성화",
-    "ja": "コンポーネントを無効化",
-    "hi": "घटक निष्क्रिय करें",
-    "ar": "تعطيل المكون"
-  },
-  "No se detectaron componentes.": {
-    "es": "No se detectaron componentes.",
-    "en": "No components detected.",
-    "fr": "Aucun composant détecté.",
-    "pt": "Nenhum componente detectado.",
-    "it": "Nessun componente rilevato.",
-    "ru": "Компоненты не обнаружены.",
-    "zh": "未检测到组件。",
-    "ko": "감지된 구성 요소가 없습니다.",
-    "ja": "コンポーネントが検出されませんでした。",
-    "hi": "कोई घटक नहीं मिला।",
-    "ar": "لم يتم اكتشاف مكونات."
-  },
-  "Clave de licencia": {
-    "es": "Clave de licencia",
-    "en": "License key",
-    "fr": "Clé de licence",
-    "pt": "Chave de licença",
-    "it": "Chiave di licenza",
-    "ru": "Лицензионный ключ",
-    "zh": "许可证密钥",
-    "ko": "라이선스 키",
-    "ja": "ライセンスキー",
-    "hi": "लाइसेंस कुंजी",
-    "ar": "مفتاح الترخيص"
-  },
-  "Guardar clave": {
-    "es": "Guardar clave",
-    "en": "Save key",
-    "fr": "Enregistrer la clé",
-    "pt": "Salvar chave",
-    "it": "Salva chiave",
-    "ru": "Сохранить ключ",
-    "zh": "保存密钥",
-    "ko": "키 저장",
-    "ja": "キーを保存",
-    "hi": "कुंजी सहेजें",
-    "ar": "حفظ المفتاح"
-  },
-  "Quitar clave": {
-    "es": "Quitar clave",
-    "en": "Remove key",
-    "fr": "Retirer la clé",
-    "pt": "Remover chave",
-    "it": "Rimuovi chiave",
-    "ru": "Удалить ключ",
-    "zh": "移除密钥",
-    "ko": "키 제거",
-    "ja": "キーを削除",
-    "hi": "कुंजी हटाएँ",
-    "ar": "إزالة المفتاح"
-  },
-  "Quitar licencia": {
-    "es": "Quitar licencia",
-    "en": "Remove license",
-    "fr": "Retirer la licence",
-    "pt": "Remover licença",
-    "it": "Rimuovi licenza",
-    "ru": "Удалить лицензию",
-    "zh": "移除许可证",
-    "ko": "라이선스 제거",
-    "ja": "ライセンスを削除",
-    "hi": "लाइसेंस हटाएँ",
-    "ar": "إزالة الترخيص"
-  },
-  "Se borrará la clave guardada en el panel.": {
-    "es": "Se borrará la clave guardada en el panel.",
-    "en": "The key saved in the panel will be deleted.",
-    "fr": "La clé enregistrée dans le panneau sera supprimée.",
-    "pt": "A chave salva no painel será excluída.",
-    "it": "La chiave salvata nel pannello verrà eliminata.",
-    "ru": "Сохранённый в панели ключ будет удалён.",
-    "zh": "保存在面板中的密钥将被删除。",
-    "ko": "패널에 저장된 키가 삭제됩니다.",
-    "ja": "パネルに保存されたキーが削除されます。",
-    "hi": "पैनल में सहेजी कुंजी हटा दी जाएगी।",
-    "ar": "سيتم حذف المفتاح المحفوظ في اللوحة."
-  },
-  "Actualizar licencia": {
-    "es": "Actualizar licencia",
-    "en": "Update license",
-    "fr": "Actualiser la licence",
-    "pt": "Atualizar licença",
-    "it": "Aggiorna licenza",
-    "ru": "Обновить лицензию",
-    "zh": "更新许可证",
-    "ko": "라이선스 업데이트",
-    "ja": "ライセンスを更新",
-    "hi": "लाइसेंस अपडेट करें",
-    "ar": "تحديث الترخيص"
   },
   "Conexión correcta.": {
     "es": "Conexión correcta.",
@@ -6512,19 +6187,6 @@
     "hi": "लॉग पंक्तियाँ",
     "ar": "أسطر السجل"
   },
-  "Nombre opcional": {
-    "es": "Nombre (opcional)",
-    "en": "Name (optional)",
-    "fr": "Nom (facultatif)",
-    "pt": "Nome (opcional)",
-    "it": "Nome (facoltativo)",
-    "ru": "Имя (необязательно)",
-    "zh": "名称（可选）",
-    "ko": "이름(선택)",
-    "ja": "名前（任意）",
-    "hi": "नाम (वैकल्पिक)",
-    "ar": "الاسم (اختياري)"
-  },
   "Carpeta actual:": {
     "es": "Carpeta actual",
     "en": "Current folder",
@@ -6694,19 +6356,6 @@
     "hi": "बदलाव लागू हुआ।",
     "ar": "تم تطبيق التغيير."
   },
-  "Cambio aplicado en BitNinja.": {
-    "es": "Cambio aplicado en BitNinja.",
-    "en": "Change applied in BitNinja.",
-    "fr": "Modification appliquée dans BitNinja.",
-    "pt": "Alteração aplicada em BitNinja.",
-    "it": "Modifica applicata in BitNinja.",
-    "ru": "Изменение применено в BitNinja.",
-    "zh": "已在 BitNinja 应用更改。",
-    "ko": "BitNinja에 변경 사항이 적용되었습니다.",
-    "ja": "BitNinja に変更を適用しました。",
-    "hi": "BitNinja में बदलाव लागू हुआ।",
-    "ar": "تم تطبيق التغيير في BitNinja."
-  },
   "Cambio aplicado en Cloudflare.": {
     "es": "Cambio aplicado en Cloudflare.",
     "en": "Change applied in Cloudflare.",
@@ -6772,19 +6421,6 @@
     "hi": "Fail2ban स्थापित करें",
     "ar": "تثبيت Fail2ban"
   },
-  "Detener BitNinja": {
-    "es": "Detener BitNinja",
-    "en": "Stop BitNinja",
-    "fr": "Arrêter BitNinja",
-    "pt": "Parar BitNinja",
-    "it": "Arresta BitNinja",
-    "ru": "Остановить BitNinja",
-    "zh": "停止 BitNinja",
-    "ko": "BitNinja 중지",
-    "ja": "BitNinja を停止",
-    "hi": "BitNinja रोकें",
-    "ar": "إيقاف BitNinja"
-  },
   "Reiniciar Nginx": {
     "es": "Reiniciar Nginx",
     "en": "Restart Nginx",
@@ -6797,84 +6433,6 @@
     "ja": "Nginx を再起動",
     "hi": "Nginx फिर शुरू करें",
     "ar": "إعادة تشغيل Nginx"
-  },
-  "Conexión y modelo predeterminado": {
-    "es": "Conexión y modelo predeterminado",
-    "en": "Connection and default model",
-    "fr": "Connexion et modèle par défaut",
-    "pt": "Conexão e modelo padrão",
-    "it": "Connessione e modello predefinito",
-    "ru": "Подключение и модель по умолчанию",
-    "zh": "连接与默认模型",
-    "ko": "연결 및 기본 모델",
-    "ja": "接続と既定のモデル",
-    "hi": "कनेक्शन और डिफ़ॉल्ट मॉडल",
-    "ar": "الاتصال والنموذج الافتراضي"
-  },
-  "Conexión con OpenClaw": {
-    "es": "Conexión con OpenClaw",
-    "en": "OpenClaw connection",
-    "fr": "Connexion à OpenClaw",
-    "pt": "Conexão com OpenClaw",
-    "it": "Connessione a OpenClaw",
-    "ru": "Подключение к OpenClaw",
-    "zh": "OpenClaw 连接",
-    "ko": "OpenClaw 연결",
-    "ja": "OpenClaw 接続",
-    "hi": "OpenClaw कनेक्शन",
-    "ar": "الاتصال بـ OpenClaw"
-  },
-  "Sin clave API": {
-    "es": "Sin clave API",
-    "en": "No API key",
-    "fr": "Aucune clé API",
-    "pt": "Sem chave API",
-    "it": "Nessuna chiave API",
-    "ru": "Нет ключа API",
-    "zh": "无 API 密钥",
-    "ko": "API 키 없음",
-    "ja": "API キーなし",
-    "hi": "API कुंजी नहीं",
-    "ar": "لا يوجد مفتاح API"
-  },
-  "Modelo predeterminado": {
-    "es": "Modelo predeterminado",
-    "en": "Default model",
-    "fr": "Modèle par défaut",
-    "pt": "Modelo padrão",
-    "it": "Modello predefinito",
-    "ru": "Модель по умолчанию",
-    "zh": "默认模型",
-    "ko": "기본 모델",
-    "ja": "既定のモデル",
-    "hi": "डिफ़ॉल्ट मॉडल",
-    "ar": "النموذج الافتراضي"
-  },
-  "Quitar clave API": {
-    "es": "Quitar clave API",
-    "en": "Remove API key",
-    "fr": "Retirer la clé API",
-    "pt": "Remover chave API",
-    "it": "Rimuovi chiave API",
-    "ru": "Удалить ключ API",
-    "zh": "移除 API 密钥",
-    "ko": "API 키 제거",
-    "ja": "API キーを削除",
-    "hi": "API कुंजी हटाएँ",
-    "ar": "إزالة مفتاح API"
-  },
-  "OpenClaw dejará de autenticarse hasta que configures otra clave.": {
-    "es": "OpenClaw dejará de autenticarse hasta que configures otra clave.",
-    "en": "OpenClaw will not authenticate until you configure another key.",
-    "fr": "OpenClaw ne pourra plus s’authentifier tant qu’une autre clé n’est pas configurée.",
-    "pt": "O OpenClaw não poderá autenticar até configurar outra chave.",
-    "it": "OpenClaw non potrà autenticarsi finché non configuri un’altra chiave.",
-    "ru": "OpenClaw не сможет пройти аутентификацию, пока вы не настроите другой ключ.",
-    "zh": "在配置新密钥之前，OpenClaw 将无法认证。",
-    "ko": "다른 키를 설정할 때까지 OpenClaw가 인증하지 못합니다.",
-    "ja": "別のキーを設定するまで OpenClaw は認証できません。",
-    "hi": "दूसरी कुंजी कॉन्फ़िगर होने तक OpenClaw प्रमाणित नहीं होगा।",
-    "ar": "لن يتمكن OpenClaw من المصادقة حتى تضبط مفتاحًا آخر."
   },
   "Aplicar los cambios.": {
     "es": "Aplicar los cambios.",
@@ -9359,19 +8917,6 @@
     "hi": "सक्रिय साइटें",
     "ar": "مواقع نشطة"
   },
-  "Estado y registros del agente instalado en el servidor.": {
-    "es": "Estado y registros del agente instalado en el servidor.",
-    "en": "Status and logs of the agent installed on the server.",
-    "fr": "État et journaux de l’agent installé sur le serveur.",
-    "pt": "Estado e registros do agente instalado no servidor.",
-    "it": "Stato e registri dell’agente installato sul server.",
-    "ru": "Состояние и журналы агента, установленного на сервере.",
-    "zh": "服务器上已安装代理的状态与日志。",
-    "ko": "서버에 설치된 에이전트의 상태 및 로그입니다.",
-    "ja": "サーバーにインストールされたエージェントの状態とログ。",
-    "hi": "सर्वर पर स्थापित एजेंट की स्थिति और लॉग।",
-    "ar": "حالة وسجلات الوكيل المثبت على الخادم."
-  },
   "Escribe una etiqueta para la copia.": {
     "es": "Escribe una etiqueta para la copia.",
     "en": "Enter a label for the backup.",
@@ -10125,19 +9670,6 @@
     "ja": "操作を完了できませんでした。もう一度お試しください。",
     "hi": "कार्रवाई पूरी नहीं हो सकी। फिर से प्रयास करें।",
     "ar": "تعذر إكمال العملية. حاول مجددًا."
-  },
-  "Falló la conexión con OpenClaw.": {
-    "es": "Falló la conexión con OpenClaw.",
-    "en": "Could not connect to the server. Check your connection.",
-    "fr": "Impossible de joindre le serveur. Vérifiez votre connexion.",
-    "pt": "Não foi possível conectar ao servidor. Verifique sua conexão.",
-    "it": "Impossibile connettersi al server. Controlla la connessione.",
-    "ru": "Не удалось подключиться к серверу. Проверьте соединение.",
-    "zh": "无法连接服务器，请检查网络连接。",
-    "ko": "서버에 연결할 수 없습니다. 연결을 확인하세요.",
-    "ja": "サーバーに接続できません。接続を確認してください。",
-    "hi": "सर्वर से जुड़ नहीं सके। अपना कनेक्शन जाँचें।",
-    "ar": "تعذر الاتصال بالخادم. تحقق من اتصالك."
   },
   "No se pudo generar el mapa.": {
     "es": "No se pudo generar el mapa.",
@@ -13116,19 +12648,6 @@
     "hi": "{p0} हटेगा। यह वापस नहीं हो सकता।",
     "ar": "سيتم حذف {p0}. لا يمكن التراجع عن هذا الإجراء."
   },
-  "Se desactivará {p0}.": {
-    "es": "Se desactivará {p0}.",
-    "en": "{p0} will be disabled.",
-    "fr": "{p0} sera désactivé.",
-    "pt": "{p0} será desativado.",
-    "it": "{p0} verrà disabilitato.",
-    "ru": "{p0} будет отключён.",
-    "zh": "将禁用 {p0}。",
-    "ko": "{p0} 항목이 비활성화됩니다.",
-    "ja": "{p0} を無効にします。",
-    "hi": "{p0} निष्क्रिय होगा।",
-    "ar": "سيتم تعطيل {p0}."
-  },
   "Configurada {p0}": {
     "es": "Configurada {p0}",
     "en": "Configured {p0}",
@@ -13362,19 +12881,6 @@
     "ja": "HTTPS を有効化: {p0}",
     "hi": "HTTPS सक्रिय करें: {p0}",
     "ar": "تفعيل HTTPS: {p0}"
-  },
-  "Clave configurada {p0}": {
-    "es": "Clave configurada {p0}",
-    "en": "Key configured {p0}",
-    "fr": "Clé configurée {p0}",
-    "pt": "Chave configurada {p0}",
-    "it": "Chiave configurata {p0}",
-    "ru": "Ключ настроен {p0}",
-    "zh": "密钥已配置 {p0}",
-    "ko": "키 설정됨 {p0}",
-    "ja": "キー設定済み {p0}",
-    "hi": "कुंजी कॉन्फ़िगर हुई {p0}",
-    "ar": "المفتاح مضبوط {p0}"
   },
   "Mostrar más ({p0} de {p1})": {
     "es": "Mostrar más ({p0} de {p1})",
@@ -13883,19 +13389,6 @@
     "hi": "{p0} का JSON जाँचें।",
     "ar": "تحقق من JSON الخاص بـ {p0}."
   },
-  "Válida": {
-    "es": "Válida",
-    "en": "Valid",
-    "fr": "Valide",
-    "pt": "Válida",
-    "it": "Valida",
-    "ru": "Действительна",
-    "zh": "有效",
-    "ko": "유효",
-    "ja": "有効",
-    "hi": "वैध",
-    "ar": "صالح"
-  },
   "Función": {
     "es": "Función",
     "en": "Function",
@@ -14194,19 +13687,6 @@
     "ja": "設定済み {p0}",
     "hi": "कॉन्फ़िगर किया गया {p0}",
     "ar": "مضبوطة {p0}"
-  },
-  "Sin verificar": {
-    "es": "sin verificar",
-    "en": "unverified",
-    "fr": "non vérifiée",
-    "pt": "não verificada",
-    "it": "non verificata",
-    "ru": "не проверена",
-    "zh": "未验证",
-    "ko": "확인되지 않음",
-    "ja": "未確認",
-    "hi": "असत्यापित",
-    "ar": "غير متحقق منها"
   },
   "Sin resultado": {
     "es": "Sin resultados.",

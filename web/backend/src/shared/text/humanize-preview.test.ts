@@ -51,13 +51,13 @@ describe("humanizePreview — JSON", () => {
     const raw = JSON.stringify({
       overallRisk: "medium",
       keyThreats: [
-        "BitNinja no está instalado ni activo en el servidor",
+        "Fail2ban no está instalado ni activo en el servidor",
         "Puerto 22 abierto a todo internet",
         "Sin 2FA en el panel",
       ],
     });
     const out = humanizePreview(raw, 140);
-    expect(out.startsWith("Riesgo: medio · Amenazas: BitNinja")).toBe(true);
+    expect(out.startsWith("Riesgo: medio · Amenazas: Fail2ban")).toBe(true);
     expect(out).not.toContain("{");
     expect(out).not.toContain('"');
   });

@@ -124,15 +124,6 @@ const settings = {
       "r2Hint": "অ্যাকাউন্ট-স্তরের R2 শংসাপত্র ব্যাকআপ দ্বারা পুনরায় ব্যবহৃত হয়: একবার কী এখানে সেট করুন এবং শুধুমাত্র ব্যাকআপে একটি বাকেট বেছে নিন।",
       "s3Hint": "S3 শংসাপত্র ব্যাকআপ দ্বারা পুনরায় ব্যবহৃত হয়: একবার কী এখানে সেট করুন এবং শুধুমাত্র ব্যাকআপে একটি বাকেট বেছে নিন।"
     },
-    "connector": {
-      "connect": "সংরক্ষণ করুন এবং সংযোগ করুন",
-      "disconnect": "সংযোগ বিচ্ছিন্ন করুন",
-      "connected": "সংযুক্ত",
-      "configured": "কনফিগার করা হয়েছে",
-      "notConnected": "সংযুক্ত নয়",
-      "unavailable": "AI এজেন্ট মডিউল সক্ষম হওয়া প্রয়োজন",
-      "setupGuide": "সেটআপ গাইড"
-    },
     "help": {
       "tabConfig": "কনফিগার",
       "tabHelp": "সাহায্য",
@@ -157,15 +148,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Expo অ্যাক্সেস টোকেন"
         },
-        "openclaw": {
-          "steps": [
-            "openclaw.ai-এ প্রবেশ করুন এবং লগইন করুন।",
-            "OpenClaw ড্যাশবোর্ড থেকে আপনার API key তৈরি বা কপি করুন।",
-            "«কনফিগার»-এ পেস্ট করুন (প্রয়োজনে endpoint ও ডিফল্ট মডেল পরিবর্তন করুন)।"
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "github.com → «Settings» → «Developer settings» → «Personal access tokens»-এ যান।",
@@ -174,15 +156,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "GitHub টোকেন"
-        },
-        "bitninja": {
-          "steps": [
-            "BitNinja প্যানেলে (admin.bitninja.io) প্রবেশ করুন এবং লগইন করুন।",
-            "লাইসেন্স/সার্ভার বিভাগ থেকে আপনার License Key কপি করুন।",
-            "«কনফিগার»-এ পেস্ট করুন।"
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [

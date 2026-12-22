@@ -90,7 +90,6 @@ const firewall = {
     "moreFindingsCount": "+{n} ещё",
     "from": "от",
     "any": "любой",
-    "scanBitNinjaProgress": "BitNinja: {pct}%",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%"

@@ -9,8 +9,6 @@ const modules = {
   },
   "tabs": {
     "all": "すべて",
-    "modules": "モジュール",
-    "integrations": "インテグレーション",
     "visible": "表示中"
   },
   "stats": {
@@ -47,8 +45,6 @@ const modules = {
     "metaAuthor": "作者",
     "metaCreatedAt": "作成日",
     "metaUpdatedAt": "最終更新",
-    "kindIntegration": "インテグレーション",
-    "kindModule": "モジュール",
     "tagFree": "無料",
     "tagLicense": "ライセンス必要",
     "statusVisible": "メニューに表示",

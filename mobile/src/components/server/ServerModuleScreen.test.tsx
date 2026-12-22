@@ -22,7 +22,7 @@ let tree: ReactTestRenderer;
 afterEach(async () => { if (tree) await act(async () => tree.unmount()); vi.clearAllMocks(); });
 const press = async (label: string) => act(async () => tree.root.findAllByType("Pressable" as any).find(node => node.props.accessibilityLabel === label)!.props.onPress());
 
-it.each(["users", "files", "cron", "mail", "monitor", "hosting", "backups", "databases", "firewall", "cloudflare", "dns", "webhooks", "expo", "obsidian", "settings", "modules", "preferences", "codebase-graph", "repository-store", "module-dev", "project-map", "bitninja", "openclaw", "server-alerts"])("omits the update strip in %s while keeping manual refresh", async (moduleId) => {
+it.each(["users", "files", "cron", "mail", "monitor", "hosting", "backups", "databases", "firewall", "cloudflare", "dns", "webhooks", "expo", "obsidian", "settings", "modules", "preferences", "codebase-graph", "repository-store", "module-dev", "project-map", "server-alerts"])("omits the update strip in %s while keeping manual refresh", async (moduleId) => {
   const refresh = vi.fn();
   await act(async () => { tree = create(<NativeModuleContext.Provider value={{ key: `box:${moduleId}`, panelId: "box", moduleId, visible: true }}>
     <ServerModuleScreen title={moduleId} onBack={() => {}} onRefresh={refresh}><React.Fragment /></ServerModuleScreen>

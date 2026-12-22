@@ -12,7 +12,7 @@ const labels: Record<string, [string, string]> = {
   users: ["Usuarios", "Users"], databases: ["Bases de datos", "Databases"], dns: ["Nginx", "Nginx"],
   files: ["Archivos", "Files"], hosting: ["Hosting", "Hosting"], backups: ["Copias de seguridad", "Backups"],
   assistant: ["Asistente", "Assistant"], "codebase-graph": ["Grafo de código", "Codebase graph"],
-  "repository-store": ["Repositorios", "Repositories"], bitninja: ["BitNinja", "BitNinja"], cloudflare: ["Cloudflare", "Cloudflare"], webhooks: ["Webhooks", "Webhooks"],
+  "repository-store": ["Repositorios", "Repositories"], cloudflare: ["Cloudflare", "Cloudflare"], webhooks: ["Webhooks", "Webhooks"],
 };
 export function RelatedModuleSettings({ modules }: { modules: string[] }) {
   const context = useContext(NativeModuleContext);

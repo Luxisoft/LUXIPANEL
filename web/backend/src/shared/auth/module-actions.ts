@@ -10,7 +10,7 @@ export const SPECIAL_ACTIONS: Record<string, string[]> = {
   monitor: ["processes", "alerts"], hosting: ["templates", "provision", "suspend", "providers"],
   "server-switcher": ["connect", "fingerprint"], "module-dev": ["build", "publish"],
 };
-export const ADMIN_MODULES = new Set(["admin", "modules", "monitor", "firewall", "bitninja", "webhooks", "module-dev"]);
+export const ADMIN_MODULES = new Set(["admin", "modules", "monitor", "firewall", "webhooks", "module-dev"]);
 export function moduleActionIds(module: string): string[] {
   if (["files", "users", "terminal"].includes(module)) return [];
   return [...MODULE_OPERATIONS, ...(SPECIAL_ACTIONS[module] ?? [])].map(op => `${module}.${op}`);

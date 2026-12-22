@@ -35,7 +35,7 @@ export function readField(data: unknown, field: string): unknown {
   return (data as Record<string, unknown>)[field];
 }
 
-// ── helpers de estado (compartidos token/storage/connector) ──────────────────
+// ── helpers de estado (compartidos token/storage) ──────────────────
 export function setStatus(card: HTMLElement, ok: boolean, detail: string, okLabel?: string) {
   const okText = okLabel || t("statusSet", "Configurado");
   const missText = t("statusMissing", "Sin configurar");
