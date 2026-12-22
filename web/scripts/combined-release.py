@@ -9,6 +9,10 @@ subject = subprocess.check_output(["git", "log", "-1", "--format=%s"], text=True
 if subject.startswith("chore(release):"):
     raise SystemExit(0)
 candidates = relay.lp("/release-candidates", "GET")
+# LP answers {"modules": [...]}; the lock written from it carries format 1, as in prepare-release.py.
+if not isinstance(candidates, dict) or not isinstance(candidates.get("modules"), list):
+    raise ValueError("Missing authoritative module candidates")
+candidates["format"] = 1
 version = relay.prepare.prepare(root, candidates)
 subprocess.run(["node", "scripts/build-release-bundle.mjs"], check=True)
 paths = ["web/backend/package.json", "web/frontend/package.json", "modules.lock.json", "release.manifest.json", "desktop/package.json", "mobile/package.json", "mobile/app.json"]
