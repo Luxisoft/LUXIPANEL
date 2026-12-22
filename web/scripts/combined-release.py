@@ -6,7 +6,10 @@ from importlib.util import spec_from_file_location, module_from_spec
 spec = spec_from_file_location("relay", Path(__file__).with_name("module-review-relay.py")); relay = module_from_spec(spec); spec.loader.exec_module(relay)
 root = Path.cwd(); repository = relay.prepare.metadata_root(root); branch = "lxp/release-next"
 subject = subprocess.check_output(["git", "log", "-1", "--format=%s"], text=True)
-if subject.startswith("chore(release):"):
+# Merging the release PR is itself a push to main: neither the release commit nor
+# its merge commit ("Merge pull request #N from .../lxp/release-next") starts a new candidate.
+merged = subprocess.run(["git", "log", "-1", "--format=%s", "HEAD^2"], capture_output=True, text=True)
+if subject.startswith("chore(release):") or (merged.returncode == 0 and merged.stdout.startswith("chore(release):")):
     raise SystemExit(0)
 candidates = relay.lp("/release-candidates", "GET")
 # LP answers {"modules": [...]}; the lock written from it carries format 1, as in prepare-release.py.
