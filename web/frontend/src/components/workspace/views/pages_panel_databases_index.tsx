@@ -115,16 +115,6 @@ export default function pages_panel_databases_index(props: any) {
                       {!isHostingTenant&&(
                         <Fragment>
                           <a
-                            href="/panel/hosting"
-                            className="rounded-lg border border-border px-3 py-2 hover:bg-accent"
-                          >
-                            {db.settings.hostingQuotas}
-                          </a>
-                        </Fragment>
-                      )}
-                      {!isHostingTenant&&(
-                        <Fragment>
-                          <a
                             href="/panel/backups"
                             className="rounded-lg border border-border px-3 py-2 hover:bg-accent"
                           >

@@ -127,7 +127,6 @@ const databases = {
     "rowsPerPage": "구조 및 콘솔 결과에서 페이지당 표시할 행 수입니다.",
     "serverPagination": "레코드 표는 서버 측 페이지 나누기를 사용하므로 여기에서 변경할 수 없습니다.",
     "relatedModules": "관련 모듈",
-    "hostingQuotas": "호스팅 및 할당량",
     "databaseBackups": "데이터베이스 백업",
     "sqlFiles": "SQL 파일",
     "allowWriteDefault": "콘솔을 열 때 기본적으로 쓰기 허용",

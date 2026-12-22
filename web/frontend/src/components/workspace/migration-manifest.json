@@ -284,8 +284,7 @@
     "namespaces": [
       "components",
       "common",
-      "users",
-      "permissions"
+      "users"
     ],
     "view": "pages_panel_users_index",
     "scripts": 2

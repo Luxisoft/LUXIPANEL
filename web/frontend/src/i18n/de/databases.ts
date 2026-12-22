@@ -127,7 +127,6 @@ const databases = {
     "rowsPerPage": "Zeilen pro Seite in den Ergebnissen von Struktur und Konsole.",
     "serverPagination": "Die Tabelle Datensätze verwendet serverseitige Seitennummerierung und kann hier nicht angepasst werden.",
     "relatedModules": "Verwandte Module",
-    "hostingQuotas": "Hosting und Kontingente",
     "databaseBackups": "Datenbanksicherungen",
     "sqlFiles": "SQL-Dateien",
     "allowWriteDefault": "Schreibzugriff beim Öffnen der Konsole standardmäßig erlauben",

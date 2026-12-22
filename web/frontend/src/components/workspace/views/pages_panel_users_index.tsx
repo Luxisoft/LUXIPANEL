@@ -13,7 +13,6 @@ import {
 /**
  * Users & Roles page — /panel/users
  */
-import HostingTemplates from "./components_users_HostingTemplates";
 import PanelLayout from "../module-frame";
 import ModalNavbar from "./components_ui_ModalNavbar";
 import DataTable from "../ModuleDataTable";
@@ -37,7 +36,7 @@ export default function pages_panel_users_index(props: any) {
   const Astro=context.forView(props,slots);
   const document=context.scope.document;
   const window=context.scope.window;
-  const t=getPageMessages(Astro,["users","components","permissions"]);
+  const t=getPageMessages(Astro,["users","components"]);
   const tu=t.users;
   const us=tu.settingsUi;
   const dataTableI18n=t.components.dataTable;
@@ -442,17 +441,6 @@ export default function pages_panel_users_index(props: any) {
                 <i className="ti ti-user-plus text-base"></i>
                 {t.users.buttons.newUser}
               </button>
-              {Astro.locals.user?.kind==="admin"&&(
-                <Fragment>
-                  <button
-                    id="btn-hosting-plans"
-                    type="button"
-                    className="rounded-lg border border-border px-3 py-2 text-sm"
-                  >
-                    {t.permissions.title}
-                  </button>
-                </Fragment>
-              )}
               <button
                 id="btn-new-role"
                 data-tab-action="roles"
@@ -1401,17 +1389,6 @@ export default function pages_panel_users_index(props: any) {
           </dialog>
         </Fragment>
       )}
-
-      {Astro.locals.user?.kind==="admin"&&(
-        <Fragment>
-          <HostingTemplates p={t.permissions} />
-        </Fragment>
-      )}
-      <script
-        id="permissions-i18n"
-        type="application/json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(t.permissions) }}
-      ></script>
 
       {/** Toast */}
       <div

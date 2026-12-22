@@ -172,7 +172,7 @@ export const MODULE_REGISTRY = {
   },
   users: {
     route: "/panel/users",
-    namespaces: ["components", "common", "users", "permissions"],
+    namespaces: ["components", "common", "users"],
     load: () => import("./views/pages_panel_users_index"),
     controller: () => import("virtual:lxp-controller/pages_panel_users_index"),
   },

@@ -127,7 +127,6 @@ const databases = {
     "rowsPerPage": "عدد الصفوف في الصفحة ضمن نتائج البنية ووحدة التحكم.",
     "serverPagination": "يستخدم جدول السجلات ترقيم الصفحات من الخادم ولا يمكن ضبطه هنا.",
     "relatedModules": "الوحدات ذات الصلة",
-    "hostingQuotas": "الاستضافة والحصص",
     "databaseBackups": "نسخ قواعد البيانات الاحتياطية",
     "sqlFiles": "ملفات SQL",
     "allowWriteDefault": "السماح بالكتابة افتراضيًا عند فتح وحدة التحكم",

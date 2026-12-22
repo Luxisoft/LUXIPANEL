@@ -2,7 +2,8 @@ import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=
 import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
 import { renderPolicyMatrix, collectPolicyMatrix, permissionLabel, type PolicyCatalog } from "/scripts/extracted/lib/permission-editor.js?v=20260930-permission-labels";
 const locale = createPageI18n("permissions-i18n");
-export function bindHostingTemplates() {
+/** The plans dialog. `onChange` runs after a plan is saved or deleted. */
+export function bindHostingPlans(onChange: () => void) {
   const dialog = document.getElementById("hosting-plans-dialog") as HTMLDialogElement | null;
   if (!dialog || dialog.dataset.bound) return;
   dialog.dataset.bound = "true"; locale.loadI18n();
@@ -51,14 +52,14 @@ export function bindHostingTemplates() {
     try {
       const result = assert(current ? await api.put(`/api/roles/templates/${encodeURIComponent(current.id)}`, { ...body, expectedRevision: current.revision }) : await api.post("/api/roles/templates", body));
       if (scope !== resolveTargetScope() || !dialog.isConnected) return;
-      const saved = result.template ?? result; plans = plans.filter(p => p.id !== saved.id); plans.push(saved); renderList(); fill(saved);
+      const saved = result.template ?? result; plans = plans.filter(p => p.id !== saved.id); plans.push(saved); renderList(); fill(saved); onChange();
       status(result.accounts?.some((a: any) => a.state !== "ready") ? locale.t("pending", "") : locale.t("saved", ""));
     } catch (error) { status(String(error instanceof Error ? error.message : error), true); }
     finally { busy = false; fields.disabled = scope !== resolveTargetScope(); }
   });
   el("delete").addEventListener("click", async () => {
     if (!current || busy || scope !== resolveTargetScope()) return; const id = current.id; busy = true; fields.disabled = true;
-    try { assert(await api.delete(`/api/roles/templates/${encodeURIComponent(id)}`)); if (scope !== resolveTargetScope()) return; plans = plans.filter(p => p.id !== id); renderList(); fill(plans[0] ?? defaults()); }
+    try { assert(await api.delete(`/api/roles/templates/${encodeURIComponent(id)}`)); if (scope !== resolveTargetScope()) return; plans = plans.filter(p => p.id !== id); renderList(); fill(plans[0] ?? defaults()); onChange(); }
     catch (error) { status(String(error instanceof Error ? error.message : error), true); }
     finally { busy = false; fields.disabled = scope !== resolveTargetScope(); }
   });

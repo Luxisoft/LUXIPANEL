@@ -127,7 +127,6 @@ const databases = {
     "rowsPerPage": "Lignes par page dans les résultats de Structure et Console.",
     "serverPagination": "Le tableau Enregistrements utilise la pagination côté serveur et ne peut pas être réglé ici.",
     "relatedModules": "Modules associés",
-    "hostingQuotas": "Hébergement et quotas",
     "databaseBackups": "Sauvegardes des bases de données",
     "sqlFiles": "Fichiers SQL",
     "allowWriteDefault": "Autoriser les écritures par défaut à l’ouverture de la console",

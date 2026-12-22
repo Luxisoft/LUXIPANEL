@@ -127,7 +127,6 @@ const databases = {
     "rowsPerPage": "構造とコンソールの結果で表示する1ページあたりの行数。",
     "serverPagination": "レコード テーブルはサーバー側のページ分割を使用するため、ここでは変更できません。",
     "relatedModules": "関連モジュール",
-    "hostingQuotas": "ホスティングと割り当て量",
     "databaseBackups": "データベースのバックアップ",
     "sqlFiles": "SQLファイル",
     "allowWriteDefault": "コンソールを開くときに書き込みを既定で許可",

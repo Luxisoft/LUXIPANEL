@@ -127,7 +127,6 @@ const databases = {
     "rowsPerPage": "Filas por página en los resultados de Estructura y Consola.",
     "serverPagination": "La tabla de Registros usa paginación del servidor y no se ajusta aquí.",
     "relatedModules": "Módulos relacionados",
-    "hostingQuotas": "Hosting y cupos",
     "databaseBackups": "Copias de bases de datos",
     "sqlFiles": "Archivos SQL",
     "allowWriteDefault": "Permitir escritura por defecto al abrir la consola",

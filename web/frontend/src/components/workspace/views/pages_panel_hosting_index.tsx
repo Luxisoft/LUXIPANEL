@@ -26,6 +26,7 @@ import {
 } from "@/config/tables/hosting-table-config";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
 import ProviderGroupSettings from "./components_hosting_ProviderGroupSettings";
+import HostingPlans from "./components_hosting_HostingPlans";
 export default function pages_panel_hosting_index(props: any) {
   const context = useViewContext();
   const slots = splitSlots(props.children);
@@ -314,6 +315,14 @@ export default function pages_panel_hosting_index(props: any) {
                 <i className="ti ti-book-2" aria-hidden="true"></i>
                 {hs.apiGuide}
               </a>
+              <button
+                id="btn-hosting-plans"
+                type="button"
+                className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
+              >
+                <i className="ti ti-packages" aria-hidden="true"></i>
+                {t.permissions.title}
+              </button>
               <button
                 id="btn-new"
                 className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
@@ -874,6 +883,7 @@ export default function pages_panel_hosting_index(props: any) {
         </div>
       </PanelLayout>
 
+      <HostingPlans p={t.permissions} />
       <script
         id="permissions-i18n"
         type="application/json"
