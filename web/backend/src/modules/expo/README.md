@@ -44,7 +44,10 @@ the Bearer for the Expo GraphQL API.
   - `expo-apps.service.ts` — account, project discovery/info, scaffolding.
     Discovery shows one row per EAS project ID when several local checkouts
     share it; the checkout with installed Expo dependencies is preferred.
-    Unlinked local projects keep separate rows. A `.luxipanel-expo-ignore`
+    Worktrees, release builds and clones of one repository folder (same
+    `remote.origin.url` and path inside the repository) show as one row,
+    preferring the EAS-linked main checkout. Other unlinked local projects
+    keep separate rows. A `.luxipanel-expo-ignore`
     file excludes its directory and descendants from discovery, including an
     explicitly scanned root; use it on archive/audit trees instead of deleting
     pending review work. This is a catalog filter, not an authorization rule.
