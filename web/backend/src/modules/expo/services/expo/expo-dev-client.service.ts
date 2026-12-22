@@ -32,10 +32,10 @@ export function metroCommand(client: DevClientKind): string {
   return client === "expoGo" ? "npx --yes expo start --go --tunnel" : "npx --yes expo start --dev-client --tunnel";
 }
 
-/** Expo Go opens `exp://…`; a development build opens `exp+<scheme>://…`. */
+/** Expo Go opens `exp://…` or `exps://…`; a development build opens `exp+<scheme>://…`. */
 export function clientOfUrl(url: string | null): DevClientKind | null {
   if (!url) return null;
-  return url.startsWith("exp://") ? "expoGo" : "devClient";
+  return /^exps?:\/\//.test(url) ? "expoGo" : "devClient";
 }
 
 export const expoDevClientService = {

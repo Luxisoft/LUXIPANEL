@@ -2,9 +2,9 @@
 import type { DevClientKind } from "./state";
 import { t } from "./dom";
 
-/** Expo Go opens `exp://…`; a development build opens `exp+<scheme>://…`. */
+/** Expo Go opens `exp://…` or `exps://…`; a development build opens `exp+<scheme>://…`. */
 export function clientOfUrl(url: string): DevClientKind {
-  return url.startsWith("exp://") ? "expoGo" : "devClient";
+  return /^exps?:\/\//.test(url) ? "expoGo" : "devClient";
 }
 
 export function clientLabel(client: DevClientKind): string {
