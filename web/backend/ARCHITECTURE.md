@@ -224,3 +224,10 @@ por FRONTEND (:3100). Metadata conserva ticket firmado y ámbito fijo desde ngin
 los recursos del cliente siguen con auth_request y el archivo publicado permanece
 inmutable. El helper de publicación debe instalarse desde la revisión publicada;
 no agrega un servidor frontend ni vhosts de proyectos en BACKEND.
+
+## Registro de invocaciones del asistente: páginas
+
+`GET /api/ai/audit` acepta `limit` (1–500, 100 por defecto), `offset` y `provider`.
+Devuelve `entries`, el `total` del filtro y los `providers` con registros. Sin
+parámetros nuevos conserva la respuesta que consume la app móvil. El repositorio
+ordena, limpia los datos sensibles y lee siempre a través del Executor del destino.

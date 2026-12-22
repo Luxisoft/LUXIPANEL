@@ -80,6 +80,17 @@ acciones usan una fila de ancho completo que se adapta sin scroll horizontal.
 
 El frontend sirve el login y workspace del panel instalado. El backend autentica Linux y ejecuta operaciones locales o SSH directo. No configurar MANAGED_BY_LICENSE_SERVER ni un bridge central de LP. El control API KEY vincula servicios de cuenta mediante una clave con nombre; las funciones protegidas pueden exigir validación online. App móvil consume APIs directas; Desktop abre esta interfaz web en una vista aislada.
 
+## Accesos del asistente y de usuarios: 10 por página
+
+`AccessTab` separa «Últimas invocaciones» y «Aprobación automática» en pestañas y
+solo carga la que está abierta. Las invocaciones piden páginas de 10 a
+`GET /api/ai/audit` (`limit`, `offset`, `provider`); la respuesta incluye `total`
+y `providers`, así que los filtros no dependen de la página visible. La página
+anterior se conserva hasta recibir la nueva y las respuestas atrasadas se
+descartan. La aprobación automática llega completa con la configuración y se
+pagina en pantalla. Usuarios → Configuración → Accesos usa el mismo tamaño de
+página sobre los datos ya cargados, necesarios para el resumen y el CSV.
+
 ## Drawers de módulos: tablas y navegación
 
 Todas las vistas del registro y sus componentes internos omiten títulos de presentación que repiten el módulo o la

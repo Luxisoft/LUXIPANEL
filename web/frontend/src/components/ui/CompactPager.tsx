@@ -22,6 +22,8 @@ export type CompactPagerProps = {
   /** aria-label of the › button. */
   nextLabel?: string;
   className?: string;
+  /** 44px buttons for lists used on touch screens. */
+  touch?: boolean;
 };
 
 export function CompactPager({
@@ -32,27 +34,29 @@ export function CompactPager({
   prevLabel = "Anterior",
   nextLabel = "Siguiente",
   className,
+  touch = false,
 }: CompactPagerProps) {
+  const button = cn("flex items-center gap-0.5 rounded-md px-1.5 py-0.5 hover:bg-card/50 disabled:opacity-40 disabled:hover:bg-transparent", touch && "size-11 justify-center border border-border hover:bg-accent");
   return (
-    <div className={cn("mt-0.5 flex items-center justify-between px-2 py-1 text-[10px] text-muted-foreground", className)}>
+    <div className={cn("mt-0.5 flex items-center justify-between px-2 py-1 text-[10px] text-muted-foreground", touch && "text-xs", className)}>
       <button
         type="button"
         onClick={onPrev}
         disabled={page <= 0}
-        className="flex items-center gap-0.5 rounded-md px-1.5 py-0.5 hover:bg-card/50 disabled:opacity-40 disabled:hover:bg-transparent"
+        className={button}
         aria-label={prevLabel}
       >
-        <i className="ti ti-chevron-left text-xs" aria-hidden></i>
+        <i className={cn("ti ti-chevron-left", touch ? "text-base" : "text-xs")} aria-hidden></i>
       </button>
       <span className="tabular-nums">{page + 1} / {pageCount}</span>
       <button
         type="button"
         onClick={onNext}
         disabled={page >= pageCount - 1}
-        className="flex items-center gap-0.5 rounded-md px-1.5 py-0.5 hover:bg-card/50 disabled:opacity-40 disabled:hover:bg-transparent"
+        className={button}
         aria-label={nextLabel}
       >
-        <i className="ti ti-chevron-right text-xs" aria-hidden></i>
+        <i className={cn("ti ti-chevron-right", touch ? "text-base" : "text-xs")} aria-hidden></i>
       </button>
     </div>
   );

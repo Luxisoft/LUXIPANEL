@@ -59,17 +59,24 @@ export interface AuditEntry {
   linuxUser?: string;
 }
 
+export interface AuditPage {
+  entries: AuditEntry[];
+  total: number;
+  /** Every provider with entries, regardless of the filter. */
+  providers: string[];
+}
+
 export interface ProviderPing {
   ok: boolean;
   detail?: string;
 }
 
 export const assistantAuditApi = {
-  async list(limit = 100): Promise<AuditEntry[]> {
-    const res = await api.get<{ ok: boolean; entries: AuditEntry[] }>(
-      `/api/ai/audit?limit=${limit}`,
-    );
-    return unwrap(res, "Failed to load audit log").entries;
+  async page(query: { limit: number; offset: number; provider?: string | null }): Promise<AuditPage> {
+    const params = new URLSearchParams({ limit: String(query.limit), offset: String(query.offset) });
+    if (query.provider) params.set("provider", query.provider);
+    const res = await api.get<{ ok: boolean } & AuditPage>(`/api/ai/audit?${params}`);
+    return unwrap(res, "Failed to load audit log");
   },
   async health(): Promise<ProviderPing> {
     const res = await api.get<{ ok: boolean; ping: ProviderPing }>("/api/ai/health");

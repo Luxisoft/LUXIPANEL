@@ -63,4 +63,20 @@ describe("assistant audit secret handling", () => {
       expect(persisted).not.toHaveProperty(field);
     }
   });
+
+  it("pages newest first, filters by provider and reports totals", async () => {
+    const rows = Array.from({ length: 23 }, (_, i) => ({
+      id: `e${i}`, ts: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), provider: i % 2 ? "codex" : "claude",
+      tool: "t", success: true, durationMs: 1, password: "secret",
+    }));
+    store.list.mockResolvedValue(rows);
+    const first = await assistantAuditRepository.page(null, { limit: 10, offset: 0 });
+    expect(first.entries.map(entry => entry.id)).toEqual(Array.from({ length: 10 }, (_, i) => `e${22 - i}`));
+    expect(first).toMatchObject({ total: 23, providers: ["claude", "codex"] });
+    expect(first.entries[0]).not.toHaveProperty("password");
+    const last = await assistantAuditRepository.page(null, { limit: 10, offset: 10, provider: "codex" });
+    expect(last.entries.map(entry => entry.id)).toEqual(["e1"]);
+    expect(last).toMatchObject({ total: 11, providers: ["claude", "codex"] });
+    expect((await assistantAuditRepository.page(null, { limit: 10, offset: 90 })).entries).toEqual([]);
+  });
 });
