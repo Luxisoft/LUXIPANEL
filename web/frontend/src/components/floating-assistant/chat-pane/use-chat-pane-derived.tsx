@@ -810,9 +810,12 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
   // per-token smooth scroll would fight itself and look janky).
   // Pin the view to the newest content. The user scrolling up to read history
   // releases the pin (onScroll below); a new turn or chat switch re-arms it.
+  const emptyRef = useRef(true);
+  emptyRef.current = turns.length === 0;
   const scrollToBottom = useCallback((behavior: ScrollBehavior) => {
     const el = scrollerRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+    // The welcome view has no latest message: open it at its heading.
+    if (el) el.scrollTo({ top: emptyRef.current ? 0 : el.scrollHeight, behavior });
   }, []);
 
   // A new bubble appearing (or switching chats) always brings the user down,
@@ -839,7 +842,7 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
     const content = contentRef.current;
     if (!content || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      if (stickToBottomRef.current) scrollToBottom("auto");
+      if (stickToBottomRef.current && !emptyRef.current) scrollToBottom("auto");
     });
     ro.observe(content);
     return () => ro.disconnect();

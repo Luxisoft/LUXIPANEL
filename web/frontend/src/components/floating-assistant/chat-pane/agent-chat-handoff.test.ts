@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useChatPane, type ChatPaneProps, type ChatPaneVM } from "./use-chat-pane";
 import { chatUiState } from "../chat-ui-state";
 import { ChatSidebar } from "./ChatSidebar";
@@ -395,6 +395,44 @@ it("moves context to the header and cycles execution from the focused draft with
   } finally { await act(async () => root.unmount()); host.remove(); }
 });
 
+
+describe("with the workspace menu", () => {
+  afterEach(() => { vi.unstubAllGlobals(); document.body.replaceChildren(); });
+  const mount = async (mobile: boolean, workspace = true) => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: mobile, media: query, addEventListener() {}, removeEventListener() {} }));
+    document.body.innerHTML = !workspace ? '<div id="host"></div>' : '<div id="server-rail-assistant-nav"></div><header data-assistant-topbar><span id="workspace-chat-navbar-controls"></span></header><div id="host"></div>';
+    chatUiState.patchPane({ activeId: null, currentProjectId: "child", currentAgentId: null, draft: "", attachments: [] });
+    const root = createRoot(document.getElementById("host")!); let vm!: ChatPaneVM;
+    function Probe() { vm = useChatPane({ provider: "claude", mode: "api", active: true }); return createElement("div", null, createElement(ChatSidebar, { vm }), createElement(ChatMain, { vm, attachmentImages: new Map() })); }
+    await act(async () => root.render(createElement(Probe)));
+    return { root, vm: () => vm };
+  };
+  it.each([false, true])("offers one project selector, below New project (mobile: %s)", async mobile => {
+    const { root, vm } = await mount(mobile);
+    const selects = document.querySelectorAll<HTMLButtonElement>('[data-picker="project"]');
+    expect(selects).toHaveLength(1);
+    expect(selects[0]!.closest("#server-rail-assistant-nav")).not.toBeNull();
+    expect(selects[0]!.previousElementSibling?.getAttribute("data-search-target")).toBe("new-project");
+    const agent = document.querySelector('[data-picker="agent"]')!;
+    expect(document.querySelectorAll('[data-picker="agent"]')).toHaveLength(1);
+    expect(!!agent.closest("#workspace-chat-navbar-controls")).toBe(mobile);
+    expect(document.querySelector(".lxp-chat-project-path") === null).toBe(mobile);
+    await act(async () => selects[0]!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-context-select-menu] [role="option"]')!.click());
+    expect(vm().currentProjectId).toBeNull();
+    await act(async () => root.unmount());
+  });
+  it("keeps both selectors in the composer when there is no menu or button row", async () => {
+    const { root } = await mount(true, false);
+    for (const key of ["project", "agent"]) {
+      const selects = document.querySelectorAll(`[data-picker="${key}"]`);
+      expect(selects).toHaveLength(1);
+      expect(selects[0]!.closest(".lxp-chat-composer")).not.toBeNull();
+    }
+    await act(async () => root.unmount());
+  });
+});
 
 it("does not invent historical members from a shared legacy team or descendant assignments", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

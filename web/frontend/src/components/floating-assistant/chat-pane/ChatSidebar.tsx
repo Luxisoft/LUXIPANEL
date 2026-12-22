@@ -18,6 +18,8 @@ import { ViewTransition } from "@/components/ui/ViewTransition";
 import { createPortal } from "react-dom";
 import { useEffect, useRef } from "react";
 import { useIsMobile } from "./use-is-mobile";
+import { ContextSelect } from "./ContextSelect";
+import { assistantMenuTarget, useProjectPicker } from "./use-project-picker";
 
 export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
   const mobileNavigation = useIsMobile(1024);
@@ -86,9 +88,8 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
     toggleConvProjectGroup,
     togglePin,
   } = vm;
-  const railNavTarget = active && typeof document !== "undefined"
-    ? document.getElementById("server-rail-assistant-nav")
-    : null;
+  const railNavTarget = assistantMenuTarget(active);
+  const { picker: projectPicker } = useProjectPicker(vm);
   const standaloneMobile = isMobile && !railNavTarget;
   const unifiedRoot = !!projectTeam || !projectQuery;
   const scopedConvos = sidebarConvos;
@@ -155,6 +156,8 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
       <span>{ct.addProject ?? "Nuevo proyecto"}</span>
     </button>
   );
+
+  const projectSelect = railNavTarget && <ContextSelect key="project" picker={projectPicker} className="lxp-context-select--menu" />;
 
   const sidebar = <aside
         onScrollCapture={(event) => {
@@ -537,7 +540,7 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
           {searchingHistory ? (ct.loadingMore ?? "Cargando…") : (ct.pagerNext ?? "Página siguiente")}
         </button>}
         <div className="lxp-history-create-actions" data-history-create-actions>
-          {mobileNavigation ? <>{newProjectButton}{newChatButton}{newRootChatButton}</> : <>{newChatButton}{newRootChatButton}{newProjectButton}</>}
+          {mobileNavigation ? <>{newProjectButton}{projectSelect}{newChatButton}{newRootChatButton}</> : <>{newChatButton}{newRootChatButton}{newProjectButton}{projectSelect}</>}
         </div>
       </aside>;
   return <>

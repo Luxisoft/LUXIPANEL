@@ -160,7 +160,7 @@ export default function CommunityActivity({ labels: L, locale, status, installed
     <button type="button" data-panel-updates-open className="relative inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-xs hover:bg-muted" aria-label={`${L.title} · ${installed}${update ? ` · ${L.newVersion}: ${status?.latest?.tag}` : ""}${branchUpdates.map(item => ` · ${L.branchColorHelp.replace("{branch}", item.name)}`).join("")}`}
       title={`${L.title} · ${update ? L.newVersion : L.installed}`} aria-haspopup="dialog" aria-expanded={opened}
       onClick={() => open()}>
-      <i className="ti ti-brand-github text-lg" aria-hidden="true" /><span className="font-mono">{installed}</span>
+      <i className="ti ti-brand-github text-lg" aria-hidden="true" /><span data-installed-version className="font-mono">{installed}</span>
       {update && <span data-release-notification className="lxp-release-new-badge lxp-update-badge" style={{ backgroundColor: branchColor("releases") }} role="status">{L.newBadge}<span className="sr-only"> · {L.newVersion}: {status?.latest?.tag}</span></span>}
       {branchUpdates.map((item, index) => <span key={item.name} data-branch-notification={item.name} className={`lxp-update-badge ${update || index > 0 ? "lxp-update-dot" : ""}`} style={{ backgroundColor: branchColor(item.name), color: item.name === "developer" ? "#422006" : "#fff" }} aria-label={L.branchColorHelp.replace("{branch}", item.name)} title={L.branchColorHelp.replace("{branch}", item.name)}>{item.name}<span className="sr-only"> · {L.newBadge}</span></span>)}
     </button>
