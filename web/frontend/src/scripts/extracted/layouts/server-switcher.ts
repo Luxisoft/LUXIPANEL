@@ -1,4 +1,5 @@
-import { openAlert } from "/scripts/extracted/lib/confirm.js";
+import { openAlert, openConfirm } from "/scripts/extracted/lib/confirm.js";
+import { TARGET_SWITCH_GUARDS_EVENT, dirtyFields, markSaved } from "/scripts/extracted/lib/dirty-form.js";
 import {
   TARGET_SCOPE_SESSION_KEY,
   LOCAL_TARGET_SCOPE,
@@ -63,6 +64,10 @@ type SwitcherI18n = {
   switchFailedStatus: string;
   switchFailedAlert: string;
   connectionErrorTitle: string;
+  unsavedTitle: string;
+  unsavedMessage: string;
+  unsavedConfirm: string;
+  unsavedCancel: string;
 };
 
 // Sentinel option values (no chocan con ningún id de servidor real).
@@ -89,6 +94,10 @@ const I18N_FALLBACK: SwitcherI18n = {
   switchFailedStatus: "No se pudo cambiar de servidor ({detail}).",
   switchFailedAlert: "No se pudo establecer conexión con el nuevo servidor: {detail}",
   connectionErrorTitle: "Error de conexión",
+  unsavedTitle: "Cambios sin guardar",
+  unsavedMessage: "Hay cambios sin guardar. Si cambias de servidor se perderán.",
+  unsavedConfirm: "Cambiar de servidor",
+  unsavedCancel: "Seguir editando",
 };
 
 function readI18n(): SwitcherI18n {
@@ -360,14 +369,29 @@ if (switcher) {
     }
   };
 
+  const restoreSelection = (): void => {
+    switcher.value = activeTargetId === LOCAL_TARGET_SCOPE ? LOCAL_OPTION_VALUE : activeTargetId;
+  };
+
+  // Changing server closes every module. Ask before, never after: once the
+  // session belongs to another server the pending work cannot be saved.
+  const canLeaveTarget = async (): Promise<boolean> => {
+    const detail: { guards: Array<() => Promise<boolean>>; unsaved: boolean } = { guards: [], unsaved: false };
+    window.dispatchEvent(new CustomEvent(TARGET_SWITCH_GUARDS_EVENT, { detail }));
+    for (const guard of detail.guards) if (!(await guard())) return false;
+    if (!detail.unsaved && !dirtyFields().length) return true;
+    const leave = await openConfirm(i18n.unsavedMessage, {
+      title: i18n.unsavedTitle, confirmText: i18n.unsavedConfirm, cancelText: i18n.unsavedCancel, variant: "danger",
+    });
+    if (leave) markSaved(document);
+    return leave;
+  };
+
   // Flujo "volver a Local" compartido por el botón Regresar y la opción __local__
   // del <select> (mismo overlay + manejo de error + recarga; sin duplicar lógica).
   const runSwitchToLocal = async (): Promise<void> => {
     if (activeTargetId === LOCAL_TARGET_SCOPE) return;
-    const filesGuard = (window as Window & { __filesBeforeTargetSwitch?: () => Promise<boolean> }).__filesBeforeTargetSwitch;
-    if (filesGuard && !(await filesGuard())) return;
-    const obsidianGuard = (window as Window & { __obsidianBeforeTargetSwitch?: () => Promise<boolean> }).__obsidianBeforeTargetSwitch;
-    if (obsidianGuard && !(await obsidianGuard())) return;
+    if (!(await canLeaveTarget())) { restoreSelection(); return; }
     openLoading(i18n.openingConnection);
     switcher.disabled = true;
     try {
@@ -420,16 +444,7 @@ if (switcher) {
     }
 
     // selected = id de un destino → POST /api/servers/:id/switch
-    const filesGuard = (window as Window & { __filesBeforeTargetSwitch?: () => Promise<boolean> }).__filesBeforeTargetSwitch;
-    if (filesGuard && !(await filesGuard())) {
-      switcher.value = activeTargetId === LOCAL_TARGET_SCOPE ? LOCAL_OPTION_VALUE : activeTargetId;
-      return;
-    }
-    const obsidianGuard = (window as Window & { __obsidianBeforeTargetSwitch?: () => Promise<boolean> }).__obsidianBeforeTargetSwitch;
-    if (obsidianGuard && !(await obsidianGuard())) {
-      switcher.value = activeTargetId === LOCAL_TARGET_SCOPE ? LOCAL_OPTION_VALUE : activeTargetId;
-      return;
-    }
+    if (!(await canLeaveTarget())) { restoreSelection(); return; }
     openLoading(i18n.openingConnection);
     switcher.disabled = true;
     try {

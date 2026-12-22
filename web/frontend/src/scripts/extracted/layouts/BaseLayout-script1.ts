@@ -1,3 +1,5 @@
+      import { installDirtyTracking, reloadWhenSafe } from "/scripts/extracted/lib/dirty-form.js";
+      installDirtyTracking();
       if (window.self === window.top && "serviceWorker" in navigator) {
         // When a new service worker version takes control (e.g. after a deploy
         // bumps SW_VERSION), reload ONCE so the page picks up fresh assets/i18n
@@ -14,7 +16,8 @@
           }
           if (lxpSwRefreshing) return;
           lxpSwRefreshing = true;
-          window.location.reload();
+          // With unsaved changes on screen, offer the reload instead.
+          reloadWhenSafe();
         });
         const registerServiceWorker = () => {
           navigator.serviceWorker

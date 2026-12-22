@@ -1,3 +1,4 @@
+import { hasUnsavedChanges, reloadWhenSafe } from "/scripts/extracted/lib/dirty-form.js";
 import { startupSeed } from "/scripts/extracted/lib/startup-state.js";
 import { getClientMessages } from "/scripts/extracted/lib/i18n-client.js";
 import { notifyNativeTheme, notifyNativeLanguage, isAppWebView } from "/scripts/extracted/lib/native-bridge.js";
@@ -94,7 +95,7 @@ export default async function initScript({
   const runtimeVersion = "20261112-files-single-entry";
   if (runtime.__lxp_panel_init_done && runtime.__lxp_panel_runtime_version !== runtimeVersion) {
     runtime.__lxp_panel_runtime_version = runtimeVersion;
-    window.location.reload();
+    reloadWhenSafe();
     return;
   }
   runtime.__lxp_panel_runtime_version = runtimeVersion;
@@ -619,6 +620,8 @@ export default async function initScript({
     }
 
     persistLocaleCookie(targetLocale);
+    // The next page load uses the new language; never drop unsaved work for it.
+    if (hasUnsavedChanges()) return false;
     window.location.reload();
     return true;
   }
@@ -671,6 +674,7 @@ export default async function initScript({
         // sessionStorage unavailable (private mode): fall through and still
         // reload once — the worst case degrades to prior behaviour.
       }
+      if (hasUnsavedChanges()) return;
       window.location.reload();
     }
   }

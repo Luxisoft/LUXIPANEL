@@ -148,6 +148,12 @@ const panelLayout = {
     "switchFailedStatus": "সার্ভার পরিবর্তন করা যায়নি ({detail})।",
     "switchFailedAlert": "নতুন সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি: {detail}",
     "connectionErrorTitle": "সংযোগ ত্রুটি",
+    "unsavedTitle": "অসংরক্ষিত পরিবর্তন",
+    "unsavedMessage": "কিছু পরিবর্তন সংরক্ষণ করা হয়নি। সার্ভার বদলালে সেগুলো হারিয়ে যাবে।",
+    "unsavedConfirm": "সার্ভার বদলান",
+    "unsavedCancel": "সম্পাদনা চালিয়ে যান",
+    "newVersion": "প্যানেলের নতুন সংস্করণ এসেছে। আপডেট করার আগে আপনার পরিবর্তন সংরক্ষণ করুন।",
+    "newVersionReload": "আপডেট করুন",
     "returnButton": "ফিরুন",
     "returnTitle": "স্থানীয় সার্ভারে ফিরে যান"
   },

@@ -118,7 +118,9 @@ export function createControllerScope(root: HTMLElement, initialUrl: URL) {
       return false;
     return (
       visible ||
-      (typeof tableId === "string" && /^(lxp:data-table:)/.test(event.type))
+      (typeof tableId === "string" && /^(lxp:data-table:)/.test(event.type)) ||
+      // A module in the background still answers for its unsaved work.
+      event.type === "lxp:unsaved:check" || event.type === "lxp:target-switch:guards"
     );
   };
   const listen = (
