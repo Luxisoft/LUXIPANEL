@@ -27,7 +27,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
   provider,
   mode,
   model,
-  initialModel,
   uiMode = "simple",
   voice,
   approvalMode = "manual",
@@ -37,7 +36,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
   openAgentId,
   openConversationAgentId,
   openNonce,
-  onLaunchAgent,
   seedText,
   seedAutoSend,
   seedNewChat,
@@ -68,7 +66,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     editPendingTrim,
     fileInputRef,
     hasMore,
-    initialModelFor,
     live,
     loadedCount,
     loadingMore,
@@ -91,8 +88,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     setLoadedCount,
     setLoadingMore,
     setMobileListOpen,
-    setSelectedModel,
-    setSelectedEffort,
     setSlashIndex,
     setSlashOpen,
     slashIndex,
@@ -125,9 +120,9 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     // reset activeId back to null — the chat would flash empty ("nuevo chat") on
     // the first open, then work on later clicks. Writing it here keeps the
     // snapshot consistent so the restore effect re-affirms (never clobbers) it.
-    chatUiState.patchPane(provider, { activeId: id });
+    chatUiState.patchPane({ activeId: id });
     // Restore the agent this conversation is bound to (if any) from its meta so
-    // continuing the thread keeps applying the agent's prompt/tools/provider.
+    // continuing the thread keeps applying the agent's prompt/tools.
     setCurrentAgentId(convos.find((c) => c.id === id)?.agentId ?? null);
     setMobileListOpen(false);
     setEditPendingTrim(false);
@@ -204,11 +199,7 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     // finally cannot clear loading after resetNew invalidates that selection.
     setChatLoading(false);
     setCurrentAgentId(opts?.preserveAgent ? currentAgentId : null);
-    // A new agent chat starts on its configured model. Loose/project chats
-    // retain the per-server default as their initial composer choice.
-    const nextModel = opts?.preserveAgent ? "" : initialModelFor(null, null);
-    s.conversationOptions.resetNew(nextModel);
-    chatUiState.patchConversationChoice(provider, null, { model: nextModel, effort: "Auto" });
+    s.conversationOptions.resetNew();
     setHasMore(false);
     setLoadedCount(0);
     setDraft("");
@@ -248,7 +239,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     setConfirmDelete(null);
     try {
       await assistantConversationsApi.remove(id);
-      chatUiState.deleteConversationChoice(provider, id);
       if (activeId === id) newConversation();
       void reloadList(search);
     } catch {
@@ -293,7 +283,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
        *  Lo usa el effect del bridge externo tras `assistantConversationsApi.create`. */
       conversationIdOverride?: string | null;
       attachmentsOverride?: ChatAttachment[];
-      reasoningEffort?: "low" | "medium" | "high" | "xhigh" | "max";
     },
   ) {
     // All entry points (suggestions, answers, retry, composer and queue) pass
@@ -313,6 +302,7 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     if (!stillCurrent()) return;
     const voiceInput = !!opts?.attachmentsOverride?.some(a => a.voice);
     if (chatInputLocked(chatKey) && !voiceInput && !opts?.planDecision) return;
+    if (!await (props.selectionSettled?.() ?? true)) return;
     if (!await s.conversationOptions.beforeSend() || !stillCurrent()) return;
     const text = (explicitText ?? draft).trim();
     // No `streaming` guard: if a run is in flight the engine appends this as an
@@ -361,7 +351,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
         if (!stillCurrent()) return;
         convId = meta.id;
         key = meta.id;
-        chatUiState.moveNewConversationChoice(provider, meta.id);
         setActiveId(meta.id);
         void reloadList(search);
       } catch {
@@ -403,10 +392,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
       projectId: effectiveProjectIdFinal,
       agentId: effectiveAgentId,
       messages,
-      // Per-turn model override from the composer selector. "" = Auto → omit so
-      // the backend auto-router picks the model/effort per turn.
-      model: selectedModel || undefined,
-      effort: opts?.reasoningEffort,
       // Explicit "Encolar" button → queue as a separate follow-up turn; default
       // send while running → addendum to the active bubble (engine decides).
       queue: opts?.queue ?? false,
@@ -418,7 +403,10 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
       attachments: sentAttachments,
       // Respuesta afirmativa a un ask plan-approval (botón "Aprobar plan").
       ...(opts?.planDecision ? { planDecision: opts.planDecision } : {}),
-      onSettled: () => void reloadList(search),
+      onSettled: () => {
+        void reloadList(search);
+        if (/^\/(provider|model)\b/.test(text)) props.onSelectionCommand?.();
+      },
     });
   }
 

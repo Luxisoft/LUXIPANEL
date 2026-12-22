@@ -156,10 +156,10 @@ describe("buildTeamTools", () => {
   it("exposes the 8 tools and an enriched roster + protocol block", async () => {
     const { tools, promptBlock } = await build();
     expect(tools.map((t) => t.name).sort()).toEqual(["team.approvals", "team.assign", "team.collect", "team.integrate", "team.note", "team.plan", "team.review", "team.status"]);
-    // Roster is enriched: role name, provider/model, tools, project titles.
+    // Roster is enriched: role name, tools, project titles.
     expect(promptBlock).toContain("Ingeniero Backend");
-    expect(promptBlock).toContain("claude/default");
-    expect(promptBlock).toContain("gemini/gemini-2.5-pro");
+    // Every agent runs on the shared selection, so a per-agent AI would mislead.
+    expect(promptBlock).not.toContain("gemini-2.5-pro");
     expect(promptBlock).toContain("files.read, bash.exec");
     expect(promptBlock).toContain("LUXIPANEL");
     expect(promptBlock).toContain("Protocolo de coordinación de equipo");

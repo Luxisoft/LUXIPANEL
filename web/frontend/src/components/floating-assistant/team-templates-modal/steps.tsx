@@ -9,9 +9,6 @@ import {
   type TeamTemplateCategoryDef,
   type TeamTemplateFeedbackStats,
   type TeamTemplateSummary,
-  PROVIDER_META,
-  PROVIDER_MODELS,
-  type AssistantProviderId,
 } from "../assistant-api";
 import { LucideIcon } from "../LucideIcon";
 import { agentAvatarUri, randomAvatarSeed } from "../agent-avataaars";
@@ -311,15 +308,6 @@ export function StepCustomize({
   t: ReturnType<typeof useAssistantI18n>["teamTemplates"];
   locale?: string;
 }) {
-  const providerOptions: AssistantProviderId[] = [
-    "claude",
-    "codex",
-    "gemini",
-    "deepseek",
-    "grok",
-    "minimax",
-  ];
-
   return (
     <div>
       <h3 className="text-sm font-semibold text-foreground">{t.customizeHeading}</h3>
@@ -329,7 +317,6 @@ export function StepCustomize({
           const ov = overrides[slot.slotId] ?? {};
           const isRoot = slot.parentSlotId === null;
           const effectiveAvatarConfig = ov.avatarConfig ?? slot.avatarConfig;
-          const modelOptions = ov.providerId ? PROVIDER_MODELS[ov.providerId] ?? [] : [];
           return (
             <div
               key={slot.slotId}
@@ -391,39 +378,6 @@ export function StepCustomize({
                     }
                     className="rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground"
                   />
-                </label>
-                <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
-                  {t.overrideProvider}
-                  <select
-                    value={ov.providerId ?? ""}
-                    onChange={(e) =>
-                      onChange(slot.slotId, {
-                        providerId: (e.target.value || undefined) as AssistantProviderId | undefined,
-                      })
-                    }
-                    className="rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground"
-                  >
-                    <option value="">—</option>
-                    {providerOptions.map((p) => (
-                      <option key={p} value={p}>
-                        {PROVIDER_META[p]?.label ?? p}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
-                  {t.overrideModel}
-                  <select
-                    value={ov.model ?? ""}
-                    onChange={(e) => onChange(slot.slotId, { model: e.target.value || undefined })}
-                    className="rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground"
-                    disabled={!ov.providerId}
-                  >
-                    <option value="">{ov.providerId ? t.overrideModelPlaceholder : t.overrideModelNoProvider}</option>
-                    {modelOptions.map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                  </select>
                 </label>
                 <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
                   {t.multiAgentCopiesLabel}
@@ -632,11 +586,6 @@ export function StepConfirm({
                 />
               </span>
               <span className="truncate text-foreground">{finalName}</span>
-              {ov.providerId && (
-                <span className="rounded bg-muted/50 px-1 text-[10px] text-muted-foreground">
-                  {ov.providerId}
-                </span>
-              )}
             </li>
           );
         })}

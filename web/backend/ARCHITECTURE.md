@@ -101,8 +101,14 @@ El supervisor externo conserva el estado de salida aunque el kernel termine el s
 ### Historial de tareas delegadas (2026-10-16)
 Los trabajadores y los turnos generales usan `assistant-message-persistence` para guardar consola CLI, duración, tokens, traducciones, preguntas y resultado. Los errores sin texto también se conservan y su motivo llega al tablero. El bridge reconoce los eventos estructurados de rechazo de autenticación del proveedor y orienta a reconectar la cuenta, sin atribuirlos a MCP ni a una caída del servidor.
 
-### Esfuerzo de tareas delegadas (2026-10-16)
-`createWorkerConversation` guarda `defaultChatEffort` en los metadatos del nuevo chat cuando hay una selección explícita. Los trabajadores inmediatos, diferidos y sus reintentos leen ese valor como cualquier conversación; cambiar el valor predeterminado no altera las tareas ya creadas. `agents.delegate`, que no crea conversación, pasa la selección como opción de su ejecución. Un valor vacío o ausente conserva el razonamiento automático. El modelo sigue resolviéndose desde la configuración del agente.
+### Una sola IA para todo el asistente (2026-12-22)
+El proveedor, el modelo y el razonamiento son una única selección por usuario y servidor, guardada en `defaultChatProvider`, `defaultChatModel` y `defaultChatEffort` de la configuración del asistente. Se elige solo en el chat (o con `/provider` y `/model`) y la usan todos los chats, proyectos, agentes, delegaciones, tareas de equipo, mensajes entre agentes y el chat del editor de archivos. `resolveSelectedAi(config)` es el único punto de lectura; sin selección guardada usa `activeProvider`. `assistantConfigRepository` mantiene ambos proveedores iguales y devuelve el modelo a Auto cuando cambia solo el proveedor.
+
+- `agentService.run` ignora el proveedor, modelo y razonamiento de la petición, del chat y del agente. Esos datos se conservan guardados, pero no deciden.
+- Un turno en cola usa la selección vigente al empezar. Un turno en curso termina con la que empezó.
+- Las tareas programadas y las reparaciones de Logs conservan su propia IA pasando `pinnedAi: true`. La traducción y la voz en tiempo real tienen su configuración aparte.
+- Al volver a un proveedor CLI con sesión reanudable, `provider-catch-up.ts` le entrega los turnos que respondió otro proveedor desde su última respuesta.
+- En modo CLI, el catálogo de Claude se obtiene del propio CLI (`initialize`), sin enviar mensajes al modelo ni conservar los datos de cuenta de la respuesta.
 
 ### Reconciliación de aportes (2026-10-16)
 La entrega intenta aplicar el parche directamente y, si la base remota avanzó, combina tres vías con los blobs capturados dentro de su índice privado. Los conflictos o bases ausentes siguen bloqueando el envío; una combinación limpia pasa las mismas comprobaciones de formato, rutas, secretos y JSON. Si no quedan diferencias, se registra la revisión remota como integración existente sin crear un commit vacío. Los errores de espacios o líneas vacías finales se explican sin revelar la salida original de Git.

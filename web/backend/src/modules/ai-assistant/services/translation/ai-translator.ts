@@ -202,10 +202,10 @@ async function oneShot(cfg: ResolvedAi, system: string, text: string, signal?: A
 }
 
 /** Resolve a provider's API slot (apiKey/model/baseUrl) for a one-shot call. */
-function resolveProviderApiConfig(config: AssistantConfig, providerId: AssistantProviderId): ResolvedAi {
+function resolveProviderApiConfig(config: AssistantConfig, providerId: AssistantProviderId, selectedModel?: string): ResolvedAi {
   const slot = config.providers[providerId];
   const apiKey = slot?.api?.apiKey ?? "";
-  const model = slot?.api?.model || "";
+  const model = selectedModel || slot?.api?.model || "";
   const baseUrl = (slot?.api?.baseUrl ?? DEFAULT_BASE_URL[providerId]).replace(/\/+$/, "");
   return { providerId, apiKey, model, baseUrl };
 }
@@ -221,6 +221,8 @@ export async function aiComplete(
   config: AssistantConfig,
   opts: {
     providerId?: AssistantProviderId;
+    /** Model for `providerId`; absent → the one configured in its API slot. */
+    model?: string;
     system: string;
     user: string;
     signal?: AbortSignal;
@@ -230,7 +232,7 @@ export async function aiComplete(
     allowFallback?: boolean;
   },
 ): Promise<OneShotResult> {
-  let cfg = opts.providerId ? resolveProviderApiConfig(config, opts.providerId) : resolveAiConfig(config);
+  let cfg = opts.providerId ? resolveProviderApiConfig(config, opts.providerId, opts.model) : resolveAiConfig(config);
   // CLI-only provider (no API key) or unconfigured → optionally fall back to the
   // translation engine, which is the default API-backed path.
   if ((!cfg.apiKey || !cfg.model) && opts.allowFallback !== false) cfg = resolveAiConfig(config);

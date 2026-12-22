@@ -1,7 +1,7 @@
 import { encodeCoordination, decodeCoordination } from "../../models/agent-envelope.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AssistantAgent } from "../../models/assistant-agent.types.js";
 import type { AgentRunOptions } from "../agent.service.js";
 
@@ -9,9 +9,8 @@ vi.mock("../team-tasks.service.js", () => ({ spawnWorker: vi.fn(), validateWorke
 vi.mock("../../repositories/conversations.repository.js", () => ({ conversationsRepository: {
   create: vi.fn(async () => ({ id: "evidence-chat" })), appendMessages: vi.fn(async () => undefined),
 } }));
-const defaults: { defaultChatEffort?: "" | "high" | "xhigh" | "max" } = {};
 vi.mock("../../repositories/assistant-config.repository.js", () => ({
-  assistantConfigRepository: { load: async () => ({ ...defaults }) },
+  assistantConfigRepository: { load: async () => ({ activeProvider: "codex" }) },
 }));
 
 import { buildDelegateTool } from "./delegation-tools.js";
@@ -23,8 +22,6 @@ const leader: AssistantAgent = {
   providerId: "claude", model: "", allowedTools: null,
 };
 const worker: AssistantAgent = { ...leader, id: "worker", parentAgentId: "leader" };
-
-beforeEach(() => { delete defaults.defaultChatEffort; });
 
 describe("synchronous delegation scope", () => {
   it("rejects malformed or verbose tasks without running the delegate", async () => {
@@ -50,9 +47,10 @@ describe("synchronous delegation scope", () => {
     expect(decodeCoordination(result.output as string)).toMatchObject({ kind: "blocked", detail: { conversationId: "evidence-chat", required: true } });
     expect(vi.mocked(conversationsRepository.appendMessages).mock.calls.at(-1)![2][1]!.content).toBe(answer);
     expect(runs).toBe(1);
+    // The evidence chat names the AI that answered, not the agent's saved one.
+    expect(vi.mocked(conversationsRepository.create).mock.calls.at(-1)![1]).toBe("codex");
   });
-  it.each(["max", "xhigh", "high", "", undefined] as const)("passes the configured reasoning choice %s to the delegate", async effort => {
-    if (effort !== undefined) defaults.defaultChatEffort = effort;
+  it("leaves provider, model and reasoning to the shared selection", async () => {
     let received: AgentRunOptions | undefined;
     const built = buildDelegateTool({
       agent: leader, allAgents: [leader, worker], executor: undefined, user: undefined,
@@ -63,7 +61,7 @@ describe("synchronous delegation scope", () => {
       },
     })!;
     expect(await built.tool.handler({ agentId: "worker", task: "Inspect the project" })).toEqual({ ok: true, output: encodeCoordination({ protocol: "lxp.agent.v1", kind: "result", summary: "done", data: { text: "done" }, from: "worker" }) });
-    expect(received?.effort).toBe(effort || undefined);
+    for (const key of ["providerId", "model", "effort", "pinnedAi"]) expect(received).not.toHaveProperty(key);
   });
 
   it.each(["auto", "manual", "plan"] as const)("preserves the isolated workspace and %s approval mode", async mode => {

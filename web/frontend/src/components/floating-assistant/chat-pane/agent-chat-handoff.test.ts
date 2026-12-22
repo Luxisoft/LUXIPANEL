@@ -46,23 +46,21 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it("keeps an incoming agent and child on initial mount and provider activation", async () => {
+it("keeps an incoming agent and child on initial mount and reactivation", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const host = document.createElement("div");
   const root = createRoot(host);
   let vm!: ChatPaneVM;
   function Probe(props: ChatPaneProps) { vm = useChatPane(props); return null; }
-  const props: ChatPaneProps = { provider: "claude", mode: "api", active: true, openProjectId: "child", openAgentId: "agent", openAgentDraft: { text: "Borrador entre proveedores", attachments: [staged] }, openNonce: 1 };
+  const props: ChatPaneProps = { provider: "claude", mode: "api", active: true, openProjectId: "child", openAgentId: "agent", openNonce: 1 };
   try {
     await act(async () => { root.render(createElement(Probe, props)); });
     expect(vm.currentAgentId).toBe("agent");
     expect(vm.currentProjectId).toBe("child");
     expect(vm.selectedModel).toBe("");
-    expect(vm.draft).toBe("Borrador entre proveedores");
-    expect(vm.attachments).toEqual([staged]);
-    expect(chatUiState.getPane("claude").currentAgentId).toBe("agent");
+    expect(chatUiState.getPane().currentAgentId).toBe("agent");
     await act(async () => { root.render(createElement(Probe, { ...props, active: false })); });
-    chatUiState.patchPane("claude", { activeId: null, currentAgentId: null, currentProjectId: null });
+    chatUiState.patchPane({ activeId: null, currentAgentId: null, currentProjectId: null });
     await act(async () => { root.render(createElement(Probe, { ...props, openNonce: 2 })); });
     expect(vm.currentAgentId).toBe("agent");
     expect(vm.currentProjectId).toBe("child");
@@ -72,7 +70,7 @@ it("keeps an incoming agent and child on initial mount and provider activation",
 
 it("keeps the selected agent and draft as read-only history when its assignment is removed", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  chatUiState.patchPane("claude", { activeId: null, currentProjectId: "child", currentAgentId: "worker", draft: "Borrador conservado", attachments: [] });
+  chatUiState.patchPane({ activeId: null, currentProjectId: "child", currentAgentId: "worker", draft: "Borrador conservado", attachments: [] });
   const list = vi.mocked(assistantAgentsApi.list), original = list.getMockImplementation()!;
   let removed = false;
   list.mockImplementation(async query => (await original(query)).map(agent => !removed || agent.id !== "worker" ? agent : {
@@ -102,7 +100,7 @@ it("keeps the selected agent and draft as read-only history when its assignment 
 
 it("opens an existing chat from the sidebar and keeps its messages and team visible", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  chatUiState.patchPane("claude", { activeId: null, currentProjectId: "child", currentAgentId: "agent" });
+  chatUiState.patchPane({ activeId: null, currentProjectId: "child", currentAgentId: "agent" });
   const host = document.createElement("div");
   const root = createRoot(host);
   let vm!: ChatPaneVM;
@@ -140,7 +138,7 @@ it("opens an existing chat from the sidebar and keeps its messages and team visi
 
 it.each(["agent", "worker", null])("returns from a project chat with agent %s while loading and ignores the late result", async (agentId) => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  chatUiState.patchPane("claude", { activeId: null, currentProjectId: "child", currentAgentId: "agent" });
+  chatUiState.patchPane({ activeId: null, currentProjectId: "child", currentAgentId: "agent" });
   const host = document.createElement("div"), root = createRoot(host);
   let vm!: ChatPaneVM;
   let resolveHistory!: (value: Awaited<ReturnType<typeof conversationApi.messages>>) => void;
@@ -181,7 +179,7 @@ it.each(["agent", "worker", null])("returns from a project chat with agent %s wh
 
 it("does not insert an open agent mailbox or stale project rows into loose chats", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  chatUiState.patchPane("claude", { activeId: null, currentProjectId: "child", currentAgentId: "agent" });
+  chatUiState.patchPane({ activeId: null, currentProjectId: "child", currentAgentId: "agent" });
   const host = document.createElement("div");
   const root = createRoot(host);
   let vm!: ChatPaneVM;
@@ -216,7 +214,7 @@ it("does not insert an open agent mailbox or stale project rows into loose chats
 
 it("excludes other agents and open agent metadata when viewing unassigned project history", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  chatUiState.patchPane("claude", { activeId: null, currentProjectId: "child", currentAgentId: "agent" });
+  chatUiState.patchPane({ activeId: null, currentProjectId: "child", currentAgentId: "agent" });
   const host = document.createElement("div");
   const root = createRoot(host);
   let vm!: ChatPaneVM;
@@ -239,7 +237,7 @@ it("excludes other agents and open agent metadata when viewing unassigned projec
 
 it("offers Stop when the open chat is still running on the server without a local stream", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  chatUiState.patchPane("claude", { activeId: null, currentProjectId: "child", currentAgentId: "agent" });
+  chatUiState.patchPane({ activeId: null, currentProjectId: "child", currentAgentId: "agent" });
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host);
   const stop = vi.spyOn(chatEngine, "stop").mockImplementation(() => {});
@@ -262,13 +260,12 @@ it("offers Stop when the open chat is still running on the server without a loca
 
 it("selects a member in PromptBar, filters nested history and preserves that member for a new project chat", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  chatUiState.patchPane("claude", { activeId: null, currentProjectId: "child", currentAgentId: null });
+  chatUiState.patchPane({ activeId: null, currentProjectId: "child", currentAgentId: null });
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host);
-  const onLaunchAgent = vi.fn();
   let vm!: ChatPaneVM;
   function Probe() {
-    vm = useChatPane({ provider: "claude", mode: "api", active: true, onLaunchAgent });
+    vm = useChatPane({ provider: "claude", mode: "api", active: true });
     return createElement("div", null, createElement(ChatSidebar, { vm }), createElement(ChatMain, { vm, attachmentImages: new Map() }));
   }
   const choose = async (name: string) => {
@@ -293,7 +290,6 @@ it("selects a member in PromptBar, filters nested history and preserves that mem
     expect(host.querySelector('.lxp-chat-composer-meta')?.textContent).toContain("Oscar");
     expect(vm.currentAgentId).toBe("agent");
     expect(vm.currentProjectId).toBe("child");
-    expect(onLaunchAgent).not.toHaveBeenCalled();
     expect(vm.historyAgentId).toBe("agent");
     expect(conversationApi.list).toHaveBeenCalledWith("", 15, 0, undefined, undefined, undefined, expect.objectContaining({ agentId: "agent", projectIds: ["child", "root"], summaryScope: "filtered" }));
     await act(async () => { await vm.openConversation(legacy.id); });
@@ -308,7 +304,7 @@ it("selects a member in PromptBar, filters nested history and preserves that mem
     expect(vm.currentProjectId).toBe("child");
     expect(vm.draft).toBe("Revisar con el equipo");
     expect(vm.attachments).toEqual([staged]);
-    expect(chatUiState.getPane("claude")).toMatchObject({ activeId: null, currentAgentId: null, currentProjectId: "child" });
+    expect(chatUiState.getPane()).toMatchObject({ activeId: null, currentAgentId: null, currentProjectId: "child" });
     expect(host.querySelectorAll('[data-agent-shortcut]')).toHaveLength(3);
     expect(host.querySelector('[data-search-target="chat-all-agents"]')).toBeNull();
     await choose("[Desarrollo] Sofía");
@@ -329,7 +325,12 @@ it("selects a member in PromptBar, filters nested history and preserves that mem
     expect(vm.currentAgentId).toBe("worker");
     await act(async () => { vm.setDraft("Mensaje para otro proveedor"); vm.setAttachments([staged]); });
     await choose("[Desarrollo] Ana");
-    expect(onLaunchAgent).toHaveBeenCalledWith(expect.objectContaining({ id: "other-provider", providerId: "codex" }), "root", { text: "Mensaje para otro proveedor", attachments: [staged] });
+    // An agent saved with another provider opens right here, on the shared AI.
+    expect(vm.currentAgentId).toBe("other-provider");
+    expect(vm.provider).toBe("claude");
+    expect(vm.currentProjectId).toBe("root");
+    expect(vm.draft).toBe("Mensaje para otro proveedor");
+    expect(vm.attachments).toEqual([staged]);
     await choose("Todos los agentes");
     expect(host.querySelector('.lxp-chat-start .lxp-chat-greeting-logo img')?.getAttribute("data-lxp-logo-role")).toBe("sidebar");
     expect(vm.currentAgentId).toBeNull();
@@ -358,15 +359,15 @@ it("selects a member in PromptBar, filters nested history and preserves that mem
     expect(conversationApi.markReviewed.mock.calls.length).toBe(reviewCalls);
     await choose("Todos los agentes");
     expect(host.querySelectorAll('[data-agent-shortcut]')).toHaveLength(3);
-    onLaunchAgent.mockClear();
     await act(async () => host.querySelector<HTMLButtonElement>('[data-agent-shortcut="other-provider"]')!.click());
-    expect(onLaunchAgent).toHaveBeenCalledWith(expect.objectContaining({ id: "other-provider" }), "root", { text: "Mensaje para otro proveedor", attachments: [staged] });
+    expect(vm.currentAgentId).toBe("other-provider");
+    expect(vm.draft).toBe("Mensaje para otro proveedor");
   } finally { await act(async () => root.unmount()); host.remove(); }
 });
 
 it("moves context to the header and cycles execution from the focused draft without sending", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  chatUiState.patchPane("codex", { activeId: null, currentProjectId: "child", currentAgentId: null, draft: "Conservar texto", attachments: [staged] });
+  chatUiState.patchPane({ activeId: null, currentProjectId: "child", currentAgentId: null, draft: "Conservar texto", attachments: [staged] });
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host); let vm!: ChatPaneVM;
   function Probe() { vm = useChatPane({ provider: "codex", mode: "api", active: true }); return createElement(ChatMain, { vm, attachmentImages: new Map() }); }
@@ -397,7 +398,7 @@ it("moves context to the header and cycles execution from the focused draft with
 
 it("does not invent historical members from a shared legacy team or descendant assignments", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  chatUiState.patchPane("claude", { activeId: null, currentProjectId: "root", currentAgentId: null, draft: "", attachments: [] });
+  chatUiState.patchPane({ activeId: null, currentProjectId: "root", currentAgentId: null, draft: "", attachments: [] });
   const list = vi.mocked(assistantAgentsApi.list), original = list.getMockImplementation()!;
   list.mockImplementation(async query => [...await original(query), ...["legacy-only", "child-only", "removed-here"].map(id => ({
     id, name: id, providerId: "claude", teamId: "team", model: "",

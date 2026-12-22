@@ -38,7 +38,7 @@ it("opens Market through the shared navigation bus without creating a chat", asy
   } finally { await act(async () => root.unmount()); }
 });
 
-it("hands a provider choice to the drawer once with auto submit intact", async () => {
+it("hands a request to the drawer once with auto submit intact and no provider of its own", async () => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -50,7 +50,7 @@ it("hands a provider choice to the drawer once with auto submit intact", async (
       providerId: "gemini", origin: { module: "monitor", action: "explainProcess" } });
   });
   const handoff = JSON.parse(host.querySelector("[data-request]")?.getAttribute("data-request") || "null");
-  expect(handoff).toEqual({ requestId: id, prompt: "Explica el PID 742", submit: "auto", providerId: "gemini" });
+  expect(handoff).toEqual({ requestId: id, prompt: "Explica el PID 742", submit: "auto" });
 
   await act(async () => { root.unmount(); });
 });

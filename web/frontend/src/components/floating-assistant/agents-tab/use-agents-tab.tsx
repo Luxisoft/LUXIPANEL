@@ -27,7 +27,6 @@ import {
   fetchTerminalSnippetFilterOptions,
   assistantApi,
   type TerminalSnippetFilterOptions,
-  PROVIDER_MODELS,
   type AgentTeam,
   type AssistantAgent,
   type AssistantAgentRole,
@@ -89,7 +88,7 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId, projec
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftAgent | null>(() => initialAgent ? toDraft(initialAgent) : editorOnly && !initialEditAgentId ? emptyDraft() : null);
   // Active tab in the agent editor — the create/edit form is split into focused tabs.
-  const [editorTab, setEditorTab] = useState<"general" | "model" | "hierarchy" | "tools" | "resources" | "access">("general");
+  const [editorTab, setEditorTab] = useState<"general" | "multi" | "hierarchy" | "tools" | "resources" | "access">("general");
   const [saving, setSaving] = useState(false);
   const savingProfile = useRef(false);
   const [creationKey] = useState(() => profileCreationKey(initialScope.current));
@@ -259,19 +258,6 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId, projec
     // when the user has no terminal permission → fields render disabled).
     void fetchTerminalSnippetFilterOptions().then(setSnippetOpts);
   }, []);
-
-  const [verifiedModelOptions, setVerifiedModelOptions] = useState<string[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    setVerifiedModelOptions(null);
-    const providerId = draft?.providerId;
-    if (!providerId) return;
-    void assistantApi.getProviderModels(providerId)
-      .then((catalog) => { if (live && catalog.verified) setVerifiedModelOptions(catalog.models); })
-      .catch(() => undefined);
-    return () => { live = false; };
-  }, [draft?.providerId]);
-  const modelOptions = verifiedModelOptions ?? (draft ? PROVIDER_MODELS[draft.providerId] ?? [] : []);
 
   // Hierarchy tree diagram (Mermaid) + per-node avatar images, memoized so the
   // diagram only re-renders when the agents change. Scoped to ONE work group:
@@ -589,7 +575,7 @@ export function useAgentsTab({ onLaunchAgent, locale, initialEditAgentId, projec
     resyncError, setResyncError, groupPendingDelete, setGroupPendingDelete,
     deletingGroup, setDeletingGroup, openGroupKey, setOpenGroupKey,
     initialEditConsumed,
-    modelOptions, effectiveTreeTeamId, treeAgents, treeCode, treeImages,
+    effectiveTreeTeamId, treeAgents, treeCode, treeImages,
     teamsById, agentGroups, setFooterAction, setHeaderOverride,
     openResync, confirmResync, reload, regenerateTree, reloadRoles, saveRole,
     removeRole, runSuggest, save, remove, removeFromTeam, deleteTeam,

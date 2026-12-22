@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Token-Nutzung, Speicher und Verlauf prüfen.",
       "servers": "Registrierte Server verwalten, mit denen sich der Assistent verbinden kann.",
       "access": "Schnellzugriffe und verfügbare Berechtigungen je Provider steuern.",
-      "general": "Allgemeine Einstellungen: Standard-Tabs und Anbieter/Modell für neue Chats."
-    },
-    "general": {
-      "defaultProviderTitle": "Standardanbieter",
-      "defaultProviderDescription": "Anbieter, mit dem neue lose und Projekt-Chats geöffnet werden.",
-      "defaultEffortTitle": "Standard-Denkaufwand",
-      "defaultEffortDescription": "Anfangsstufe für neue Chats. Auto ermöglicht die automatische Auswahl.",
-      "savePreferenceError": "Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.",
-      "defaultModelTitle": "Standardmodell",
-      "defaultModelDescription": "Anfangsmodell des Composers für neue Chats. Auto überlässt die Wahl pro Runde dem Router.",
-      "useActiveProvider": "Aktiven Anbieter verwenden",
-      "autoModel": "Auto"
+      "general": "Allgemeine Einstellungen und Standard-Tabs."
     },
     "graphCard": {
       "description": "Öffnet den interaktiven Codegraphen (codebase-memory) in einem neuen Tab.",
@@ -288,6 +277,7 @@ const assistantPart1 = {
     "pagerPrev": "Vorherige Seite",
     "pagerNext": "Nächste Seite",
     "sttStop": "Diktat stoppen",
+    "aiSelectionSaveError": "Die ausgewählte KI konnte nicht gespeichert werden. Versuche es erneut.",
     "sttStart": "Per Sprache diktieren",
     "cancelAudio": "Audio abbrechen",
     "sendAudio": "Audio senden",

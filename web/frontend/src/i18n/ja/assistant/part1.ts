@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "トークン使用量、ストレージ、履歴を確認します。",
       "servers": "アシスタントが接続できる登録済みサーバーを管理します。",
       "access": "プロバイダーごとのクイックアクセスと利用可能権限を管理します。",
-      "general": "全般設定：既定のタブと新規チャットのプロバイダー/モデル。"
-    },
-    "general": {
-      "defaultProviderTitle": "既定のプロバイダー",
-      "defaultProviderDescription": "新規の単発チャットおよびプロジェクトチャットを開くプロバイダー。",
-      "defaultEffortTitle": "既定の推論レベル",
-      "defaultEffortDescription": "新しいチャットの初期レベルです。自動を選ぶと自動で設定されます。",
-      "savePreferenceError": "設定を保存できませんでした。もう一度お試しください。",
-      "defaultModelTitle": "既定のモデル",
-      "defaultModelDescription": "新規チャットのコンポーザーの初期モデル。Auto はターンごとにルーターが選択します。",
-      "useActiveProvider": "アクティブなプロバイダーを使用",
-      "autoModel": "自動"
+      "general": "全般設定と既定のタブ。"
     },
     "graphCard": {
       "label": "コードグラフ",
@@ -288,6 +277,7 @@ const assistantPart1 = {
     "pagerPrev": "前のページ",
     "pagerNext": "次のページ",
     "sttStop": "ディクテーションを停止",
+    "aiSelectionSaveError": "選択したAIを保存できませんでした。もう一度お試しください。",
     "sttStart": "音声でディクテーション",
     "cancelAudio": "オーディオをキャンセル",
     "sendAudio": "オーディオを送信",

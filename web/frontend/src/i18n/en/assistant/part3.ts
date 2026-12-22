@@ -579,8 +579,6 @@ const assistantPart3 = {
   "agentInfo": {
     "roleLabel": "Role",
     "roleTooltip": "Agent role: {role}",
-    "providerLabel": "Provider",
-    "providerModelTooltip": "Provider {provider} · Model {model}",
     "projectLabel": "Project",
     "projectTooltip": "Project: {project}"
   },

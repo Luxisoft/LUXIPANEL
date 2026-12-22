@@ -64,7 +64,6 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
     looseTreeActions,
     looseTreeRowProps,
     mobileListOpen,
-    mobileProviderNav,
     mode,
     newConversation,
     openConversation,
@@ -74,7 +73,6 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
     projectQuery,
     projectTitleById,
     projects,
-    provider,
     renameConversation,
     rolesById,
     search,
@@ -118,13 +116,9 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
     if (opening) loadHistoryGroup(id); else closeHistoryGroup();
   };
   const openListedConversation = (id: string) => {
-    const conversation = convos.find((item) => item.id === id);
     void openConversation(id);
     if (isMobile && document.documentElement.hasAttribute("data-lxp-server-open")) {
       window.dispatchEvent(new CustomEvent("lxp:workspace:toggle-server"));
-    }
-    if (conversation?.provider && conversation.provider !== provider) {
-      mobileProviderNav?.onSelect(conversation.provider);
     }
   };
   const listedRowProps = { ...looseTreeRowProps, onOpen: openListedConversation };

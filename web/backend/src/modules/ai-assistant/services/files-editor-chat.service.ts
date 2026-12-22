@@ -16,7 +16,7 @@
 
 import { ServiceUnavailableError } from "../../../shared/errors/index.js";
 import { createModuleLogger } from "../../../shared/logger/index.js";
-import type { AssistantConfig } from "../models/assistant-config.types.js";
+import { resolveSelectedAi, type AssistantConfig } from "../models/assistant-config.types.js";
 import {
   editorChatModelOutputSchema,
   type EditorChatRequest,
@@ -157,9 +157,9 @@ export function parseModelReply(raw: string, opts: { allowEdit: boolean }): Edit
 export const filesEditorChatService = {
   /**
    * Run one editor-chat turn. `config` is the per-server assistant config
-   * (loaded by the controller via the context executor). Uses the active
-   * provider's API slot (its real model), falling back to the translation
-   * engine only when the active provider is CLI-only/keyless.
+   * (loaded by the controller via the context executor). Uses the
+   * AI selected in the assistant's chat, falling back to the translation
+   * engine only when that provider is CLI-only/keyless.
    */
   async chat(config: AssistantConfig, req: EditorChatRequest, signal?: AbortSignal): Promise<EditorChatResponse> {
     const clamped = clampContent(req.content);
@@ -168,8 +168,10 @@ export const filesEditorChatService = {
 
     let text: string;
     try {
+      const selected = resolveSelectedAi(config);
       const out = await aiComplete(config, {
-        providerId: config.activeProvider,
+        providerId: selected.provider,
+        ...(selected.model ? { model: selected.model } : {}),
         allowFallback: true,
         system,
         user,

@@ -44,7 +44,7 @@ import { assistantConfigRepository } from "../repositories/assistant-config.repo
 import { slashCommandsService } from "../services/slash-commands.service.js";
 import { assessContext } from "../services/context-window.service.js";
 import { compactConversation } from "../services/compaction.service.js";
-import { PROVIDER_IDS, resolveAgentRunProvider } from "../models/assistant-config.types.js";
+import { PROVIDER_IDS, resolveSelectedAi } from "../models/assistant-config.types.js";
 import type { AgentEvent } from "../services/agent.service.js";
 import type { SessionUser } from "../../../shared/types/index.js";
 import { mintCrossMcpToken, mintGraphMcpToken } from "../services/mcp-run-tokens.js";
@@ -94,13 +94,9 @@ const agentSchema = z.object({
   withContext: z.boolean().default(true),
   /** Conversation to persist this turn into (ChatGPT-style history). */
   conversationId: z.string().max(64).optional(),
-  /** Provider override (multi-provider tabs). Defaults to activeProvider. */
+  /** Accepted from older clients and ignored, like `model` and `effort`: the
+   *  saved selection decides (see resolveRunTarget). */
   provider: z.enum(PROVIDER_IDS).optional(),
-  /**
-   * Model override for THIS turn only (in-chat model picker). Patched onto the
-   * in-memory provider config by agentService.run — never persisted to the
-   * sidecar. Contract shared with the frontend track.
-   */
   model: z.string().max(64).optional(),
   effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
   /** Project context (working dir + instructions) for this turn. */
@@ -143,8 +139,6 @@ const enqueueSchema = z.object({
   conversationId: z.string().max(64),
   userText: z.string().max(MAX_MSG_CONTENT),
   provider: z.enum(PROVIDER_IDS).optional(),
-  /** Per-turn model override (in-chat picker), persisted so the background
-   *  drain reuses it. Shared contract with the frontend track. */
   model: z.string().max(64).optional(),
   effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
   projectId: z.string().max(64).nullable().optional(),
@@ -159,40 +153,17 @@ const enqueueSchema = z.object({
 
 type AgentBody = z.infer<typeof agentSchema>;
 
+/** Bind the turn to its chat's project/agent and to the user's single AI
+ *  selection. Provider/model sent by the client are not authoritative. */
 async function resolveRunTarget(
   executor: Executor | null | undefined,
-  input: {
-    conversationId?: string;
-    provider?: AgentBody["provider"];
-    model?: string;
-    projectId?: string | null;
-    agentId?: string | null;
-  },
-): Promise<{
-  provider?: AgentBody["provider"];
-  model?: string;
-  projectId?: string | null;
-  agentId?: string | null;
-}> {
-  let provider = input.provider;
-  let model = input.model?.trim() ? input.model : undefined;
-  let projectId = input.projectId ?? null;
-  let agentId = input.agentId ?? null;
-
-  if (input.conversationId) {
-    const meta = await conversationsRepository.getMeta(executor, input.conversationId).catch(() => null);
-    if (!agentId && meta?.agentId) agentId = meta.agentId;
-    if (!provider && meta?.provider && PROVIDER_IDS.includes(meta.provider as typeof PROVIDER_IDS[number])) {
-      provider = meta.provider as AgentBody["provider"];
-    }
-    if (projectId == null && meta?.projectId) projectId = meta.projectId;
-    if (input.model === undefined && (!input.provider || input.provider === meta?.provider)) model = meta?.model || undefined;
-  }
-
-  const binding = await resolveConversationBinding(executor, input);
-  projectId = binding.projectId; agentId = binding.agentId;
-  if (binding.agent) provider = resolveAgentRunProvider(input.provider, model, binding.agent.providerId);
-  return { provider, model, projectId, agentId };
+  input: { conversationId?: string; projectId?: string | null; agentId?: string | null },
+) {
+  const [config, binding] = await Promise.all([
+    assistantConfigRepository.load(executor),
+    resolveConversationBinding(executor, input),
+  ]);
+  return { ...resolveSelectedAi(config), projectId: binding.projectId, agentId: binding.agentId };
 }
 
 /* persistUserMessage / persistAssistantMessage, the background-translation
@@ -425,8 +396,6 @@ export const agentController = {
     // has no conversation, so the holder is effectively write-only there.
     const resolvedTarget = await resolveRunTarget(executor, {
       conversationId,
-      provider: body.provider,
-      model: body.model,
       projectId: body.projectId ?? null,
       agentId: body.agentId ?? null,
     });
@@ -447,7 +416,7 @@ export const agentController = {
       user: sessionUser,
       providerId: resolvedTarget.provider,
       model: resolvedTarget.model,
-      effort: body.effort,
+      effort: resolvedTarget.effort,
       projectId: resolvedTarget.projectId ?? undefined,
       agentId: resolvedTarget.agentId ?? undefined,
       conversationId,
@@ -481,7 +450,7 @@ export const agentController = {
             conversationId,
             provider: resolvedTarget.provider,
             model: resolvedTarget.model,
-            effort: body.effort,
+            effort: resolvedTarget.effort,
             projectId: resolvedTarget.projectId ?? null,
             agentId: resolvedTarget.agentId ?? null,
             withContext: body.withContext,
@@ -513,7 +482,7 @@ export const agentController = {
       // No live run → start a fresh one. Persist the user's message up-front so
       // the thread stays non-blank if the client reloads mid-run.
       let outgoingMessages: AgentTurnMessage[] = body.messages;
-      await persistUserMessage(executor, conversationId, lastUser.content, body.provider, body.attachments);
+      await persistUserMessage(executor, conversationId, lastUser.content, resolvedTarget.provider, body.attachments);
 
       // Aprobación de plan: el frontend manda `planDecision:"approve"` al elegir
       // la PRIMERA opción de un ask `askKind:"plan-approval"`. Se valida contra
@@ -566,7 +535,7 @@ export const agentController = {
         messages: outgoingMessages,
         provider: resolvedTarget.provider,
         model: resolvedTarget.model,
-        effort: body.effort,
+        effort: resolvedTarget.effort,
         projectId: resolvedTarget.projectId ?? null,
         agentId: resolvedTarget.agentId ?? null,
         withContext: body.withContext,
@@ -821,8 +790,6 @@ export const agentController = {
 
     const resolvedTarget = await resolveRunTarget(executor, {
       conversationId: body.conversationId,
-      provider: body.provider,
-      model: body.model,
       projectId: body.projectId ?? null,
       agentId: body.agentId ?? null,
     });
@@ -831,7 +798,7 @@ export const agentController = {
       conversationId: body.conversationId,
       provider: resolvedTarget.provider,
       model: resolvedTarget.model,
-      effort: body.effort,
+      effort: resolvedTarget.effort,
       projectId: resolvedTarget.projectId ?? null,
       agentId: resolvedTarget.agentId ?? null,
       withContext: body.withContext,

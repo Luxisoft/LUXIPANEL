@@ -43,7 +43,7 @@ export function registerLogsRepairAgent(): void {
       try {
         for await (const event of agentService.run([{ role: "user", content: input.prompt }], {
           executor: localExecutor, user: input.user, userId: String(input.user.userId),
-          providerId, model: input.config.model || undefined, effort: input.config.effort,
+          pinnedAi: true, providerId, model: input.config.model || undefined, effort: input.config.effort,
           agentId: agent.id, forcedCwd: input.cwd, withContext: false, signal: input.signal,
           approvalModeOverride: "auto", toolAllowlist: REPAIR_TOOLS, requireApiMode: true,
         })) {

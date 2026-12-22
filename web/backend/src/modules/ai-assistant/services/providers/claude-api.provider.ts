@@ -89,12 +89,12 @@ const EXTENDED_CACHE_TTL_BETA = "extended-cache-ttl-2025-04-11";
 /**
  * Models that accept `output_config.effort` + adaptive thinking. Haiku 4.5 and
  * older Sonnets reject the effort param, so the auto-router only ever pairs
- * effort with Fable 5 / Opus 4.6+ / Opus 5 / Sonnet 5 / Sonnet 4.6 (see
+ * effort with Fable 5 / Opus 4.6+ / Sonnet 4.6+ / Haiku 5.5 (see
  * PROVIDER_MODEL_TIERS) — gate here too. (Fable 5 accepts `thinking: adaptive`;
  * an explicit `disabled` would 400, but the provider never sends that.)
  */
 function claudeSupportsEffort(model: string): boolean {
-  return /opus-(?:4-(?:6|7|8)|5(?:-5)?)|sonnet-4-6|sonnet-5|fable-5/i.test(model);
+  return /opus-(?:4-(?:6|7|8)|5(?:-5)?)|sonnet-4-6|sonnet-5|fable-5|haiku-5/i.test(model);
 }
 
 /**

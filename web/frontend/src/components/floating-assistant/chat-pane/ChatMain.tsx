@@ -35,7 +35,7 @@ const TurnView = lazy(() => import("./turn-view").then(module => ({ default: mod
 const CompactionDivider = lazy(() => import("./ask-permission").then(module => ({ default: module.CompactionDivider })));
 import { conversationInProjectScope, projectScopeIds } from "./project-search";
 import { type ChatPaneVM } from "./use-chat-pane";
-import { chatUiState } from "../chat-ui-state";
+import { effortFromLabel, effortLabel } from "../reasoning-effort";
 import { ChatNavbar } from "./ChatNavbar";
 import { useIsMobile } from "./use-is-mobile";
 import { projectLocation } from "./project-location";
@@ -46,7 +46,7 @@ import type { AssistantAgent } from "../assistant-api";
 
 const PROMPT_EFFORTS: Record<string, string[]> = {
   default: [],
-  claude: ["Auto", "Low", "Medium", "High", "Extra"],
+  claude: ["Auto", "Low", "Medium", "High", "Extra", "Max"],
   codex: ["Auto", "Low", "Medium", "High", "Extra", "Max"],
   grok: ["Auto", "Low", "Medium", "High", "Extra"],
 };
@@ -147,8 +147,6 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
     setModalProject,
     setMobileListOpen,
     setPlusMenuOpen,
-    setSelectedModel,
-    setSelectedEffort,
     setSlashIndex,
     setVoiceActive,
     slashIndex,
@@ -171,7 +169,7 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
 
   const realtime = useRealtimeVoice({
     enabled: voiceEnabled && !!voice?.realtimeEnabled, canStart: !agentInputBlocked, chatKey, conversationId: activeId,
-    contextKey: JSON.stringify([provider, activeId ? vm.activeMeta?.agentId ?? currentAgentId : currentAgentId, vm.effectiveProjectId]),
+    contextKey: JSON.stringify([activeId ? vm.activeMeta?.agentId ?? currentAgentId : currentAgentId, vm.effectiveProjectId]),
     refresh: (key, id) => chatEngine.refreshVoiceHistory(key, id),
     ensureConversation: async (accept) => {
       if (agentInputBlocked) throw new Error(marketMessages.historical);
@@ -513,6 +511,7 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
           ];
           {/* Single action slot to the right of the pill: renders exactly ONE of
               record-bar / stop / send / mic / disabled-send by priority. */}
+          const efforts = mode === "api" || provider === "codex" || provider === "claude" ? (PROMPT_EFFORTS[provider] ?? PROMPT_EFFORTS.default) : PROMPT_EFFORTS.default;
           const cycleExecutionMode = () => {
             const modes: ApprovalMode[] = ["manual", "auto", "plan"];
             void onApprovalModeChange?.(modes[(modes.indexOf(approvalMode) + 1) % modes.length]);
@@ -661,7 +660,7 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
             : <p role="status" className="text-center text-sm text-muted-foreground">{marketMessages.loading}</p>)}
           {historicalOnly && <p role="status" className="text-center text-sm text-muted-foreground">{marketMessages.historical}</p>}
           <PromptBar
-            key={`${provider}:${currentAgent?.id ?? "loose"}`}
+            key={currentAgent?.id ?? "loose"}
             className="lxp-chat-prompt"
             mobileLayout={mobileNavigation}
             readOnly={agentInputBlocked}
@@ -684,25 +683,19 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
             inputLeading={mobileNavigation ? null : <a href="/panel/preferences#pref-profile" className="prompt-bar__profile-avatar" aria-label={`${ct.openProfile ?? "Abrir perfil"}${userInitials ? ` (${userInitials})` : ""}`} title={ct.openProfile ?? "Abrir perfil"}><span aria-hidden="true">{userInitials ?? <i className="ti ti-user" aria-hidden="true" />}</span></a>}
             commands={SLASH_COMMANDS.map((command) => ({ key: command.cmd, name: command.cmd, description: command.desc }))}
             models={[
-              { key: "", name: currentAgent?.model && provider === currentAgent.providerId && modelOptions.includes(currentAgent.model) ? `${ct.agentBadgeModel ?? "Agente"} · ${currentAgent.model}` : (ct.modelAuto ?? "Auto") },
+              { key: "", name: ct.modelAuto ?? "Auto" },
               ...modelOptions.map((name) => ({ key: name, name })),
             ]}
             defaultModel={modelOptions.includes(selectedModel) ? selectedModel : ""}
-            onModelChange={(value) => {
-              setSelectedModel(value);
-              chatUiState.patchConversationChoice(provider, activeId, { model: value });
-            }}
-            efforts={mode === "api" || provider === "codex" || provider === "claude" ? (PROMPT_EFFORTS[provider] ?? PROMPT_EFFORTS.default) : PROMPT_EFFORTS.default}
+            onModelChange={(value) => vm.onModelChange?.(value)}
+            efforts={efforts}
             effortLabels={{ Auto: ct.modelAuto ?? "Auto", Low: ct.reasoningLow ?? "Bajo", Medium: ct.reasoningMedium ?? "Medio", High: ct.reasoningHigh ?? "Alto", Extra: ct.reasoningExtra ?? "Extra", Max: ct.reasoningMax ?? "Max" }}
             effortTitle={ct.reasoningEffort ?? "Esfuerzo"}
             effortHelp={ct.reasoningEffortHelp ?? "Un nivel más alto dedica más tiempo al razonamiento antes de responder"}
             reasoningLabel={ct.reasoning ?? "razonamiento"}
             automaticReasoningLabel={ct.reasoningAuto ?? "razonamiento automático"}
-            defaultEffort={selectedEffort}
-            onEffortChange={(value) => {
-              setSelectedEffort(value);
-              chatUiState.patchConversationChoice(provider, activeId, { effort: value });
-            }}
+            defaultEffort={efforts.includes(effortLabel(selectedEffort)) ? effortLabel(selectedEffort) : efforts.at(-1)}
+            onEffortChange={(value) => vm.onEffortChange?.(effortFromLabel(value))}
             realtime={realtime.active || (!agentInputBlocked && voiceEnabled && voice?.realtimeEnabled) ? realtime : undefined}
             onAudioPhaseChange={onAudioPhaseChange}
             onDictate={!agentInputBlocked && voiceEnabled && !voice?.realtimeEnabled && canHoldRecord ? promptDictation.dictate : undefined}
@@ -713,9 +706,9 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
             stopDictationLabel={ct.sttStop ?? "Detener dictado"}
             dictateHint={`${ct.sttStart ?? "Dictar por voz"} · OpenAI`}
             externalAttachmentCount={attachments.length}
-            onSend={(text, detail) => { if (agentInputBlocked) return; const level = detail.effort ?? "Auto"; return send(text, { ...(detail.recording ? { attachmentsOverride: [detail.recording], queue: true } : {}), reasoningEffort: level === "Extra" ? "xhigh" : level === "Auto" ? undefined : level.toLowerCase() as "low" | "medium" | "high" | "max" }); }}
+            onSend={(text, detail) => { if (agentInputBlocked) return; return send(text, detail.recording ? { attachmentsOverride: [detail.recording], queue: true } : {}); }}
             onStop={() => chatEngine.stop(chatKey)}
-            onQueue={agentInputBlocked ? undefined : () => void send(undefined, { queue: true, reasoningEffort: selectedEffort === "Extra" ? "xhigh" : selectedEffort === "Auto" ? undefined : selectedEffort.toLowerCase() as "low" | "medium" | "high" | "max" })}
+            onQueue={agentInputBlocked ? undefined : () => void send(undefined, { queue: true })}
             queueLabel={ct.queueMessage ?? "Encolar mensaje"}
             busy={streaming || backgroundRunning}
             width={780}

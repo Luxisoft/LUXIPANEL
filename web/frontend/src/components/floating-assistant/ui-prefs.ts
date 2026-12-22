@@ -14,7 +14,6 @@
  *
  * Defaults preserve the historical behaviour (leaders / loose).
  */
-import { normalizeReasoningEffort, type ChatReasoningEffort } from "./reasoning-effort";
 import { createJsonPrefsStore } from "@/lib/prefs-store";
 
 export type AgentsTabPref = "leaders" | "projects";
@@ -31,17 +30,6 @@ export interface AssistantUiPrefs {
    */
   projectsSectionOpen: boolean;
   conversationsSectionOpen: boolean;
-  /**
-   * Default provider/model for NEW loose/project chats — per-server, mirrored
-   * from the assistant config (`defaultChatProvider`/`defaultChatModel`) so the
-   * chat composer reads them at mount before the server response lands.
-   * `""` = unset: fall back to the active provider / auto model. Typed as plain
-   * strings (not `AssistantProviderId`) to avoid an import cycle with
-   * `assistant-api.ts`; the consumer validates against the live provider list.
-   */
-  defaultChatProvider: string;
-  defaultChatModel: string;
-  defaultChatEffort: ChatReasoningEffort;
 }
 
 const DEFAULTS: AssistantUiPrefs = {
@@ -49,9 +37,6 @@ const DEFAULTS: AssistantUiPrefs = {
   defaultConversationsTab: "loose",
   projectsSectionOpen: false,
   conversationsSectionOpen: true,
-  defaultChatProvider: "",
-  defaultChatModel: "",
-  defaultChatEffort: "",
 };
 
 // Persistencia + pub/sub compartidos (F-18); la validación por campo (abajo)
@@ -82,11 +67,6 @@ export const uiPrefs = {
         typeof raw.conversationsSectionOpen === "boolean"
           ? raw.conversationsSectionOpen
           : DEFAULTS.conversationsSectionOpen,
-      defaultChatProvider:
-        typeof raw.defaultChatProvider === "string" ? raw.defaultChatProvider : DEFAULTS.defaultChatProvider,
-      defaultChatEffort: normalizeReasoningEffort(raw.defaultChatEffort),
-      defaultChatModel:
-        typeof raw.defaultChatModel === "string" ? raw.defaultChatModel : DEFAULTS.defaultChatModel,
     };
   },
   set(patch: Partial<AssistantUiPrefs>): void {

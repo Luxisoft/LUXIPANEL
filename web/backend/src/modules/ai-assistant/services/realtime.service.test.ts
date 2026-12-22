@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
-  sockets: [] as any[], cfg: { enabled: true, voice: { enabled: true, realtimeEnabled: true }, providers: { codex: { api: { apiKey: "private-test-key" } } } },
+  sockets: [] as any[], cfg: { enabled: true, activeProvider: "codex", voice: { enabled: true, realtimeEnabled: true }, providers: { codex: { api: { apiKey: "private-test-key" } } } },
   meta: vi.fn(), projects: vi.fn(), agents: vi.fn(), messages: vi.fn(), enqueue: vi.fn(), update: vi.fn(), dispatch: vi.fn(), assign: vi.fn(), list: vi.fn(), record: vi.fn(), append: vi.fn(), validate: vi.fn(),
 }));
 vi.mock("ws", async () => {

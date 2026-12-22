@@ -66,7 +66,7 @@ it("keeps the OpenAI key in Credentials and saves it without changing CLI mode",
   await act(async () => root.unmount());
 });
 
-it("keeps model and audio preferences in General without credential fields", async () => {
+it("keeps routing and audio preferences in General without credential or AI choice fields", async () => {
   const patchConfig = vi.spyOn(assistantApi, "patchConfig").mockResolvedValue(config());
   const host = document.createElement("div");
   document.body.append(host);
@@ -74,7 +74,7 @@ it("keeps model and audio preferences in General without credential fields", asy
   await act(async () => root.render(createElement(AssistantI18nProvider, { value: mergeAssistantMessages({}), children:
     createElement(GeneralTab, { config: config(), onConfigChange: vi.fn() }),
   })));
-  expect(host.querySelector('#lxp-assistant-default-chat-model')).not.toBeNull();
+  expect(host.querySelector('#lxp-assistant-default-chat-model')).toBeNull();
   expect(host.textContent).toContain("Selección automática de modelo");
   expect(host.textContent).toContain("Voz (audio)");
   expect(host.querySelector('input[type="password"]')).toBeNull();

@@ -485,17 +485,13 @@ export type AssistantMessages = {
     loading: string;
     tokensChipTitle: string;
   };
-  /** Compact agent metadata chips (role pill + provider/model pill) shared by
+  /** Compact agent metadata chips (role pill) shared by
    *  the Dashboard rows and the chat top bar. */
   agentInfo: {
     /** Short label for the role pill / aria. */
     roleLabel: string;
     /** Role pill tooltip: "Rol del agente: {role}". */
     roleTooltip: string;
-    /** Short label for the provider chip / aria. */
-    providerLabel: string;
-    /** Provider+model pill tooltip: "Proveedor {provider} · Modelo {model}". */
-    providerModelTooltip: string;
   };
 };
 

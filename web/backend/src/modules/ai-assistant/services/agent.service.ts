@@ -25,8 +25,9 @@ import type { Executor } from "../../../shared/executor/index.js";
 import { getContextExecutor, setContextFileJail } from "../../../shared/executor/index.js";
 import type { SessionUser } from "../../../shared/types/index.js";
 import { conversationsRepository } from "../repositories/conversations.repository.js";
+import { turnsMissedByProvider } from "./provider-catch-up.js";
 import { assistantConfigRepository } from "../repositories/assistant-config.repository.js";
-import { resolveAgentRunModel, resolveAgentRunProvider, type AssistantProviderId } from "../models/assistant-config.types.js";
+import { resolveAgentRunModel, resolveAgentRunProvider, resolveSelectedAi, type AssistantProviderId } from "../models/assistant-config.types.js";
 import { assistantAuditRepository } from "../repositories/assistant-audit.repository.js";
 import { assistantModulesService } from "./assistant-modules.service.js";
 import { agentRunRegistry } from "./agent-run-registry.js";
@@ -67,7 +68,13 @@ export interface AgentRunOptions {
   userId?: string;
   /** Logged-in user — gates which tools/modes the agent may use by role. */
   user?: SessionUser;
-  /** Override which provider handles this run (multi-provider tabs). */
+  /**
+   * This caller owns its provider/model (scheduled jobs, Logs repairs): honor
+   * `providerId`/`model`/`effort` below. Every other run ignores them and uses
+   * the user's single selection (`resolveSelectedAi`).
+   */
+  pinnedAi?: boolean;
+  /** Provider for a `pinnedAi` run. */
   providerId?: AssistantProviderId;
   /**
    * Override the model for THIS run only (never persisted). Lets callers like
@@ -80,9 +87,8 @@ export interface AgentRunOptions {
   projectId?: string;
   /**
    * Custom agent (CLI-subagent style) driving this run: its system prompt is
-   * injected, its `allowedTools` narrow the tool set, and its provider/model act
-   * as a layer between the explicit per-run override and the saved config
-   * (precedence: explicit `providerId`/`model` > agent > config). Fail-open: an
+   * injected and its `allowedTools` narrow the tool set. Its saved provider/model
+   * only apply to `pinnedAi` runs. Fail-open: an
    * unknown/deleted id is ignored and the run proceeds without agent overrides.
    */
   agentId?: string;
@@ -266,11 +272,16 @@ export const agentService = {
       }
     }
 
-    // An explicit provider changes only this run. Its model is independent of
-    // the agent's saved model, which belongs to the agent's own provider.
+    // One selection drives every run; only callers with their own AI settings
+    // (`pinnedAi`) may use an explicit or agent-saved provider/model.
+    const selection = resolveSelectedAi(config);
     const modelOverride = (model && model.trim()) ? model : undefined;
-    const effProviderId = resolveAgentRunProvider(providerId, modelOverride, agent?.providerId);
-    const effModel = resolveAgentRunModel(modelOverride, agent?.model, effProviderId, agent?.providerId);
+    const effProviderId = options.pinnedAi
+      ? resolveAgentRunProvider(providerId, modelOverride, agent?.providerId)
+      : selection.provider;
+    const effModel = options.pinnedAi
+      ? resolveAgentRunModel(modelOverride, agent?.model, effProviderId, agent?.providerId)
+      : selection.model;
     const effId = effProviderId ?? config.activeProvider;
 
     // The configured transport is also the user's billing choice. A leader
@@ -278,7 +289,7 @@ export const agentService = {
     // switching this run to API mode, including retries and automatic nudges.
 
     // Model / effort / multi-agent selection.
-    //  - An explicit per-run `model` (scheduled AI-agent jobs) always wins.
+    //  - An explicit model (the selection's, or a pinned job's) always wins.
     //  - Otherwise, when auto-routing is enabled and the active provider is in
     //    API mode, the heuristic router picks the model + reasoning effort +
     //    whether to deploy multiple agents. CLI mode keeps its own `--model`.
@@ -312,9 +323,9 @@ export const agentService = {
         "auto-router decision",
       );
     }
-    // A composer choice applies to this turn only and wins over auto routing.
-    const savedEffort = !providerId || providerId === conversation?.provider ? conversation?.effort : undefined;
-    if (options.effort || savedEffort) runEffort = options.effort || savedEffort || undefined;
+    // An explicit reasoning choice wins over auto routing.
+    const chosenEffort = options.pinnedAi ? options.effort : selection.effort;
+    if (chosenEffort) runEffort = chosenEffort;
 
     const selectedSlot = config.providers[effId];
     const selectedModel = selectedSlot?.mode === "api" ? selectedSlot.api?.model : selectedSlot?.cli?.model;
@@ -521,7 +532,13 @@ export const agentService = {
       ? mintModuleMcpToken(user, conversationId)
       : undefined;
     const modulesMcp = moduleToken && crossChannelOrigin ? { url: `${crossChannelOrigin}/api/ai/mcp/modules`, token: moduleToken } : undefined;
+    // Each CLI provider resumes ITS OWN upstream session. Turns answered by
+    // another provider in between are missing there, so hand them over.
+    const resumeCatchUp = provider.mode === "cli" && runExecutor && conversationId
+      ? await turnsMissedByProvider(runExecutor, conversationId, provider.id)
+      : "";
     const baseRunOpts = {
+      ...(resumeCatchUp ? { resumeCatchUp } : {}),
       ...(built.projectStoragePath ? { projectStoragePath: built.projectStoragePath } : {}),
       speed: (effId === "codex" && conversation?.speed === "fast" ? "fast" : "normal") as "normal" | "fast",
       systemPrompt,
@@ -590,11 +607,13 @@ export const agentService = {
             config,
             executor: executor as Executor,
             providerId: effId,
-            // Fan sub-agents across the agent's providers (primary + extras),
-            // keeping only API-mode ones. Empty → orchestrator uses just effId.
-            fanoutProviders: [...new Set([effId, ...(agent?.providerIds ?? [])])].filter(
+            // Only a pinned run may spread across the agent's extra providers.
+            fanoutProviders: [...new Set([effId, ...(options.pinnedAi ? agent?.providerIds ?? [] : [])])].filter(
               (pid) => config.providers[pid]?.mode === "api",
             ),
+            // The selected model also applies to every copy (already resolved
+            // against the live catalog above).
+            ...(!options.pinnedAi && effModel ? { model: config.providers[effId]?.api?.model ?? effModel } : {}),
             baseOpts: baseRunOpts,
             messages: effectiveMessages,
             tier: decision.tier,

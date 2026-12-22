@@ -45,7 +45,7 @@ beforeEach(()=>{
  m.create.mockResolvedValue({id:"unexpected-chat",provider:"claude",projectId:"child",agentId:"worker"});
  m.approval.mockResolvedValue(true);
  vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({ok:true,items:[],tasks:[],runs:[],leader:null}),{headers:{"Content-Type":"application/json"}})));
- chatUiState.patchPane("claude",{activeId:null,currentAgentId:"worker",currentProjectId:"child",draft:"Conservar borrador",attachments:[attachment]});
+ chatUiState.patchPane({activeId:null,currentAgentId:"worker",currentProjectId:"child",draft:"Conservar borrador",attachments:[attachment]});
  host=document.createElement("div");document.body.append(host);root=createRoot(host);
 });
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.restoreAllMocks();vi.unstubAllGlobals();});

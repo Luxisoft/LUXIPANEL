@@ -41,6 +41,7 @@ import {
   PROVIDER_IDS,
   isAssistantProviderId,
   type AssistantConfig,
+  resolveSelectedAi,
 } from "../models/assistant-config.types.js";
 
 interface SlashResult {
@@ -75,9 +76,9 @@ function helpText(cfg: AssistantConfig): string {
     "",
     "- `/help` — muestra esta ayuda",
     "- `/status` — proveedor, modo y modelo activos",
-    "- `/provider <claude|codex|gemini|deepseek|grok>` — cambia el proveedor activo",
+    "- `/provider <claude|codex|gemini|deepseek|grok>` — cambia el proveedor de todos los chats y proyectos",
     "- `/mode <api|cli>` — cambia el modo del proveedor activo",
-    "- `/model <nombre>` — fija el modelo (ej. `claude-sonnet-5`, `gpt-6-sol`, `gemini-3.8-flash`)",
+    "- `/model <nombre|auto>` — fija el modelo de todos los chats y proyectos (ej. `claude-sonnet-5-6`, `gpt-6-sol`, `gemini-3.8-flash`)",
     "- `/mod <subcomando>` — ciclo de módulos del marketplace (`/mod ayuda`)",
     "- `/ponytail [off|lite|full|ultra]` — modo de código minimalista (Ponytail)",
     "- `/ponytail-review` · `/ponytail-audit` · `/ponytail-debt` — revisión anti sobre-ingeniería",
@@ -99,6 +100,7 @@ function statusText(cfg: AssistantConfig): string {
     `**Estado del asistente**`,
     `- Habilitado: ${cfg.enabled ? "sí" : "no"}`,
     `- Proveedor activo: \`${cfg.activeProvider}\``,
+    `- Modelo seleccionado: \`${resolveSelectedAi(cfg).model ?? "Auto"}\``,
     `- Modo: \`${a.mode}\``,
     a.mode === "api"
       ? `- Modelo (API): \`${a.api?.model ?? "—"}\` · API key: ${a.api?.apiKey ? "configurada" : "ausente"}`
@@ -398,8 +400,8 @@ export const slashCommandsService = {
             text: `Proveedor inválido. Opciones: ${PROVIDER_IDS.join(", ")}.`,
           };
         }
-        await assistantConfigRepository.patch({ activeProvider: arg }, executor);
-        return { handled: true, text: `Proveedor activo → **${arg}**.` };
+        await assistantConfigRepository.patch({ defaultChatProvider: arg }, executor);
+        return { handled: true, text: `Proveedor para todos los chats y proyectos → **${arg}**.` };
       }
 
       case "mode": {
@@ -418,17 +420,12 @@ export const slashCommandsService = {
 
       case "model": {
         if (!arg) return { handled: true, text: "Uso: `/model <nombre>`." };
-        const id = cfg.activeProvider;
-        const slot = cfg.providers[id];
-        const provider =
-          slot.mode === "api"
-            ? { ...slot, api: { apiKey: slot.api?.apiKey ?? "", model: arg, ...(slot.api?.baseUrl ? { baseUrl: slot.api.baseUrl } : {}) } }
-            : { ...slot, cli: { ...(slot.cli ?? { installed: false, loggedIn: false }), version: slot.cli?.version, model: arg } as typeof slot.cli & { model: string } };
-        await assistantConfigRepository.save(
-          { ...cfg, providers: { ...cfg.providers, [id]: provider } },
+        const { provider } = resolveSelectedAi(cfg);
+        await assistantConfigRepository.patch(
+          { defaultChatProvider: provider, defaultChatModel: arg.toLowerCase() === "auto" ? "" : arg.slice(0, 128) },
           executor,
         );
-        return { handled: true, text: `Modelo de **${id}** → \`${arg}\`.` };
+        return { handled: true, text: `Modelo para todos los chats y proyectos → **${provider}** · \`${arg}\`.` };
       }
 
       default:

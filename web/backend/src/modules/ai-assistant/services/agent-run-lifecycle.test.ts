@@ -20,6 +20,9 @@ const io = vi.hoisted(() => ({
   key: (executor: Executor, id: string) => JSON.stringify([executor.target.id, id]),
 }));
 vi.mock("../../../shared/worklog/worklog-recorder.service.js", () => ({ recordActivity: vi.fn() }));
+vi.mock("../repositories/assistant-config.repository.js", () => ({
+  assistantConfigRepository: { load: async () => ({ activeProvider: "claude", defaultChatModel: "claude-opus-5-6", defaultChatEffort: "high" }) },
+}));
 vi.mock("../repositories/conversations.repository.js", () => ({
   conversationsRepository: {
     getMeta: vi.fn(async (_executor: Executor, id: string) => ({ id, provider: "claude", projectId: null, agentId: null })),
@@ -117,6 +120,8 @@ function holdSave(reject = false) {
 }
 function queueTurn(key: string, target = executor.target.id) {
   io.queue.push({ id: target + "-follow-up", target, conversationId: key, userText: "Continuar",
+    // Queued before the user switched to another provider.
+    provider: "codex", model: "gpt-6-astra", effort: "low",
     withContext: true, user, userId: "7", ts: "2026-10-17", auto: true });
 }
 function start(key: string) {
@@ -164,6 +169,7 @@ describe("persistence release and real queue continuation", () => {
       expect(successor).not.toBe(run);
       await successor.completion;
       expect(agentService.run).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(agentService.run).mock.calls[1]![1]).toMatchObject({ providerId: "claude", model: "claude-opus-5-6", effort: "high" });
       expect(terminals(received)).toEqual([{ type: "done", messageId: run.messageId, presentation: "full", displaySummary: "Respuesta verificada" }]);
       const replies = io.history.get(io.key(executor, key))!.filter(message => message.role === "assistant");
       expect(replies.map(message => message.messageId)).toEqual([run.messageId, successor.messageId]);

@@ -178,7 +178,25 @@ function mergeIntegrations(
   return out;
 }
 
-function merge(base: AssistantConfig, patch: Partial<AssistantConfig>): AssistantConfig {
+/**
+ * One selection, two historical fields: whichever of `defaultChatProvider` /
+ * `activeProvider` a patch names becomes both. A model belongs to its provider,
+ * so changing the provider without naming a model returns to "Auto".
+ */
+function withSingleSelection(base: AssistantConfig, patch: Partial<AssistantConfig>): Partial<AssistantConfig> {
+  const provider = patch.defaultChatProvider ?? patch.activeProvider;
+  if (!provider) return patch;
+  const changed = provider !== (base.defaultChatProvider ?? base.activeProvider);
+  return {
+    ...patch,
+    activeProvider: provider,
+    defaultChatProvider: provider,
+    ...(changed && !("defaultChatModel" in patch) ? { defaultChatModel: undefined } : {}),
+  };
+}
+
+function merge(base: AssistantConfig, rawPatch: Partial<AssistantConfig>): AssistantConfig {
+  const patch = withSingleSelection(base, rawPatch);
   return {
     // The assistant is ALWAYS enabled — no opt-out. Ignore any stored/patched
     // `enabled:false` (the "Habilitar asistente IA" toggle was removed).
@@ -192,7 +210,7 @@ function merge(base: AssistantConfig, patch: Partial<AssistantConfig>): Assistan
     uiMode: patch.uiMode ?? base.uiMode ?? "simple",
     defaultAgentsTab: patch.defaultAgentsTab ?? base.defaultAgentsTab ?? "leaders",
     defaultConversationsTab: patch.defaultConversationsTab ?? base.defaultConversationsTab ?? "loose",
-    // Optional startup provider/model for new chats. A patch that includes the
+    // Provider/model/effort selected in the chat. A patch that includes the
     // key (even as null → cleared) wins; otherwise keep the base. `null` clears
     // the preference back to "no default".
     ...mergeOptional("defaultChatProvider", base, patch),
@@ -227,7 +245,8 @@ export const assistantConfigRepository = {
     return {
       // Always enabled — see merge(). No opt-out from the UI or stored state.
       enabled: true,
-      activeProvider: doc.activeProvider ?? fresh.activeProvider,
+      // Configs saved before the single selection may hold two different values.
+      activeProvider: doc.defaultChatProvider ?? doc.activeProvider ?? fresh.activeProvider,
       providers: { ...fresh.providers, ...(doc.providers ?? {}) } as AssistantConfig["providers"],
       translation: mergeTranslation(fresh.translation, doc.translation),
       voice: mergeVoice(fresh.voice, doc.voice),
@@ -236,7 +255,7 @@ export const assistantConfigRepository = {
       uiMode: doc.uiMode ?? fresh.uiMode,
       defaultAgentsTab: doc.defaultAgentsTab ?? fresh.defaultAgentsTab,
       defaultConversationsTab: doc.defaultConversationsTab ?? fresh.defaultConversationsTab,
-      // Optional startup provider/model for new chats — kept absent when unset.
+      // Selection made in the chat — kept absent when unset.
       ...(doc.defaultChatProvider ? { defaultChatProvider: doc.defaultChatProvider } : {}),
       ...(doc.defaultChatModel ? { defaultChatModel: doc.defaultChatModel } : {}),
       ...(doc.defaultChatEffort ? { defaultChatEffort: doc.defaultChatEffort } : {}),

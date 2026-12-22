@@ -292,7 +292,7 @@ export function TurnView({ turn, provider, uiMode = "advanced", isLast, onAnswer
               )}
             </div>
           )}
-          {agent && bubbleProvider !== agent.providerId && meta && (
+          {agent && bubbleProvider !== provider && meta && (
             <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground" title={`Proveedor de este turno: ${meta.label}`}>
               <ProviderIcon id={bubbleProvider as AssistantProviderId} className="text-[11px]" />
               {meta.label}

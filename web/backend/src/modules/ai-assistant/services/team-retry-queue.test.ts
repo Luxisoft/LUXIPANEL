@@ -28,6 +28,9 @@ vi.mock("../repositories/agent-queue.repository.js", () => ({ agentQueueReposito
   listFor: vi.fn(async () => state.queue), takeNext: vi.fn(async () => state.queue.shift()),
   remove: vi.fn(async (_e, id) => { state.queue = state.queue.filter(t => t.id !== id); return true; }),
 } }));
+vi.mock("../repositories/assistant-config.repository.js", () => ({
+  assistantConfigRepository: { load: async () => ({ activeProvider: "codex" }) },
+}));
 vi.mock("../repositories/conversations.repository.js", () => ({ conversationsRepository: {
   messages: vi.fn(async () => ({ items: [{ role: "assistant", error: "exit 1", content: "", messageId: "failure", interrupted: state.interrupted }] })),
   appendMessages: vi.fn(async () => undefined), getMeta: vi.fn(async () => ({ provider: "codex" })), patchRuntime: vi.fn(async () => undefined),

@@ -21,7 +21,7 @@ import { assistantConfigRepository } from "../../repositories/assistant-config.r
 import { cliJobsRepository } from "../../repositories/cli-jobs.repository.js";
 import { conversationsRepository } from "../../repositories/conversations.repository.js";
 import type { AssistantAgent } from "../../models/assistant-agent.types.js";
-import type { AssistantProviderId } from "../../models/assistant-config.types.js";
+import { resolveSelectedAi, type AssistantProviderId } from "../../models/assistant-config.types.js";
 import type { AgentEvent, AgentMessage } from "../providers/provider.types.js";
 import { workerRunStarted, workerRunEnded } from "./worker-quota.js";
 
@@ -67,6 +67,12 @@ export async function validateWorkerProject(
   return (await resolveAgentContext(executor, worker.id, wantProject, user)).projectId;
 }
 
+/** The worker as it will actually run: on the user's single AI selection. */
+export async function withSelectedAi(executor: Executor, worker: AssistantAgent): Promise<AssistantAgent> {
+  const { provider, model } = resolveSelectedAi(await assistantConfigRepository.load(executor));
+  return { ...worker, providerId: provider, model: model ?? "" };
+}
+
 export interface SpawnWorkerInput {
   executor: Executor;
   user?: SessionUser | undefined;
@@ -103,9 +109,7 @@ export async function createWorkerConversation(
 ): Promise<string> {
   const provider = worker.providerId;
   const config = await assistantConfigRepository.load(executor);
-  // Delegation has no composer to send the configured reasoning choice.
-  // Persist it with the chat so immediate runs, queued tasks and retries use
-  // the same selection even if the default changes before dispatch.
+  // Record the reasoning selected at creation; each run reads the live selection.
   const meta = await conversationsRepository.create(executor, provider, task, projectId, worker.id, {
     ...(config.defaultChatEffort ? { effort: config.defaultChatEffort } : {}),
   });
@@ -226,10 +230,11 @@ export function startWorkerRun(args: {
  * `assignTask`'s own composition of the same pieces — `team.assign`.
  */
 export async function spawnWorker(input: SpawnWorkerInput): Promise<{ conversationId: string }> {
-  const { executor, user, userId, worker, projectId, depth, runAgent, panelOrigin, beforeStart, onDone } = input;
+  const { executor, user, userId, projectId, depth, runAgent, panelOrigin, beforeStart, onDone } = input;
   const task = prepareCoordinationTask(input.task);
-  const admission = await admitAgentWork(executor, worker.id, projectId, user);
+  const admission = await admitAgentWork(executor, input.worker.id, projectId, user);
   try {
+  const worker = await withSelectedAi(executor, admission.agent ?? input.worker);
   const convId = await createWorkerConversation(executor, worker, task, admission.projectId, { appendUserMessage: true });
   const pre = await beforeStart?.(convId);
   startWorkerRun({

@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "토큰 사용량, 저장소 및 기록을 검토합니다.",
       "servers": "어시스턴트가 연결할 수 있는 등록된 서버를 관리합니다.",
       "access": "제공자별 빠른 접근과 사용 가능한 권한을 제어합니다.",
-      "general": "일반 환경설정: 기본 탭과 새 채팅의 공급자/모델."
-    },
-    "general": {
-      "defaultProviderTitle": "기본 공급자",
-      "defaultProviderDescription": "새 개별 채팅 및 프로젝트 채팅이 시작되는 공급자.",
-      "defaultEffortTitle": "기본 추론 수준",
-      "defaultEffortDescription": "새 채팅의 초기 수준입니다. 자동을 선택하면 자동으로 설정됩니다.",
-      "savePreferenceError": "설정을 저장하지 못했습니다. 다시 시도하세요.",
-      "defaultModelTitle": "기본 모델",
-      "defaultModelDescription": "새 채팅의 작성기 초기 모델. Auto는 라우터가 턴마다 선택합니다.",
-      "useActiveProvider": "활성 공급자 사용",
-      "autoModel": "자동"
+      "general": "일반 환경설정과 기본 탭."
     },
     "graphCard": {
       "label": "코드 그래프",
@@ -288,6 +277,7 @@ const assistantPart1 = {
     "pagerPrev": "이전 페이지",
     "pagerNext": "다음 페이지",
     "sttStop": "받아쓰기 중지",
+    "aiSelectionSaveError": "선택한 AI를 저장하지 못했습니다. 다시 시도하세요.",
     "sttStart": "음성으로 받아쓰기",
     "cancelAudio": "오디오 취소",
     "sendAudio": "오디오 보내기",

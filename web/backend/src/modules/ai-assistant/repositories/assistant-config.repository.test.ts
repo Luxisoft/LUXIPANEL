@@ -155,14 +155,28 @@ describe("assistantConfigRepository — full modal round-trip", () => {
     expect(loaded.defaultChatModel).toBeUndefined();
   });
 
-  it("a partial patch never wipes the saved new-chat provider/model", async () => {
+  it("an unrelated patch never wipes the selected provider/model", async () => {
     ctx.uid = 13;
-    await assistantConfigRepository.patch({ defaultChatProvider: "claude", defaultChatModel: "auto" });
-    await assistantConfigRepository.patch({ activeProvider: "codex" });
+    await assistantConfigRepository.patch({ defaultChatProvider: "claude", defaultChatModel: "claude-opus-5-6" });
+    await assistantConfigRepository.patch({ uiMode: "advanced" });
+    expect(await assistantConfigRepository.load()).toMatchObject({ defaultChatProvider: "claude", defaultChatModel: "claude-opus-5-6" });
+  });
+
+  it.each(["defaultChatProvider", "activeProvider"] as const)("keeps one provider when %s changes and drops the other provider's model", async (field) => {
+    ctx.uid = field === "activeProvider" ? 31 : 32;
+    await assistantConfigRepository.patch({ defaultChatProvider: "claude", defaultChatModel: "claude-opus-5-6" });
+    await assistantConfigRepository.patch({ [field]: "claude" });
+    expect((await assistantConfigRepository.load()).defaultChatModel).toBe("claude-opus-5-6");
+    await assistantConfigRepository.patch({ [field]: "codex" });
     const loaded = await assistantConfigRepository.load();
-    expect(loaded.activeProvider).toBe("codex");
-    expect(loaded.defaultChatProvider).toBe("claude");
-    expect(loaded.defaultChatModel).toBe("auto");
+    expect(loaded).toMatchObject({ activeProvider: "codex", defaultChatProvider: "codex" });
+    expect(loaded.defaultChatModel).toBeUndefined();
+  });
+
+  it("reads the chat selection from a config saved with two different providers", async () => {
+    ctx.uid = 33;
+    await assistantConfigRepository.save({ ...defaultAssistantConfig(), activeProvider: "codex", defaultChatProvider: "claude" });
+    expect((await assistantConfigRepository.load()).activeProvider).toBe("claude");
   });
 
   it("passing the key as undefined clears the new-chat provider/model", async () => {

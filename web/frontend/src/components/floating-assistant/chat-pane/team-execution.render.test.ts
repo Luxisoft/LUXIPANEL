@@ -107,7 +107,7 @@ function ThreadView({ mode, turns, tasks = [], byTurn = new Map(), agent: curren
     currentAgent, headerAgent: currentAgent, currentProjectId: null,
     conversationOptions: { selectedSpeed: "normal", setSelectedSpeed: vi.fn() },
     draft: "", attachments: [], queued: [], modelOptions: [], quickStartSuggestions: [],
-    visibleProviderOptions: [{ id: "codex" }], selectedModel: "", selectedEffort: "Auto",
+    visibleProviderOptions: [{ id: "codex" }], selectedModel: "", selectedEffort: "",
     chatTokens: { total: 0, assistantTurns: 0 }, support: { enabled: false },
     contentRef: { current: null }, scrollerRef: { current: null }, textareaRef: { current: null },
     teamBoardGroups: { byTurn, unanchored: tasks },
@@ -116,7 +116,7 @@ function ThreadView({ mode, turns, tasks = [], byTurn = new Map(), agent: curren
       : null,
     send, newConversation: vi.fn(), openConversation: openChat,
     onApprovalModeChange: approvalModeChange,
-    setDraft: vi.fn(), setEditorPath: vi.fn(), setSelectedModel: vi.fn(), setSelectedEffort: vi.fn(),
+    setDraft: vi.fn(), setEditorPath: vi.fn(),
   } as unknown as ChatPaneVM;
   return createElement(ChatMain, { vm, attachmentImages: new Map() });
 }

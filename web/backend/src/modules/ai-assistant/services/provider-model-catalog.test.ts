@@ -80,4 +80,35 @@ describe("provider model catalog", () => {
     } as any, config, "codex", { refresh: true });
     expect(catalog).toMatchObject({ status: "unavailable", source: "cli", reason: "provider_unavailable", models: [] });
   });
+
+  const claudeCli = (id: string, exec: unknown) => {
+    const config = defaultAssistantConfig();
+    config.providers.claude = { ...config.providers.claude, mode: "cli", cli: { installed: true, loggedIn: true, model: "claude-opus-4-8" } };
+    return providerModelCatalog({ target: { id }, exec } as any, config, "claude", { refresh: true });
+  };
+
+  it("lists the signed-in Claude Code account's models by concrete id", async () => {
+    const exec = vi.fn().mockResolvedValue({ exitCode: 0, stdout: "login banner\n" + JSON.stringify({ ok: true, models: [
+      { value: "default", resolvedModel: "claude-opus-5-6", displayName: "Default (recommended)", supportedEffortLevels: ["low", "max"] },
+      { value: "opus", resolvedModel: "claude-opus-5-6", displayName: "Opus 5.6", supportedEffortLevels: ["low", "max"] },
+      { value: "claude-opus-5-6", resolvedModel: "claude-opus-5-6", displayName: "Duplicate" },
+      { value: "haiku", resolvedModel: "claude-haiku-5-5", displayName: "Haiku 5.5" },
+      null,
+    ] }) + "\n" });
+    const listed = await claudeCli("claude-cli-ok", exec);
+    expect(listed).toMatchObject({ status: "verified", source: "cli" });
+    expect(listed.models).toEqual([
+      { id: "claude-opus-5-6", label: "Opus 5.6", reasoningEfforts: ["low", "max"], isDefault: true, available: true },
+      { id: "claude-haiku-5-5", label: "Haiku 5.5", available: true },
+    ]);
+    expect(resolveCatalogModel("claude-opus-4-8", listed, "claude")).toEqual({ model: "claude-opus-5-6", fallback: true });
+  });
+
+  it.each([
+    ["empty", { exitCode: 0, stdout: JSON.stringify({ ok: true, models: [] }) }],
+    ["failed", { exitCode: 1, stdout: JSON.stringify({ ok: false, reason: "cli_catalog_timeout" }) }],
+  ])("keeps Claude unavailable when its inventory is %s", async (name, result) => {
+    expect(await claudeCli(`claude-cli-${name}`, vi.fn().mockResolvedValue(result)))
+      .toMatchObject({ status: "unavailable", reason: "provider_unavailable", models: [] });
+  });
 });

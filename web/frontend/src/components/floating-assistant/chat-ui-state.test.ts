@@ -1,33 +1,27 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 
-afterEach(() => {
-  window.sessionStorage.clear();
-  vi.resetModules();
+const KEY = "lxp.assistant.paneState.v2";
+const load = async () => { vi.resetModules(); return (await import("./chat-ui-state")).chatUiState; };
+afterEach(() => { window.sessionStorage.clear(); vi.resetModules(); });
+
+it("reopens the same chat and draft after a reload, without persisting attachments", async () => {
+  const first = await load();
+  first.patchPane({ activeId: "chat", draft: "Sin enviar", currentProjectId: "p", attachments: [{ name: "a.txt", mimeType: "text/plain", dataBase64: "c2VjcmV0" }] });
+  expect(window.sessionStorage.getItem(KEY)).not.toContain("c2VjcmV0");
+  expect((await load()).getPane()).toEqual({ activeId: "chat", draft: "Sin enviar", currentProjectId: "p", currentAgentId: null, attachments: [] });
 });
-
-it("restores each chat's model and effort after a page reload", async () => {
-  vi.resetModules();
-  const { chatUiState } = await import("./chat-ui-state");
-  chatUiState.patchConversationChoice("codex", "chat-a", { model: "gpt-6-sol", effort: "High" });
-  chatUiState.patchConversationChoice("codex", "chat-b", { model: "", effort: "Low" });
-  chatUiState.patchConversationChoice("claude", "chat-a", { model: "claude-opus-4-8", effort: "Auto" });
-
-  vi.resetModules();
-  const { chatUiState: reloaded } = await import("./chat-ui-state");
-  expect(reloaded.getConversationChoice("codex", "chat-a")).toEqual({ model: "gpt-6-sol", effort: "High" });
-  expect(reloaded.getConversationChoice("codex", "chat-b")).toEqual({ model: "", effort: "Low" });
-  expect(reloaded.getConversationChoice("claude", "chat-a")).toEqual({ model: "claude-opus-4-8", effort: "Auto" });
+it("recovers the visible chat saved by the version with one pane per provider", async () => {
+  window.sessionStorage.setItem(KEY, JSON.stringify({ scope: "", activeProvider: "codex", panes: {
+    claude: { activeId: "hidden", currentProjectId: null, draft: "" },
+    codex: { activeId: "visible", currentProjectId: "p", currentAgentId: "a", draft: "Borrador" },
+  } }));
+  expect((await load()).getPane()).toMatchObject({ activeId: "visible", currentProjectId: "p", currentAgentId: "a", draft: "Borrador" });
 });
-
-it("transfers a new chat's picks to its saved id and clears them on target switch", async () => {
-  vi.resetModules();
-  const { chatUiState } = await import("./chat-ui-state");
-  chatUiState.patchConversationChoice("codex", null, { model: "gpt-6-sol", effort: "Medium" });
-  chatUiState.moveNewConversationChoice("codex", "saved-chat");
-  expect(chatUiState.getConversationChoice("codex", "saved-chat")).toEqual({ model: "gpt-6-sol", effort: "Medium" });
-  expect(chatUiState.getConversationChoice("codex", null)).toBeNull();
-
+it("forgets the open chat when the server changes", async () => {
+  const state = await load();
+  state.patchPane({ activeId: "chat", draft: "x" });
   window.dispatchEvent(new Event("luxipanel:target-changed"));
-  expect(chatUiState.getConversationChoice("codex", "saved-chat")).toBeNull();
+  expect(state.getPane()).toMatchObject({ activeId: null, draft: "" });
+  expect((await load()).getPane().activeId).toBeNull();
 });

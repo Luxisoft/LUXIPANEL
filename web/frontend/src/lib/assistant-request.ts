@@ -124,7 +124,7 @@ export interface AssistantPromptRequest {
   prompt: string;
   /** "auto" envía inmediatamente; "prefill" sólo carga el texto en el composer. */
   submit: "auto" | "prefill";
-  /** Proveedor opcional (id) — sólo elige motor/modelo, NUNCA agentId. */
+  /** Sin efecto: siempre responde la IA elegida en el chat. Se acepta por compatibilidad con v1. */
   providerId?: string | null;
   /** Se leen con los permisos del usuario al entregar la solicitud al chat. */
   serverEntries?: AssistantServerEntry[];

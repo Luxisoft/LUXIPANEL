@@ -7,7 +7,7 @@ import { ArrowLeft, Search, Store, RefreshCw } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { openConfirm } from "@/lib/confirm";
 import { resolveTargetScope, scopeHeaders } from "@/lib/api-client";
-import { assistantAgentsApi, assistantProjectsApi, assistantAgentRolesApi, PROVIDER_META,
+import { assistantAgentsApi, assistantProjectsApi, assistantAgentRolesApi,
   type AssistantAgent, type AssistantProject, type AssistantAgentRole } from "./assistant-api";
 import { AgentRequestError } from "./assistant-api/agents";
 import { AgentAvatar } from "./AgentAvatar";
@@ -128,9 +128,6 @@ function MarketContent({ projectId, initialEditAgentId, locale, onBack }: Parame
       </select> : <select aria-label={t.project} className={`${marketControl} w-44 shrink-0`} value={selected} disabled={!!pending} onChange={event => { setSelected(event.target.value); setEditor(null); setNotice(""); setAgents([]); }}>
         <option value="">{t.chooseProject}</option>{projects.map(project => <option key={project.id} value={project.id}>{project.parentId ? `${projectTitle(project.parentId)} / ` : ""}{project.title}</option>)}
       </select>}
-      <select aria-label={i18n.agentInfo.providerLabel} className={`${marketControl} w-48 shrink-0`} value={filters.provider} onChange={event => setFilters({ ...filters, provider: event.target.value })}>
-        <option value="">{t.allProviders}</option>{[...new Set(agents.map(a => a.providerId))].sort().map(id => <option key={id} value={id}>{PROVIDER_META[id]?.label ?? id}</option>)}
-      </select>
       <select aria-label={i18n.agentInfo.roleLabel} className={`${marketControl} w-36 shrink-0`} value={filters.role} onChange={event => setFilters({ ...filters, role: event.target.value })}>
         <option value="">{t.allRoles}</option>{roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
       </select>
@@ -147,7 +144,7 @@ function MarketContent({ projectId, initialEditAgentId, locale, onBack }: Parame
         const assigned = assignedInProject(agent, selected), context = agent.context?.projectId === selected ? agent.context : null;
         const inheritedFrom = context?.effectiveAssignment?.inheritedFrom;
         return <article key={agent.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-          <div className="flex items-start gap-3"><AgentAvatar agent={agent} size={44} /><div className="min-w-0 flex-1"><h3 className="break-words font-semibold">{agent.name}</h3><p className="text-sm text-muted-foreground">{agent.specialty || roles.find(role => role.id === agent.roleId)?.name || PROVIDER_META[agent.providerId]?.label}</p></div><span className="rounded-md bg-muted px-2 py-1 text-xs">{context?.membership === "inherited" ? t.inherited : assigned ? t.assigned : context?.membership === "removed" ? t.removed : t.unassigned}</span></div>
+          <div className="flex items-start gap-3"><AgentAvatar agent={agent} size={44} /><div className="min-w-0 flex-1"><h3 className="break-words font-semibold">{agent.name}</h3><p className="text-sm text-muted-foreground">{agent.specialty || roles.find(role => role.id === agent.roleId)?.name}</p></div><span className="rounded-md bg-muted px-2 py-1 text-xs">{context?.membership === "inherited" ? t.inherited : assigned ? t.assigned : context?.membership === "removed" ? t.removed : t.unassigned}</span></div>
           {agent.description && <p className="whitespace-pre-wrap break-words text-sm">{agent.description}</p>}
           {!!agent.technologies?.length && <ul className="flex flex-wrap gap-1" aria-label={t.technologies}>{agent.technologies.map((tag, index) => <li key={`${tag}:${index}`} className="rounded bg-muted px-2 py-1 text-xs">{tag}</li>)}</ul>}
           {inheritedFrom && <div className="text-sm text-muted-foreground"><p>{formatAssistantMessage(t.inheritedHint, { project: projectTitle(inheritedFrom) })}</p>{onBack && <button type="button" className={marketControl} disabled={!!pending} onClick={() => { setSelected(inheritedFrom); setAgents([]); setNotice(""); }}>{projectTitle(inheritedFrom)}</button>}</div>}

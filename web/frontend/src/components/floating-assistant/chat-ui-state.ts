@@ -8,14 +8,14 @@ import { TARGET_SCOPE_SESSION_KEY } from "@/lib/api-client";
  *
  * vaul unmounts `DrawerContent` when the drawer closes, so every component-local
  * `useState` inside ChatTab/ChatPane (the open conversation, the composer draft,
- * the selected project scope, the active provider sub-tab) is lost on close —
+ * the selected project scope) is lost on close —
  * even though the conversation turns themselves survive in the `chatEngine`
  * singleton. This module mirrors that engine: a plain module-level store that
  * lives for the page session so reopening the drawer restores the chat exactly
  * as the user left it.
  *
- * A LIGHTWEIGHT slice (the open conversation id, its project scope, the active
- * provider sub-tab, and the unsent composer draft) is ALSO mirrored to
+ * A LIGHTWEIGHT slice (the open conversation id, its project scope and the
+ * unsent composer draft) is ALSO mirrored to
  * `sessionStorage` so a full page reload (F5) reopens the same chat with the
  * half-typed message intact — `ChatPane` re-attaches to any still-live backend
  * run on mount. Staged attachments are deliberately NOT persisted (base64 →
@@ -36,20 +36,10 @@ export interface PaneUiState {
   attachments: ChatAttachment[];
 }
 
-export interface ConversationChoice {
-  model: string;
-  effort: string;
-}
-
 const EMPTY: PaneUiState = { activeId: null, draft: "", currentProjectId: null, currentAgentId: null, attachments: [] };
 
-// One pane snapshot per provider. Sharing one active conversation across every
-// provider causes cross-provider bleed: switching from Codex to MiniMax can
-// reopen the Codex conversation inside the MiniMax tab and vice versa.
-let panes: Record<string, PaneUiState> = {};
-let conversationChoices: Record<string, Record<string, ConversationChoice>> = {};
-// Active provider sub-tab in ChatTab.
-let activeProvider: string | null = null;
+// One snapshot: the open chat does not depend on the selected provider.
+let pane: PaneUiState = { ...EMPTY };
 
 // ── sessionStorage persistence (survives F5; cleared on tab close) ──────────
 const STORAGE_KEY = "lxp.assistant.paneState.v2";
@@ -59,11 +49,13 @@ const STORAGE_KEY = "lxp.assistant.paneState.v2";
 // (value identical to the former "panel-active-target-scope" literal).
 const TARGET_SCOPE_KEY = TARGET_SCOPE_SESSION_KEY;
 
+type PersistedPane = Partial<Omit<PaneUiState, "attachments">>;
 interface PersistedState {
   scope: string;
-  activeProvider: string | null;
-  panes: Record<string, { activeId: string | null; currentProjectId: string | null; currentAgentId?: string | null; draft?: string }> | null;
-  conversationChoices?: Record<string, Record<string, ConversationChoice>>;
+  pane?: PersistedPane;
+  /** Written by versions that kept one pane per provider. */
+  activeProvider?: string | null;
+  panes?: Record<string, PersistedPane> | null;
 }
 
 function targetScope(): string {
@@ -77,23 +69,8 @@ function targetScope(): string {
 
 function persist(): void {
   if (typeof window === "undefined") return;
-  const outPanes = Object.fromEntries(
-    Object.entries(panes).map(([provider, pane]) => [
-      provider,
-      {
-        activeId: pane.activeId,
-        currentProjectId: pane.currentProjectId,
-        currentAgentId: pane.currentAgentId,
-        draft: pane.draft,
-      },
-    ]),
-  );
-  const out: PersistedState = {
-    scope: targetScope(),
-    activeProvider,
-    panes: outPanes,
-    conversationChoices,
-  };
+  const { attachments: _notPersisted, ...saved } = pane;
+  const out: PersistedState = { scope: targetScope(), pane: saved };
   try {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(out));
   } catch {
@@ -118,35 +95,16 @@ function hydrate(): void {
       try { window.sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
       return;
     }
-    activeProvider = p.activeProvider ?? null;
-    conversationChoices = p.conversationChoices ?? {};
-    const nextPanes = p.panes ?? {};
-    panes = Object.fromEntries(
-      Object.entries(nextPanes).map(([provider, pane]) => [
-        provider,
-        {
-          ...EMPTY,
-          activeId: pane.activeId,
-          currentProjectId: pane.currentProjectId,
-          currentAgentId: pane.currentAgentId ?? null,
-          draft: pane.draft ?? "",
-        },
-      ]),
-    );
-    // Legacy blob (`pane`) from the short-lived shared-state version: recover
-    // it into the provider that was active when the blob was written.
-    const legacyPane = (p as { pane?: { activeId: string | null; currentProjectId: string | null; currentAgentId?: string | null; draft?: string } | null }).pane;
-    if (legacyPane && activeProvider && !panes[activeProvider]) {
-      panes[activeProvider] = {
-        ...EMPTY,
-        activeId: legacyPane.activeId,
-        currentProjectId: legacyPane.currentProjectId,
-        currentAgentId: legacyPane.currentAgentId ?? null,
-        draft: legacyPane.draft ?? "",
-      };
-    }
+    const saved = p.pane ?? (p.activeProvider ? p.panes?.[p.activeProvider] : undefined);
+    pane = {
+      ...EMPTY,
+      activeId: saved?.activeId ?? null,
+      currentProjectId: saved?.currentProjectId ?? null,
+      currentAgentId: saved?.currentAgentId ?? null,
+      draft: typeof saved?.draft === "string" ? saved.draft : "",
+    };
   } catch {
-    /* corrupt blob — ignore, start fresh */
+    /* corrupt blob — start clean */
   }
 }
 
@@ -156,48 +114,17 @@ hydrate();
 // per-server). Wipe so nothing from the previous server bleeds into the new one.
 if (typeof window !== "undefined") {
   for (const event of ["luxipanel:target-changed", "luxipanel:logout", "luxipanel:session-ended", "luxipanel:session-started"]) window.addEventListener(event, () => {
-    panes = {};
-    conversationChoices = {};
-    activeProvider = null;
+    pane = { ...EMPTY };
     try { window.sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
   });
 }
 
 export const chatUiState = {
-  getConversationChoice(provider: string, id: string | null): ConversationChoice | null {
-    return conversationChoices[provider]?.[id ?? "__new__"] ?? null;
+  getPane(): PaneUiState {
+    return { ...pane };
   },
-  patchConversationChoice(provider: string, id: string | null, patch: Partial<ConversationChoice>): void {
-    const choices = conversationChoices[provider] ?? (conversationChoices[provider] = {});
-    const key = id ?? "__new__";
-    choices[key] = { ...(choices[key] ?? { model: "", effort: "Auto" }), ...patch };
-    persist();
-  },
-  moveNewConversationChoice(provider: string, id: string): void {
-    const choices = conversationChoices[provider];
-    if (!choices?.__new__) return;
-    choices[id] = choices.__new__;
-    delete choices.__new__;
-    persist();
-  },
-  deleteConversationChoice(provider: string, id: string): void {
-    if (conversationChoices[provider]?.[id]) {
-      delete conversationChoices[provider]![id];
-      persist();
-    }
-  },
-  getPane(provider: string): PaneUiState {
-    return panes[provider] ? { ...panes[provider]! } : { ...EMPTY };
-  },
-  patchPane(provider: string, patch: Partial<PaneUiState>): void {
-    panes[provider] = { ...(panes[provider] ?? EMPTY), ...patch };
-    persist();
-  },
-  getActiveProvider(): string | null {
-    return activeProvider;
-  },
-  setActiveProvider(provider: string | null): void {
-    activeProvider = provider;
+  patchPane(patch: Partial<PaneUiState>): void {
+    pane = { ...pane, ...patch };
     persist();
   },
 };

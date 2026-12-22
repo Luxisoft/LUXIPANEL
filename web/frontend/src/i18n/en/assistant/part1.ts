@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Review token usage, storage, and history.",
       "servers": "Manage the registered servers the assistant can connect to.",
       "access": "Control quick access and available permissions per provider.",
-      "general": "General preferences: default tabs and the provider/model for new chats."
-    },
-    "general": {
-      "defaultProviderTitle": "Default provider",
-      "defaultProviderDescription": "Provider that new loose and project chats open with.",
-      "defaultEffortTitle": "Default reasoning",
-      "defaultEffortDescription": "Initial level for new chats. Auto enables automatic selection.",
-      "savePreferenceError": "Could not save the preference. Try again.",
-      "defaultModelTitle": "Default model",
-      "defaultModelDescription": "Initial composer model for new chats. Auto lets the router pick per turn.",
-      "useActiveProvider": "Use active provider",
-      "autoModel": "Auto"
+      "general": "General preferences and default tabs."
     },
     "graphCard": {
       "label": "Code Graph",
@@ -319,6 +308,7 @@ const assistantPart1 = {
     "pagerPrev": "Previous page",
     "pagerNext": "Next page",
     "sttStop": "Stop dictation",
+    "aiSelectionSaveError": "The selected AI could not be saved. Try again.",
     "sttStart": "Dictate by voice",
     "cancelAudio": "Cancel audio",
     "sendAudio": "Send audio",

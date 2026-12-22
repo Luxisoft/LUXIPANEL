@@ -330,6 +330,8 @@ export const aiCronSchedulerService = {
         async () => {
           for await (const ev of agentService.run([{ role: "user", content: userPrompt }], {
             executor,
+            // Scheduled jobs keep the provider/model saved in the job.
+            pinnedAi: true,
             providerId: job.providerId,
             model: job.model || undefined,
             // Saved custom agent: injects its system prompt + tool subset; its

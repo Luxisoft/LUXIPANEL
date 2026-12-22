@@ -8,27 +8,27 @@
  * sub-hooks stay contiguous and the flattened React-hook sequence is unchanged.
  */
 import type { ChatReasoningEffort } from "../reasoning-effort";
-import { type VoiceConfigState, type ApprovalMode, type AssistantAgent } from "../assistant-api";
+import { type VoiceConfigState, type ApprovalMode } from "../assistant-api";
 import { type MobileNavController } from "../MobileNavModal";
 
-/** Unsent input carried only by an explicit agent selection, in memory. */
-export type AgentChatDraft = { text: string; attachments: import("../assistant-api").ChatAttachment[] };
-
 export interface ChatPaneProps {
-  onRestoreProvider?: (provider: string, conversationId: string) => void;
   provider: string;
   mode: "api" | "cli";
   /** Active model id — gates attachment support by the model's real capability. */
   model?: string;
   /** Models proven available by the selected provider transport. */
   modelOptions?: string[];
-  /** Default model to preselect in the composer for a NEW loose/project chat on
-   *  THIS provider (per-server `defaultChatModel`, already validated & scoped by
-   *  ChatTab). Undefined / "auto" → the composer starts on Auto. Never applied to
-   *  agent chats or when reopening an existing conversation. */
-  initialModel?: string;
-  /** Reasoning default for new chats; never overrides saved conversation options. */
-  initialEffort?: ChatReasoningEffort;
+  /** Shared selection (every chat, project and agent). `""` = Auto. */
+  selectedModel?: string;
+  selectedEffort?: ChatReasoningEffort;
+  onModelChange?: (model: string) => void;
+  onEffortChange?: (effort: ChatReasoningEffort) => void;
+  /** The last change of provider, model or reasoning could not be saved. */
+  selectionFailed?: boolean;
+  /** Resolves when a selection change in progress is saved; false = it failed. */
+  selectionSettled?: () => Promise<boolean>;
+  /** A turn may have changed the selection (`/provider`, `/model`). */
+  onSelectionCommand?: () => void;
   /** UI complexity mode — "simple" humanizes tool traces and hides jargon. */
   uiMode?: "simple" | "advanced";
   /** Voice (audio in/out) settings + capabilities; null when unavailable. */
@@ -46,7 +46,6 @@ export interface ChatPaneProps {
   /** When set with a bumped `openNonce` and NO conversationId, starts a fresh
    *  chat bound to this custom agent — used by the Agents tab "Iniciar chat". */
   openAgentId?: string | null;
-  openAgentDraft?: AgentChatDraft;
   /** The owning agent of the conversation being opened from the Dashboard (null
    *  for loose/project chats). Used to select the conversation-list tab (Agentes
    *  IA vs Sueltos/Proyectos) synchronously, without depending on the async,
@@ -54,9 +53,6 @@ export interface ChatPaneProps {
   openConversationAgentId?: string | null;
   /** Bumped by the parent so the same conversation can be re-opened. */
   openNonce?: number;
-  /** Launch a chat bound to a custom agent (switches to its provider sub-tab).
-   *  Used by the chat sidebar's "Agentes" section to start any agent. */
-  onLaunchAgent?: (agent: AssistantAgent, projectId?: string, draft?: AgentChatDraft) => void;
   /** When set, prefills the composer with this text (e.g. from the mail inbox "Depurar con IA"). */
   seedText?: string | null;
   /** When true, the seeded prompt is sent automatically (e.g. files AI input). */
@@ -72,7 +68,7 @@ export interface ChatPaneProps {
   /** True when this pane is the visible one — only the active pane portals. */
   active?: boolean;
   // ── Bridge `lxp:assistant:request v1` ─────────────────────────────────────
-  /** RequestId externo (solo para el provider resuelto en ChatTab). */
+  /** RequestId externo. */
   assistantRequestOpenRequestId?: string | null;
   /** Texto del request externo. */
   assistantRequestPrompt?: string | null;
@@ -103,7 +99,6 @@ export interface ChatPaneActions {
       projectIdOverride?: string | null;
       conversationIdOverride?: string | null;
       attachmentsOverride?: import("../assistant-api").ChatAttachment[];
-      reasoningEffort?: "low" | "medium" | "high" | "xhigh" | "max";
     },
   ) => Promise<void>;
   openConversation: (id: string) => Promise<void>;

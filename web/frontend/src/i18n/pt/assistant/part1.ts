@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Revise uso de tokens, armazenamento e histórico.",
       "servers": "Gerencie os servidores registrados aos quais o assistente pode se conectar.",
       "access": "Controle acessos rápidos e permissões disponíveis por provedor.",
-      "general": "Preferências gerais: abas padrão e o provedor/modelo dos novos chats."
-    },
-    "general": {
-      "defaultProviderTitle": "Provedor padrão",
-      "defaultProviderDescription": "Provedor com que abrem os novos chats avulsos e de projeto.",
-      "defaultEffortTitle": "Raciocínio padrão",
-      "defaultEffortDescription": "Nível inicial em novos chats. Auto permite a seleção automática.",
-      "savePreferenceError": "Não foi possível salvar a preferência. Tente novamente.",
-      "defaultModelTitle": "Modelo padrão",
-      "defaultModelDescription": "Modelo inicial do compositor em novos chats. Auto deixa o roteador escolher por turno.",
-      "useActiveProvider": "Usar provedor ativo",
-      "autoModel": "Auto"
+      "general": "Preferências gerais e abas padrão."
     },
     "graphCard": {
       "description": "Abre o grafo interativo do código (codebase-memory) num novo separador.",
@@ -288,6 +277,7 @@ const assistantPart1 = {
     "pagerPrev": "Página anterior",
     "pagerNext": "Próxima página",
     "sttStop": "Parar ditado",
+    "aiSelectionSaveError": "Não foi possível salvar a IA escolhida. Tente novamente.",
     "sttStart": "Ditar por voz",
     "cancelAudio": "Cancelar áudio",
     "sendAudio": "Enviar áudio",

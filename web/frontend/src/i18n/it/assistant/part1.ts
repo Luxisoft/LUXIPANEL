@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Controlla utilizzo dei token, archiviazione e cronologia.",
       "servers": "Gestisci i server registrati a cui l'assistente può connettersi.",
       "access": "Controlla accessi rapidi e permessi disponibili per provider.",
-      "general": "Preferenze generali: schede predefinite e provider/modello delle nuove chat."
-    },
-    "general": {
-      "defaultProviderTitle": "Provider predefinito",
-      "defaultProviderDescription": "Provider con cui si aprono le nuove chat libere e di progetto.",
-      "defaultEffortTitle": "Ragionamento predefinito",
-      "defaultEffortDescription": "Livello iniziale per le nuove chat. Auto consente la selezione automatica.",
-      "savePreferenceError": "Impossibile salvare la preferenza. Riprova.",
-      "defaultModelTitle": "Modello predefinito",
-      "defaultModelDescription": "Modello iniziale del composer nelle nuove chat. Auto lascia scegliere al router a ogni turno.",
-      "useActiveProvider": "Usa provider attivo",
-      "autoModel": "Auto"
+      "general": "Preferenze generali e schede predefinite."
     },
     "graphCard": {
       "label": "Grafo del codice",
@@ -288,6 +277,7 @@ const assistantPart1 = {
     "pagerPrev": "Pagina precedente",
     "pagerNext": "Pagina successiva",
     "sttStop": "Ferma dettatura",
+    "aiSelectionSaveError": "Impossibile salvare l’IA scelta. Riprova.",
     "sttStart": "Dettatura vocale",
     "cancelAudio": "Annulla audio",
     "sendAudio": "Invia audio",

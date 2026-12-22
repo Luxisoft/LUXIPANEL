@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Consulter l'utilisation des jetons, le stockage et l'historique.",
       "servers": "Gérer les serveurs enregistrés auxquels l'assistant peut se connecter.",
       "access": "Contrôler les accès rapides et les autorisations disponibles par fournisseur.",
-      "general": "Préférences générales : onglets par défaut et fournisseur/modèle des nouveaux chats."
-    },
-    "general": {
-      "defaultProviderTitle": "Fournisseur par défaut",
-      "defaultProviderDescription": "Fournisseur avec lequel s'ouvrent les nouveaux chats libres et de projet.",
-      "defaultEffortTitle": "Raisonnement par défaut",
-      "defaultEffortDescription": "Niveau initial des nouveaux chats. Auto permet la sélection automatique.",
-      "savePreferenceError": "Impossible d’enregistrer la préférence. Réessayez.",
-      "defaultModelTitle": "Modèle par défaut",
-      "defaultModelDescription": "Modèle initial du composeur pour les nouveaux chats. Auto laisse le routeur choisir à chaque tour.",
-      "useActiveProvider": "Utiliser le fournisseur actif",
-      "autoModel": "Auto"
+      "general": "Préférences générales et onglets par défaut."
     },
     "graphCard": {
       "label": "Graphe du code",
@@ -288,6 +277,7 @@ const assistantPart1 = {
     "pagerPrev": "Page précédente",
     "pagerNext": "Page suivante",
     "sttStop": "Arrêter la dictée",
+    "aiSelectionSaveError": "Impossible d’enregistrer l’IA choisie. Réessayez.",
     "sttStart": "Dicter par voix",
     "cancelAudio": "Annuler l'audio",
     "sendAudio": "Envoyer l'audio",

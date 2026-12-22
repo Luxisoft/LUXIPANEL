@@ -61,7 +61,6 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
   provider,
   mode,
   model,
-  initialModel,
   uiMode = "simple",
   voice,
   approvalMode = "manual",
@@ -71,7 +70,6 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
   openAgentId,
   openConversationAgentId,
   openNonce,
-  onLaunchAgent,
   seedText,
   seedAutoSend,
   seedNewChat,
@@ -498,8 +496,6 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
     onEditProject: (pid: string) => { const p = projectById.get(pid); if (p) setModalProject(p); },
   };
   // Botón + de la cabecera de un agente: inicia un chat ligado a ese agente.
-  // Mismo mecanismo que la lista de agentes/líderes: si es de este proveedor lo
-  // liga en el panel actual; si no, salta al sub-tab del proveedor del agente.
   const handleNewAgentChat = (agentId: string, preserveDraft = false) => {
     const a = agentById.get(agentId);
     if (!a) return;
@@ -507,16 +503,10 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
     if (currentProjectId && !project) return;
     if (!currentProjectId && (!a.capabilities?.canExecute || a.execution?.projectId)) return;
     const pending = preserveDraft ? { text: draft, attachments } : undefined;
-    if (a.providerId === provider) {
-      newConversation({ preserveAgent: false });
-      setCurrentProjectId(project?.id ?? null);
-      setCurrentAgentId(agentId);
-      s.conversationOptions.resetNew("");
-      if (pending) { setDraft(pending.text); s.setAttachments(pending.attachments); }
-    } else if (onLaunchAgent) {
-      if (pending) onLaunchAgent(a, project?.id, pending);
-      else onLaunchAgent(a, project?.id);
-    }
+    newConversation({ preserveAgent: false });
+    setCurrentProjectId(project?.id ?? null);
+    setCurrentAgentId(agentId);
+    if (pending) { setDraft(pending.text); s.setAttachments(pending.attachments); }
     // En móvil, cerrar el drawer al iniciar el chat con el agente — mismo cierre
     // que el botón "+" de chat suelto (setMobileListOpen(false)); en desktop no
     // hay drawer, así que es inocuo.
@@ -547,8 +537,7 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
   const pagedMatches = usePaged(flatProjectMatches, projectQuery);
   const pagedLeaders = usePaged(leaderAgents, leaderAgents.length);
   // Shared render for the "Líderes de proyecto" tab (mobile + desktop). Clicking
-  // a leader ALWAYS starts a fresh chat with it: same-provider inline, otherwise
-  // via onLaunchAgent (switches to the leader's provider sub-tab).
+  // a leader ALWAYS starts a fresh chat with it.
   const leadersListEl = (
     <>
       {leaderAgents.length === 0 && (
@@ -561,10 +550,7 @@ export function useChatPaneDerived(props: ChatPaneProps, s: ReturnType<typeof us
           <div
             key={a.id}
             className={`group flex items-start gap-2 rounded-md px-2 py-2 cursor-pointer text-xs ${currentAgentId === a.id ? "bg-card shadow-sm font-medium" : "text-muted-foreground hover:bg-card/50"}`}
-            onClick={() => {
-              if (a.providerId === provider) { newConversation({ preserveAgent: false }); setCurrentAgentId(a.id); }
-              else onLaunchAgent?.(a);
-            }}
+            onClick={() => { newConversation({ preserveAgent: false }); setCurrentAgentId(a.id); }}
             title={a.description || a.name}
           >
             <AgentAvatar agent={a} size={26} className="mt-0.5 shrink-0" />

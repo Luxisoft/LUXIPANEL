@@ -62,10 +62,10 @@ describe("auto-router · clampTier", () => {
 
 describe("auto-router · resolveModel", () => {
   it("maps claude tiers to the expected models", () => {
-    expect(resolveModel("claude", "low", false)).toBe("claude-haiku-4-5");
-    expect(resolveModel("claude", "medium", false)).toBe("claude-sonnet-5");
-    expect(resolveModel("claude", "high", false)).toBe("claude-sonnet-5");
-    expect(resolveModel("claude", "max", false)).toBe("claude-opus-5-5");
+    expect(resolveModel("claude", "low", false)).toBe("claude-haiku-5-5");
+    expect(resolveModel("claude", "medium", false)).toBe("claude-sonnet-5-6");
+    expect(resolveModel("claude", "high", false)).toBe("claude-sonnet-5-6");
+    expect(resolveModel("claude", "max", false)).toBe("claude-opus-5-6");
   });
 
   it("uses the current single public Grok model for every tier", () => {

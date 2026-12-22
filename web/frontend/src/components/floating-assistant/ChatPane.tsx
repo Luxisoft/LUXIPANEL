@@ -89,7 +89,6 @@ export function ChatPane(props: ChatPaneProps) {
         <ProjectModal
           project={modalProject === "new" ? null : modalProject}
           allProjects={projects}
-          onLaunchAgent={props.onLaunchAgent}
           onClose={() => setModalProject(null)}
           onSaved={(p) => {
             void reloadProjects();
