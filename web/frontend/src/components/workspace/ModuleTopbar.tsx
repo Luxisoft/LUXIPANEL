@@ -43,7 +43,7 @@ export default function ModuleTopbar({ title, moduleKey, labels, context, settin
         <div data-module-header-controls-slot className="lxp-workspace-header-controls" />
         <div data-module-header-status-slot className="lxp-workspace-header-status" /><TopbarItem>{context}</TopbarItem>
         <div data-module-header-tools-slot />
-        <TopbarItem><button id="workspace-quick-settings" type="button" hidden={!settingsAvailable} className="lxp-workspace-header-settings" onClick={onSettings}>
+        <TopbarItem><button id="workspace-quick-settings" type="button" title={labels.settings} aria-label={labels.settings} hidden={!settingsAvailable} className="lxp-workspace-header-settings" onClick={onSettings}>
           <i className="ti ti-settings text-sm" />{labels.settings}
         </button></TopbarItem>
       </ModuleTopbarGroup>

@@ -1393,6 +1393,11 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
 [data-uniform-topbar] [data-topbar-content]:popover-open :is(input,select) { width:100%; max-width:100%; min-width:0; }
 [data-uniform-topbar][data-topbar-measuring] [data-topbar-inline] { display:flex!important; overflow:visible!important; max-width:none!important; flex:none!important; position:fixed!important; left:-100000px!important; top:0!important; width:max-content!important; opacity:0; }
 [data-uniform-topbar] #files-search-box { border:0; padding:0; width:100%; }
+/* With a table menu, only the settings icon shares a narrow topbar with close. */
+@container (max-width:640px) {
+  [data-uniform-topbar][data-table-menu] [data-topbar-inline] #workspace-quick-settings { gap:0; width:32px; min-width:32px; padding:0; justify-content:center; font-size:0; }
+  [data-uniform-topbar][data-table-menu] [data-topbar-inline] #workspace-quick-settings i { font-size:.875rem; }
+}
 @container (max-width:400px) {
   [data-uniform-topbar] [data-topbar-block] { padding-inline:4px; gap:4px; }
   [data-uniform-topbar] [data-topbar-group], [data-uniform-topbar] [data-topbar-inline] { gap:4px; }
