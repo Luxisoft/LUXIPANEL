@@ -1,5 +1,5 @@
 /* LuxiPanel Service Worker */
-const SW_VERSION = "luxipanel-v57-20261222-direct-upload";
+const SW_VERSION = "luxipanel-v58-20261222-server-files";
 const RUNTIME_CACHE = `${SW_VERSION}-runtime`;
 const SHELL_CACHE = `${SW_VERSION}-shell`;
 

@@ -14,6 +14,7 @@ const { chromium } = require('@playwright/test');
 const args = process.argv.slice(2), [names = 'all', sizes = '390,768'] = args.filter(a => !a.startsWith('--')), theme = args.includes('--light') ? 'light' : 'dark';
 const all = ['settings', 'project', 'newproject', 'profile', 'agents', 'team', 'teamadd', 'templates', 'attach', 'directory', 'chatsettings', 'media', 'newchat', 'versions', 'columns'];
 const out = path.join(frontend, '.cache/react-drawers'); mkdirSync(out, { recursive: true });
+const serverFiles = Array.from({ length: 60 }, (_, i) => { const isDir = i < 25, name = isDir ? `carpeta-${i}` : `archivo-de-ejemplo-${i}.${['png', 'pdf', 'zip'][i % 3]}`; return { name, path: `/${name}`, isDir }; });
 const entry = `
 import {createElement as h,useState} from 'react';import {createRoot} from 'react-dom/client';
 import '/src/styles/starwind.css';import '/src/styles/motion.css';import '/src/styles/modal-drawer.css';import '/src/styles/reactbits-kit.css';import '/src/styles/panel-workspace.css';import '/src/styles/reactbits-controls.css';
@@ -39,6 +40,8 @@ const views={
  teamadd:async()=>{const {TeamAddAgentsModal:V}=await import('/src/components/floating-assistant/TeamAddAgentsModal.tsx');return ()=>h(V,{team,agents,teams:[team],t:teamMessages,onClose:none,onSaved:none});},
  templates:async()=>{const {TeamTemplatesModal:V}=await import('/src/components/floating-assistant/TeamTemplatesModal.tsx');return ()=>h(V,{locale:'es',onClose:none,onCreated:none});},
  attach:async()=>{const {AttachmentSourceModal:V}=await import('/src/components/floating-assistant/AttachmentSourceModal.tsx');return ()=>h(V,{open:true,support:{images:true,pdf:true,text:true,accepts:m=>/image|pdf/.test(m),label:'PNG, PDF',accept:'image/*',mimes:['image/png'],extensions:['.png']},provider:'claude',mode:'cli',onClose:none,onAttachServerFiles:async()=>{}});},
+ attachfew:async()=>{const {AttachmentSourceModal:V}=await import('/src/components/floating-assistant/AttachmentSourceModal.tsx');return ()=>h(V,{open:true,support:{images:true,pdf:true,text:true,accepts:m=>/image|pdf/.test(m),label:'PNG, PDF',accept:'image/*',mimes:['image/png'],extensions:['.png']},provider:'claude',mode:'cli',onClose:none,onAttachServerFiles:async()=>{}});},
+ attachempty:async()=>{const {AttachmentSourceModal:V}=await import('/src/components/floating-assistant/AttachmentSourceModal.tsx');return ()=>h(V,{open:true,support:{images:true,pdf:true,text:true,accepts:m=>/image|pdf/.test(m),label:'PNG, PDF',accept:'image/*',mimes:['image/png'],extensions:['.png']},provider:'claude',mode:'cli',onClose:none,onAttachServerFiles:async()=>{}});},
  directory:async()=>{const {DirectoryPicker:V}=await import('/src/components/floating-assistant/DirectoryPicker.tsx');return ()=>h(V,{initialPath:'/var/www',onClose:none,onSelect:none});},
  chatsettings:async()=>{const {ChatSettingsDrawer:V,CHAT_SETTINGS_ORDER}=await import('/src/components/messenger/ChatSettingsDrawer.tsx');return function S(){const [section,set]=useState(CHAT_SETTINGS_ORDER[0]);return h(V,{section,onSectionChange:set,onClose:none,isAdmin:true});};},
  media:async()=>{const {ConversationMediaDrawer:V}=await import('/src/components/messenger/ConversationMediaDrawer.tsx');return ()=>h(V,{conversation:{id:'c1',kind:'group',title:'Equipo',members:['admin']},locale:'es',onClose:none});},
@@ -62,13 +65,21 @@ let browser;
 try {
   await server.listen(); const base = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
-  for (const size of sizes.split(',').map(Number)) for (const name of names === 'all' ? all : names.split(',')) {
-    const page = await browser.newPage({ viewport: { width: size, height: size < 600 ? 844 : 1024 } }); page.setDefaultTimeout(3000); const errors = [];
+  for (const [size, tall] of sizes.split(',').map(s => s.split('x').map(Number))) for (const name of names === 'all' ? all : names.split(',')) {
+    const page = await browser.newPage({ viewport: { width: size, height: tall ?? (size < 600 ? 844 : 1024) } }); page.setDefaultTimeout(3000); const errors = [];
     page.on('pageerror', e => errors.push(e.message.slice(0, 160))); await page.route('**/api/**', apiMock);
+    if (name.startsWith('attach')) await page.route('**/api/files/list*', route => route.fulfill({ json: { ok: true, data: serverFiles.slice(0, { attachfew: 3, attachempty: 0 }[name] ?? 60) } }));
     const step = async label => { await page.waitForTimeout(350); const faults = [...await page.evaluate(audit), ...await page.evaluate(covered)]; await page.screenshot({ path: path.join(out, `${name}-${size}-${theme}-${label.replace(/[^\w-]+/g, '_')}.png`) }); console.log(`${name}@${size} ${label}: ${faults.length ? '\n    ' + faults.slice(0, 6).join('\n    ') : 'ok'}`); };
     try {
       await page.goto(`${base}/?v=${name}`, { timeout: 25000 }); await page.waitForSelector('[role="dialog"],dialog[open]', { timeout: 15000 });
       const menu = page.locator('[role="dialog"] .lxp-drawer-nav button'), n = await menu.count(); if (!n) await step('vista');
+      // The server file list reaches the footer and its last row can be seen whole.
+      if (name.startsWith('attach')) {
+        const gap = await page.evaluate(() => { const list = document.querySelector('[data-server-files]'), dialog = list.closest('dialog'), footer = dialog.lastElementChild.getBoundingClientRect(), body = list.closest('section').parentElement; body.scrollTop = body.scrollHeight; list.scrollTop = list.scrollHeight; const box = list.getBoundingClientRect(), row = list.lastElementChild.getBoundingClientRect(); return { free: footer.top - box.bottom, hidden: row.bottom - Math.min(box.bottom, footer.top), bottom: innerHeight - footer.bottom, tall: box.height, scrolls: body.scrollHeight - body.clientHeight }; });
+        console.log(`    lista ${Math.round(gap.tall)} px, hueco hasta los botones ${Math.round(gap.free)} px, cuerpo ${gap.scrolls ? 'con' : 'sin'} desplazamiento`);
+        if (gap.free < 0 || gap.free > 32) errors.push('la lista no llega a los botones'); if (gap.hidden > 1) errors.push('última fila oculta'); if (Math.abs(gap.bottom) > 1) errors.push('botones fuera del borde inferior');
+        await page.screenshot({ path: path.join(out, `${name}-${size}-${theme}-final.png`) });
+      }
       // The round upload button must not cover the last row once scrolled.
       const fab = page.locator('.lxp-drawer-fabs');
       if (await fab.count()) {

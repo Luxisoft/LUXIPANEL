@@ -186,8 +186,9 @@ export function AttachmentSourceModal({
         className="px-6"
       />
 
-      <div className="max-h-[80vh] overflow-y-auto px-6 py-5">
-        <section className="space-y-4">
+      {/* The list takes the height left; on very short screens the whole body scrolls. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5">
+        <section className="flex flex-1 flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <button
@@ -221,23 +222,23 @@ export function AttachmentSourceModal({
 
           {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500">{error}</p>}
 
-          <div className="overflow-hidden rounded-xl border border-border bg-background">
+          <div className="flex min-h-48 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-background">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border/70 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               <span>{mt.nameColumn}</span>
               <span>{mt.selectColumn}</span>
             </div>
-            <div className="max-h-[22rem] overflow-y-auto">
+            <div data-server-files className="flex min-h-0 flex-1 basis-0 flex-col overflow-y-auto">
               {loading ? (
-                <div className="px-4 py-8 text-center text-sm text-muted-foreground">{mt.loading}</div>
+                <div className="m-auto px-4 py-8 text-center text-sm text-muted-foreground">{mt.loading}</div>
               ) : filtered.length === 0 ? (
-                <div className="px-4 py-8 text-center text-sm text-muted-foreground">{mt.emptyFolder}</div>
+                <div className="m-auto px-4 py-8 text-center text-sm text-muted-foreground">{mt.emptyFolder}</div>
               ) : (
                 filtered.map((entry) => {
                   const isDir = entry.isDir || entry.type === "dir";
                   const mime = guessMime(entry.name);
                   const supported = !isDir && support.accepts(mime);
                   return (
-                    <div key={entry.path} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border/50 px-4 py-2 last:border-b-0">
+                    <div key={entry.path} className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border/50 px-4 py-2 last:border-b-0">
                       {isDir ? (
                         <button
                           type="button"
