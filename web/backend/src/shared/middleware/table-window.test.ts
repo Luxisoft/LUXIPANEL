@@ -16,3 +16,8 @@ it("filters and sorts the whole collection before slicing, including its final p
 it("keeps legacy, failed and non-list responses intact",()=>{
   for(const body of [{ok:false,error:"unauthorized"},{ok:true,data:{setting:true}}]) expect(sliceTableWindow(body,{offset:0,limit:20})).toBe(body);
 });
+it("searches several fields at once, including lists",()=>{
+  const rows=[{name:"a.com",servers:["10.0.0.1:80","10.0.0.2:80"]},{name:"b.com",servers:null}];
+  const find=(value:string)=>sliceTableWindow({ok:true,data:rows},{offset:0,limit:20,filters:[{key:"concat:name,servers",type:"text",value}]}).data;
+  expect(find("0.0.2")).toEqual([rows[0]]);expect(find("B.COM")).toEqual([rows[1]]);expect(find("null")).toEqual([]);
+});

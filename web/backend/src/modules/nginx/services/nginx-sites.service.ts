@@ -28,6 +28,7 @@ import type { Executor } from "../../../shared/executor/index.js";
 import { createHash, randomUUID } from "node:crypto";
 import { quoteArg } from "../../../shared/executor/index.js";
 import { ValidationError, NotFoundError, ConflictError } from "../../../shared/errors/index.js";
+import { readTraffic, type TrafficEntry } from "./nginx-traffic.js";
 import { createModuleLogger } from "../../../shared/logger/index.js";
 import {
   sh,
@@ -545,19 +546,14 @@ ${renderProxyLocation(target, cfg.websocket)}${extra}
 `;
   },
 
-  /** List `upstream {}` pools declared across enabled configs. */
-  async listUpstreams(executor: Executor): Promise<Array<{ name: string; servers: string[]; file: string }>> {
-    // Reuse the content already fetched by listSitesWithContent — one SSH pass
-    // total instead of one extra per-file re-read per pool.
+  /** List `upstream {}` pools and the sites that proxy straight to an origin. */
+  async listUpstreams(executor: Executor): Promise<TrafficEntry[]> {
     const sites = await this.listSitesWithContent(executor);
-    const pools: Array<{ name: string; servers: string[]; file: string }> = [];
-    for (const s of sites) {
-      for (const m of s.content.matchAll(/upstream\s+([a-zA-Z0-9_]+)\s*\{([^}]*)\}/g)) {
-        const servers = [...(m[2] ?? "").matchAll(/server\s+([^;]+);/g)].map((x) => x[1]!.trim());
-        pools.push({ name: m[1]!, servers, file: s.file });
-      }
-    }
-    return pools;
+    // A disabled site (or an old copy left next to it) receives no traffic. The
+    // link may be named differently from its file, so its target decides.
+    const links = await sh(executor, `sudo -n find ${quoteArg(SITES_ENABLED)} -mindepth 1 -maxdepth 1 -exec readlink -f -- {} + 2>/dev/null || true`);
+    const linked = new Set(links.stdout.split("\n").map((line) => line.trim()).filter(Boolean));
+    return readTraffic(sites.filter((site) => site.enabled || linked.has(site.file)));
   },
 
   /** Inject TLS directives for an already-issued cert into a site. */

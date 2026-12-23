@@ -58,7 +58,7 @@ la ausencia de un log de sitio devuelve error y nunca cae al log global.
 | GET | `/logs?site=&type=access\|error&lines=` | tail de logs |
 | GET/PUT | `/performance` | leer/aplicar tuning (gzip, sendfile, keepalive, open_file_cache, proxy_cache, worker_processes/connections) vía snippet `conf.d/lxp-performance.conf` + patch de `nginx.conf` |
 | GET | `/domains`, `/domains/discovered` | dominios detectados (compat SSL/Mail) |
-| GET | `/upstreams` | pools `upstream {}` declarados |
+| GET | `/upstreams` | tráfico de los sitios activos: pools `upstream {}` y proxys directos (`kind`, `balance`, `ssl`) |
 | POST | `/proxy/preview`, `/proxy` | generar/desplegar reverse-proxy |
 | GET | `/sites` | listar server blocks |
 | POST | `/sites` | crear (`mode: form\|raw`) |
