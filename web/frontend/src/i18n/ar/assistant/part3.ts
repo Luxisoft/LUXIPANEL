@@ -520,6 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "الوسائط",
     "attachToChat": "إرفاق بالمحادثة",
     "uploadToChat": "رفع ملفات إلى المحادثة",
+    "uploadHint": "اسحبها إلى هنا أو انقر لاختيارها",
     "attachFailed": "تعذّر إرفاق الملف بالمحادثة."
   },
   "teamBoard": {

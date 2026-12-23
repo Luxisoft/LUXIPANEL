@@ -529,6 +529,26 @@ html body .lxp-drawer-nav-item:not([aria-current="page"]) { border-color: transp
 @container (min-width: 60rem) {
   .lxp-drawer-nav { width: 13rem; }
 }
+/* Main action of a drawer without menu, at every size (same look as the menu button). */
+.lxp-drawer-fab {
+  position: absolute;
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
+  right: 1rem;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 1.375rem;
+  box-shadow: 0 4px 18px rgb(0 0 0 / .3);
+}
+.lxp-drawer-fab:hover { filter: brightness(1.08); }
+.lxp-drawer-fab:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 /* Tablet and phone: the menu is a dropdown above a floating button (DrawerNav). */
 .lxp-drawer-nav-toggle { display: none; }
 @media (max-width: 1024px) {

@@ -127,6 +127,7 @@ export function ChatPane(props: ChatPaneProps) {
           imageUrls={attachmentImages}
           onOpenImage={(imageIndex) => setGalleryIndex(imageIndex)}
           onUpload={support.enabled ? () => { setBrowserOpen(false); setAttachSourceOpen(true); } : undefined}
+          onDropFiles={support.enabled ? addFiles : undefined}
           onAttachExisting={support.enabled ? async (attachment) => {
             const response = await fetch(resolvePanelApiPath(attachment.url), { credentials: "include", headers: scopeHeaders() });
             if (!response.ok) throw new Error(`Attachment download failed: ${response.status}`);

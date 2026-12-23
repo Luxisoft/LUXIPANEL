@@ -520,6 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "미디어",
     "attachToChat": "채팅에 첨부",
     "uploadToChat": "채팅에 파일 업로드",
+    "uploadHint": "여기로 끌어오거나 클릭해서 선택하세요",
     "attachFailed": "채팅에 파일을 첨부하지 못했습니다."
   },
   "teamBoard": {

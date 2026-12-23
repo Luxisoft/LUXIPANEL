@@ -52,7 +52,6 @@ html:not(.dark) [data-workspace-shell] .lxp-workspace-server-rail {
 [data-workspace-shell] .lxp-workspace-chat > astro-island { display: block; height: 100%; min-height: 0; }
 [data-workspace-shell] #sidebar > .lxp-workspace-modules-footer { display: none; }
 [data-workspace-shell] #server-rail-footer { border-top: 1px solid var(--lxp-rail-line); }
-.lxp-session-settings > span { display:none; }
 .lxp-history-loading { position:absolute; inset:auto 0 100%; margin:0; padding:.35rem; text-align:center; font-size:.7rem; color:var(--lxp-rail-soft,var(--muted-foreground)); pointer-events:none; }
 .lxp-history-create-actions { position:relative; display:flex; flex:none; flex-direction:column; gap:.25rem; padding:.5rem .75rem; border-top:1px solid var(--lxp-rail-line,var(--border)); }
 .lxp-history-create-actions button { display:flex; align-items:center; gap:.6rem; width:100%; min-height:2.25rem; padding:.35rem .6rem; border-radius:.6rem; color:var(--lxp-rail-ink,var(--foreground)); font-size:.8125rem; font-weight:500; text-align:start; }
@@ -66,10 +65,6 @@ html:not(.dark) [data-workspace-shell] .lxp-workspace-server-rail {
 [data-workspace-shell] #server-rail-footer #logout-btn { color: var(--lxp-rail-soft); }
 [data-workspace-shell] #server-rail-footer #logout-btn:hover { color: var(--lxp-rail-ink); }
 [data-workspace-shell] #server-rail-footer .lxp-session-actions { display:flex; align-items:center; gap:.4rem; }
-[data-workspace-shell] #server-rail-footer .lxp-session-settings { display:grid; width:2.25rem; height:2.25rem; flex:none; place-items:center; border-radius:.6rem; color:var(--lxp-rail-soft); }
-[data-workspace-shell] #server-rail-footer .lxp-session-settings:hover { background:var(--lxp-rail-active); color:var(--lxp-rail-ink); }
-[data-workspace-shell] #server-rail-footer .lxp-session-settings[aria-current='page'] { background:var(--lxp-rail-active); color:var(--lxp-rail-ink); }
-[data-workspace-shell] #server-rail-footer .lxp-session-settings:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 [data-workspace-shell] #server-rail-footer #logout-btn { flex:1; min-width:0; justify-content:center; border:1px solid var(--lxp-rail-line); }
 [data-workspace-shell] .lxp-workspace-server-rail #sidebar-server-clock { color: var(--lxp-rail-soft); }
 [data-workspace-shell] .lxp-workspace-server-rail #sidebar-server-clock [data-clock-date] { color: var(--lxp-rail-ink); }
@@ -873,15 +868,9 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
   html[data-lxp-mobile-rails] #workspace-rail-header-actions :is(a,button):hover { background:var(--lxp-rail-active); color:var(--lxp-rail-ink); }
   html[data-lxp-mobile-rails] #workspace-rail-header-actions :is(a,button):focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
   html[data-lxp-mobile-rails] .lxp-server-rail-close { width:28px; height:28px; }
-  /* Settings closes the menu under the project selector; the rail border separates it. */
-  html[data-lxp-chat-mobile-layout][data-lxp-mobile-rails] #server-rail-footer:not(:has(.lxp-session-settings)) { display:none; }
+  /* In the chat every footer control moves to the header. */
+  html[data-lxp-chat-mobile-layout][data-lxp-mobile-rails] #server-rail-footer { display:none; }
   html[data-lxp-mobile-rails] #server-rail-footer #workspace-relocatable-footer { padding:.5rem .75rem calc(.5rem + env(safe-area-inset-bottom)); border-top:0; }
-  html[data-lxp-mobile-rails] #server-rail-footer .lxp-session-settings {
-    display:flex; align-items:center; gap:.6rem; width:100%; height:auto; min-height:2.25rem; padding:.35rem .6rem;
-    color:var(--lxp-rail-ink); font-size:.8125rem; font-weight:500;
-  }
-  html[data-lxp-mobile-rails] #server-rail-footer .lxp-session-settings > i { flex:none; color:var(--primary); }
-  html[data-lxp-mobile-rails] #server-rail-footer .lxp-session-settings > span { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   html[data-lxp-mobile-rails] #workspace-mobile-profile {
     display:grid; flex:none; place-items:center; width:32px; height:32px; border-radius:50%;
     background:var(--lxp-rail-ink); color:var(--lxp-rail-bg); font-size:12px; font-weight:700;

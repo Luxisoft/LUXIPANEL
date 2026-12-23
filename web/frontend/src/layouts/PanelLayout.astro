@@ -188,10 +188,6 @@ const navGroups = [
     ],
   },
 ];
-const workspaceToolGroups = navGroups.map((group) => ({
-  ...group,
-  items: group.items.filter((item) => item.module !== "settings"),
-})).filter((group) => group.items.length > 0);
 ---
 
 <BaseLayout title={title} includeClientRouter={true}>
@@ -295,7 +291,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
         <div id="server-cli-usage"></div>
       </div>}
 
-      {workspaceShell && workspaceToolGroups.map((group) => (
+      {workspaceShell && navGroups.filter((group) => group.items.length > 0).map((group) => (
         <section class="lxp-workspace-tools" aria-label={group.label}>
           <div class="space-y-0.5">
             {group.items.map((item) => (
@@ -355,12 +351,6 @@ const workspaceToolGroups = navGroups.map((group) => ({
           </button>
         )}
         <div class:list={["lxp-session-actions", workspaceShell && "lxp-session-actions-workspace"]}>
-          {workspaceShell && canAccessSettings && (
-            <a href="/settings" class="lxp-session-settings" aria-label={t.panelLayout.nav.settings} title={t.panelLayout.nav.settings}>
-              <i class="ti ti-settings text-base" aria-hidden="true"></i>
-              <span>{t.panelLayout.nav.settings}</span>
-            </a>
-          )}
           <button
             id="logout-btn"
             class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-all duration-150 hover:bg-destructive/10 hover:text-destructive"

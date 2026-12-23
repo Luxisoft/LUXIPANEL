@@ -2,7 +2,7 @@
 // Copyright (C) 2026 LUXISOFT
 import { ViewTransition, useViewDirection } from "@/components/ui/ViewTransition";
 import { cn } from "@/lib/utils";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type DragEvent } from "react";
 import { MediaCarousel, type MediaItem } from "@/components/ui/MediaCarousel";
 import { ModalShell } from "@/components/ui/ModalShell";
 import type { TurnAttachment } from "./chat-engine";
@@ -25,6 +25,7 @@ type ConversationMediaMessages = {
   emptyImages: string;
   emptyDocuments: string;
   uploadToChat: string;
+  uploadHint: string;
   attachToChat: string;
   attachFailed: string;
 };
@@ -48,6 +49,7 @@ const conversationMediaFallback: ConversationMediaMessages = {
   emptyImages: "",
   emptyDocuments: "",
   uploadToChat: "",
+  uploadHint: "",
   attachToChat: "",
   attachFailed: "",
 };
@@ -134,6 +136,7 @@ export function AttachmentsBrowser({
   imageUrls,
   onOpenImage,
   onUpload,
+  onDropFiles,
   onAttachExisting,
   onClose,
 }: {
@@ -142,6 +145,8 @@ export function AttachmentsBrowser({
   /** Recibe el índice DENTRO de la lista de imágenes (no de todos los adjuntos). */
   onOpenImage: (imageIndex: number) => void;
   onUpload?: () => void;
+  /** Adjunta al mensaje los archivos soltados; false si el modelo no admite ninguno. */
+  onDropFiles?: (files: File[]) => Promise<boolean>;
   onAttachExisting?: (attachment: TurnAttachment) => Promise<void>;
   onClose: () => void;
 }) {
@@ -167,6 +172,34 @@ export function AttachmentsBrowser({
     }
   };
 
+  const [dragging, setDragging] = useState(false);
+  const hasFiles = (event: DragEvent) => !!onDropFiles && Array.from(event.dataTransfer?.types ?? []).includes("Files");
+  const onDragOver = (event: DragEvent) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    setDragging(true);
+  };
+  const onDragLeave = (event: DragEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+  };
+  const onDrop = async (event: DragEvent) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    setDragging(false);
+    const files = Array.from(event.dataTransfer.files);
+    if (!files.length || attaching) return;
+    setAttachError(null);
+    setAttaching("drop");
+    try {
+      if (!await onDropFiles!(files)) throw new Error("unsupported");
+      onClose();
+    } catch {
+      setAttachError(t.attachFailed || "No se pudo adjuntar el archivo al chat.");
+    } finally {
+      setAttaching(null);
+    }
+  };
+
   const images = useMemo(() => attachments.filter(isImageAttachment), [attachments]);
   const docs = useMemo(() => attachments.filter((a) => !isImageAttachment(a)), [attachments]);
 
@@ -179,6 +212,9 @@ export function AttachmentsBrowser({
   const tabDirection = useViewDirection(tab, MEDIA_TAB_ORDER);
   const showImages = tab === "all" || tab === "images";
   const showDocs = tab === "all" || tab === "docs";
+  const emptyText = tab === "images" ? t.emptyImages : tab === "docs" ? t.emptyDocuments : t.emptyConversation;
+  const isEmpty = tabs.find((entry) => entry.id === tab)!.count === 0;
+  const uploadLabel = t.uploadToChat || "Subir archivos al chat";
 
   return (
     <ModalShell
@@ -188,6 +224,7 @@ export function AttachmentsBrowser({
       closeLabel={t.close}
       bodyClassName="flex flex-col !overflow-hidden !p-0"
     >
+      <div className="relative flex min-h-0 flex-1 flex-col" onDragEnter={onDragOver} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={(event) => void onDrop(event)}>
       {/* Pestañas de filtro (fijas) */}
       <div className="flex shrink-0 gap-1 border-b border-border px-2 py-1.5">
         {tabs.map((t) => (
@@ -206,20 +243,33 @@ export function AttachmentsBrowser({
         ))}
       </div>
 
-      {onUpload && (
-        <div className="border-b border-border px-4 py-2">
-          <button type="button" onClick={onUpload} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent">
-            <i className="ti ti-upload text-sm" aria-hidden />
-            {t.uploadToChat || "Subir archivos al chat"}
-          </button>
-        </div>
-      )}
       {attachError && <p role="alert" className="px-4 pt-2 text-xs text-red-500">{attachError}</p>}
 
       {/* Contenido (scroll) */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {attachments.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t.emptyConversation}</p>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto p-4", isEmpty && "flex flex-col", !isEmpty && onUpload && "pb-20")}>
+        {isEmpty ? (
+          onUpload ? (
+            <button
+              type="button"
+              data-upload-zone
+              onClick={onUpload}
+              className={cn(
+                "group flex min-h-56 w-full flex-1 flex-col items-center justify-center gap-4 !rounded-2xl border-2 border-dotted px-6 py-10 text-center transition-colors duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                dragging ? "border-primary bg-primary/10" : "border-muted-foreground/40 bg-muted/20 hover:border-primary/70 hover:bg-primary/5 focus-visible:border-primary",
+              )}
+            >
+              <span className="grid size-16 place-items-center rounded-full bg-primary/10 text-primary ring-8 ring-primary/5 transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none">
+                <i className="ti ti-cloud-upload text-3xl" aria-hidden />
+              </span>
+              <span className="flex max-w-sm flex-col gap-1.5">
+                <span className="text-base font-semibold text-foreground">{uploadLabel}</span>
+                <span className="text-sm text-muted-foreground">{t.uploadHint}</span>
+                <span className="mt-2 text-xs text-muted-foreground">{emptyText}</span>
+              </span>
+            </button>
+          ) : (
+            <p className="py-8 text-center text-sm text-muted-foreground">{emptyText}</p>
+          )
         ) : (
           /* Cambio de pestaña con la transición de vista (motion.css). */
           <ViewTransition viewKey={tab} direction={tabDirection} className="space-y-4">
@@ -289,15 +339,22 @@ export function AttachmentsBrowser({
                 </div>
               )}
 
-              {/* Estado vacío por-pestaña */}
-              {tab === "images" && images.length === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">{t.emptyImages}</p>
-              )}
-              {tab === "docs" && docs.length === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">{t.emptyDocuments}</p>
-              )}
           </ViewTransition>
           )}
+      </div>
+      {!isEmpty && dragging && <div className="pointer-events-none absolute inset-2 z-10 rounded-2xl border-2 border-dotted border-primary bg-primary/10" aria-hidden />}
+      {!isEmpty && onUpload && (
+        <button
+          type="button"
+          data-upload-fab
+          onClick={onUpload}
+          aria-label={uploadLabel}
+          title={uploadLabel}
+          className="lxp-drawer-fab"
+        >
+          <i className="ti ti-upload text-xl" aria-hidden />
+        </button>
+      )}
       </div>
     </ModalShell>
   );

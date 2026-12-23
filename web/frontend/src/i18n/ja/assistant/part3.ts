@@ -520,6 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "メディア",
     "attachToChat": "チャットに添付",
     "uploadToChat": "チャットにファイルをアップロード",
+    "uploadHint": "ここにドラッグするか、クリックして選択",
     "attachFailed": "ファイルをチャットに添付できませんでした。"
   },
   "teamBoard": {

@@ -521,6 +521,7 @@ const assistantPart3 = {
     "emptyImages": "No images.",
     "emptyDocuments": "No documents.",
     "uploadToChat": "Upload files to chat",
+    "uploadHint": "Drag them here or click to choose them",
     "attachToChat": "Attach to chat",
     "attachFailed": "Could not attach the file to the chat."
   },

@@ -520,6 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "Медиа",
     "attachToChat": "Прикрепить к чату",
     "uploadToChat": "Загрузить файлы в чат",
+    "uploadHint": "Перетащите их сюда или нажмите, чтобы выбрать",
     "attachFailed": "Не удалось прикрепить файл к чату."
   },
   "teamBoard": {
