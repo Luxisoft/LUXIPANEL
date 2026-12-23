@@ -187,3 +187,33 @@ describe("ufwService mutations via executor (injection regression)", () => {
     expect(src).not.toMatch(/from ["']node:child_process["']|execSync\(|\bspawn\(/);
   });
 });
+
+describe("ufwService._parseRules", () => {
+  it("reads rules whose destination leaves no gap before the action", () => {
+    const rules = ufwService._parseRules([
+      "[ 1] 22/tcp                     ALLOW IN    Anywhere                   # SSH",
+      "[14] 10.0.0.1 3200/tcp on wg-example ALLOW IN    10.0.0.2                   # Private transport",
+      "[15] Nginx Full                 LIMIT IN    203.0.113.0/24            ",
+      "[16] 53/udp                     ALLOW OUT   Anywhere (out)",
+      "[17] 25/tcp (v6)                DENY IN     Anywhere (v6)",
+    ].join("\n"));
+    expect(rules.map(({ number, to, action, from, comment }) => [number, to, action, from, comment])).toEqual([
+      [1, "22/tcp", "ALLOW IN", "Anywhere", "SSH"],
+      [14, "10.0.0.1 3200/tcp on wg-example", "ALLOW IN", "10.0.0.2", "Private transport"],
+      [15, "Nginx Full", "LIMIT IN", "203.0.113.0/24", null],
+      [16, "53/udp", "ALLOW OUT", "Anywhere (out)", null],
+      [17, "25/tcp (v6)", "DENY IN", "Anywhere (v6)", null],
+    ]);
+  });
+
+  it("repairs the shifted rows an older cache engine stored", () => {
+    const good = { number: 1, action: "ALLOW IN", direction: "IN", to: "22/tcp", from: "Anywhere", protocol: "tcp", comment: "SSH" } as const;
+    const old = { direction: "IN", protocol: "tcp", comment: null } as const;
+    const [same, repaired, bare] = ufwService.repairShiftedRules([good,
+      { ...old, number: 14, to: "10.0.0.1 3200/tcp on wg-example ALLOW IN", action: "10.0.0.2", from: "# Private transport" },
+      { ...old, number: 15, to: "10.0.0.1 3201/tcp on wg-example DENY IN", action: "10.0.0.3", from: "" }]);
+    expect(same).toBe(good);
+    expect(repaired).toMatchObject({ number: 14, to: "10.0.0.1 3200/tcp on wg-example", action: "ALLOW IN", from: "10.0.0.2", comment: "Private transport" });
+    expect(bare).toMatchObject({ number: 15, action: "DENY IN", from: "10.0.0.3", comment: null });
+  });
+});

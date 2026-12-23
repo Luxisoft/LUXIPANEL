@@ -16,7 +16,10 @@ import sys
 
 import common
 
-RULE_RE = re.compile(r"^\[\s*(\d+)\]\s+(.+?)\s{2,}(.+?)\s{2,}(.+?)(?:\s+#\s*(.+))?$")
+# Anchored on the action: a destination wider than its column leaves a single space.
+RULE_RE = re.compile(
+    r"^\[\s*(\d+)\]\s+(.+?)\s+((?:ALLOW|DENY|REJECT|LIMIT)(?:\s+(?:IN|OUT|FWD))?)\s+(.+?)(?:\s+#\s*(.+))?\s*$"
+)
 
 
 def gather():
@@ -32,7 +35,7 @@ def gather():
         rules.append({
             "number": int(num),
             "action": (action or "").strip(),
-            "direction": "OUT" if "OUT" in (action or "") else "IN",
+            "direction": "OUT" if "OUT" in (action or "") else "FWD" if "FWD" in (action or "") else "IN",
             "to": (to_port or "").strip(),
             "from": (from_ or "").strip(),
             "protocol": "tcp" if "/tcp" in (to_port or "") else "udp" if "/udp" in (to_port or "") else None,

@@ -18,7 +18,8 @@ export function ruleRow(rule: UfwRule, t: Translate) {
   const target = to.replace(V6, "");
   const proto = target.match(/\/(tcp|udp)\b/i)?.[1]?.toLowerCase();
   const port = target.replace(/\/(tcp|udp)\b/i, "").trim();
-  const source = from.replace(V6, "").trim();
+  // `(out)` and `(log)` are UFW's own remarks, not part of the address.
+  const source = from.replace(V6, "").replace(/\s*\((?:out|log[^)]*)\)/gi, "").trim();
   const numeric = /^[\d:,]+$/.test(port);
   // An application profile (`Nginx Full`) carries its own protocol, unknown here.
   const protocol = proto ?? (numeric || isAnywhere(port) ? "any" : "");
@@ -44,7 +45,9 @@ export function ruleRow(rule: UfwRule, t: Translate) {
 export function opensSsh(rule: UfwRule): boolean {
   if (!["allow", "limit"].includes(ruleAction(rule))) return false;
   if (/ssh/i.test(`${clean(rule.to)} ${clean(rule.comment)}`)) return true;
-  const port = clean(rule.to).replace(V6, "").replace(/\/(tcp|udp)\b.*/i, "").trim();
+  // `10.0.0.1 22/tcp on eth0` → `22`; an address alone means all its ports.
+  const port = clean(rule.to).replace(V6, "").replace(/\s+on\s+\S+$/i, "").replace(/\/(tcp|udp)\b.*/i, "").trim().split(/\s+/).pop()!;
+  if (/^\d+(\.\d+){3}/.test(port)) return true;
   if (isAnywhere(port)) return !/\bOUT\b/i.test(clean(rule.action));
   return port.split(",").some((part) => {
     const [first, last = first] = part.split(":").map(Number);

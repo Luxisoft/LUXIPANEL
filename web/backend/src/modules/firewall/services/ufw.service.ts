@@ -194,9 +194,23 @@ export const ufwService = {
     log.info({ ruleNumber, target: executor.target.id }, "UFW rule deleted via executor");
   },
 
+  /**
+   * Servers with an older cache engine store a rule with a long destination
+   * shifted one column (the address as the action). Put it back together.
+   */
+  repairShiftedRules(rules: UfwRule[]): UfwRule[] {
+    return rules.map((rule) => {
+      if (/^(ALLOW|DENY|REJECT|LIMIT)\b/i.test(rule.action)) return rule;
+      const line = `[${rule.number}] ${rule.to} ${rule.action} ${rule.from}${rule.comment ? ` # ${rule.comment}` : ""}`;
+      return this._parseRules(line)[0] ?? rule;
+    });
+  },
+
   _parseRules(output: string): UfwRule[] {
     const rules: UfwRule[] = [];
-    const lineRe = /^\[\s*(\d+)\]\s+(.+?)\s{2,}(.+?)\s{2,}(.+?)(?:\s+#\s*(.+))?$/;
+    // Anchored on the action: a destination wider than its column (an address,
+    // port and interface) leaves a single space before it, not two.
+    const lineRe = /^\[\s*(\d+)\]\s+(.+?)\s+((?:ALLOW|DENY|REJECT|LIMIT)(?:\s+(?:IN|OUT|FWD))?)\s+(.+?)(?:\s+#\s*(.+))?\s*$/;
     for (const line of output.split("\n")) {
       const m = line.match(lineRe);
       if (!m) continue;

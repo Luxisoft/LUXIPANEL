@@ -11,7 +11,8 @@ it("splits what UFW prints into columns", () => {
   expect(row("80,443/tcp")).toMatchObject({ port: "80,443", protocol: "TCP", _protocol: "tcp", source: "Cualquiera", _port: 80 });
   expect(row("Anywhere", "DENY IN", "203.0.113.4")).toMatchObject({ action: "deny", port: "Todos", protocol: "Todos", source: "203.0.113.4" });
   expect(row("22/tcp (v6)", "LIMIT IN", "Anywhere (v6)")).toMatchObject({ action: "limit", port: "22", source: "Cualquiera (IPv6)" });
-  expect(row("53/udp", "ALLOW OUT")).toMatchObject({ direction: "Salida", protocol: "UDP" });
+  expect(row("53/udp", "ALLOW OUT", "Anywhere (out)")).toMatchObject({ direction: "Salida", protocol: "UDP", source: "Cualquiera" });
+  expect(row("10.0.0.1 3200/tcp on wg0", "ALLOW IN", "10.0.0.2")).toMatchObject({ port: "10.0.0.1 3200 on wg0", protocol: "TCP" });
   expect(row("Nginx Full")).toMatchObject({ port: "Nginx Full", protocol: "—", _protocol: "" });
   expect(row("Anywhere/tcp", "DENY IN", "203.0.113.4")).toMatchObject({ port: "Todos", protocol: "TCP" });
 });
@@ -29,8 +30,8 @@ it("paints allow green, limit amber and what blocks red, with a filter for each"
 
 it("recognizes the rules that keep SSH open", () => {
   const opens = (to: string, action = "ALLOW IN", comment = "") => opensSsh({ number: 1, to, action, comment });
-  for (const to of ["22/tcp", "22/tcp (v6)", "OpenSSH", "20:25/tcp", "80,22/tcp", "Anywhere"]) expect(opens(to), to).toBe(true);
+  for (const to of ["22/tcp", "22/tcp (v6)", "OpenSSH", "20:25/tcp", "80,22/tcp", "Anywhere", "10.0.0.1 22/tcp on wg0", "10.0.0.1", "Anywhere on eth0"]) expect(opens(to), to).toBe(true);
   expect(opens("2222/tcp", "LIMIT IN", "SSH")).toBe(true);
-  for (const to of ["80/tcp", "2222/tcp", "Nginx Full"]) expect(opens(to), to).toBe(false);
+  for (const to of ["80/tcp", "2222/tcp", "Nginx Full", "10.0.0.1 3200/tcp on wg0"]) expect(opens(to), to).toBe(false);
   expect(opens("22/tcp", "DENY IN")).toBe(false);
 });

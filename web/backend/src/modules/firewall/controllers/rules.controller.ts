@@ -10,6 +10,7 @@ import { asyncHandler } from "../../../shared/types/index.js";
 import { getExecutor } from "../../../shared/executor/index.js";
 import { NotFoundError, ConflictError } from "../../../shared/errors/index.js";
 import { eventBus, Events } from "../../../shared/events/index.js";
+import type { UfwRule } from "../models/index.js";
 import { isIpOrCidr } from "../models/address.model.js";
 import { ufwService } from "../services/ufw.service.js";
 import { cloudflareIpsService } from "../services/cloudflare-ips.service.js";
@@ -64,14 +65,11 @@ export const rulesController = {
   /** GET /api/firewall/rules — cache-first via collector-firewall.py. */
   list: asyncHandler(async (_req: Request, res: Response) => {
     const executor = getExecutor(_req);
-    const cached = await serveCachedDataTable<Record<string, unknown>>({
+    const cached = await serveCachedDataTable<UfwRule>({
       executor, module: CACHE_KEYS.firewall.rules.module, collection: CACHE_KEYS.firewall.rules.collection,
-      liveLoader: async () => {
-        const { rules } = await ufwService.getStatusWithExecutor(executor);
-        return rules as unknown as Record<string, unknown>[];
-      },
+      liveLoader: async () => (await ufwService.getStatusWithExecutor(executor)).rules,
     });
-    res.json({ ok: true, data: cached.rows });
+    res.json({ ok: true, data: ufwService.repairShiftedRules(cached.rows) });
   }),
 
   /** POST /api/firewall/rules — add a new UFW rule (write-behind queue). */
