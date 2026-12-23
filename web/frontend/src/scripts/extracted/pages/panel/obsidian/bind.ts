@@ -168,8 +168,8 @@ export function bindOnce() {
       renderTree();
       return;
     }
-    const noteRow = el.closest<HTMLElement>(".obs-note");
-    if (noteRow?.dataset.note) return void openNote(noteRow.dataset.note);
+    const noteBtn = el.closest<HTMLElement>("#obs-tree [data-note]");
+    if (noteBtn?.dataset.note) return void openNote(noteBtn.dataset.note);
 
     // Search hits / backlinks (both carry data-open-note)
     const openBtn = el.closest<HTMLElement>("[data-open-note]");

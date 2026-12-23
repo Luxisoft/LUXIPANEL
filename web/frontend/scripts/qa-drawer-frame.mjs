@@ -47,6 +47,8 @@ try {
   for (const size of sizes.split(',').map(Number)) {
     const context = await browser.newContext({ viewport: { width: size, height: size < 600 ? 844 : 1024 } });
     await context.route('**/api/**', route => apiMock(route));
+    // Vite refuses to serve a public script that the page imports at runtime.
+    await context.route('**/scripts/extracted/vendor/markdown.js*', route => route.fulfill({ path: path.join(frontend, 'public/scripts/extracted/vendor/markdown.js'), contentType: 'text/javascript' }));
     for (const name of modules) {
       const page = await context.newPage(); page.setDefaultTimeout(4000); const errors = [];
       if (flags.has('--flows')) await page.addInitScript(() => window.addEventListener('lxp:assistant:request', event => (window.__asked ||= []).push(event.detail)));
@@ -159,7 +161,7 @@ try {
           const ids = await page.evaluate(() => [...document.querySelectorAll('dialog:not([data-lxp-module-settings])')].map(d => d.id).filter(Boolean));
           for (const id of ids) { await page.evaluate(id => { document.querySelectorAll('dialog[open]').forEach(d => { d.removeAttribute('open'); }); const d = document.getElementById(id); d.removeAttribute('open'); d.showModal(); d.querySelectorAll('.hidden').forEach(() => {}); }, id).catch(e => errors.push(id + ' ' + e.message.slice(0, 80))); await step('dialogo-' + id); await page.evaluate(id => HTMLDialogElement.prototype.close.call(document.getElementById(id)), id); await page.waitForTimeout(130); }
         }
-      } catch (e) { errors.push(e.message.split('\n')[0]); await page.screenshot({ path: path.join(out, `${slug}-${size}-${theme}-ERROR.png`) }).catch(() => {}); }
+      } catch (e) { errors.push(e.message.split('\n').slice(0, process.env.QA_TRACE ? 14 : 1).join(' ')); await page.screenshot({ path: path.join(out, `${slug}-${size}-${theme}-ERROR.png`) }).catch(() => {}); }
       if (errors.length) rows.errores = [...new Set(errors)];
       await page.close();
     }

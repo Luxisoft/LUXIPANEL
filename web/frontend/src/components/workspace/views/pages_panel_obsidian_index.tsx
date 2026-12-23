@@ -389,7 +389,7 @@ export default function pages_panel_obsidian_index(props: any) {
 
           <section
             id="obs-editor-pane"
-            className="hidden min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card lg:flex"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card max-lg:hidden!"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-2">

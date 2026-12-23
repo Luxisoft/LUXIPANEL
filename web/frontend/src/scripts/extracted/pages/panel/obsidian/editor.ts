@@ -56,7 +56,8 @@ export async function confirmDiscardDirty(): Promise<boolean> {
 // ── Notes (open / save / create / rename / delete / folders) ─────────────────
 export async function openNote(relPath: string, line?: number) {
   if (!state.vaultId) return;
-  if (relPath === state.notePath && !state.dirty && !line) return;
+  // Already open: phone and tablet still need to go from the list to the editor.
+  if (relPath === state.notePath && !line) return showMobilePane("editor");
   const vaultId = state.vaultId;
   const scopeSeq = state.scopeSeq;
   if (!(await confirmDiscardDirty()) || vaultId !== state.vaultId || scopeSeq !== state.scopeSeq) return;

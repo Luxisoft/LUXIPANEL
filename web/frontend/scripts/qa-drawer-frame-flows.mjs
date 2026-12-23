@@ -58,4 +58,26 @@ export const flows = {
     await page.locator('#bk-folders').scrollIntoViewIfNeeded(); await step('con-carpeta');
     await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
   },
+  async obsidian(page, { step, faults }) {
+    if (await page.locator('#obs-editor-pane').isVisible() !== !await page.locator('#obs-mobile-tree').isVisible()) faults.push('paneles mal al empezar');
+    const seen = id => page.locator('#' + id).isVisible(), narrow = await page.locator('#obs-mobile-tree').isVisible();
+    for (const [index, name] of [[0, 'Año nuevo & plan.md'], [1, 'Inicio.md']]) {
+      if (narrow) await page.locator('#obs-mobile-tree').click();
+      await page.locator('#obs-tree [data-note]').nth(index).click(); await page.waitForTimeout(250);
+      if (await page.locator('#obs-note-name').textContent() !== name) faults.push('no abre ' + name);
+      if (!await seen('obs-editor') || !(await page.locator('#obs-editor').inputValue()).startsWith('# Plan')) faults.push('sin contenido en ' + name);
+    }
+    if (narrow && await seen('obs-tree-pane')) faults.push('lista y nota a la vez');
+    await step('nota');
+    if (!narrow && !await seen('obs-tree-pane')) faults.push('la lista desaparece en escritorio');
+    for (const mode of ['split', 'preview']) {
+      await page.locator(`[data-obs-mode=${mode}]`).click(); await page.waitForTimeout(400);
+      // A split view has no room for the preview on phone and tablet.
+      if (await seen('obs-preview') !== (mode === 'preview' || !narrow)) faults.push('vista previa mal en ' + mode);
+      if (await page.locator('#obs-preview h1').count() !== 1) faults.push('vista previa sin formato en ' + mode);
+      await step('nota-' + mode);
+    }
+    await page.locator('[data-obs-mode=edit]').click();
+    if (narrow) { await page.locator('#obs-mobile-tree').click(); await page.locator('#obs-tree [data-note]').nth(1).click(); await page.waitForTimeout(150); if (!await seen('obs-editor')) faults.push('la nota abierta no vuelve desde la lista'); }
+  },
 };
