@@ -5,7 +5,7 @@ import { resolvePanelApiPath, scopeHeaders } from "./api-client";
 import { DEFAULT_BACKEND_PORT } from "./server-env";
 
 const slot = Symbol.for("luxipanel.ui-events.v1");
-type State = {stop: () => void; start: () => void};
+type State = {stop: () => void; start: () => void; status?: string};
 /** Module executions from Astro and extracted bundles share one lifecycle. */
 export function startUiEvents() {
   if (typeof window === "undefined") return;
@@ -32,7 +32,8 @@ export function startUiEvents() {
   });
   let release: (() => void) | undefined, abort: AbortController | undefined;
   const emit = (name: string, detail: unknown) => window.dispatchEvent(new CustomEvent(name, {detail}));
-  const status = (value: string) => emit("lxp:assistant:ws-status", {status:value});
+  // Kept on the slot too: whoever loads later still learns the current state.
+  const status = (value: string) => { if (host[slot]) host[slot].status = value; emit("lxp:assistant:ws-status", {status:value}); };
   const deliver = (frame: any) => {
     if (frame.type === "data:invalidate" || frame.type === "data:resync") {
       if (frame.cursor) dataCursor = frame.cursor;
@@ -93,7 +94,7 @@ export function startUiEvents() {
     status("stopped");
   };
   const start = () => {
-    if (enabled || !hasStartupShell()) return; enabled = true;
+    if (enabled || !hasStartupShell()) return; enabled = true; status("connecting");
     release = afterPrimaryReady(() => {
       connect(); heartbeat = setInterval(() => {
         if (socket?.readyState === WebSocket.OPEN) {
