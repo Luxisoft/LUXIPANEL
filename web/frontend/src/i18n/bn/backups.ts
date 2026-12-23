@@ -57,7 +57,15 @@ const backups = {
     "title": "ফোল্ডার নির্বাচন করুন",
     "btnUp": "উপরে যান",
     "btnCancel": "বাতিল করুন",
-    "btnSelect": "এই ফোল্ডারটি ব্যবহার করুন"
+    "btnSelect": "এই ফোল্ডারটি ব্যবহার করুন",
+    "search": "ফোল্ডার খুঁজুন…",
+    "open": "খুলুন",
+    "choose": "বেছে নিন",
+    "added": "যোগ করা হয়েছে",
+    "add": "যোগ করুন ({n})",
+    "count": "নির্বাচিত: {n}",
+    "nameColumn": "ফোল্ডার",
+    "noMatches": "কোনো মিল নেই"
   },
   "backupSources": {
     "title": "কী ব্যাকআপ করবেন",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "ডেটাবেস",
     "dbAll": "সব",
     "dbPick": "বেছে নিন…",
-    "dbChoose": "ডেটাবেস বেছে নিন",
-    "dbNone": "কোনোটি নির্বাচিত নয়",
+    "dbSearch": "ডেটাবেস খুঁজুন…",
+    "dbCount": "নির্বাচিত: {n}",
+    "dbRequired": "অন্তত একটি ডেটাবেস নির্বাচন করুন।",
+    "dbUnavailable": "উপলব্ধ নয়",
+    "dbMissing": "নির্বাচিত একটি ডেটাবেস আর উপলব্ধ নেই। নির্বাচনটি পরীক্ষা করুন।",
+    "dbRetry": "আবার চেষ্টা করুন",
     "labelMail": "মেইল (vmail + Postfix/Dovecot)",
     "labelPanelConfig": "প্যানেল কনফিগারেশন",
     "foldersTitle": "ফোল্ডার",
     "addFolder": "ফোল্ডার যোগ করুন",
     "noFolders": "কোনো ফোল্ডার নির্বাচিত নয়"
-  },
-  "dbPickerDialog": {
-    "title": "ডেটাবেস নির্বাচন করুন",
-    "loading": "লোড হচ্ছে…",
-    "btnCancel": "বাতিল করুন",
-    "btnSelect": "নির্বাচন ব্যবহার করুন",
-    "btnRetry": "আবার চেষ্টা করুন",
-    "unavailableSelection": "নির্বাচিত একটি ডেটাবেস আর উপলব্ধ নেই। নির্বাচনটি পরীক্ষা করুন।"
   },
   "storagesSection": {
     "subtitle": "আপনার backup-এর জন্য ক্লাউড গন্তব্য (S3 / Cloudflare R2)।",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(কোনো সাবফোল্ডার নেই)",
     "noDbEngines": "কোনো সক্রিয় ডিবি ইঞ্জিন পাওয়া যায়নি।",
     "noDatabases": "(কোনো ডেটাবেস নেই)",
-    "noneSelected": "কিছু নির্বাচিত নয়",
     "noSchedules": "কোনো সময়সূচি নেই"
   },
   "labels": {

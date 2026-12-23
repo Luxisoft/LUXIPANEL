@@ -57,7 +57,15 @@ const backups = {
     "title": "اختيار مجلد",
     "btnUp": "للأعلى",
     "btnCancel": "إلغاء",
-    "btnSelect": "استخدام هذا المجلد"
+    "btnSelect": "استخدام هذا المجلد",
+    "search": "البحث عن مجلد…",
+    "open": "فتح",
+    "choose": "اختيار",
+    "added": "مضاف",
+    "add": "إضافة ({n})",
+    "count": "المحدد: {n}",
+    "nameColumn": "المجلد",
+    "noMatches": "لا توجد نتائج"
   },
   "backupSources": {
     "title": "ما يجب نسخه احتياطياً",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "قواعد البيانات",
     "dbAll": "الكل",
     "dbPick": "اختيار…",
-    "dbChoose": "اختيار قواعد البيانات",
-    "dbNone": "لم يُحدَّد شيء",
+    "dbSearch": "البحث عن قاعدة بيانات…",
+    "dbCount": "المحدد: {n}",
+    "dbRequired": "حدّد قاعدة بيانات واحدة على الأقل.",
+    "dbUnavailable": "غير متاحة",
+    "dbMissing": "لم تعد إحدى قواعد البيانات المحددة متاحة. راجع التحديد.",
+    "dbRetry": "إعادة المحاولة",
     "labelMail": "البريد (vmail + Postfix/Dovecot)",
     "labelPanelConfig": "إعدادات اللوحة",
     "foldersTitle": "المجلدات",
     "addFolder": "إضافة مجلد",
     "noFolders": "لا توجد مجلدات محددة"
-  },
-  "dbPickerDialog": {
-    "title": "تحديد قواعد البيانات",
-    "loading": "جارٍ التحميل…",
-    "btnCancel": "إلغاء",
-    "btnSelect": "استخدام التحديد",
-    "btnRetry": "إعادة المحاولة",
-    "unavailableSelection": "لم تعد إحدى قواعد البيانات المحددة متاحة. راجع التحديد."
   },
   "storagesSection": {
     "subtitle": "وجهات التخزين السحابي للنسخ الاحتياطية (S3 / Cloudflare R2).",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(لا توجد مجلدات فرعية)",
     "noDbEngines": "لم يُكتشف أي محرك قاعدة بيانات نشط.",
     "noDatabases": "(لا توجد قواعد بيانات)",
-    "noneSelected": "لم يُحدَّد شيء",
     "noSchedules": "لا توجد جدولات"
   },
   "labels": {

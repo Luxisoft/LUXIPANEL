@@ -1,4 +1,5 @@
 import { ModuleCard } from "../ModuleContent";
+import ModuleAiBar from "../ModuleAiBar";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/components/panel-mail/MailSpamFiltersPanel.astro.
 import { SlotFragment as Fragment } from "../view-context";
@@ -409,6 +410,7 @@ export default function components_panel_mail_MailSpamFiltersPanel(props: any) {
             </div>
           </div>
         </ModuleCard>
+        <ModuleAiBar module="mail" moduleTitle={t.mail.pageTitle} section={t.mail.tabs.spamFilters} />
       </section>
     </Fragment>
   );

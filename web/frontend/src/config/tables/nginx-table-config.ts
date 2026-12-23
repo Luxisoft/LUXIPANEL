@@ -6,6 +6,7 @@ import type {
   DataTableRowActionConfig,
   DataTableValueBadgeConfig,
 } from "@/components/ui/DataTable";
+import { BADGE } from "./badges";
 import { deleteAction, editAction } from "./table-actions";
 import { type Dict, pick } from "./table-i18n";
 
@@ -23,6 +24,7 @@ type NginxTableMessages = {
   upstreams?: {
     columns?: Dict;
     filters?: Dict;
+    badges?: Dict;
   };
 };
 
@@ -95,20 +97,55 @@ export function buildNginxSitesValueBadges(t?: NginxTableMessages): DataTableVal
   ];
 }
 
-// ── Upstreams ──────────────────────────────────────────────────
-export function buildNginxUpstreamsColumns(t?: NginxTableMessages): DataTableColumnConfig[] {
-  const c = t?.upstreams?.columns;
+// ── Tráfico (pools y proxys directos) ──────────────────────────
+type NginxTrafficMessages = { table?: NginxTableMessages; proxy?: Dict; balance?: Dict };
+
+export function buildNginxUpstreamsColumns(t?: NginxTrafficMessages): DataTableColumnConfig[] {
+  const c = t?.table?.upstreams?.columns;
   return [
-    { id: "name", header: pick(c, "name", "Pool"), accessorKey: "name", sortable: true, hideable: false },
+    { id: "name", header: pick(c, "name", "Nombre"), accessorKey: "name", sortable: true, hideable: false },
+    { id: "kind", header: pick(c, "kind", "Tipo"), accessorKey: "kind", sortable: true, hideable: true },
     { id: "servers", header: pick(c, "servers", "Servidores"), accessorKey: "servers", sortable: false, hideable: false },
+    { id: "balance", header: pick(t?.proxy, "labelBalance", "Balanceo"), accessorKey: "balance", sortable: true, hideable: true },
+    { id: "ssl", header: pick(c, "ssl", "HTTPS"), accessorKey: "ssl", sortable: true, hideable: true },
     { id: "file", header: pick(c, "file", "Archivo"), accessorKey: "file", sortable: true, hideable: true },
   ];
 }
 
-export function buildNginxUpstreamsFilters(t?: NginxTableMessages): DataTableFilterConfig[] {
-  const f = t?.upstreams?.filters;
+/** Values are the ones the API returns: they filter there, before paging. */
+const trafficLabels = (t?: NginxTrafficMessages) => {
+  const b = t?.table?.upstreams?.badges, yes = t?.table?.sites?.badges;
+  return {
+    kind: { direct: pick(b, "direct", "Directo"), pool: pick(b, "pool", "Grupo") },
+    balance: {
+      round_robin: pick(t?.balance, "optionRoundRobin", "round-robin (equitativo)"),
+      least_conn: pick(t?.balance, "optionLeastConn", "least_conn (menos conexiones)"),
+      ip_hash: pick(t?.balance, "optionIpHash", "ip_hash (sesión pegajosa)"),
+      other: pick(b, "other", "Otro"),
+    },
+    ssl: { true: pick(yes, "sslYes", "Sí"), false: pick(yes, "sslNo", "No") },
+  };
+};
+const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
+
+export function buildNginxUpstreamsFilters(t?: NginxTrafficMessages): DataTableFilterConfig[] {
+  const labels = trafficLabels(t), c = t?.table?.upstreams?.columns;
   return [
-    { id: "searchNginxUpstream", label: pick(f, "searchUpstream", "Buscar pool…"), accessorKey: "name", type: "text" },
+    { id: "searchNginxUpstream", label: pick(t?.table?.upstreams?.filters, "search", "Buscar dominio, servidor o archivo…"), accessorKey: "_search", type: "text" },
+    { id: "filterNginxTrafficKind", label: pick(c, "kind", "Tipo"), accessorKey: "kind", type: "select", options: options(labels.kind) },
+    { id: "filterNginxTrafficBalance", label: pick(t?.proxy, "labelBalance", "Balanceo"), accessorKey: "balance", type: "select", options: options(labels.balance) },
+    { id: "filterNginxTrafficSsl", label: pick(c, "ssl", "HTTPS"), accessorKey: "ssl", type: "select", options: options(labels.ssl) },
+  ];
+}
+
+export function buildNginxUpstreamsValueBadges(t?: NginxTrafficMessages): DataTableValueBadgeConfig[] {
+  const { kind, balance, ssl } = trafficLabels(t);
+  return [
+    { value: "direct", label: kind.direct, className: BADGE.neutralPill },
+    { value: "pool", label: kind.pool, className: BADGE.neutralPill },
+    ...options(balance).map((item) => ({ ...item, className: "text-sm" })),
+    { value: "true", label: ssl.true, className: BADGE.okPill },
+    { value: "false", label: ssl.false, className: BADGE.warnPill },
   ];
 }
 

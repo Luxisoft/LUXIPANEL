@@ -16,6 +16,7 @@ import {
 import PanelLayout from "../module-frame";
 import ModuleDepsBanner from "./components_ModuleDepsBanner";
 import DataTable from "../ModuleDataTable";
+import ModuleAiBar from "../ModuleAiBar";
 import { getPageMessages } from "../view-context";
 import {
   buildMailAccountsColumns,
@@ -254,6 +255,8 @@ export default function pages_panel_mail_index(props: any) {
                   quickActions={MAIL_ACCOUNTS_QUICK_ACTIONS}
                   valueBadges={MAIL_ACCOUNTS_VALUE_BADGES}
                 />
+                <ModuleAiBar module="mail" moduleTitle={t.mail.pageTitle} section={t.mail.tabs.emails}
+                  table={{ id: "mail-accounts-table", fields: ["id", "_address"] }} />
               </section>
             </Fragment>
           )}

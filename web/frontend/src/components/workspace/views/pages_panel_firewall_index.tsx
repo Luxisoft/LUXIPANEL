@@ -19,6 +19,7 @@ import InstallModal from "./components_InstallModal";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
 import SettingsSectionLayout from "./components_ui_SettingsSectionLayout";
 import DataTable from "../ModuleDataTable";
+import ModuleAiBar from "../ModuleAiBar";
 import { ModuleSection, ModuleSubsections } from "../ModuleSections";
 import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
 import * as tables from "@/config/tables/firewall-table-config";
@@ -376,6 +377,8 @@ export default function pages_panel_firewall_index(props: any) {
                   quickActions={BULK_DELETE_ONLY}
                   valueBadges={tables.buildRulesBadges(t.firewall)}
                 />
+                <ModuleAiBar module="firewall" moduleTitle={t.firewall.pageTitle} section={t.firewall.ufwRules.title}
+                  table={{ id: tables.FW_RULES_TABLE_ID,fields: ["number","action","port","protocol","source","direction","comment"] }} />
               </div>
             </Fragment>
           )}

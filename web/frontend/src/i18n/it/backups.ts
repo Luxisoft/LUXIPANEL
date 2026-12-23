@@ -57,7 +57,15 @@ const backups = {
     "title": "Seleziona cartella",
     "btnUp": "Su",
     "btnCancel": "Annulla",
-    "btnSelect": "Usa questa cartella"
+    "btnSelect": "Usa questa cartella",
+    "search": "Cerca cartella…",
+    "open": "Apri",
+    "choose": "Scegli",
+    "added": "Aggiunta",
+    "add": "Aggiungi ({n})",
+    "count": "Selezionati: {n}",
+    "nameColumn": "Cartella",
+    "noMatches": "Nessun risultato"
   },
   "backupSources": {
     "title": "Cosa includere nel backup",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "Database",
     "dbAll": "Tutti",
     "dbPick": "Scegli…",
-    "dbChoose": "Scegli database",
-    "dbNone": "Nessuno selezionato",
+    "dbSearch": "Cerca database…",
+    "dbCount": "Selezionati: {n}",
+    "dbRequired": "Seleziona almeno un database.",
+    "dbUnavailable": "non disponibile",
+    "dbMissing": "Un database selezionato non è più disponibile. Controlla la selezione.",
+    "dbRetry": "Riprova",
     "labelMail": "Posta (vmail + Postfix/Dovecot)",
     "labelPanelConfig": "Configurazione del pannello",
     "foldersTitle": "Cartelle",
     "addFolder": "Aggiungi cartella",
     "noFolders": "Nessuna cartella selezionata"
-  },
-  "dbPickerDialog": {
-    "title": "Seleziona database",
-    "loading": "Caricamento…",
-    "btnCancel": "Annulla",
-    "btnSelect": "Usa selezione",
-    "btnRetry": "Riprova",
-    "unavailableSelection": "Un database selezionato non è più disponibile. Controlla la selezione."
   },
   "storagesSection": {
     "subtitle": "Destinazioni cloud per i tuoi backup (S3 / Cloudflare R2).",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(nessuna sottocartella)",
     "noDbEngines": "Nessun motore di database attivo rilevato.",
     "noDatabases": "(nessun database)",
-    "noneSelected": "Nessuna selezionata",
     "noSchedules": "Nessuna pianificazione"
   },
   "labels": {

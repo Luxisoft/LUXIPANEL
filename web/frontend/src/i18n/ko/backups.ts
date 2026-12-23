@@ -57,7 +57,15 @@ const backups = {
     "title": "폴더 선택",
     "btnUp": "상위 폴더",
     "btnCancel": "취소",
-    "btnSelect": "이 폴더 사용"
+    "btnSelect": "이 폴더 사용",
+    "search": "폴더 검색…",
+    "open": "열기",
+    "choose": "선택",
+    "added": "추가됨",
+    "add": "추가 ({n})",
+    "count": "선택됨: {n}",
+    "nameColumn": "폴더",
+    "noMatches": "일치 항목 없음"
   },
   "backupSources": {
     "title": "백업 대상",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "데이터베이스",
     "dbAll": "전체",
     "dbPick": "선택…",
-    "dbChoose": "데이터베이스 선택",
-    "dbNone": "선택 없음",
+    "dbSearch": "데이터베이스 검색…",
+    "dbCount": "선택됨: {n}",
+    "dbRequired": "데이터베이스를 하나 이상 선택하세요.",
+    "dbUnavailable": "사용할 수 없음",
+    "dbMissing": "선택한 데이터베이스 중 하나를 더 이상 사용할 수 없습니다. 선택을 확인하세요.",
+    "dbRetry": "다시 시도",
     "labelMail": "메일 (vmail + Postfix/Dovecot)",
     "labelPanelConfig": "패널 구성",
     "foldersTitle": "폴더",
     "addFolder": "폴더 추가",
     "noFolders": "선택된 폴더 없음"
-  },
-  "dbPickerDialog": {
-    "title": "데이터베이스 선택",
-    "loading": "로딩 중…",
-    "btnCancel": "취소",
-    "btnSelect": "선택 사용",
-    "btnRetry": "다시 시도",
-    "unavailableSelection": "선택한 데이터베이스 중 하나를 더 이상 사용할 수 없습니다. 선택을 확인하세요."
   },
   "storagesSection": {
     "subtitle": "백업을 위한 클라우드 대상 (S3 / Cloudflare R2).",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(하위 폴더 없음)",
     "noDbEngines": "활성 DB 엔진이 감지되지 않았습니다.",
     "noDatabases": "(데이터베이스 없음)",
-    "noneSelected": "선택 없음",
     "noSchedules": "예약 없음"
   },
   "labels": {

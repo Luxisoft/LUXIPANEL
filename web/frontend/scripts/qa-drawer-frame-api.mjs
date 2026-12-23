@@ -1,4 +1,6 @@
 /** Neutral answers so every module paints its normal state without a backend. */
+// Filters, order and pages are the server's own, not an imitation.
+import { sliceTableWindow } from '../../backend/src/shared/middleware/table-window.ts';
 const MiB = 1048576, GiB = 1024 * MiB, now = Date.now(), date = new Date(now - 36e5).toISOString();
 const rows = (n, make) => Array.from({ length: n }, (_, i) => make(i + 1));
 const limits = { uploadMaxBytes: 512 * MiB, snapshotsEnabled: true, snapshotMaxBytes: 8 * MiB, snapshotMaxPerPath: 10, snapshotMaxTotal: 500, sharingEnabled: true, shareMaxExpiryMin: 1440, sharePasswordRequired: false };
@@ -36,6 +38,10 @@ const answers = [
   [/totp\/status$/, { enabled: false }], [/recovery\/status$/, { configured: false, enabled: false }],
 ];
 const tables = [
+  [/nginx\/upstreams$/, process.env.QA_EMPTY ? [] : [['app.ejemplo.com', 'direct', ['127.0.0.1:3000'], null, true, 'app.ejemplo.com'], ['tienda_pool', 'pool', ['10.0.0.1:80', '10.0.0.2:80'], 'least_conn', false, 'tienda.conf'], ['api.ejemplo.com', 'direct', ['unix:/run/api.sock'], null, true, 'api.ejemplo.com']].map(([name, kind, servers, balance, ssl, site]) => ({ name, kind, servers, balance, ssl, site, file: '/etc/nginx/sites-available/' + site }))],
+  [/nginx\/sites$/, rows(4, i => ({ name: `sitio${i}.ejemplo.com`, domains: [`sitio${i}.ejemplo.com`], kind: i % 2 ? 'proxy' : 'static', root: '/var/www/sitio' + i, proxyPass: 'http://127.0.0.1:300' + i, ssl: i !== 3, enabled: i !== 4 }))],
+  [/backups\/databases$/, [{ type: 'postgresql', label: 'PostgreSQL', installed: true, running: true, databases: ['audeo', 'luxisoft', 'reservas_del_restaurante_con_nombre_largo'], error: false }, { type: 'mysql', label: 'MariaDB', installed: true, running: true, databases: ['tienda'], error: false }]],
+  [/files\/list$/, ['bin', 'boot', 'etc', 'home', 'opt', 'root', 'srv', 'usr', 'var', 'carpeta-con-un-nombre-bastante-largo-para-probar'].map(name => ({ name, path: '/' + name, isDir: true, type: 'dir', size: 0, modified: date }))],
   [/firewall\/rules$/, process.env.QA_EMPTY ? [] : [['22/tcp', 'LIMIT IN', 'Anywhere', 'SSH'], ['Anywhere', 'DENY IN', '203.0.113.4', null], ['80,443/tcp', 'ALLOW IN', '2400:cb00::/32', 'cloudflare'], ['Nginx Full', 'ALLOW IN', 'Anywhere', null], ['25/tcp (v6)', 'REJECT IN', 'Anywhere (v6)', 'Correo entrante bloqueado por IPv6'], ['53/udp', 'ALLOW OUT', 'Anywhere', null], ...rows(18, i => [8000 + i + '/tcp', 'ALLOW IN', '198.51.100.' + i, 'Servicio ' + i])].map(([to, action, from, comment], i) => ({ number: i + 1, to, action, from, comment }))],
   [/\/users$/, rows(6, i => ({ id: 'u' + i, username: 'usuario_' + i, displayName: 'Persona de ejemplo ' + i, uid: 1000 + i, home: '/home/usuario_' + i, shell: '/bin/bash', groups: ['www-data'], locked: i === 3, status: 'active' }))],
   [/\/accounts$/, rows(5, i => ({ id: 'a' + i, address: `contacto${i}@ejemplo.com`, domain: 'ejemplo.com', enabled: true, active: true, quotaMb: 1024, usedMb: 120 * i, createdAt: date }))],
@@ -51,7 +57,7 @@ const aiConfig = { enabled: true, activeProvider: 'claude', defaultChatProvider:
 export async function apiMock(route) {
   const url = new URL(route.request().url()), path = url.pathname.replace(/^\/panel(?=\/api\/)/, '');
   const json = body => route.fulfill({ json: body });
-  if (/stream|\/ws\b/.test(path)) return route.fulfill({ status: 204, body: '' });
+  if (/(?<!up)stream|\/ws\b/.test(path)) return route.fulfill({ status: 204, body: '' });
   if (path === '/api/session') return json({ ok: true, user: { kind: 'admin', username: 'admin', permissions: { sidebar: ['*'], actions: ['*'], views: ['*'] } } });
   if (path.includes('/system-deps')) return json({ ok: true, data: { module: 'qa', dependencies: [], allRequiredInstalled: true, anyInstalled: true } });
   if (path.startsWith('/api/ai/stats/')) return route.fulfill({ status: 503, json: { ok: false, error: 'Sin datos' } });
@@ -69,5 +75,7 @@ export async function apiMock(route) {
   const known = answers.find(([match]) => match.test(path)) ?? tables.find(([match]) => match.test(path));
   // An empty list also answers like an empty object, so it suits both kinds of reader.
   const data = known?.[1] ?? [];
-  return json({ ok: true, data, items: [], entries: [], total: Array.isArray(data) ? data.length : 0, providers: [] });
+  const body = { ok: true, data, items: [], entries: [], total: Array.isArray(data) ? data.length : 0, providers: [] };
+  const asked = url.searchParams.get('tableWindow');
+  return json(asked ? sliceTableWindow(body, JSON.parse(asked)) : body);
 }

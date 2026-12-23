@@ -57,7 +57,15 @@ const backups = {
     "title": "फ़ोल्डर चुनें",
     "btnUp": "ऊपर जाएँ",
     "btnCancel": "रद्द करें",
-    "btnSelect": "यह फ़ोल्डर उपयोग करें"
+    "btnSelect": "यह फ़ोल्डर उपयोग करें",
+    "search": "फ़ोल्डर खोजें…",
+    "open": "खोलें",
+    "choose": "चुनें",
+    "added": "जोड़ा गया",
+    "add": "जोड़ें ({n})",
+    "count": "चयनित: {n}",
+    "nameColumn": "फ़ोल्डर",
+    "noMatches": "कोई मेल नहीं"
   },
   "backupSources": {
     "title": "क्या बैकअप करें",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "डेटाबेस",
     "dbAll": "सभी",
     "dbPick": "चुनें…",
-    "dbChoose": "डेटाबेस चुनें",
-    "dbNone": "कोई चयन नहीं",
+    "dbSearch": "डेटाबेस खोजें…",
+    "dbCount": "चयनित: {n}",
+    "dbRequired": "कम से कम एक डेटाबेस चुनें।",
+    "dbUnavailable": "उपलब्ध नहीं",
+    "dbMissing": "चयनित डेटाबेस अब उपलब्ध नहीं है। चयन की जाँच करें।",
+    "dbRetry": "फिर से प्रयास करें",
     "labelMail": "मेल (vmail + Postfix/Dovecot)",
     "labelPanelConfig": "पैनल कॉन्फ़िगरेशन",
     "foldersTitle": "फ़ोल्डर",
     "addFolder": "फ़ोल्डर जोड़ें",
     "noFolders": "कोई फ़ोल्डर चयनित नहीं"
-  },
-  "dbPickerDialog": {
-    "title": "डेटाबेस चुनें",
-    "loading": "लोड हो रहा है…",
-    "btnCancel": "रद्द करें",
-    "btnSelect": "चयन उपयोग करें",
-    "btnRetry": "फिर से प्रयास करें",
-    "unavailableSelection": "चयनित डेटाबेस अब उपलब्ध नहीं है। चयन की जाँच करें।"
   },
   "storagesSection": {
     "subtitle": "आपके बैकअप के लिए क्लाउड गंतव्य (S3 / Cloudflare R2)।",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(कोई सबफ़ोल्डर नहीं)",
     "noDbEngines": "कोई सक्रिय DB इंजन नहीं मिला।",
     "noDatabases": "(कोई डेटाबेस नहीं)",
-    "noneSelected": "कोई चयन नहीं",
     "noSchedules": "कोई शेड्यूल नहीं"
   },
   "labels": {

@@ -18,7 +18,7 @@ export function audit() {
       if (n.matches('button,a,label') && n.scrollWidth > n.clientWidth + 2 && s.overflowX !== 'visible' && s.textOverflow !== 'ellipsis') faults.push('cortado ' + name(n));
     }
   }
-  const controls = nodes.filter(n => !n.closest('.lxp-drawer-nav:popover-open') && n.matches('button,a[href],input:not([type=hidden]),select,textarea') && !n.closest('[data-uniform-topbar] [data-topbar-content]'));
+  const controls = nodes.filter(n => !n.closest('[data-ai-footer-relocated]') && !n.closest('.lxp-drawer-nav:popover-open') && n.matches('button,a[href],input:not([type=hidden]),select,textarea') && !n.closest('[data-uniform-topbar] [data-topbar-content]'));
   for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length; j++) {
     const a = controls[i], b = controls[j]; if (a.contains(b) || b.contains(a)) continue;
     if ([a, b].some(n => ['absolute', 'fixed', 'sticky'].includes(getComputedStyle(n).position) || n.closest('.absolute,.sticky,thead'))) continue;

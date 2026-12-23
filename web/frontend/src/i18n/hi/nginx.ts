@@ -75,10 +75,7 @@ const nginx = {
     "labelWebSocket": "WebSocket",
     "labelForceHttps": "HTTPS बाध्य करें",
     "btnPreview": "पूर्वावलोकन",
-    "btnCreate": "बनाएँ",
-    "previewHeading": "पूर्वावलोकन",
-    "previewPlaceholder": "उत्पन्न कॉन्फ़िगरेशन देखने के लिए «पूर्वावलोकन» दबाएँ।",
-    "tableTitle": "upstreams"
+    "btnCreate": "बनाएँ"
   },
   "ssl": {
     "heading": "SSL/TLS प्रमाणपत्र",
@@ -321,12 +318,19 @@ const nginx = {
     },
     "upstreams": {
       "columns": {
-        "name": "पूल",
+        "name": "नाम",
+        "kind": "प्रकार",
         "servers": "सर्वर",
+        "ssl": "HTTPS",
         "file": "फ़ाइल"
       },
       "filters": {
-        "searchUpstream": "पूल खोजें…"
+        "search": "डोमेन, सर्वर या फ़ाइल खोजें…"
+      },
+      "badges": {
+        "direct": "सीधा",
+        "pool": "समूह",
+        "other": "अन्य"
       }
     }
   }

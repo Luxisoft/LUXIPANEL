@@ -57,7 +57,15 @@ const backups = {
     "title": "Selecionar pasta",
     "btnUp": "Acima",
     "btnCancel": "Cancelar",
-    "btnSelect": "Usar esta pasta"
+    "btnSelect": "Usar esta pasta",
+    "search": "Pesquisar pasta…",
+    "open": "Abrir",
+    "choose": "Escolher",
+    "added": "Adicionada",
+    "add": "Adicionar ({n})",
+    "count": "Selecionados: {n}",
+    "nameColumn": "Pasta",
+    "noMatches": "Sem resultados"
   },
   "backupSources": {
     "title": "O que salvaguardar",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "Bases de dados",
     "dbAll": "Todos",
     "dbPick": "Escolher…",
-    "dbChoose": "Escolher bases de dados",
-    "dbNone": "Nenhuma selecionada",
+    "dbSearch": "Pesquisar banco de dados…",
+    "dbCount": "Selecionados: {n}",
+    "dbRequired": "Selecione pelo menos um banco de dados.",
+    "dbUnavailable": "indisponível",
+    "dbMissing": "Um banco de dados selecionado não está mais disponível. Revise a seleção.",
+    "dbRetry": "Tentar novamente",
     "labelMail": "Correio (vmail + Postfix/Dovecot)",
     "labelPanelConfig": "Configuração do painel",
     "foldersTitle": "Pastas",
     "addFolder": "Adicionar pasta",
     "noFolders": "Sem pastas selecionadas"
-  },
-  "dbPickerDialog": {
-    "title": "Selecionar bases de dados",
-    "loading": "A carregar…",
-    "btnCancel": "Cancelar",
-    "btnSelect": "Usar seleção",
-    "btnRetry": "Tentar novamente",
-    "unavailableSelection": "Um banco de dados selecionado não está mais disponível. Revise a seleção."
   },
   "storagesSection": {
     "subtitle": "Destinos na nuvem para os seus backups (S3 / Cloudflare R2).",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(sem subpastas)",
     "noDbEngines": "Nenhum mecanismo de BD ativo detectado.",
     "noDatabases": "(sem bancos de dados)",
-    "noneSelected": "Nenhum selecionado",
     "noSchedules": "Sem agendamentos"
   },
   "labels": {

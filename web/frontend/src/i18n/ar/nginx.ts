@@ -75,10 +75,7 @@ const nginx = {
     "labelWebSocket": "WebSocket",
     "labelForceHttps": "إجبار HTTPS",
     "btnPreview": "معاينة",
-    "btnCreate": "إنشاء",
-    "previewHeading": "معاينة",
-    "previewPlaceholder": "اضغط «معاينة» لرؤية الإعداد المُولَّد.",
-    "tableTitle": "upstreams"
+    "btnCreate": "إنشاء"
   },
   "ssl": {
     "heading": "شهادات SSL/TLS",
@@ -321,12 +318,19 @@ const nginx = {
     },
     "upstreams": {
       "columns": {
-        "name": "المجموعة",
+        "name": "الاسم",
+        "kind": "النوع",
         "servers": "الخوادم",
+        "ssl": "HTTPS",
         "file": "ملف"
       },
       "filters": {
-        "searchUpstream": "البحث عن مجموعة…"
+        "search": "البحث عن نطاق أو خادم أو ملف…"
+      },
+      "badges": {
+        "direct": "مباشر",
+        "pool": "مجموعة",
+        "other": "أخرى"
       }
     }
   }

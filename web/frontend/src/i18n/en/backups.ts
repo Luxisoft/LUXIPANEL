@@ -57,7 +57,15 @@ const backups = {
     "title": "Select folder",
     "btnUp": "Up",
     "btnCancel": "Cancel",
-    "btnSelect": "Use this folder"
+    "btnSelect": "Use this folder",
+    "search": "Search folder…",
+    "open": "Open",
+    "choose": "Select",
+    "added": "Added",
+    "add": "Add ({n})",
+    "count": "Selected: {n}",
+    "nameColumn": "Folder",
+    "noMatches": "No matches"
   },
   "backupSources": {
     "title": "What to back up",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "Databases",
     "dbAll": "All",
     "dbPick": "Choose…",
-    "dbChoose": "Choose databases",
-    "dbNone": "None selected",
+    "dbSearch": "Search database…",
+    "dbCount": "Selected: {n}",
+    "dbRequired": "Select at least one database.",
+    "dbUnavailable": "unavailable",
+    "dbMissing": "A selected database is no longer available. Review the selection.",
+    "dbRetry": "Retry",
     "labelMail": "Mail (vmail + Postfix/Dovecot)",
     "labelPanelConfig": "Panel configuration",
     "foldersTitle": "Folders",
     "addFolder": "Add folder",
     "noFolders": "No folders selected"
-  },
-  "dbPickerDialog": {
-    "title": "Select databases",
-    "loading": "Loading…",
-    "btnCancel": "Cancel",
-    "btnSelect": "Use selection",
-    "btnRetry": "Retry",
-    "unavailableSelection": "A selected database is no longer available. Review the selection."
   },
   "storagesSection": {
     "subtitle": "Cloud destinations for your backups (S3 / Cloudflare R2).",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(no subfolders)",
     "noDbEngines": "No active database engines detected.",
     "noDatabases": "(no databases)",
-    "noneSelected": "None selected",
     "noSchedules": "No schedules"
   },
   "labels": {

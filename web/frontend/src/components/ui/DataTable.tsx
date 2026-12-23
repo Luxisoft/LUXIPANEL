@@ -428,6 +428,12 @@ export function DataTable({
   }, [serverQuery, tableId, deferredFilterState, sorting, pagination.pageSize]);
 
   const selectedRows = React.useMemo(() => table.getSelectedRowModel().rows.map((row) => row.original), [table, rowSelection, filteredRows]);
+  const announcedSelection = React.useRef(false);
+  React.useEffect(() => {
+    if (!selectedRows.length && !announcedSelection.current) return;
+    announcedSelection.current = selectedRows.length > 0;
+    emit(new CustomEvent(DATATABLE_EVENTS.SELECTION, { detail: { tableId, rows: selectedRows } }));
+  }, [tableId, selectedRows]);
 
   // Totales por columna: suma sobre TODAS las filas filtradas (no solo la
   // página visible) para cada columna que declare `total`. La fila se pinta

@@ -1,12 +1,13 @@
 // Real InternalModuleHost, real controllers, simulated API. For every module it
 // opens each tab, each settings section and each secondary drawer, measures the
 // layout and saves a screenshot in .cache/drawer-frame.
-// Run: node scripts/qa-drawer-frame.mjs users,cron [390,768] [--no-shots] [--dialogs] [--light]
+// Run: node scripts/qa-drawer-frame.mjs users,cron [390,768] [--no-shots] [--dialogs] [--flows] [--light]
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { internalModuleControllers } from './internal-module-controllers.mjs';
 import { apiMock } from './qa-drawer-frame-api.mjs';
+import { flows } from './qa-drawer-frame-flows.mjs';
 import { audit, covered } from './qa-drawer-frame-audit.mjs';
 const frontend = path.resolve(import.meta.dirname, '..');
 const require = createRequire(path.join(frontend, 'package.json'));
@@ -48,6 +49,7 @@ try {
     await context.route('**/api/**', route => apiMock(route));
     for (const name of modules) {
       const page = await context.newPage(); page.setDefaultTimeout(4000); const errors = [];
+      if (flags.has('--flows')) await page.addInitScript(() => window.addEventListener('lxp:assistant:request', event => (window.__asked ||= []).push(event.detail)));
       page.on('pageerror', e => errors.push(e.message.slice(0, 160)));
       const slug = name.replace(/[^\w-]+/g, '_'), rows = report[`${name}@${size}`] = {};
       const step = async label => { await page.waitForTimeout(250); rows[label] = [...await page.evaluate(audit), ...await page.evaluate(covered)]; if (!flags.has('--no-shots')) await page.screenshot({ path: path.join(out, `${slug}-${size}-${theme}-${label.replace(/[^\w-]+/g, '_')}.png`) }); };
@@ -109,6 +111,7 @@ try {
             }));
             if (tight.length) errors.push(...tight.slice(0, 12));
           }
+          if (flags.has('--flows')) { await flows.tab(page, title, { step, faults: errors, module: name }); }
           await step(`${i + 1}-${title}`); if (heading !== title) rows[`${i + 1}-${title}`].push(`título «${heading}»`);
           if (page.viewportSize().height === 4200) await page.setViewportSize({ width: size, height: size < 600 ? 844 : 1024 });
         }
@@ -151,6 +154,7 @@ try {
           for (let i = 0; i < n; i++) if (await items.nth(i).evaluate(node => !node.hidden)) { await openMenu('dialog[open] .lxp-drawer-nav'); if (!i && flags.has('--menu')) await step('config-menu'); const label = await items.nth(i).getAttribute('title') || String(i); if (n > 1 || size > 1024) await items.nth(i).click({ timeout: 1500 }).catch(() => errors.push('no abre ' + label)); await step(`config-${i + 1}-${label}`); }
           await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); await page.waitForTimeout(250);
         }
+        if (flags.has('--flows')) await flows[name]?.(page, { step, faults: errors });
         if (flags.has('--dialogs')) {
           const ids = await page.evaluate(() => [...document.querySelectorAll('dialog:not([data-lxp-module-settings])')].map(d => d.id).filter(Boolean));
           for (const id of ids) { await page.evaluate(id => { document.querySelectorAll('dialog[open]').forEach(d => { d.removeAttribute('open'); }); const d = document.getElementById(id); d.removeAttribute('open'); d.showModal(); d.querySelectorAll('.hidden').forEach(() => {}); }, id).catch(e => errors.push(id + ' ' + e.message.slice(0, 80))); await step('dialogo-' + id); await page.evaluate(id => HTMLDialogElement.prototype.close.call(document.getElementById(id)), id); await page.waitForTimeout(130); }

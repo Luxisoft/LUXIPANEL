@@ -57,7 +57,15 @@ const backups = {
     "title": "フォルダを選択",
     "btnUp": "上へ",
     "btnCancel": "キャンセル",
-    "btnSelect": "このフォルダを使用"
+    "btnSelect": "このフォルダを使用",
+    "search": "フォルダーを検索…",
+    "open": "開く",
+    "choose": "選択",
+    "added": "追加済み",
+    "add": "追加 ({n})",
+    "count": "選択中: {n}",
+    "nameColumn": "フォルダー",
+    "noMatches": "一致する項目なし"
   },
   "backupSources": {
     "title": "バックアップ対象",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "データベース",
     "dbAll": "すべて",
     "dbPick": "選択…",
-    "dbChoose": "データベースを選択",
-    "dbNone": "選択なし",
+    "dbSearch": "データベースを検索…",
+    "dbCount": "選択中: {n}",
+    "dbRequired": "データベースを 1 つ以上選択してください。",
+    "dbUnavailable": "利用不可",
+    "dbMissing": "選択したデータベースの一部が利用できません。選択を確認してください。",
+    "dbRetry": "再試行",
     "labelMail": "メール（vmail + Postfix/Dovecot）",
     "labelPanelConfig": "パネル設定",
     "foldersTitle": "フォルダー",
     "addFolder": "フォルダーを追加",
     "noFolders": "フォルダーが選択されていません"
-  },
-  "dbPickerDialog": {
-    "title": "データベースを選択",
-    "loading": "読み込み中…",
-    "btnCancel": "キャンセル",
-    "btnSelect": "選択を適用",
-    "btnRetry": "再試行",
-    "unavailableSelection": "選択したデータベースの一部が利用できません。選択を確認してください。"
   },
   "storagesSection": {
     "subtitle": "バックアップのクラウド保存先（S3 / Cloudflare R2）。",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(サブフォルダなし)",
     "noDbEngines": "アクティブなDBエンジンが検出されませんでした。",
     "noDatabases": "(データベースなし)",
-    "noneSelected": "未選択",
     "noSchedules": "スケジュールなし"
   },
   "labels": {

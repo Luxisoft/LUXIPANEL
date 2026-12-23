@@ -45,6 +45,8 @@ export const DATATABLE_EVENTS = {
   LOAD_MORE: "lxp:data-table:load-more",
   /** Table → host: a per-row action was clicked. */
   ROW_ACTION: "lxp:data-table:row-action",
+  /** Table → host: the selected rows changed (`rows`, empty when cleared). */
+  SELECTION: "lxp:data-table:selection",
 } as const;
 
 export type DataTableEventName = (typeof DATATABLE_EVENTS)[keyof typeof DATATABLE_EVENTS];

@@ -164,12 +164,6 @@ body dialog[open]:not([data-lxp-modal-keep]) > div:last-child:not([class*="borde
   overflow-y: auto;
 }
 
-/* En el selector de bases de datos, el cuerpo ocupa la altura disponible y
-   delega el desplazamiento a la lista; los botones quedan siempre visibles. */
-body dialog#dialog-db-picker[open] > .db-picker-body {
-  overflow: hidden;
-}
-
 /* Expo QR: equal space above and below keeps the QR centered in the body. */
 body dialog#dlg-expo-qr[open] > div:nth-child(2) {
   /* Shrinkable body: the footer (Detener / Cerrar) must stay on screen. */

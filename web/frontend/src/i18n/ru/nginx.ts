@@ -75,10 +75,7 @@ const nginx = {
     "labelWebSocket": "WebSocket",
     "labelForceHttps": "Принудительный HTTPS",
     "btnPreview": "Предпросмотр",
-    "btnCreate": "Создать",
-    "previewHeading": "Предпросмотр",
-    "previewPlaceholder": "Нажмите «Предпросмотр», чтобы увидеть сгенерированную конфигурацию.",
-    "tableTitle": "upstreams"
+    "btnCreate": "Создать"
   },
   "ssl": {
     "heading": "SSL/TLS-сертификаты",
@@ -321,12 +318,19 @@ const nginx = {
     },
     "upstreams": {
       "columns": {
-        "name": "Пул",
+        "name": "Имя",
+        "kind": "Тип",
         "servers": "Серверы",
+        "ssl": "HTTPS",
         "file": "Файл"
       },
       "filters": {
-        "searchUpstream": "Поиск пула…"
+        "search": "Поиск домена, сервера или файла…"
+      },
+      "badges": {
+        "direct": "Прямой",
+        "pool": "Группа",
+        "other": "Другой"
       }
     }
   }
