@@ -14,6 +14,7 @@ import { legacyHistoryAgentIds } from "../agent-market-state";
 import { ProjectTreeConvos } from "./project-tree-convos";
 import { rootProjectId, SelectedProjectConvos } from "./project-history-picker";
 import { type ChatPaneVM } from "./use-chat-pane";
+import { useHistoryAutoload } from "./use-history-autoload";
 import { ViewTransition } from "@/components/ui/ViewTransition";
 import { createPortal } from "react-dom";
 import { useEffect, useRef } from "react";
@@ -23,7 +24,7 @@ import { assistantMenuTarget, useProjectPicker } from "./use-project-picker";
 export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
   const historyLabel = useAssistantI18n().statsTab.history;
   const historyMessages = useAssistantI18n().assistantErrorBoundary;
-  const scrollOffsets = useRef(new WeakMap<Element, number>());
+  const asideRef = useRef<HTMLElement>(null);
   const {
     active,
     activeId,
@@ -87,6 +88,9 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
     togglePin,
   } = vm;
   const railNavTarget = assistantMenuTarget(active);
+  const onHistoryScroll = useHistoryAutoload(asideRef, {
+    hasMore: historyHasMore, loading: searchingHistory, failed: historyError != null, load: loadMoreHistory,
+  });
   const { picker: projectPicker } = useProjectPicker(vm);
   const standaloneMobile = isMobile && !railNavTarget;
   const unifiedRoot = !!projectTeam || !projectQuery;
@@ -158,14 +162,8 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
   const projectSelect = railNavTarget && <ContextSelect key="project" picker={projectPicker} className="lxp-context-select--menu" />;
 
   const sidebar = <aside
-        onScrollCapture={(event) => {
-          const el = event.target as HTMLElement;
-          if (!el.matches("[data-project-history-scroll], [data-rail-history-list]")) return;
-          const previous = scrollOffsets.current.get(el) ?? 0;
-          scrollOffsets.current.set(el, el.scrollTop);
-          if (historyHasMore && Math.abs(el.scrollTop) > 0 && el.scrollTop !== previous
-            && el.scrollHeight - el.clientHeight - Math.abs(el.scrollTop) < 48) loadMoreHistory();
-        }}
+        ref={asideRef}
+        onScrollCapture={(event) => onHistoryScroll(event.target)}
         data-vaul-no-drag
         data-search-target="chat-list"
         data-collapsed={standaloneMobile ? undefined : (railNavTarget || listOpen ? "false" : "true")}
@@ -532,12 +530,8 @@ export function ChatSidebar({ vm }: { vm: ChatPaneVM }) {
           </>
         )}
         {historyRetry}
-        {historyHasMore && !historyError && <button type="button" data-history-load-more
-          disabled={searchingHistory} onClick={loadMoreHistory}
-          className="shrink-0 px-3 py-2 text-xs text-muted-foreground hover:bg-accent disabled:opacity-50">
-          {searchingHistory ? (ct.loadingMore ?? "Cargando…") : (ct.pagerNext ?? "Página siguiente")}
-        </button>}
         <div className="lxp-history-create-actions" data-history-create-actions>
+          {historyHasMore && searchingHistory && !historyError && <p role="status" className="lxp-history-loading">{ct.loadingMore ?? "Cargando…"}</p>}
           {newChatButton}{newRootChatButton}{newProjectButton}{projectSelect}
         </div>
       </aside>;

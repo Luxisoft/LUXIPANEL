@@ -358,6 +358,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
           {workspaceShell && canAccessSettings && (
             <a href="/settings" class="lxp-session-settings" aria-label={t.panelLayout.nav.settings} title={t.panelLayout.nav.settings}>
               <i class="ti ti-settings text-base" aria-hidden="true"></i>
+              <span>{t.panelLayout.nav.settings}</span>
             </a>
           )}
           <button
@@ -945,7 +946,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
   })();
 </script>}
 <!-- Cierre animado de todos los <dialog> nativos (modal-drawer.css + motion.css). -->
-{!embed && <script type="module" src="/scripts/chat-mobile-refine.20261222-1.js"></script>}
+{!embed && <script type="module" src="/scripts/chat-mobile-refine.20261222-2.js"></script>}
 {!embed && <script type="module" src="/scripts/terminal-mobile-fullwidth.20261004-2.js"></script>}
 <script type="module" src="/scripts/extracted/layouts/dialog-motion.js?v=20260930-fast-close"></script>
 {!embed && <script type="module" src="/scripts/extracted/layouts/super-search.js?v=20261016-branches"></script>}

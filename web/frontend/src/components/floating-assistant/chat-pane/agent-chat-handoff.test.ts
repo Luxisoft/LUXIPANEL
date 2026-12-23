@@ -416,6 +416,7 @@ describe("with the workspace menu", () => {
     expect(selects[0]!.previousElementSibling?.getAttribute("data-search-target")).toBe("new-project");
     const actions = [...document.querySelectorAll("[data-history-create-actions] > button")].map(node => node.getAttribute("data-search-target"));
     expect(actions[0]).toBe("new-chat");
+    expect(document.querySelector("[data-history-load-more]")).toBeNull();
     expect(actions.indexOf("new-chat")).toBeLessThan(actions.indexOf("new-project"));
     const agent = document.querySelector('[data-picker="agent"]')!;
     expect(document.querySelectorAll('[data-picker="agent"]')).toHaveLength(1);
