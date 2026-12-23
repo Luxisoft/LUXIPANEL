@@ -1,6 +1,7 @@
 const chat = {
   "pageTitle": "메시지",
   "newConversation": "새 대화",
+  "newShort": "새로 만들기",
   "searchPlaceholder": "검색...",
   "emptyConversations": "아직 대화가 없습니다.",
   "noResults": "결과가 없습니다.",

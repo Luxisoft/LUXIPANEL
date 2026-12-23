@@ -1,6 +1,7 @@
 const chat = {
   "pageTitle": "الرسائل",
   "newConversation": "محادثة جديدة",
+  "newShort": "جديد",
   "searchPlaceholder": "بحث...",
   "emptyConversations": "لا توجد لديك محادثات بعد.",
   "noResults": "لا توجد نتائج.",

@@ -1,6 +1,7 @@
 const chat = {
   "pageTitle": "বার্তা",
   "newConversation": "নতুন কথোপকথন",
+  "newShort": "নতুন",
   "searchPlaceholder": "খুঁজুন...",
   "emptyConversations": "আপনার এখনও কোনো কথোপকথন নেই।",
   "noResults": "কোনো ফলাফল নেই।",

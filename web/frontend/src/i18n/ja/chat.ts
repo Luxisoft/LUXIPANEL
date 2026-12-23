@@ -1,6 +1,7 @@
 const chat = {
   "pageTitle": "メッセージ",
   "newConversation": "新しい会話",
+  "newShort": "新規",
   "searchPlaceholder": "検索...",
   "emptyConversations": "まだ会話がありません。",
   "noResults": "結果がありません。",

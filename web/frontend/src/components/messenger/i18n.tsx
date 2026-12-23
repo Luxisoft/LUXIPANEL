@@ -12,6 +12,7 @@ import { formatMessage } from "@/i18n/client";
 export interface ChatMessages {
   pageTitle: string;
   newConversation: string;
+  newShort: string;
   searchPlaceholder: string;
   emptyConversations: string;
   noResults: string;
@@ -216,6 +217,7 @@ export interface ChatMessages {
 export const CHAT_FALLBACK: ChatMessages = {
   pageTitle: "Mensajes",
   newConversation: "Nueva conversación",
+  newShort: "Nuevo",
   searchPlaceholder: "Buscar…",
   emptyConversations: "No tienes conversaciones todavía.",
   noResults: "Sin resultados.",

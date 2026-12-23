@@ -32,8 +32,8 @@ export function MessengerActions({ visible, onOpenSettings, onNew }: { visible: 
     <button type="button" onClick={onOpenSettings} data-search-target="chat-settings" title={t.header.settings} aria-label={t.header.settings} className={button}>
       <i className="ti ti-settings text-lg" aria-hidden />
     </button>
-    <button type="button" onClick={onNew} data-search-target="chat-new" title={t.newConversation} aria-label={t.newConversation} className={button}>
-      <i className="ti ti-pencil-plus text-lg" aria-hidden />
+    <button type="button" onClick={onNew} data-search-target="chat-new" title={t.newConversation} aria-label={t.newConversation} className="lxp-workspace-header-settings">
+      <i className="ti ti-message-plus text-base" aria-hidden />{t.newShort}
     </button>
   </>, slot);
 }

@@ -1,6 +1,7 @@
 const chat = {
   "pageTitle": "Сообщения",
   "newConversation": "Новый разговор",
+  "newShort": "Новый",
   "searchPlaceholder": "Поиск...",
   "emptyConversations": "У вас пока нет разговоров.",
   "noResults": "Ничего не найдено.",
