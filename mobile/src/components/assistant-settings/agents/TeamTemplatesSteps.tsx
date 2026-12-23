@@ -11,12 +11,9 @@ import { Pressable, Text, View } from "react-native";
 import { X } from "lucide-react-native";
 import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
-import { Select } from "../../ui/Select";
 import { s } from "../styles";
 import type { ThemeTokens } from "../../../theme/colors";
-import { PROVIDER_META, PROVIDER_MODELS, PROVIDER_ORDER } from "../../ProviderIcon";
 import type {
-  AssistantProviderId,
   ApplySlotOverrides,
   TeamTemplate,
   TeamTemplateCategory,
@@ -35,7 +32,6 @@ import {
   pickTemplateLabel,
 } from "./team-templates-i18n";
 
-const PROVIDER_OPTIONS: AssistantProviderId[] = PROVIDER_ORDER;
 
 // ── Paso 1: categoría ────────────────────────────────────────────────────────
 
@@ -113,7 +109,7 @@ export function StepTags({
     <View style={{ gap: 8 }}>
       <Text style={[s.cardTitle, { color: tokens.textPrimary }]}>{tpl.tagsHeading}</Text>
       <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{tpl.tagsHint}</Text>
-      <Input value={tagSearch} onChangeText={onSearch} placeholder={tpl.searchTagsPlaceholder} />
+      <Input draft={false} value={tagSearch} onChangeText={onSearch} placeholder={tpl.searchTagsPlaceholder} />
       {tags.length === 0 ? (
         <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{tpl.noTagsForCategory}</Text>
       ) : (
@@ -350,17 +346,7 @@ function SlotCard({
   const defaultDesc = pickSlotLabel(slot, template, locale, "description");
   const defaultPrompt = pickSlotLabel(slot, template, locale, "systemPrompt");
   const effectiveAvatar = ov.avatarConfig ?? slot.avatarConfig;
-  const modelOptions = ov.providerId ? PROVIDER_MODELS[ov.providerId] ?? [] : [];
   const dirty = Object.keys(ov).length > 0;
-
-  const providerSelectOptions = [
-    { value: "", label: tpl.providerNone },
-    ...PROVIDER_OPTIONS.map((p) => ({ value: p, label: PROVIDER_META[p]?.label ?? p })),
-  ];
-  const modelSelectOptions = [
-    { value: "", label: ov.providerId ? tpl.overrideModelPlaceholder : tpl.overrideModelNoProvider },
-    ...modelOptions.map((m) => ({ value: m, label: m })),
-  ];
 
   return (
     <View style={[s.card, { backgroundColor: tokens.bgInput, borderColor: tokens.border, gap: 8 }]}>
@@ -398,26 +384,6 @@ function SlotCard({
         value={ov.name ?? defaultName}
         onChangeText={(v) => onChange({ name: v === defaultName ? undefined : v || undefined })}
       />
-
-      <View style={s.field}>
-        <Text style={[s.fieldLabel, { color: tokens.textMuted }]}>{tpl.overrideProvider}</Text>
-        <Select
-          value={ov.providerId ?? ""}
-          options={providerSelectOptions}
-          placeholder={tpl.providerNone}
-          onChange={(v) => onChange({ providerId: (v || undefined) as AssistantProviderId | undefined, model: undefined })}
-        />
-      </View>
-
-      <View style={s.field}>
-        <Text style={[s.fieldLabel, { color: tokens.textMuted }]}>{tpl.overrideModel}</Text>
-        <Select
-          value={ov.model ?? ""}
-          options={modelSelectOptions}
-          placeholder={ov.providerId ? tpl.overrideModelPlaceholder : tpl.overrideModelNoProvider}
-          onChange={(v) => onChange({ model: v || undefined })}
-        />
-      </View>
 
       <Input
         label={tpl.multiAgentCopiesLabel}
@@ -537,11 +503,6 @@ export function StepConfirm({
               <Text style={[s.cardDesc, { color: tokens.textSecondary, flex: 1 }]} numberOfLines={1}>
                 {finalName}
               </Text>
-              {ov.providerId ? (
-                <View style={[s.badge, { backgroundColor: tokens.bgSecondary }]}>
-                  <Text style={[s.badgeText, { color: tokens.textMuted }]}>{ov.providerId}</Text>
-                </View>
-              ) : null}
             </View>
           );
         })}

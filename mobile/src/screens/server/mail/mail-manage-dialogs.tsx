@@ -1,3 +1,4 @@
+import { moduleSection } from "../../../components/ui/ModuleUi";
 import { nativeText } from '../../../i18n/native-text';
 import { FormDrawer } from "../../../components/ui/FormDrawer";
 /**
@@ -141,7 +142,7 @@ export function FilterDialog({
 
       {sectionLabel(f.rulesTitle, f.rulesHint)}
       {rules.map((r, i) => (
-        <View key={i} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, marginBottom: 10, gap: 8 }}>
+        <View key={i} style={moduleSection(tokens, 8)}>
           {i > 0 ? (
             <Select value={r.joinWithPrevious ?? "and"} options={joinOptions} onChange={(v) => setRules((prev) => prev.map((x, j) => (j === i ? { ...x, joinWithPrevious: v === "or" ? "or" : "and" } : x)))} />
           ) : null}
@@ -161,7 +162,7 @@ export function FilterDialog({
 
       {sectionLabel(f.actionsTitle, f.actionsHint)}
       {actions.map((a, i) => (
-        <View key={i} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, marginBottom: 10, gap: 8 }}>
+        <View key={i} style={moduleSection(tokens, 8)}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Select value={a.type} options={actionOptions} onChange={(v) => setActions((prev) => prev.map((x, j) => (j === i ? { ...x, type: v } : x)))} />

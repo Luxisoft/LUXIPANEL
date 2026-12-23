@@ -1,3 +1,4 @@
+import { moduleSection } from "../../../components/ui/ModuleUi";
 import { ModuleLoading } from "../../../components/server/ModuleLoading";
 import { useWorkspaceModuleTab } from "../../main/use-workspace-module-tab";
 /** SettingsViewScreen — réplica nativa de la vista Ajustes: General (editor
@@ -33,6 +34,8 @@ import { serverSettingsApi, serverModulesViewApi, unwrap, callServerApi, uploadS
 import { runServerMutation } from "../../../hooks/useServerApi";
 import type { GatewayGuardCode } from "../../../api/serverApi";
 import { TablerLifebuoy, TablerTicket, TablerSend, TablerPhoto, TablerPalette, TablerTag, TablerUpload } from "./settings-icons";
+import { CacheModulesTab } from "./CacheModulesTab";
+import { nativeText } from "../../../i18n/native-text";
 import { TOKEN_CONNECTORS, STORAGE_CONNECTORS } from "./settings-connectors";
 import { TotpSetupDialog, TokenCredDialog, StorageCredDialog, AssignImageDialog } from "./settings-dialogs";
 import {
@@ -87,8 +90,9 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
   const [sysLoaded, setSysLoaded] = useState(false);
   const [sysInfo, setSysInfo] = useState<SysInfo | null>(null);
   const [restartService, setRestartService] = useState(RESTART_SERVICES[0]);
-  const [confirmTool, setConfirmTool] = useState<{ kind: "restart" | "rebuild" } | null>(null);
+  const [confirmTool, setConfirmTool] = useState<{ kind: "restart" | "rebuild" | "reset" } | null>(null);
   const [toolBusy, setToolBusy] = useState(false);
+  const [cacheRefresh, setCacheRefresh] = useState(0);
 
   // ── Apariencia ──
   const [appearanceLoaded, setAppearanceLoaded] = useState(false);
@@ -237,6 +241,7 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
     if (tab === "credentials") await loadCreds();
     else if (tab === "system") await loadSystem();
     else if (tab === "appearance") await loadAppearance();
+    else if (tab === "modules") setCacheRefresh((n) => n + 1);
     setRefreshing(false);
   }, [load, tab, loadCreds, loadSystem, loadAppearance]);
 
@@ -307,19 +312,22 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
     const op =
       confirmTool.kind === "restart"
         ? () => callServerApi(panelId, token, "POST", "/api/admin/tools/restart-service", { service: restartService })
+        : confirmTool.kind === "reset" ? () => callServerApi(panelId, token, "POST", "/api/settings/reset", {})
         : () => callServerApi(panelId, token, "POST", "/api/admin/tools/rebuild-maps");
     const out = await runServerMutation(panelId, token, op);
-    if (out.ok) showToast(confirmTool.kind === "restart" ? t.system.restartedToast : t.system.rebuiltToast);
-    else throw new Error(out.error ?? t.toasts.error);
+    if (!out.ok) throw new Error(out.error ?? t.toasts.error);
+    showToast(confirmTool.kind === "restart" ? t.system.restartedToast : confirmTool.kind === "reset" ? nativeText("Ajustes restablecidos", undefined, language) : t.system.rebuiltToast);
+    if (confirmTool.kind === "reset") void load();
     setConfirmTool(null);
     } finally { setToolBusy(false); }
-  }, [confirmTool, panelId, token, restartService, showToast, t]);
+  }, [confirmTool, panelId, token, restartService, showToast, t, language, load]);
 
   const tabs = [
     { key: "general", label: t.tabs.general },
     { key: "appearance", label: t.tabs.appearance },
     { key: "security", label: t.tabs.security },
     { key: "credentials", label: t.tabs.credentials },
+    { key: "modules", label: nativeText("Módulos", undefined, language) },
     { key: "system", label: t.tabs.system },
   ];
 
@@ -337,11 +345,13 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
   const visibleTokenConnectors = TOKEN_CONNECTORS.filter((c) => !c.gate || enabledModules === null || enabledModules.has(c.gate));
   const showStorage = enabledModules === null || enabledModules.has("backups");
 
-  const card = { borderRadius: 12, borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid, padding: 14, gap: 12 } as const;
+  const card = moduleSection(tokens, 12);
+  // The server only restores the assistant's defaults, so the warning says exactly that.
+  const resetHint = nativeText("Devuelve el asistente de IA a su proveedor y modelo de fábrica y lo deja activado. Los demás ajustes, los usuarios y los módulos no cambian.", undefined, language);
 
   // Fila clave/valor editable reutilizada por Identidad (general) y Diseño (layout).
   const kvRow = (kv: KV, category: string, labelOverride?: string) => (
-    <View key={kv.key} style={{ borderRadius: 10, borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid, padding: 12, gap: 6 }}>
+    <View key={kv.key} style={moduleSection(tokens, 6)}>
       <Text style={{ color: tokens.textMuted, fontSize: 11, fontWeight: "600" }}>{labelOverride ?? kv.key}</Text>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
         <View style={{ flex: 1 }}>
@@ -361,7 +371,7 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
           ) : (
             <View style={{ gap: 8 }}>
               {settingsView.map((kv) => (
-                <View key={kv.key} style={{ borderRadius: 10, borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid, padding: 12, gap: 6 }}>
+                <View key={kv.key} style={moduleSection(tokens, 6)}>
                   <Text style={{ color: tokens.textMuted, fontSize: 11, fontWeight: "600" }}>{kv.key}</Text>
                   <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
                     <View style={{ flex: 1 }}>
@@ -429,7 +439,7 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
           </View>
         ) : tab === "security" ? (
           <View style={{ gap: 12 }}>
-            <View style={{ borderRadius: 12, borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid, padding: 14, gap: 10 }}>
+            <View style={moduleSection(tokens, 10)}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <TablerShieldLock size={18} color={twoFa.enabled ? tokens.success : tokens.textMuted} />
                 <Text style={{ color: tokens.textPrimary, fontSize: 15, fontWeight: "700", flex: 1 }}>{t.security.twoFaTitle}</Text>
@@ -496,6 +506,8 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
               </>
             ) : null}
           </View>
+        ) : tab === "modules" ? (
+          <CacheModulesTab panelId={panelId} token={token} tokens={tokens} refreshKey={cacheRefresh} onSaved={showToast} onError={(message) => showToast(message ?? t.toasts.error, true)} />
         ) : (
           // ── Sistema ──
           <View style={{ gap: 12 }}>
@@ -532,6 +544,11 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
               <View style={{ height: 1, backgroundColor: tokens.border, marginVertical: 4 }} />
               <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{t.system.rebuildHint}</Text>
               <Button label={t.system.rebuild} size="sm" variant="secondary" icon={<TablerMail size={15} />} onPress={() => setConfirmTool({ kind: "rebuild" })} />
+            </View>
+
+            <View style={card}>
+              <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{resetHint}</Text>
+              <Button label={nativeText("Restablecer ajustes de fábrica", undefined, language)} size="sm" variant="danger" icon={<TablerRefresh size={15} />} onPress={() => setConfirmTool({ kind: "reset" })} />
             </View>
           </View>
         )}
@@ -579,11 +596,11 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
       {confirmTool ? (
         <ConfirmDialog
           visible
-          title={confirmTool.kind === "restart" ? t.system.restartConfirmTitle : t.system.rebuildConfirmTitle}
-          message={confirmTool.kind === "restart" ? formatMessage(t.system.restartConfirm, { service: restartService }) : t.system.rebuildConfirm}
-          confirmLabel={t.system.confirm}
+          title={confirmTool.kind === "reset" ? nativeText("Restablecer ajustes", undefined, language) : confirmTool.kind === "restart" ? t.system.restartConfirmTitle : t.system.rebuildConfirmTitle}
+          message={confirmTool.kind === "reset" ? resetHint : confirmTool.kind === "restart" ? formatMessage(t.system.restartConfirm, { service: restartService }) : t.system.rebuildConfirm}
+          confirmLabel={confirmTool.kind === "reset" ? nativeText("Sí, restablecer", undefined, language) : t.system.confirm}
           cancelLabel={t.system.cancel}
-          danger={false}
+          danger={confirmTool.kind === "reset"}
           submitting={toolBusy}
           onConfirm={runTool}
           onCancel={() => setConfirmTool(null)}
@@ -608,7 +625,7 @@ export function SettingsViewScreen({ panelId, token, onBack }: { panelId: string
 
 function Row({ label, value, tokens }: { label: string; value: string; tokens: { bgCardSolid: string; border: string; textPrimary: string; textMuted: string } }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 12, borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid, padding: 14 }}>
+    <View style={{ ...moduleSection(tokens), flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
       <Text style={{ color: tokens.textPrimary, fontSize: 14 }}>{label}</Text>
       <Text style={{ color: tokens.textMuted, fontSize: 13 }}>{value}</Text>
     </View>

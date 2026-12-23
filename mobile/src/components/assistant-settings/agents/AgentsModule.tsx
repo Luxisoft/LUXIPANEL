@@ -27,7 +27,6 @@ import {
 } from "lucide-react-native";
 import type { ThemeTokens } from "../../../theme/colors";
 import type { Messages } from "../../../i18n/messages";
-import { ProviderIcon } from "../../ProviderIcon";
 import { Button } from "../../ui/Button";
 import { Select } from "../../ui/Select";
 import { SegmentedControl } from "../../ui/SegmentedControl";
@@ -39,7 +38,7 @@ import { s } from "../styles";
 import { LoadState } from "../parts";
 import type {
   AssistantAgent, AgentRole, AgentTeam, AgentTeamPayload, AgentResolvedModule,
-  AssistantProject, AssistantSkill, RegisteredServerView, AssistantProviderId,
+  AssistantProject, AssistantSkill, RegisteredServerView,
 } from "../types";
 import {
   agentsApi, agentRolesApi, agentTeamsApi, modulesApi, projectsApi, skillsApi, registeredServersApi,
@@ -736,16 +735,11 @@ function AgentCard({
 
       {/* Badges secundarios */}
       <View style={[s.rowStart, { justifyContent: "center", borderTopWidth: 1, borderTopColor: tokens.border, paddingTop: 8, marginTop: 4 }]}>
-        <View style={[s.badge, { backgroundColor: tokens.bgSecondary, flexDirection: "row", alignItems: "center", gap: 4 }]}>
-          <ProviderIcon id={a.providerId} size={11} color={tokens.textSecondary} />
-          <Text style={[s.badgeText, { color: tokens.textSecondary }]}>{a.providerId}</Text>
-        </View>
-        {a.model ? <Pill tokens={tokens}>{a.model}</Pill> : null}
         <Pill tokens={tokens}>{a.allowedTools == null ? str.allTools : formatStr(str.toolsCount, { count: a.allowedTools.length })}</Pill>
         {a.agentMode === "multi" ? (
           <View style={[s.badge, { backgroundColor: "#8b5cf620", flexDirection: "row", alignItems: "center", gap: 4 }]}>
             <Users size={11} color="#8b5cf6" />
-            <Text style={[s.badgeText, { color: "#8b5cf6" }]}>{`×${a.multiAgentCount ?? 3}${(a.providerIds?.length ?? 0) > 0 ? ` ·${(a.providerIds?.length ?? 0) + 1}p` : ""}`}</Text>
+            <Text style={[s.badgeText, { color: "#8b5cf6" }]}>{`×${a.multiAgentCount ?? 3}`}</Text>
           </View>
         ) : null}
         {parentName ? (

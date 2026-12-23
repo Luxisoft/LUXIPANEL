@@ -1,7 +1,9 @@
+import { bulkDelete } from "../../../components/server/bulk-presets";
+import { moduleSection } from "../../../components/ui/ModuleUi";
 import { nativeText } from '../../../i18n/native-text';
 import { FormDrawer } from "../../../components/ui/FormDrawer";
 import { RelatedModuleSettings } from "../../../components/server/RelatedModuleSettings";
-import { ModuleGrid } from "../../../components/server/ModuleLayouts";
+import { ModuleGrid, ModuleTabPanel } from "../../../components/server/ModuleLayouts";
 import { NativeOperationCard } from "../NativeOperationCard";
 import { useWorkspaceModuleTab } from "../../main/use-workspace-module-tab";
 /**
@@ -12,7 +14,6 @@ import { useWorkspaceModuleTab } from "../../main/use-workspace-module-tab";
  * para lanzar uno nuevo. Datos por el gateway (`serverExpoApi`); mutaciones con
  * la cola write-behind (`runServerMutation`).
  */
-import { ScrollView } from "react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { PanelText as Text } from "../../../components/ui/PanelText";
 import { ActivityIndicator, View } from "react-native";
@@ -20,10 +21,9 @@ import { useTheme } from "../../../hooks/useTheme";
 import { getThemeTokens } from "../../../theme/colors";
 import { getMessages, formatMessage } from "../../../i18n";
 import { loadSessionState } from "../../../lib/session-state";
-import { ModuleSettingsDrawer, SettingsColumns } from "../../../components/ui/ModuleSettingsDrawer";
 import { ServerModuleScreen } from "../../../components/server/ServerModuleScreen";
 import { ServerDataTable, type ServerColumn, type ServerRowAction } from "../../../components/server/ServerDataTable";
-import { ConfirmDialog, Field, InfoBox, DialogFooter, Checkbox } from "../../../components/server/Form";
+import { ConfirmDialog, Field, InfoBox } from "../../../components/server/Form";
 import { pillColors, type PillKind } from "../../../components/server/badges";
 import { Input } from "../../../components/ui/Input";
 import { Select } from "../../../components/ui/Select";
@@ -39,14 +39,16 @@ import {
   TablerPlus,
   TablerKey,
   TablerUpload,
-  TablerPlayerPlay,
 } from "../../../features/app/tabler-icons";
 import { serverExpoApi, unwrap, callServerApi } from "../../../api/serverApi";
 import { runServerMutation } from "../../../hooks/useServerApi";
 import type { GatewayGuardCode } from "../../../api/serverApi";
 
 import { IconCloudUpload, IconDeviceMobile, IconShieldLock, IconWebhook } from "./expo-icons";
-import { BuildDialog, EnvDialog, SubmitDialog, OtaDialog, DevClientDialog, GoogleCredDialog, AppleCredDialog, WebhookDialog, DeviceDialog } from "./expo-dialogs";
+import { BuildDialog, EnvDialog, SubmitDialog, OtaDialog, GoogleCredDialog, AppleCredDialog, WebhookDialog, DeviceDialog } from "./expo-dialogs";
+import { ExpoProjectCards, useLiveSessions } from "./ExpoProjectCards";
+import { LiveQrDrawer } from "./LiveQrDrawer";
+import { clientLabel, isLive, sessionClient } from "./live-session";
 import {
   type ExpoBuild,
   type ExpoConfig,
@@ -57,6 +59,7 @@ import {
   envDisplayValue,
   fmtDate,
   hasToken,
+  buildCancellable,
   statusKind,
   tokenPreview,
   visibilityKind,
@@ -68,9 +71,9 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
   const language = loadSessionState().language;
   const t = getMessages(language).serverExpo;
 
-  const [tab, setTab] = useWorkspaceModuleTab<string>("projects");
+  const [tab, setTab] = useWorkspaceModuleTab<string>("account");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  useEffect(() => { if (tab === "config") { setSettingsOpen(true); setTab("projects"); } }, [tab, setTab]);
+  useEffect(() => { if (tab === "config") { setSettingsOpen(true); setTab("account"); } }, [tab, setTab]);
   const [config, setConfig] = useState<ExpoConfig>({});
   const [projects, setProjects] = useState<ExpoProject[]>([]);
   const [builds, setBuilds] = useState<ExpoBuild[]>([]);
@@ -90,7 +93,8 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
   // proyecto seleccionado en el tab Builds).
   const [submitOpen, setSubmitOpen] = useState(false);
   const [otaOpen, setOtaOpen] = useState(false);
-  const [devClientOpen, setDevClientOpen] = useState(false);
+  const [liveProject, setLiveProject] = useState<ExpoProject | null>(null);
+  const live = useLiveSessions(panelId, token, projects);
 
   // Avanzado · Credenciales (de tienda, webhooks, dispositivos) — sobre el
   // proyecto seleccionado.
@@ -300,7 +304,7 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
 
   // ── Tarjeta de credenciales de tienda (Google / Apple) ───────────────────────
   const StoreCredCard = ({ title, badges, rows }: { title: string; badges: { label: string; kind: PillKind }[]; rows: { label: string; value: string }[] }) => (
-    <View style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 12, gap: 8 }}>
+    <View style={moduleSection(tokens, 8)}>
       <Text style={{ color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{title}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {badges.map((b, i) => (
@@ -330,9 +334,15 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
         cell: (p) => <Pill label={p.projectId ? t.projects.linked : t.projects.unlinked} kind={p.projectId ? "ok" : "neutral"} />,
         width: 120,
       },
+      {
+        id: "live",
+        header: nativeText("En vivo", undefined, language),
+        cell: (p) => { const session = live.sessions[p.path]; return isLive(session) ? <Pill label={clientLabel(sessionClient(session), language)} kind="ok" /> : "—"; },
+        width: 150,
+      },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, tokens],
+    [t, tokens, live.sessions],
   );
 
   const buildColumns: ServerColumn<ExpoBuild>[] = useMemo(
@@ -348,11 +358,16 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
   );
 
   const projectRowActions: ServerRowAction[] = useMemo(
-    () => [{ id: "use", label: t.projects.use, icon: <TablerRocket size={18} /> }],
-    [t],
+    () => [
+      { id: "use", label: t.projects.use, icon: <TablerRocket size={18} /> },
+      { id: "qr", label: nativeText("Abrir QR de pruebas", undefined, language), icon: <IconDeviceMobile size={18} /> },
+      { id: "submit", label: t.lifecycle.submit, icon: <TablerUpload size={18} /> },
+      { id: "ota", label: t.lifecycle.ota, icon: <IconCloudUpload size={18} /> },
+    ],
+    [t, language],
   );
-  const buildRowActions: ServerRowAction[] = useMemo(
-    () => [{ id: "cancel", label: t.builds.cancel, icon: <TablerTrash size={18} />, danger: true }],
+  const buildRowActions: ServerRowAction<ExpoBuild>[] = useMemo(
+    () => [{ id: "cancel", label: t.builds.cancel, icon: <TablerTrash size={18} />, danger: true, applies: (b: ExpoBuild) => buildCancellable(b) }],
     [t],
   );
 
@@ -367,10 +382,11 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, tokens],
   );
-  const envRowActions: ServerRowAction[] = useMemo(
+  const envRowActions: ServerRowAction<ExpoEnvVar>[] = useMemo(
     () => [
-      { id: "edit", label: t.env.edit, icon: <TablerEdit size={18} /> },
-      { id: "delete", label: t.env.delete, icon: <TablerTrash size={18} />, danger: true },
+      // Sólo las variables respaldadas por GraphQL (con id) son editables/eliminables.
+      { id: "edit", label: t.env.edit, icon: <TablerEdit size={18} />, applies: (v: ExpoEnvVar) => !!v.id },
+      { id: "delete", label: t.env.delete, icon: <TablerTrash size={18} />, danger: true, applies: (v: ExpoEnvVar) => !!v.id },
     ],
     [t],
   );
@@ -417,8 +433,8 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
   }, [storeCreds, t]);
 
   const tabs = [
-
-    { key: "projects", label: t.tabs.projects, icon: <TablerBrandReactNative size={16} /> },
+    { key: "account", label: nativeText("Cuenta de Expo", undefined, language), icon: <TablerSettings size={16} /> },
+    { key: "projects", label: t.tabs.projects, icon: <TablerBrandReactNative size={16} />, count: projects.length },
     { key: "builds", label: t.tabs.builds, icon: <TablerRocket size={16} /> },
     { key: "env", label: t.tabs.env, icon: <TablerKey size={16} /> },
     { key: "credentials", label: t.tabs.credentials, icon: <IconShieldLock size={16} /> },
@@ -432,6 +448,11 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
         : null;
 
   const tokenSet = hasToken(config);
+  const projectPicker = projects.length ? (
+    <Field label={nativeText("Proyecto seleccionado")}>
+      <Select value={selected?.path ?? ""} placeholder={t.builds.noProject} onChange={(path) => setSelected(projects.find((p) => p.path === path) ?? null)} options={projects.map((p) => ({ value: p.path, label: p.name ?? p.slug ?? p.path }))} />
+    </Field>
+  ) : <InfoBox tone="info">{t.builds.noProject}</InfoBox>;
 
   return (
     <>
@@ -440,18 +461,26 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
         title={t.pageTitle}
         subtitle={t.subtitle}
         onBack={onBack}
-        action={selected ? {label:t.newBuild,onPress:()=>setBuildOpen(true)} : null}
+        tabs={tabs}
+        activeTab={tab}
+        onTabChange={setTab}
+        action={action}
         guardCode={guardCode}
         onRetry={onRefresh}
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
-        <ModuleGrid columns={3} breakpoint={1024}>
-          <View style={{gap:12,padding:14,borderWidth:1,borderColor:tokens.border,borderRadius:12}}><Text style={{color:tokens.textPrimary,fontWeight:"700"}}>{nativeText("Cuenta Expo")}</Text><Text style={{color:tokens.textSecondary}}>{tokenSet?t.config.tokenSet:t.config.tokenMissing}</Text><Button label={t.config.title} variant="secondary" onPress={()=>setSettingsOpen(true)}/><NativeOperationCard embedded panelId={panelId} token={token} title={nativeText("Cuenta")} readPath="/api/expo/account"/></View>
-          <View style={{gap:12,padding:14,borderWidth:1,borderColor:tokens.border,borderRadius:12}}><Text style={{color:tokens.textPrimary,fontWeight:"700"}}>{nativeText("Cuota de compilación")}</Text><NativeOperationCard embedded panelId={panelId} token={token} title={nativeText("Cuota")} path="/api/expo/quota" method="POST" toBody={()=>selected?{path:selected.path}:{}} actionLabel={nativeText("Actualizar cuota")}/></View>
-          <View style={{gap:12,padding:14,borderWidth:1,borderColor:tokens.border,borderRadius:12}}><Text style={{color:tokens.textPrimary,fontWeight:"700"}}>{nativeText("Proyecto seleccionado")}</Text><Text style={{color:tokens.textSecondary}}>{selected?.name ?? selected?.path ?? t.builds.noProject}</Text><Button label={t.newBuild} disabled={!selected} onPress={()=>setBuildOpen(true)}/><Button label={t.lifecycle.devClient} variant="secondary" disabled={!selected} onPress={()=>setDevClientOpen(true)}/></View>
-        </ModuleGrid>
+        <ModuleTabPanel active={tab === "account"}>
+          <ModuleGrid columns={2} breakpoint={1024}>
+            <View style={moduleSection(tokens, 12)}><Text style={{color:tokens.textPrimary,fontWeight:"700"}}>{nativeText("Cuenta Expo")}</Text><Text style={{color:tokens.textSecondary}}>{tokenSet?t.config.tokenSet:t.config.tokenMissing}</Text><Button label={t.config.title} variant="secondary" onPress={()=>setSettingsOpen(true)}/><NativeOperationCard embedded panelId={panelId} token={token} title={nativeText("Cuenta")} readPath="/api/expo/account"/></View>
+            <View style={moduleSection(tokens, 12)}><Text style={{color:tokens.textPrimary,fontWeight:"700"}}>{nativeText("Cuota de compilación")}</Text><NativeOperationCard embedded panelId={panelId} token={token} title={nativeText("Cuota")} path="/api/expo/quota" method="POST" toBody={()=>selected?{path:selected.path}:{}} actionLabel={nativeText("Actualizar cuota")}/></View>
+          </ModuleGrid>
+          <Text accessibilityRole="header" style={{ color: tokens.textPrimary, fontSize: 15, fontWeight: "700" }}>{nativeText("Probar proyectos", undefined, language)}</Text>
+          {loading ? <ActivityIndicator color={tokens.brand} /> : projects.length ? <ExpoProjectCards panelId={panelId} token={token} projects={projects} sessions={live.sessions} onOpenQr={setLiveProject} onInstalled={() => { showToast(nativeText("Dependencias instaladas", undefined, language)); void load(); }} />
+            : <Text style={{ color: tokens.textMuted, fontSize: 13 }}>{nativeText("No se han detectado proyectos Expo en este servidor.", undefined, language)}</Text>}
+        </ModuleTabPanel>
 
+        <ModuleTabPanel active={tab === "projects"}>
           <ServerDataTable
             title={t.projects.title}
             columns={projectColumns}
@@ -460,25 +489,18 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
             rowActions={projectRowActions}
             loading={loading}
             onRowAction={(id, row) => {
-              if (id === "use") {
-                setSelected(row);
-
-              }
-            }}
-            onRowPress={(row) => {
               setSelected(row);
-
+              if (id === "use") setTab("builds");
+              else if (id === "qr") setLiveProject(row);
+              else if (id === "submit") setSubmitOpen(true);
+              else if (id === "ota") setOtaOpen(true);
             }}
+            onRowPress={(row) => { setSelected(row); setTab("builds"); }}
           />
+        </ModuleTabPanel>
 
-          <View style={{ gap: 12 }}>
-            {selected ? (
-              <Text style={{ color: tokens.textSecondary, fontSize: 13 }}>
-                {formatMessage(t.builds.selectedProject, { name: selected.name ?? selected.path })}
-              </Text>
-            ) : (
-              <InfoBox tone="info">{t.builds.noProject}</InfoBox>
-            )}
+        {tab === "account" || tab === "projects" ? null : projectPicker}
+        <ModuleTabPanel active={tab === "builds"}>
             {selected ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 <Button
@@ -500,7 +522,7 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
                   variant="secondary"
                   size="sm"
                   icon={<IconDeviceMobile size={16} />}
-                  onPress={() => setDevClientOpen(true)}
+                  onPress={() => setLiveProject(selected)}
                 />
               </View>
             ) : null}
@@ -509,6 +531,10 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
                 columns={buildColumns}
                 rows={builds}
                 rowKey={(b) => b.id}
+                rowName={(b) => b.id.slice(0, 8)}
+                onBulkDone={() => { if (selected) void loadBuilds(selected.path); }}
+                bulkActions={[{ id: "cancel", label: t.builds.cancel, icon: <TablerTrash size={16} />, danger: true, applies: buildCancellable,
+                  run: (b) => runServerMutation(panelId, token, () => serverExpoApi.buildCancel(panelId, token, { path: selected?.path ?? "", buildId: b.id })) }]}
                 rowActions={buildRowActions}
                 loading={buildsLoading}
                 onRowAction={(id, row) => {
@@ -516,16 +542,10 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
                 }}
               />
 
-          </View>
-        <ModuleGrid columns={2} breakpoint={1024}>
-          <View style={{ gap: 12 }}>
-            {!selected ? (
-              <InfoBox tone="info">{t.credentials.noProject}</InfoBox>
-            ) : (
+        </ModuleTabPanel>
+        <ModuleTabPanel active={tab === "credentials"}>
+            {!selected ? null : (
               <>
-                <Text style={{ color: tokens.textSecondary, fontSize: 13 }}>
-                  {formatMessage(t.builds.selectedProject, { name: selected.name ?? selected.path })}
-                </Text>
                 <InfoBox tone="info">{t.credentials.intro}</InfoBox>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                   <Button label={t.credentials.setGoogle} variant="secondary" size="sm" icon={<TablerUpload size={16} />} onPress={() => setGoogleOpen(true)} />
@@ -545,26 +565,24 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
               </>
             )}
             <ServerDataTable settingsId="stores" title={nativeText("Cuentas de tiendas")} rows={selected && credCards ? [{id:"google",...credCards.google},{id:"apple",...credCards.apple}] : []} rowKey={row=>row.id} columns={[{id:"title",get header() { return nativeText("Tienda"); },cell:row=>row.title,width:180},{id:"state",get header() { return nativeText("Estado"); },cell:row=><StoreCredCard title={row.title} badges={row.badges} rows={row.rows}/>,width:300}]}/>
-          </View>
-          <View style={{gap:12}}><Button label={t.env.new} disabled={!selected} onPress={()=>setEnvDialog({mode:"create"})}/>{selected ? <>
+        </ModuleTabPanel>
+        <ModuleTabPanel active={tab === "env"}>{selected ? <>
               <ServerDataTable
                 title={t.env.title}
                 columns={envColumns}
                 rows={envVars}
                 rowKey={(v) => v.id || v.name}
+                rowName={(v) => v.name}
+                onBulkDone={() => { if (selected) void loadEnv(selected); }}
+                bulkActions={[bulkDelete<ExpoEnvVar>((v) => runServerMutation(panelId, token, () => serverExpoApi.envDelete(panelId, token, {
+                  path: selected.path, ...(selected.projectId ? { projectId: selected.projectId } : {}), id: v.id ?? "" })), (v) => !!v.id)]}
                 rowActions={envRowActions}
                 loading={envLoading}
                 onRowAction={(id, row) => {
-                  // Sólo las variables respaldadas por GraphQL (con id) son editables/eliminables.
-                  if (!row.id) {
-                    showToast(t.env.readOnly, true);
-                    return;
-                  }
                   if (id === "edit") setEnvDialog({ mode: "edit", row });
                   else if (id === "delete") setConfirmDelEnv(row);
                 }}
-              /></> : <InfoBox tone="info">{t.env.noProject}</InfoBox>}</View>
-        </ModuleGrid>
+              /></> : null}</ModuleTabPanel>
       </ServerModuleScreen>
       <FormDrawer visible={settingsOpen} onClose={()=>setSettingsOpen(false)} title={t.config.title} language={language}>          <View style={{ gap: 12 }}>
             <Text style={{ color: tokens.textPrimary, fontSize: 15, fontWeight: "700" }}>{t.config.title}</Text>
@@ -639,14 +657,8 @@ export function ExpoScreen({ panelId, token, onBack }: { panelId: string; token:
         />
       ) : null}
 
-      {devClientOpen && selected ? (
-        <DevClientDialog
-          panelId={panelId}
-          token={token}
-          path={selected.path}
-          onClose={() => setDevClientOpen(false)}
-          onToast={showToast}
-        />
+      {liveProject ? (
+        <LiveQrDrawer key={liveProject.path} panelId={panelId} token={token} project={liveProject} session={live.sessions[liveProject.path]} onSession={(session) => live.set(liveProject.path, session)} onClose={() => setLiveProject(null)} />
       ) : null}
 
       {googleOpen && selected ? (

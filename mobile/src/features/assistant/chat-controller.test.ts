@@ -12,11 +12,11 @@ vi.mock("../../api/client", () => ({
   luxAssistantProxy: vi.fn(async () => null),
   luxAssistantProxyOk: vi.fn(async () => true),
   streamServerAssistant: vi.fn(async () => ({ ok: true })),
-  getServerAssistantProviders: vi.fn(async () => null),
+  invalidateAssistantReads: vi.fn(),
 }));
 vi.mock("./attachments", () => ({
   guessMime: vi.fn(() => "application/octet-stream"),
-  pickDocuments: vi.fn(async () => ({ attachments: [], oversize: false, failed: false })),
+  pickDocuments: vi.fn(async () => ({ attachments: [], oversize: false, failed: false, unsupported: false })),
   readClipboardImage: vi.fn(async () => null),
 }));
 vi.mock("../../lib/chat-session-store", () => ({
@@ -25,11 +25,9 @@ vi.mock("../../lib/chat-session-store", () => ({
 }));
 
 import {
-  getServerAssistantProviders,
   luxAssistantProxy,
   luxAssistantProxyOk,
   streamServerAssistant,
-  type AssistantEvent,
   type AssistantStreamResult,
 } from "../../api/client";
 import { loadChatSession, saveChatSession } from "../../lib/chat-session-store";
@@ -40,7 +38,6 @@ import { setVoiceInputLock } from "./input-lock";
 const proxyMock = vi.mocked(luxAssistantProxy);
 const proxyOkMock = vi.mocked(luxAssistantProxyOk);
 const streamMock = vi.mocked(streamServerAssistant);
-const providersMock = vi.mocked(getServerAssistantProviders);
 
 // El store/controller son singletons de módulo: cada test usa un panelId propio.
 let seq = 0;
@@ -109,7 +106,7 @@ describe("chatController.send", () => {
     expect(chatStore.getSession(p).conversationId).toBe("c1");
     expect(chatStore.getComposer(p)).toMatchObject({ busy: false, input: "" });
     expect(chatStore.getChat(p).usageRefreshKey).toBe(1);
-    expect(saveChatSession).toHaveBeenCalledWith(p, { conversationId: "c1", provider: "" });
+    expect(saveChatSession).toHaveBeenCalledWith(p, { conversationId: "c1" });
   });
 
   it("cierra la consola y permite reintentar cuando el agente termina sin respuesta final", async () => {
@@ -604,17 +601,139 @@ describe("chatController.retryLast", () => {
   });
 });
 
-describe("chatController.setProvider", () => {
-  it("el cambio de proveedor conserva la conversación y sus mensajes", () => {
+describe("selección de IA compartida", () => {
+  const config = { activeProvider: "claude", defaultChatProvider: "claude", defaultChatModel: "opus", defaultChatEffort: "high", providers: { claude: { active: true }, codex: { active: true }, grok: { active: false } } };
+  /** Servidor mínimo: aplica cada PUT como `withSingleSelection`. */
+  function server(initial: Record<string, unknown> = config) {
+    const state = { config: { ...initial } as Record<string, unknown>, puts: [] as unknown[], fail: false, gate: null as Promise<void> | null };
+    proxyMock.mockImplementation(async (_p, _t, method, path, body) => {
+      if (path === "/api/ai/config" && method === "GET") return { config: state.config } as never;
+      if (path === "/api/ai/config" && method === "PUT") {
+        state.puts.push(body);
+        if (state.gate) await state.gate;
+        if (state.fail) return null as never;
+        state.config = { ...state.config, ...(body as object) };
+        return { config: state.config } as never;
+      }
+      if (path.includes("/messages")) return { items: [{ role: "assistant", content: "ok" }] } as never;
+      return defaultConversationResponse(method, path) as never;
+    });
+    return state;
+  }
+  async function loaded(initial?: Record<string, unknown>) {
+    const p = setupPanel(), state = server(initial);
+    chatController.loadProviders(p);
+    await vi.waitFor(() => expect(chatStore.getSession(p).providers.length).toBeGreaterThan(0));
+    return { p, state };
+  }
+
+  it("carga la elección del servidor una sola vez", async () => {
+    const { p } = await loaded();
+    expect(chatStore.getSession(p)).toMatchObject({ provider: "claude", model: "opus", effort: "high", providers: ["claude", "codex"] });
+    chatController.loadProviders(p);
+    expect(proxyMock.mock.calls.filter(c => c[3] === "/api/ai/config")).toHaveLength(1);
+  });
+
+  it("un fallo transitorio de lectura se reintenta en el siguiente montaje", async () => {
     const p = setupPanel();
-    chatController.setProvider(p, "claude"); // inicial (prev "")
-    chatStore.patchSession(p, { conversationId: "c-prov" });
-    chatStore.setMessages(p, [{ role: "user", content: "hola" }]);
-    chatController.setProvider(p, "claude"); // sin cambio → no-op
-    expect(chatStore.getChat(p).messages).toHaveLength(1);
-    chatController.setProvider(p, "gemini"); // continúa en el mismo chat
-    expect(chatStore.getSession(p).conversationId).toBe("c-prov");
-    expect(chatStore.getChat(p).messages).toHaveLength(1);
+    chatController.loadProviders(p);
+    await new Promise((res) => setTimeout(res, 0));
+    expect(chatStore.getSession(p).providers).toEqual([]);
+    server();
+    chatController.loadProviders(p);
+    await vi.waitFor(() => expect(chatStore.getSession(p).provider).toBe("claude"));
+  });
+
+  it("abrir otro chat o crear uno conserva la misma IA y no escribe en la conversación", async () => {
+    const { p, state } = await loaded();
+    chatController.openConversation(p, "codex-chat"); // su metadato dice codex
+    await vi.waitFor(() => expect(chatStore.getChat(p).messages[0]?.content).toBe("ok"));
+    chatController.newConversation(p);
+    expect(chatStore.getSession(p)).toMatchObject({ provider: "claude", model: "opus", effort: "high" });
+    expect(await chatController.setProvider(p, "codex")).toBe(true);
+    expect(state.puts).toEqual([{ defaultChatProvider: "codex", defaultChatModel: "" }]);
+    expect(chatStore.getSession(p)).toMatchObject({ provider: "codex", model: "", effort: "high" });
+    expect(proxyMock.mock.calls.some(c => c[2] === "PATCH")).toBe(false);
+  });
+
+  it("guarda de uno en uno y solo el último valor", async () => {
+    const { p, state } = await loaded();
+    let release!: () => void;
+    state.gate = new Promise<void>(res => { release = res; });
+    void chatController.selectAi(p, { model: "a" });
+    void chatController.selectAi(p, { model: "b" });
+    const last = chatController.selectAi(p, { model: "c", effort: "low" });
+    expect(chatStore.getSession(p)).toMatchObject({ model: "c", effort: "low" });
+    expect(state.puts).toHaveLength(1);
+    release();
+    expect(await last).toBe(true);
+    expect(state.puts).toEqual([{ defaultChatModel: "a" }, { defaultChatModel: "c", defaultChatEffort: "low" }]);
+    expect(chatStore.getSession(p)).toMatchObject({ model: "c", effort: "low" });
+  });
+
+  it("el mensaje espera a que se guarde la IA elegida", async () => {
+    const { p, state } = await loaded();
+    chatStore.patchSession(p, { conversationId: "a" });
+    let release!: () => void;
+    state.gate = new Promise<void>(res => { release = res; });
+    void chatController.setProvider(p, "codex");
+    const sent = chatController.send(p, { text: "hola" });
+    await Promise.resolve();
+    expect(streamMock).not.toHaveBeenCalled();
+    release();
+    await sent;
+    expect(streamMock.mock.calls[0][4]).toMatchObject({ provider: "codex" });
+  });
+
+  it("si no se guarda, vuelve a la del servidor, avisa y no envía ese mensaje", async () => {
+    const { p, state } = await loaded();
+    chatStore.patchSession(p, { conversationId: "a" });
+    chatStore.patchComposer(p, { input: "hola" });
+    state.fail = true;
+    const change = chatController.setProvider(p, "codex");
+    await chatController.send(p);
+    expect(await change).toBe(false);
+    expect(chatStore.getSession(p)).toMatchObject({ provider: "claude", model: "opus" });
+    expect(chatStore.getChat(p).notice).toEqual({ kind: "aiSelection" });
+    expect(streamMock).not.toHaveBeenCalled();
+    expect(chatStore.getComposer(p).input).toBe("hola");
+    // El siguiente intento sale con la IA que sí está guardada.
+    await chatController.send(p);
+    expect(streamMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("recoge un cambio hecho en la web y no pisa uno que se está guardando", async () => {
+    const { p, state } = await loaded();
+    state.config = { ...state.config, defaultChatProvider: "codex", defaultChatModel: "auto" };
+    await chatController.refreshAiSelection(p);
+    expect(chatStore.getSession(p)).toMatchObject({ provider: "codex", model: "" });
+    let release!: () => void;
+    state.gate = new Promise<void>(res => { release = res; });
+    const saving = chatController.selectAi(p, { model: "nuevo" });
+    await chatController.refreshAiSelection(p);
+    expect(chatStore.getSession(p).model).toBe("nuevo");
+    release(); await saving;
+  });
+
+  it("sin elección previa y con el proveedor implícito apagado, elige uno activo", async () => {
+    const { p, state } = await loaded({ activeProvider: "claude", providers: { claude: { active: false }, codex: { active: true } } });
+    await vi.waitFor(() => expect(chatStore.getSession(p).provider).toBe("codex"));
+    expect(state.puts).toEqual([{ defaultChatProvider: "codex", defaultChatModel: "" }]);
+  });
+
+  it("un modelo que la cuenta ya no tiene vuelve a Auto solo con catálogo verificado", async () => {
+    const { p, state } = await loaded();
+    const base = proxyMock.getMockImplementation()!;
+    let status = "unverified";
+    proxyMock.mockImplementation(async (...args) => args[3].endsWith("/models")
+      ? { catalog: { status, models: [{ id: "sonnet", available: true }, { id: "opus", available: false }] } } as never
+      : base(...args));
+    expect(await chatController.loadProviderModels(p, "claude")).toBeNull();
+    expect(chatStore.getSession(p).model).toBe("opus");
+    status = "verified";
+    expect(await chatController.loadProviderModels(p, "claude")).toEqual(["sonnet"]);
+    await vi.waitFor(() => expect(state.puts).toEqual([{ defaultChatModel: "" }]));
+    expect(chatStore.getSession(p).model).toBe("");
   });
 });
 
@@ -713,9 +832,9 @@ describe("chatController — cola explícita y portada", () => {
 });
 
 describe("chatController.ensureDiskRestore", () => {
-  it("reabre el hilo persistido (proveedor incluido) una sola vez por proceso", async () => {
+  it("reabre el hilo persistido una sola vez por proceso", async () => {
     const p = `panel-ctl-${++seq}`;
-    vi.mocked(loadChatSession).mockResolvedValueOnce({ conversationId: "c-disk", provider: "gemini" });
+    vi.mocked(loadChatSession).mockResolvedValueOnce({ conversationId: "c-disk" });
     mockProxy((method, path) =>
       method === "GET" && path.startsWith("/api/ai/conversations/c-disk/messages")
         ? { items: [{ role: "user", textOriginal: "restaurado" }, { role: "assistant", textTranslated: "ok" }] }
@@ -723,7 +842,6 @@ describe("chatController.ensureDiskRestore", () => {
     chatController.configure(p, { token: "tok" });
     chatController.ensureDiskRestore(p);
     await vi.waitFor(() => expect(chatStore.getSession(p).conversationId).toBe("c-disk"));
-    expect(chatStore.getSession(p).provider).toBe("codex");
     expect(chatStore.getComposer(p).started).toBe(true);
     await vi.waitFor(() => expect(chatStore.getChat(p).messages).toHaveLength(2));
     // Segunda llamada: ya intentado → no vuelve a leer disco.
@@ -733,93 +851,57 @@ describe("chatController.ensureDiskRestore", () => {
   });
 });
 
-describe("chatController.loadProviders", () => {
-  it("publica la lista y fija el preferido (default de config primero)", async () => {
-    const p = setupPanel();
-    providersMock.mockResolvedValueOnce({ providers: ["claude", "gemini"], activeProvider: "gemini" } as never);
-    mockProxy((method, path) =>
-      method === "GET" && path === "/api/ai/config" ? { config: { defaultChatProvider: "claude" } } : null);
-    chatController.loadProviders(p);
-    await vi.waitFor(() => expect(chatStore.getSession(p).provider).toBe("claude"));
-    expect(chatStore.getSession(p).providers).toEqual(["claude", "gemini"]);
-    // Idempotente: una sola carga por panel.
-    chatController.loadProviders(p);
-    expect(providersMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("un fallo transitorio NO deja el panel sin proveedores: se reintenta", async () => {
-    const p = setupPanel();
-    providersMock.mockClear();
-    providersMock.mockResolvedValueOnce(null as never);
-    chatController.loadProviders(p);
-    await new Promise((res) => setTimeout(res, 0));
-    expect(providersMock).toHaveBeenCalledTimes(1);
-    expect(chatStore.getSession(p).providers).toEqual([]);
-    // El cerrojo se revirtió → el siguiente montaje del chat vuelve a intentarlo.
-    providersMock.mockResolvedValueOnce({ providers: ["claude"], activeProvider: "claude" } as never);
-    chatController.loadProviders(p);
-    await vi.waitFor(() => expect(chatStore.getSession(p).providers).toEqual(["claude"]));
-    expect(providersMock).toHaveBeenCalledTimes(2);
-  });
-});
-
 describe("opciones propias de cada conversación", () => {
-  it("restaura proveedor, modelo, esfuerzo, aprobación y proyecto al cambiar de chat", async () => {
+  it("restaura aprobación y proyecto al cambiar de chat", async () => {
     const p = setupPanel();
     const metas = {
-      a: { id: "a", provider: "codex", model: "model-a", effort: "high", approvalMode: "plan", projectId: "pa" },
-      b: { id: "b", provider: "claude", model: "model-b", effort: "low", approvalMode: "manual", projectId: null },
+      a: { id: "a", approvalMode: "plan", projectId: "pa" },
+      b: { id: "b", approvalMode: "manual", projectId: null },
     };
     mockProxy((method, path) => {
-      if (path.endsWith("/messages?limit=200&offset=0")) return { items: [] };
       if (path.includes("/messages")) return { items: [{ role: "assistant", content: "ok" }] };
       const id = path.split("/").at(-1) as keyof typeof metas;
-      if (method === "GET" && metas[id]) return { conversation: metas[id] };
-      return null;
+      return method === "GET" && metas[id] ? { conversation: metas[id] } : null;
     });
     chatController.openConversation(p, "a");
     await vi.waitFor(() => expect(chatStore.getComposer(p).approvalMode).toBe("plan"));
-    expect(chatStore.getSession(p)).toMatchObject({ provider: "codex", model: "model-a", effort: "high", projectId: "pa" });
+    expect(chatStore.getSession(p).projectId).toBe("pa");
     chatController.openConversation(p, "b");
-    await vi.waitFor(() => expect(chatStore.getSession(p).model).toBe("model-b"));
-    expect(chatStore.getSession(p)).toMatchObject({ provider: "claude", effort: "low", projectId: null });
-    expect(chatStore.getComposer(p).approvalMode).toBe("manual");
-    chatController.newConversation(p);
-    expect(chatStore.getSession(p)).toMatchObject({ model: "", projectId: null });
+    await vi.waitFor(() => expect(chatStore.getSession(p).projectId).toBeNull());
     expect(chatStore.getComposer(p).approvalMode).toBe("manual");
   });
 
-  it("un cambio del selector solo escribe en el chat capturado", async () => {
+  it("el modo de aprobación solo se escribe en el chat capturado", async () => {
     const p = setupPanel();
-    chatStore.patchSession(p, { conversationId: "a", provider: "codex" });
-    await chatController.setOptions(p, { model: "ma", approvalMode: "plan" });
-    expect(proxyMock).toHaveBeenCalledWith(p, "tok", "PATCH", "/api/ai/conversations/a", { model: "ma", approvalMode: "plan" });
-    expect(proxyMock.mock.calls.some(c => c[3] === "/api/ai/config")).toBe(false);
+    chatStore.patchSession(p, { conversationId: "a" });
+    await chatController.setOptions(p, { approvalMode: "plan" });
+    expect(proxyMock).toHaveBeenCalledWith(p, "tok", "PATCH", "/api/ai/conversations/a", { approvalMode: "plan" });
+    expect(proxyMock.mock.calls.some(c => c[3] === "/api/ai/config" && c[2] === "PUT")).toBe(false);
   });
 
   it("espera un guardado pendiente al volver rápidamente al mismo chat", async () => {
     const p = setupPanel();
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
-    let model = "anterior";
+    let approvalMode = "manual";
     proxyMock.mockImplementation(async (_panel, _token, method, path, body) => {
       if (method === "PATCH") {
         await pending;
-        model = (body as { model: string }).model;
-        return { conversation: { id: "a", model } } as never;
+        approvalMode = (body as { approvalMode: string }).approvalMode;
+        return { conversation: { id: "a", approvalMode } } as never;
       }
       if (path.includes("/messages")) return { items: [{ role: "assistant", content: "ok" }] } as never;
-      return { conversation: { id: path.split("/").at(-1), provider: "codex", model, approvalMode: "manual" } } as never;
+      return { conversation: { id: path.split("/").at(-1), approvalMode: path.endsWith("/a") ? approvalMode : "manual" } } as never;
     });
-    chatStore.patchSession(p, { conversationId: "a", provider: "codex" });
-    const write = chatController.setOptions(p, { model: "guardado" });
+    chatStore.patchSession(p, { conversationId: "a" });
+    const write = chatController.setOptions(p, { approvalMode: "plan" });
     await Promise.resolve();
     chatController.openConversation(p, "b");
     chatController.openConversation(p, "a");
     await Promise.resolve();
     expect(proxyMock.mock.calls.some(c => c[2] === "GET" && c[3] === "/api/ai/conversations/a")).toBe(false);
     release(); await write;
-    await vi.waitFor(() => expect(chatStore.getSession(p).model).toBe("guardado"));
+    await vi.waitFor(() => expect(chatStore.getComposer(p).approvalMode).toBe("plan"));
   });
 
   it("un fallo al guardar las opciones impide enviar con otra política", async () => {

@@ -95,7 +95,7 @@ export function NativeTerminalScreen({ panelId, token, onBack }: {
   };
   return (
     <View style={[styles.root, { backgroundColor: "#0b1220", paddingTop: context?.insideWorkspace || context?.insideModuleDrawer ? 0 : insets.top }]}>
-      <NativeModuleHeader title={nativeText("Terminal")} subtitle={consoles.find((row) => row.id === selected)?.name}
+      <NativeModuleHeader title={consoles.find((row) => row.id === selected)?.name ?? nativeText("Terminal")}
         onSettings={() => openPane("config")}
         closeLabel={es ? nativeText("Volver al chat") : nativeText("Return to chat")}
         onClose={() => { actions.current.get(selected)?.blur(); Keyboard.dismiss(); onBack(); }}

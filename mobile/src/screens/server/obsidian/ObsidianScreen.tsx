@@ -391,7 +391,7 @@ export function ObsidianScreen({ panelId, token, onBack }: { panelId: string; to
         onBack={onBack}
         settingsPages={settingsPages}
         action={{label:t.newNote,onPress:()=>setEditor({mode:"create"})}}
-        headerActions={<Button label={t.dailyNote} variant="secondary" size="sm" disabled={!selected} onPress={()=>setDailyOpen(true)}/>}
+        headerActions={[{label:t.dailyNote,disabled:!selected,onPress:()=>setDailyOpen(true)}]}
         guardCode={guardCode}
         onRetry={onRefresh}
         refreshing={refreshing}
@@ -399,7 +399,7 @@ export function ObsidianScreen({ panelId, token, onBack }: { panelId: string; to
       >
         <Select value={selected?.id ?? ""} placeholder={nativeText("Seleccionar vault")} options={vaults.map(v=>({value:v.id,label:v.name}))} onChange={id=>{const vault=vaults.find(v=>v.id===id);if(vault){setEditor(null);openVault(vault);}}}/>
         {width < 1024 ? <View style={{flexDirection:"row",gap:8}}><Button label={nativeText("Árbol")} variant={pane==="tree"?"primary":"ghost"} onPress={()=>setPane("tree")}/><Button label={nativeText("Editor")} variant={pane==="editor"?"primary":"ghost"} onPress={()=>setPane("editor")}/></View> : null}
-        <ModuleSplitLayout sidebar={<View style={{display:width < 1024 && pane !== "tree"?"none":"flex",gap:10}}><Input value={query} onChangeText={setQuery} placeholder={t.contentSearch.placeholder} onSubmitEditing={runSearch}/><Button label={t.contentSearch.button} loading={searching} onPress={runSearch}/><ScrollView style={{maxHeight:560}}>{(searchHits ?? notes).map((note,index)=><Pressable key={`${note.path}:${index}`} accessibilityRole="button" onPress={()=>setEditor({mode:"edit",path:note.path})} style={{minHeight:44,paddingVertical:8,paddingLeft:Math.min(note.path.split("/").length-1,6)*12,gap:4,backgroundColor:editor?.path===note.path?tokens.brandDim:"transparent"}}><Text style={{color:tokens.textPrimary,fontSize:13}}>▱ {note.path}</Text>{"text" in note?<Text style={{color:tokens.textMuted,fontSize:12}}>{note.text}</Text>:null}</Pressable>)}</ScrollView></View>}>
+        <ModuleSplitLayout sidebar={<View style={{display:width < 1024 && pane !== "tree"?"none":"flex",gap:10}}><Input draft={false} value={query} onChangeText={setQuery} placeholder={t.contentSearch.placeholder} onSubmitEditing={runSearch}/><Button label={t.contentSearch.button} loading={searching} onPress={runSearch}/><ScrollView style={{maxHeight:560}}>{(searchHits ?? notes).map((note,index)=><Pressable key={`${note.path}:${index}`} accessibilityRole="button" onPress={()=>setEditor({mode:"edit",path:note.path})} style={{minHeight:44,paddingVertical:8,paddingLeft:Math.min(note.path.split("/").length-1,6)*12,gap:4,backgroundColor:editor?.path===note.path?tokens.brandDim:"transparent"}}><Text style={{color:tokens.textPrimary,fontSize:13}}>▱ {note.path}</Text>{"text" in note?<Text style={{color:tokens.textMuted,fontSize:12}}>{note.text}</Text>:null}</Pressable>)}</ScrollView></View>}>
           <View style={{display:width < 1024 && pane !== "editor"?"none":"flex",gap:12}}>
       {editor && selected ? (
         <NoteEditorDialog embedded editorMode={prefs.data?.editorMode ?? "edit"} fontSize={prefs.data?.fontSize ?? 14}

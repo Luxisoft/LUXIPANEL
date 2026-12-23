@@ -18,7 +18,7 @@
 import { voiceInputLocked, onVoiceInputUnlocked } from "./input-lock";
 import { stopRealtimeVoice } from "./realtime-voice";
 import {
-  getServerAssistantProviders,
+  invalidateAssistantReads,
   luxAssistantProxy,
   luxAssistantProxyOk,
   streamServerAssistant,
@@ -32,9 +32,13 @@ import { chatStore } from "./chat-store";
 import { mapStoredMessages, type StoredMessagesResponse } from "./conversations";
 import { mergeAttachments, MAX_TOTAL_ATTACHMENT_BASE64 } from "./attachment-limits";
 import { buildOutgoingHistory } from "./outgoing-history";
-import { composerImageSupported, resolvePreferredProvider, type ActiveProviderConfig } from "./providers";
-import { deleteLocalFile, guessMime, pickDocuments, readClipboardImage, type LocalFileAttachment } from "./attachments";
-import type { AssistantContextWindow, ChatAttachment, ChatMsg, Project } from "./types";
+import { attachmentTypes, type ActiveProviderConfig } from "./providers";
+import {
+  chatProviders, firstUsableProvider, savedSelection, selectionBody, verifiedModels,
+  type AiSelection, type ProviderCatalog, type SharedAiConfig,
+} from "./ai-selection";
+import { deleteLocalFile, pickDocuments, readClipboardImage, type LocalFileAttachment } from "./attachments";
+import type { AssistantContextWindow, ChatMsg, Project } from "./types";
 
 // ─── Runtime por panel (no reactivo: cerrojos, abort, secuencias) ────────────
 
@@ -43,16 +47,18 @@ type UiHandlers = {
   terminal?: () => void;
 };
 
-type ChatOptions = {
-  provider?: string; model?: string; effort?: "" | "low" | "medium" | "high" | "xhigh";
-  approvalMode?: "manual" | "auto" | "plan";
-};
+/** What still belongs to each chat. The AI is one shared selection. */
+type ChatOptions = { approvalMode?: "manual" | "auto" | "plan" };
 type PanelRuntime = {
   stopMcpRecovery?: () => void;
   loadingOptions?: boolean;
   optionsError?: boolean;
   optionWrites?: Promise<boolean>;
   optionWritesByConversation?: Map<string, Promise<boolean>>;
+  /** Last AI selection confirmed by the server, latest unsent change and save in progress. */
+  savedAi?: AiSelection;
+  queuedAi?: Partial<AiSelection> | null;
+  savingAi?: Promise<boolean> | null;
   token: string;
   /** Cerrojo síncrono anti doble-envío: `busy` (store) se propaga async y dos
    *  envíos seguidos colarían dos consultas antes del re-render. */
@@ -107,13 +113,12 @@ function rt(panelId: string): PanelRuntime {
   return r;
 }
 
-/** Persiste A DISCO el hilo activo (conversación + proveedor) para reabrirlo
- *  tras un cierre total del SO. En background normal basta el store en memoria. */
+/** Persiste A DISCO el hilo activo para reabrirlo tras un cierre total del SO.
+ *  En background normal basta el store en memoria. */
 function persist(panelId: string): void {
   const r = rt(panelId);
   if (!r.token) return;
-  const { conversationId, provider } = chatStore.getSession(panelId);
-  void saveChatSession(panelId, { conversationId, provider });
+  void saveChatSession(panelId, { conversationId: chatStore.getSession(panelId).conversationId });
 }
 
 // ─── Configuración / ciclo de vida ───────────────────────────────────────────
@@ -152,48 +157,105 @@ function ensureDiskRestore(panelId: string): void {
   void loadChatSession(panelId).then((sess) => {
     if (!sess?.conversationId) return;
     if (chatStore.getChat(panelId).messages.length > 0) return; // llegó algo mientras leíamos
-    if (sess.provider) chatStore.patchSession(panelId, { provider: sess.provider });
     chatStore.setStarted(panelId, true);
     openConversation(panelId, sess.conversationId);
   });
 }
 
-// ─── Proveedores ─────────────────────────────────────────────────────────────
+// ─── Selección de IA (una por usuario y servidor) ────────────────────────────
 
-/** Carga los proveedores usables (una vez por panel) y fija el preferido. */
+async function readAiConfig(panelId: string, token: string): Promise<SharedAiConfig | null> {
+  const body = await luxAssistantProxy<{ config?: SharedAiConfig }>(panelId, token, "GET", "/api/ai/config").catch(() => null);
+  return body?.config ?? null;
+}
+
+/** Publica proveedores y selección guardada. Un cambio aún sin guardar manda. */
+function applyAiConfig(panelId: string, config: SharedAiConfig): void {
+  const r = rt(panelId);
+  r.savedAi = savedSelection(config);
+  const { effort, ...rest } = { ...r.savedAi, ...r.queuedAi };
+  chatStore.patchSession(panelId, { ...(config.providers ? { providers: chatProviders(config) } : {}), ...rest, effort: effort || undefined });
+}
+
+/** Carga la selección compartida y los proveedores del chat (una vez por panel). */
 function loadProviders(panelId: string): void {
   const r = rt(panelId);
   if (r.providersLoaded || !r.token) return;
   r.providersLoaded = true;
-  void (async () => {
-    const res = await getServerAssistantProviders(panelId, r.token).catch(() => null);
-    // Fallo transitorio (red / túnel caído): revierte el cerrojo o el panel se
-    // queda SIN proveedores para siempre (selector vacío y fallback duro a
-    // "claude"); así el próximo montaje del chat lo reintenta.
-    if (!res) { r.providersLoaded = false; return; }
-    chatStore.patchSession(panelId, { providers: res.providers });
-    let defaultChatProvider: string | undefined;
-    try {
-      const cfg = await luxAssistantProxy<{ config?: { defaultChatProvider?: string } }>(
-        panelId, r.token, "GET", "/api/ai/config",
-      );
-      defaultChatProvider = cfg?.config?.defaultChatProvider || undefined;
-    } catch { /* sin default de chat → cae a activeProvider */ }
-    if (chatStore.getSession(panelId).conversationId) return;
-    setProvider(panelId, resolvePreferredProvider({
-      current: chatStore.getSession(panelId).provider,
-      defaultChatProvider,
-      activeProvider: res.activeProvider,
-      providers: res.providers,
-    }));
-  })();
+  const token = r.token;
+  void readAiConfig(panelId, token).then((config) => {
+    if (runtimes.get(panelId) !== r) return;
+    // Fallo transitorio (red / túnel caído): revierte el cerrojo para que el
+    // próximo montaje del chat lo reintente en vez de quedarse sin selector.
+    if (!config || r.token !== token) { r.providersLoaded = false; return; }
+    applyAiConfig(panelId, config);
+    const first = firstUsableProvider(config);
+    if (first && !r.savingAi) void setProvider(panelId, first);
+  });
 }
 
-/** Cambia el proveedor del chat abierto y guarda solo sus opciones. */
-function setProvider(panelId: string, provider: string): void {
-  if (chatStore.getSession(panelId).provider === provider) return;
-  void setOptions(panelId, { provider, model: "", effort: "" });
+/** Recoge un cambio hecho en otro sitio (`/model`, web u otro dispositivo). */
+async function refreshAiSelection(panelId: string): Promise<void> {
+  const r = rt(panelId), token = r.token;
+  if (!token || r.savingAi || !r.providersLoaded) return;
+  invalidateAssistantReads();
+  const config = await readAiConfig(panelId, token);
+  if (!config || r.savingAi || runtimes.get(panelId) !== r || r.token !== token) return;
+  applyAiConfig(panelId, config);
+}
+
+/**
+ * Cambia la IA de TODOS los chats, proyectos y agentes. Se ve al instante; los
+ * guardados van de uno en uno con el último valor, y si uno falla se vuelve a lo
+ * que tiene el servidor.
+ */
+function selectAi(panelId: string, patch: Partial<AiSelection>): Promise<boolean> {
+  const r = rt(panelId);
+  if (!r.token) return Promise.resolve(false);
+  const { effort, ...rest } = patch;
+  chatStore.patchSession(panelId, { ...rest, ...(effort !== undefined ? { effort: effort || undefined } : {}) });
+  r.queuedAi = { ...r.queuedAi, ...patch };
+  return r.savingAi ??= saveAi(panelId, r, r.token);
+}
+
+async function saveAi(panelId: string, r: PanelRuntime, token: string): Promise<boolean> {
+  let ok = true;
+  while (r.queuedAi) {
+    const patch = r.queuedAi;
+    r.queuedAi = null;
+    const res = await luxAssistantProxy<{ config?: SharedAiConfig }>(panelId, token, "PUT", "/api/ai/config", selectionBody(patch)).catch(() => null);
+    // Nunca lleves la elección a otra sesión o cuenta.
+    if (runtimes.get(panelId) !== r || r.token !== token) { r.queuedAi = null; ok = false; break; }
+    if (res?.config) { applyAiConfig(panelId, res.config); continue; }
+    r.queuedAi = null;
+    ok = false;
+    if (r.savedAi) chatStore.patchSession(panelId, { ...r.savedAi, effort: r.savedAi.effort || undefined });
+    chatStore.patchChat(panelId, { notice: { kind: "aiSelection" } });
+  }
+  r.savingAi = null;
   void refreshProviderConfig(panelId);
+  return ok;
+}
+
+/** Un modelo pertenece a su proveedor: otro proveedor empieza en Auto. */
+function setProvider(panelId: string, provider: string): Promise<boolean> {
+  if (chatStore.getSession(panelId).provider === provider) return rt(panelId).savingAi ?? Promise.resolve(true);
+  return selectAi(panelId, { provider, model: "" });
+}
+
+/** Modelos que la cuenta puede usar con ese proveedor (`null` = sin verificar).
+ *  Si el modelo guardado ya no está disponible, la selección vuelve a Auto. */
+async function loadProviderModels(panelId: string, provider: string): Promise<string[] | null> {
+  const r = rt(panelId), token = r.token;
+  if (!token || !provider) return null;
+  const body = await luxAssistantProxy<{ catalog?: ProviderCatalog }>(
+    panelId, token, "GET", `/api/ai/config/providers/${encodeURIComponent(provider)}/models`,
+  ).catch(() => null);
+  const models = verifiedModels(body?.catalog);
+  if (runtimes.get(panelId) !== r || r.token !== token) return null;
+  const current = chatStore.getSession(panelId);
+  if (models && current.provider === provider && current.model && !models.includes(current.model) && !r.savingAi) void selectAi(panelId, { model: "" });
+  return models;
 }
 
 /** Persist only explicit composer edits, bound to the captured conversation. */
@@ -201,10 +263,7 @@ async function setOptions(panelId: string, patch: ChatOptions): Promise<boolean>
   const r = rt(panelId), session = chatStore.getSession(panelId);
   if (r.loadingOptions) return false;
   const id = session.conversationId, token = r.token;
-  const { approvalMode, effort, ...rest } = patch;
-  chatStore.patchSession(panelId, { ...rest, ...(effort !== undefined ? { effort: effort || undefined } : {}) });
-  if (approvalMode) chatStore.patchComposer(panelId, { approvalMode });
-  persist(panelId);
+  if (patch.approvalMode) chatStore.patchComposer(panelId, { approvalMode: patch.approvalMode });
   if (!id) return true;
   const writes = r.optionWritesByConversation ??= new Map();
   const write = (writes.get(id) ?? Promise.resolve(true)).then(async () => {
@@ -238,20 +297,17 @@ function setConversationId(panelId: string, conversationId: string | null): void
 async function refreshProviderConfig(panelId: string): Promise<void> {
   const r = rt(panelId);
   const seq = ++r.cfgSeq;
-  const { provider } = chatStore.getSession(panelId);
+  const { provider, model } = chatStore.getSession(panelId);
   const started = chatStore.getComposer(panelId).started;
   const apply = (cfg: ActiveProviderConfig | null): void => {
     if (seq !== r.cfgSeq) return;
     chatStore.patchChat(panelId, { activeProviderCfg: cfg });
-    chatStore.patchComposer(panelId, { imageAttachSupported: composerImageSupported(provider, cfg) });
+    chatStore.patchComposer(panelId, { attachmentTypes: attachmentTypes(provider, cfg) });
   };
   if (!r.token || !provider || !started) { apply(null); return; }
-  const body = await luxAssistantProxy<{ config?: { providers?: Record<string, { mode: "api" | "cli"; api?: { model?: string }; cli?: { model?: string } }> } }>(
-    panelId, r.token, "GET", "/api/ai/config",
-  );
-  const ps = body?.config?.providers?.[provider];
-  if (!ps) { apply(null); return; }
-  apply({ mode: ps.mode, model: ps.mode === "cli" ? (ps.cli?.model ?? "") : (ps.api?.model ?? "") });
+  const ps = (await readAiConfig(panelId, r.token))?.providers?.[provider];
+  if (!ps?.mode) { apply(null); return; }
+  apply({ mode: ps.mode, model: model || (ps.mode === "cli" ? (ps.cli?.model ?? "") : (ps.api?.model ?? "")) });
 }
 
 // ─── Conversaciones ──────────────────────────────────────────────────────────
@@ -296,7 +352,7 @@ function openConversation(panelId: string, id: string): void {
   }
   // Abrir un hilo existente desliga el agente "recién elegido" (su banner solo
   // aplica a un chat nuevo ligado a ese agente) y el proyecto pendiente.
-  chatStore.patchSession(panelId, { agentId: null, agentName: null, projectId: null, model: "", effort: undefined });
+  chatStore.patchSession(panelId, { agentId: null, agentName: null, projectId: null });
   chatStore.patchComposer(panelId, { approvalMode: "manual" });
   setConversationId(panelId, id);
   // Un error del hilo anterior pertenece a ese hilo. Sin limpiar el aviso,
@@ -326,7 +382,6 @@ function openConversation(panelId: string, id: string): void {
       return;
     }
     chatStore.patchSession(panelId, {
-      provider: meta.provider ?? "", model: meta.model ?? "", effort: meta.effort || undefined,
       projectId: meta.projectId ?? null, agentId: meta.agentId ?? null,
     });
     chatStore.patchComposer(panelId, { approvalMode: meta.approvalMode ?? "manual" });
@@ -428,7 +483,7 @@ function newConversation(panelId: string, opts?: { projectId?: string }): void {
   r.abort = null;
   r.sending = false;
   chatStore.setBusy(panelId, false, null);
-  chatStore.patchSession(panelId, { projectId: opts?.projectId ?? null, agentId: null, agentName: null, model: "", effort: undefined });
+  chatStore.patchSession(panelId, { projectId: opts?.projectId ?? null, agentId: null, agentName: null });
   chatStore.patchComposer(panelId, { approvalMode: "manual" });
   setConversationId(panelId, null);
   chatStore.setMessages(panelId, []);
@@ -463,6 +518,10 @@ async function send(panelId: string, opts?: { text?: string; keepAttachments?: b
   if (!r.token) return;
   if (r.loadingOptions || r.optionsError) return;
   const conversationAtSend = chatStore.getSession(panelId).conversationId;
+  // Un turno nunca empieza con la IA anterior mientras se guarda la nueva.
+  if (r.savingAi) {
+    if (!await r.savingAi || runtimes.get(panelId) !== r || chatStore.getSession(panelId).conversationId !== conversationAtSend) return;
+  }
   if (r.optionWrites) {
     if (!await r.optionWrites || runtimes.get(panelId) !== r || chatStore.getSession(panelId).conversationId !== conversationAtSend) return;
   }
@@ -683,6 +742,7 @@ async function send(panelId: string, opts?: { text?: string; keepAttachments?: b
     }
     chatStore.bumpScroll(panelId);
   }
+  if (/^\/(provider|model|effort)\b/.test(text)) void refreshAiSelection(panelId);
   // Mantén el mensaje en cola hasta despacharlo: durante este relevo el usuario
   // aún puede pararlo, quitarlo o cambiar de hilo/cuenta. No uses el input como
   // transporte: contiene un borrador independiente, igual que los adjuntos.
@@ -868,13 +928,18 @@ function addAttachments(panelId: string, incoming: LocalFileAttachment[]): numbe
   return next.length - prev.length;
 }
 
-async function pickFile(panelId: string): Promise<void> {
-  const { attachments, oversize, failed } = await pickDocuments();
-  if (attachments.length) addAttachments(panelId, attachments);
+/** Elige archivos del teléfono; devuelve cuántos quedaron adjuntos (0 = cancelado o descartado). */
+async function pickFile(panelId: string): Promise<number> {
+  const types = chatStore.getComposer(panelId).attachmentTypes;
+  if (!types.length) { chatStore.patchChat(panelId, { notice: { kind: "attachUnsupported" } }); return 0; }
+  const { attachments, oversize, failed, unsupported } = await pickDocuments(types);
+  const added = attachments.length ? addAttachments(panelId, attachments) : 0;
   // Descartes del propio picker (tamaño detectado antes de leer / archivo
   // ilegible): mismo aviso visible que el merge — antes se perdían en silencio.
   if (oversize) chatStore.patchChat(panelId, { notice: { kind: "attachTooLarge" } });
+  else if (unsupported) chatStore.patchChat(panelId, { notice: { kind: "attachUnsupported" } });
   else if (failed) chatStore.patchChat(panelId, { notice: { kind: "error" } });
+  return added;
 }
 
 async function pasteImage(panelId: string): Promise<void> {
@@ -995,6 +1060,9 @@ export const chatController = {
   ensureDiskRestore,
   loadProviders,
   setProvider,
+  selectAi,
+  refreshAiSelection,
+  loadProviderModels,
   setOptions,
   setConversationId,
   refreshProviderConfig,

@@ -6,9 +6,15 @@ import {
   type Directory,
   type Message,
 } from "../api/serverUserApi";
-import { trackChatActivity, publishChatPreferences } from "./chat-activity";
+import {
+  publishChatPreferences,
+  subscribeChatPreferences,
+  trackChatActivity,
+} from "./chat-activity";
 import { CHAT_DEFAULTS, type ChatPreferences } from "./use-server-preferences";
 import { subscribeServerChat } from "./server-chat-stream";
+/** Page size of `messagingApi().messages`. */
+const MESSAGES_PAGE = 100;
 export function useServerMessaging(serverId: string, visible: boolean) {
   const api = useMemo(() => messagingApi(serverId), [serverId]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -19,28 +25,20 @@ export function useServerMessaging(serverId: string, visible: boolean) {
   const [active, setActive] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [groupsExpanded, setGroupsExpanded] = useState(false),
-    [groupPage, setGroupPage] = useState(0);
-  const groupInitialized = useRef(false);
   const [preferences, setPreferences] =
     useState<ChatPreferences>(CHAT_DEFAULTS);
   useEffect(() => {
     if (!visible) return;
     let alive = true;
+    const stop = subscribeChatPreferences(serverId, setPreferences);
     void userRequest<ChatPreferences>(serverId, "GET", "/api/preferences/chat")
       .then((value) => {
-        if (alive) {
-          setPreferences(value);
-          publishChatPreferences(serverId, value);
-          if (!groupInitialized.current) {
-            groupInitialized.current = true;
-            setGroupsExpanded(!value.groups.collapsedByDefault);
-          }
-        }
+        if (alive) publishChatPreferences(serverId, value);
       })
       .catch(() => {});
     return () => {
       alive = false;
+      stop();
     };
   }, [visible, serverId]);
   const [me, setMe] = useState("");
@@ -58,6 +56,8 @@ export function useServerMessaging(serverId: string, visible: boolean) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [listLoaded, setListLoaded] = useState(false),
+    [hasOlder, setHasOlder] = useState(false);
   const current = useRef({ active, visible });
   current.current = { active, visible };
   const generation = useRef(0);
@@ -76,6 +76,8 @@ export function useServerMessaging(serverId: string, visible: boolean) {
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error");
+    } finally {
+      setListLoaded(true);
     }
   }, [api]);
   useEffect(() => {
@@ -87,6 +89,7 @@ export function useServerMessaging(serverId: string, visible: boolean) {
   const select = useCallback(
     async (id: string) => {
       const version = ++generation.current;
+      if (current.current.active !== id) setMessages([]);
       setActive(id);
       setLoading(true);
       setError("");
@@ -94,6 +97,7 @@ export function useServerMessaging(serverId: string, visible: boolean) {
         const rows = await api.messages(id);
         if (version !== generation.current) return;
         setMessages(rows);
+        setHasOlder(rows.length >= MESSAGES_PAGE);
         if (current.current.visible) {
           await api.read(id);
           setConversations((previous) =>
@@ -170,11 +174,12 @@ export function useServerMessaging(serverId: string, visible: boolean) {
     const version = generation.current;
     try {
       const rows = await api.messages(id, first.createdAt);
-      if (version === generation.current)
-        setMessages((previous) => [
-          ...rows.filter((row) => !previous.some((item) => item.id === row.id)),
-          ...previous,
-        ]);
+      if (version !== generation.current) return;
+      setHasOlder(rows.length >= MESSAGES_PAGE);
+      setMessages((previous) => [
+        ...rows.filter((row) => !previous.some((item) => item.id === row.id)),
+        ...previous,
+      ]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error");
     } finally {
@@ -213,24 +218,12 @@ export function useServerMessaging(serverId: string, visible: boolean) {
       setBusy(false);
     }
   };
-  const size = Number(preferences.groups.latestPageSize) || 5;
-  const groups = conversations.filter((row) => row.kind !== "dm");
-  const rows = [
-    ...conversations.filter((row) => row.kind === "dm"),
-    ...(groupsExpanded
-      ? groups.slice(groupPage * size, (groupPage + 1) * size)
-      : []),
-  ];
   return {
     api,
     me,
     preferences,
-    rows,
-    groupsExpanded,
-    setGroupsExpanded,
-    groupPage,
-    setGroupPage,
-    groupPageCount: Math.ceil(groups.length / size),
+    listLoaded,
+    hasOlder,
     older,
     clearSelection: () => {
       generation.current++;

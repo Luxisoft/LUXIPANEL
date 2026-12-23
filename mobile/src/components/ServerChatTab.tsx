@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { getServerAssistantProviders } from "../api/client";
 import { useTheme } from "../hooks/useTheme";
 import { getThemeTokens } from "../theme/colors";
 import { ConversationsDrawer } from "./assistant/drawer/ConversationsDrawer";
@@ -45,14 +44,7 @@ export default function ServerChatTab({ panelId, token, language, onAfterNew }: 
   }, [panelId, token]);
   useEffect(() => {
     if (!token || !panelId || providers.length > 0) return;
-    let cancelled = false;
-    void getServerAssistantProviders(panelId, token).then((r) => {
-      if (cancelled || !r) return;
-      chatStore.patchSession(panelId, { providers: r.providers });
-      const cur = chatStore.getSession(panelId).provider;
-      chatController.setProvider(panelId, cur || r.activeProvider || r.providers[0] || "");
-    });
-    return () => { cancelled = true; };
+    chatController.loadProviders(panelId);
   }, [panelId, token, providers.length]);
 
   return (
@@ -85,10 +77,9 @@ export default function ServerChatTab({ panelId, token, language, onAfterNew }: 
             }}
             onDeleted={(id) => { if (id === conversationId) chatController.newConversation(panelId); }}
             onPickAgent={(agent) => {
-              // Clic en un agente: cambia al proveedor del agente, lo liga al chat
+              // Clic en un agente: lo liga al chat
               // nuevo (banner violeta) y arranca una conversación fresca.
               chatController.newConversation(panelId);
-              if (agent.providerId) chatController.setProvider(panelId, agent.providerId);
               chatStore.patchSession(panelId, { agentId: agent.id, agentName: agent.name ?? null });
               onAfterNew?.();
             }}

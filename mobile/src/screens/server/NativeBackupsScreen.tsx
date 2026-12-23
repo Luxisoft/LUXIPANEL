@@ -1,7 +1,8 @@
+import { bulkDelete, bulkRequest } from "../../components/server/bulk-presets";
 import { nativeText } from '../../i18n/native-text';
 import { localizeServerError } from '../../lib/server-error-localization';
 import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
+import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
 import { TableSettingsContent } from "../../components/server/TableSettingsContent";
 import { ModuleTabPanel } from "../../components/server/ModuleLayouts";
 import { useWorkspaceModuleTab } from "../main/use-workspace-module-tab";
@@ -69,7 +70,7 @@ export function NativeBackupsScreen({ panelId, token, onBack }: { panelId: strin
   const [defaultRetainDraft,setDefaultRetainDraft]=useState<string|null>(null);
   const [retainCount, setRetainCount] = useState("7");
   const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const cardStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 15, gap: 10 } as const;
+  const cardStyle = moduleSection(colors, 10);
   const rows = Array.isArray(archives.data) ? archives.data : [];
   const jobs = Array.isArray(schedules.data) ? schedules.data : [];
   const targets = Array.isArray(storages.data) ? storages.data : [];
@@ -140,7 +141,7 @@ export function NativeBackupsScreen({ panelId, token, onBack }: { panelId: strin
     { key: "cloud", get label() { return nativeText("Almacenamiento en la nube"); }, icon: <Cloud size={20} color={colors.textMuted} />, content: <View style={{ gap: 16 }}>
 
       <Button label={nativeText("Añadir destino")} onPress={() => setStorageEdit({})} disabled={busy} />
-      <ServerDataTable title={nativeText("Destinos de almacenamiento")} pageSizeOverride={storagePageSize} onPageSizeUpdate={setStoragePageSize} hiddenActionIds={storageHiddenActions} onHiddenActionsUpdate={setStorageHiddenActions} rows={targets} rowKey={row=>String(row.id)} columns={[{id:"name",get header() { return nativeText("Nombre"); },cell:r=>r.name??String(r.id),width:180},{id:"provider",get header() { return nativeText("Proveedor"); },cell:r=>r.provider??"local",width:120},{id:"bucket",get header() { return nativeText("Destino"); },cell:r=>r.bucket??"—",width:180}]} rowActions={[{id:"edit",get label() { return nativeText("Editar"); }},{id:"delete",get label() { return nativeText("Eliminar"); },danger:true}]} onRowAction={(id,target)=>{if(String(target.id)==="local")return;if(id==="edit")setStorageEdit(target);else setConfirm({get title() { return nativeText("Eliminar destino"); },message:nativeText("Se eliminará {p0}.", {p0: String(target.name)}),method:"DELETE",path:`/api/backups/storages/${target.id}`});}}/>
+      <ServerDataTable title={nativeText("Destinos de almacenamiento")} pageSizeOverride={storagePageSize} onPageSizeUpdate={setStoragePageSize} hiddenActionIds={storageHiddenActions} onHiddenActionsUpdate={setStorageHiddenActions} rows={targets} rowKey={row=>String(row.id)} rowName={row=>row.name??String(row.id)} onBulkDone={()=>void reload()} bulkActions={[bulkDelete<Storage>(row=>bulkRequest(panelId,token,"DELETE",`/api/backups/storages/${encodeURIComponent(String(row.id))}`),row=>String(row.id)!=="local")]} columns={[{id:"name",get header() { return nativeText("Nombre"); },cell:r=>r.name??String(r.id),width:180},{id:"provider",get header() { return nativeText("Proveedor"); },cell:r=>r.provider??"local",width:120},{id:"bucket",get header() { return nativeText("Destino"); },cell:r=>r.bucket??"—",width:180}]} rowActions={[{id:"edit",get label() { return nativeText("Editar"); }},{id:"delete",get label() { return nativeText("Eliminar"); },danger:true}]} onRowAction={(id,target)=>{if(String(target.id)==="local")return;if(id==="edit")setStorageEdit(target);else setConfirm({get title() { return nativeText("Eliminar destino"); },message:nativeText("Se eliminará {p0}.", {p0: String(target.name)}),method:"DELETE",path:`/api/backups/storages/${target.id}`});}}/>
       <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>{nativeText("Credenciales compartidas")}</Text>
       {(credentials.data ?? []).map(item => <View key={item.provider} style={cardStyle}><Text style={{ color: colors.textPrimary }}>{item.provider.toUpperCase()} · {item.configured ? nativeText("Configurado") : nativeText("Sin configurar")}</Text><Button label={nativeText("Configurar")} onPress={() => setCredentialEdit(item)} disabled={busy} />{item.configured ? <Button label={nativeText("Eliminar credenciales")} variant="danger" disabled={busy} onPress={() => setConfirm({ get title() { return nativeText("Eliminar credenciales"); }, get message() { return nativeText("Los destinos que las utilizan dejarán de funcionar."); }, method: "DELETE", path: `/api/backups/provider-creds/${item.provider}` })} /> : null}</View>)}
 </View> },

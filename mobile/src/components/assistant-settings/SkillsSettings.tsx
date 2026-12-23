@@ -93,7 +93,7 @@ export function SkillsSettings({
       <SectionHead title={tx.skillsTitle} desc={tx.skillsDesc} tokens={tokens} />
 
       {/* Barra de filtro: búsqueda + categoría. */}
-      <Input value={query} onChangeText={setQuery} placeholder={tx.skillsSearch} autoCapitalize="none" autoCorrect={false} />
+      <Input draft={false} value={query} onChangeText={setQuery} placeholder={tx.skillsSearch} autoCapitalize="none" autoCorrect={false} />
       <Select
         value={category}
         options={[{ value: "all", label: tx.skillsAllCategories }, ...categories.map((c) => ({ value: c.id, label: c.label }))]}

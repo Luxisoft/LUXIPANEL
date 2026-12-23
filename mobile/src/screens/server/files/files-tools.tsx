@@ -1,3 +1,4 @@
+import { moduleSection } from "../../../components/ui/ModuleUi";
 import { FormDrawer } from "../../../components/ui/FormDrawer";
 import { ModuleLoading } from "../../../components/server/ModuleLoading";
 /**
@@ -176,7 +177,7 @@ function MalwareTab({ panelId, token, dir, onToast, onChanged }: ToolTabProps) {
           {result?.truncated ? <InfoBox tone="warn">{t.tools.malware.truncated}</InfoBox> : null}
           <Text style={{ color: tokens.textMuted, fontSize: 12, fontWeight: "600" }}>{formatMessage(t.tools.malware.findings, { n: findings.length })}</Text>
           {findings.slice(0, 100).map((f, i) => (
-            <View key={`${f.path}-${i}`} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, gap: 6 }}>
+            <View key={`${f.path}-${i}`} style={moduleSection(tokens, 6)}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text numberOfLines={1} style={{ flex: 1, color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{f.name || (f.path || "").split("/").pop() || f.path}</Text>
                 <Pill tokens={tokens} kind={f.risk === "high" ? "danger" : "warn"} label={f.risk === "high" ? t.tools.malware.riskHigh : t.tools.malware.riskMedium} />
@@ -200,7 +201,7 @@ function MalwareTab({ panelId, token, dir, onToast, onChanged }: ToolTabProps) {
             <Text style={{ color: tokens.textMuted, fontSize: 13 }}>{t.tools.malware.quarantineEmpty}</Text>
           ) : (
             qList.map((q) => (
-              <View key={q.id} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, gap: 6 }}>
+              <View key={q.id} style={moduleSection(tokens, 6)}>
                 <Text numberOfLines={1} style={{ color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{q.name || q.id}</Text>
                 {q.originalPath ? <Text numberOfLines={1} style={{ color: tokens.textMuted, fontSize: 11 }}>{q.originalPath}</Text> : null}
                 <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
@@ -290,7 +291,7 @@ function CleanupTab({ panelId, token, dir, onToast, onChanged }: ToolTabProps) {
           {result?.truncated ? <InfoBox tone="warn">{t.tools.cleanup.truncated}</InfoBox> : null}
           <Text style={{ color: tokens.textMuted, fontSize: 12, fontWeight: "600" }}>{formatMessage(t.tools.cleanup.items, { n: items.length })} · {formatMessage(t.tools.cleanup.reclaimable, { size: fmtBytes(result?.reclaimableBytes ?? 0) })}</Text>
           {items.slice(0, 150).map((it, i) => (
-            <View key={`${it.path}-${i}`} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, gap: 6 }}>
+            <View key={`${it.path}-${i}`} style={moduleSection(tokens, 6)}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 {it.kind === "dir" ? <TablerFolder size={16} color={tokens.brand} /> : <TablerFile size={16} color={tokens.textMuted} />}
                 <Text numberOfLines={1} style={{ flex: 1, color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{it.name || (it.path || "").split("/").pop() || it.path}</Text>
@@ -381,7 +382,7 @@ function ReplaceTab({ panelId, token, dir, onToast, onChanged }: ToolTabProps) {
     <View style={{ gap: 10 }}>
       <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{t.tools.replace.intro}</Text>
       <Field label={t.tools.replace.search}>
-        <Input value={search} onChangeText={setSearch} autoCapitalize="none" autoCorrect={false} />
+        <Input draft={false} value={search} onChangeText={setSearch} autoCapitalize="none" autoCorrect={false} />
       </Field>
       <Field label={t.tools.replace.replacement}>
         <Input value={replacement} onChangeText={setReplacement} autoCapitalize="none" autoCorrect={false} />
@@ -408,7 +409,7 @@ function ReplaceTab({ panelId, token, dir, onToast, onChanged }: ToolTabProps) {
             {preview.truncated ? <InfoBox tone="warn">{t.tools.replace.truncated}</InfoBox> : null}
             <Text style={{ color: tokens.textMuted, fontSize: 12, fontWeight: "600" }}>{formatMessage(t.tools.replace.matches, { n: totalMatches, files: files.length })}</Text>
             {files.slice(0, 60).map((f, i) => (
-              <View key={`${f.path}-${i}`} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, gap: 4 }}>
+              <View key={`${f.path}-${i}`} style={moduleSection(tokens, 4)}>
                 <Text numberOfLines={1} style={{ color: tokens.textPrimary, fontSize: 12, fontWeight: "600" }}>{f.name || (f.path || "").split("/").pop() || f.path}</Text>
                 {(f.replacements ?? []).slice(0, 4).map((r, j) => (
                   <View key={j} style={{ gap: 1 }}>
@@ -626,7 +627,7 @@ function ExposureTab({ panelId, token, dir, onToast, onChanged }: ToolTabProps) 
           {result?.truncated ? <InfoBox tone="warn">{t.tools.malware.truncated}</InfoBox> : null}
           <Text style={{ color: tokens.textMuted, fontSize: 12, fontWeight: "600" }}>{formatMessage(t.tools.exposure.findings, { n: findings.length })}</Text>
           {findings.slice(0, 100).map((f, i) => (
-            <View key={`${f.path}-${i}`} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, gap: 6 }}>
+            <View key={`${f.path}-${i}`} style={moduleSection(tokens, 6)}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text numberOfLines={1} style={{ flex: 1, color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{f.name || (f.path || "").split("/").pop() || f.path}</Text>
                 <Pill tokens={tokens} kind={f.risk === "high" ? "danger" : "warn"} label={f.risk === "high" ? t.tools.exposure.riskHigh : t.tools.exposure.riskMedium} />
@@ -694,7 +695,7 @@ function ImagesTab({ panelId, token, dir, onToast, onChanged }: ToolTabProps) {
       <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{t.tools.images.intro}</Text>
 
       {caps ? (
-        <View style={{ gap: 6, borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10 }}>
+        <View style={moduleSection(tokens, 6)}>
           <Text style={{ color: tokens.textMuted, fontSize: 12, fontWeight: "600" }}>{t.tools.images.capabilitiesTitle}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {capItems.map((c) => (
@@ -721,7 +722,7 @@ function ImagesTab({ panelId, token, dir, onToast, onChanged }: ToolTabProps) {
             const name = img.name || (img.path || "").split("/").pop() || img.path;
             const dims = img.width && img.height ? ` · ${img.width}×${img.height}` : "";
             return (
-              <View key={`${img.path}-${i}`} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, gap: 6 }}>
+              <View key={`${img.path}-${i}`} style={moduleSection(tokens, 6)}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <PhotoIcon size={16} color={tokens.brand} />
                   <Text numberOfLines={1} style={{ flex: 1, color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{name}</Text>

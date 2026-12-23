@@ -3,7 +3,7 @@ import { useConfirmation } from "../../components/ui/useConfirmation";
 import React, { useState } from "react";
 import { PanelText as Text } from "../../components/ui/PanelText";
 import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from "react-native";
-import { Check, ChevronLeft, Edit3, Plus, Server, Trash2, X } from "lucide-react-native";
+import { Check, ChevronLeft, Edit3, PlugZap, Plus, Server, Trash2, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { callServerApi, unwrap } from "../../api/serverApi";
 import { useTheme } from "../../hooks/useTheme";
@@ -12,6 +12,8 @@ import { Button } from "../../components/ui/Button";
 import { FormSheet } from "../../components/ui/FormSheet";
 import { Field, Checkbox } from "../../components/server/Form";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { ServerDataTable } from "../../components/server/ServerDataTable";
+import { bulkDelete, bulkRequest } from "../../components/server/bulk-presets";
 import type { PanelRow } from "../../features/app/viewModels";
 export type WorkspaceTarget = {
   id: string;
@@ -29,6 +31,7 @@ export type WorkspaceTarget = {
   hasLuxipanel?: boolean;
   luxipanelBaseUrl?: string | null;
 };
+const remote = (target: WorkspaceTarget) => !target.isLocal;
 type Draft = {
   name: string;
   host: string;
@@ -335,82 +338,43 @@ export function WorkspaceServers({
           </>
         ) : (
           <>
-            {targets.map((target) => (
-              <View
-                key={target.id}
-                style={{
-                  padding: 14,
-                  gap: 10,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 10,
-                }}
-              >
-                <Pressable
-                  disabled={busy || saving || !target.enabled}
-                  onPress={() => onSelectTarget(target)}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
-                >
-                  <Server size={20} color={colors.brand} />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>
-                      {target.name}
-                    </Text>
-                    <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                      {target.isLocal
-                        ? es
-                          ? nativeText("Esta caja")
-                          : nativeText("This panel")
-                        : `${target.username}@${target.host}:${target.port}`}
-                    </Text>
+            <ServerDataTable<WorkspaceTarget>
+              settingsId="workspace-targets"
+              title={nativeText("Servidores del panel")}
+              rows={targets}
+              rowKey={(target) => target.id}
+              rowName={(target) => target.name}
+              onRowPress={(target) => { if (!busy && !saving && target.enabled) onSelectTarget(target); }}
+              columns={[
+                { id: "name", header: nativeText("Nombre"), width: 180, cell: (target) => (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, opacity: target.enabled ? 1 : 0.5 }}>
+                    {target.id === selectedTarget ? <Check size={18} color={colors.brand} /> : <Server size={18} color={colors.textMuted} />}
+                    <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.textPrimary, fontWeight: "600" }}>{target.name}</Text>
                   </View>
-                  {target.id === selectedTarget ? <Check size={20} color={colors.brand} /> : null}
-                </Pressable>
-                {!target.isLocal && (
-                  <>
-                    <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                      {target.lastError ?? target.lastStatus ?? ""}
-                    </Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                      <Button
-                        label={es ? nativeText("Probar conexión") : nativeText("Test connection")}
-                        size="sm"
-                        variant="secondary"
-                        disabled={saving}
-                        onPress={() => void test(target)}
-                      />
-                      <Pressable
-                        disabled={saving}
-                        onPress={() => startEdit(target)}
-                        accessibilityLabel={es ? nativeText("Editar") : nativeText("Edit")}
-                      >
-                        <Edit3 size={18} color={colors.textSecondary} />
-                      </Pressable>
-                      <Pressable
-                        disabled={saving}
-                        accessibilityLabel={es ? nativeText("Eliminar") : nativeText("Delete")}
-                        onPress={() =>
-                          askConfirmation(es ? nativeText("Eliminar servidor") : nativeText("Delete server"), target.name, [
-                            { text: es ? nativeText("Cancelar") : nativeText("Cancel"), style: "cancel" },
-                            {
-                              text: es ? nativeText("Eliminar") : nativeText("Delete"),
-                              style: "destructive",
-                              onPress: () =>
-                                execute(
-                                  `/api/servers/${encodeURIComponent(target.id)}`,
-                                  "DELETE",
-                                ),
-                            },
-                          ])
-                        }
-                      >
-                        <Trash2 size={18} color={colors.danger} />
-                      </Pressable>
-                    </View>
-                  </>
-                )}
-              </View>
-            ))}
+                ) },
+                { id: "host", header: nativeText("Dirección"), width: 220, cell: (target) => target.isLocal ? nativeText("Esta caja") : `${target.username}@${target.host}:${target.port}` },
+                { id: "status", header: nativeText("Estado"), width: 180, cell: (target) => target.lastError ?? target.lastStatus ?? "—" },
+              ]}
+              rowActions={[
+                { id: "test", label: nativeText("Probar conexión"), icon: <PlugZap size={18} />, applies: remote },
+                { id: "edit", label: nativeText("Editar"), icon: <Edit3 size={18} />, applies: remote },
+                { id: "delete", label: nativeText("Eliminar"), icon: <Trash2 size={18} />, danger: true, applies: remote },
+              ]}
+              onRowAction={(action, target) => {
+                if (saving) return;
+                if (action === "test") void test(target);
+                else if (action === "edit") startEdit(target);
+                else askConfirmation(nativeText("Eliminar servidor"), target.name, [
+                  { text: nativeText("Cancelar"), style: "cancel" },
+                  { text: nativeText("Eliminar"), style: "destructive", onPress: () => execute(`/api/servers/${encodeURIComponent(target.id)}`, "DELETE") },
+                ]);
+              }}
+              bulkActions={[
+                { id: "test", label: nativeText("Probar conexión"), icon: <PlugZap size={16} />, applies: remote, run: (target) => bulkRequest(panelId, token, "POST", `/api/servers/${encodeURIComponent(target.id)}/test`) },
+                bulkDelete<WorkspaceTarget>((target) => bulkRequest(panelId, token, "DELETE", `/api/servers/${encodeURIComponent(target.id)}`), remote),
+              ]}
+              onBulkDone={() => refresh().catch((cause) => setNotice(String(cause instanceof Error ? cause.message : cause)))}
+            />
             <Button
               label={es ? nativeText("Nuevo servidor") : nativeText("New server")}
               icon={<Plus size={18} color={colors.textPrimary} />}

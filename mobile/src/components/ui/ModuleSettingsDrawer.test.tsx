@@ -15,10 +15,11 @@ vi.mock("react-native", () => ({ Easing: { in: (fn: unknown) => fn, out: (fn: un
   } },
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 20 }) }));
-vi.mock("lucide-react-native", () => ({ Settings2: "Icon", X: "Icon" }));
+vi.mock("lucide-react-native", () => ({ Menu: "Icon", Settings2: "Icon", X: "Icon" }));
 vi.mock("../../hooks/useTheme", () => ({ useTheme: () => ({ theme: "dark" }) }));
-vi.mock("../../theme/colors", () => ({ getThemeTokens: () => ({ bgCardSolid: "#22272e", border: "#333" }) }));
+vi.mock("../../theme/colors", () => ({ getThemeTokens: () => ({ bgCardSolid: "#22272e", border: "#333" }), withAlpha: (c: string) => c, readableTextOn: () => "#fff" }));
 vi.mock("../../i18n", () => ({ getMessages: () => ({ common: { close: "Cerrar" } }) }));
+vi.mock("../../lib/session-state", () => ({ loadSessionState: () => ({ language: "es" }) }));
 vi.mock("../../lib/inline-edit-back", () => ({ cancelActiveInlineEdit: mocks.cancel }));
 import { FormDrawer } from "./FormDrawer";
 import { ModuleSettingsDrawer, SettingsColumns, SettingsSectionBody } from "./ModuleSettingsDrawer";
@@ -34,16 +35,21 @@ function Draft() {
   React.useEffect(() => { mocks.mounts(); }, []);
   return React.createElement("Input", { value, onChangeText: setValue });
 }
-it("keeps navigation and content side by side at phone widths and uses a full-height right drawer", async () => {
-  await act(async () => { tree = create(<NativeModuleContext.Provider value={context}><ModuleSettingsDrawer visible onClose={() => {}} title="Configuración" language="es"><SettingsColumns language="es" value="general" onChange={() => {}} sections={[{ key: "general", label: "General", icon: <React.Fragment /> }]}><Draft /></SettingsColumns></ModuleSettingsDrawer></NativeModuleContext.Provider>); });
+it("gives settings the full width on phones and opens the sections from a floating button", async () => {
+  const change = vi.fn();
+  const render = () => <NativeModuleContext.Provider value={context}><ModuleSettingsDrawer visible onClose={() => {}} title="Configuración" language="es"><SettingsColumns language="es" value="general" onChange={change} sections={[{ key: "general", label: "General", icon: <React.Fragment /> }, { key: "cache", label: "Caché", icon: <React.Fragment /> }]}><Draft /></SettingsColumns></ModuleSettingsDrawer></NativeModuleContext.Provider>;
+  await act(async () => { tree = create(render()); });
   const sheet = tree.root.findAllByType("AnimatedView" as any).find(node => node.props.style?.some?.((s: any) => s?.height === "100%"))!;
   expect(sheet.props.style).toContainEqual(expect.objectContaining({ width: 390, paddingTop: 0, paddingBottom: 20 }));
-  expect(tree.root.findByProps({ testID: "module-settings-columns" }).props.style.flexDirection).toBe("row");
-  expect(tree.root.findByProps({ testID: "module-settings-content" }).props.style.minWidth).toBe(0);
-  const nav = tree.root.findAllByType("View" as any).find(node => node.props.style?.some?.((s: any) => s?.width === 56));
-  expect(nav).toBeDefined();
-  await act(async () => tree.root.findByProps({ testID: "module-settings-columns" }).props.onLayout({ nativeEvent: { layout: { width: 800 } } }));
-  expect(tree.root.findAllByType("View" as any).some(node => node.props.style?.some?.((s: any) => s?.width === 208))).toBe(true);
+  expect(tree.root.findByProps({ testID: "module-settings-content" }).props.style).toContainEqual(expect.objectContaining({ minWidth: 0 }));
+  expect(tree.root.findAllByProps({ testID: "drawer-nav-column" })).toHaveLength(0);
+  await act(async () => tree.root.findAllByType("Pressable" as any).find(node => node.props.testID === "drawer-nav-toggle")!.props.onPress());
+  await act(async () => tree.root.findAllByType("Pressable" as any).find(node => node.props.accessibilityLabel === "Caché")!.props.onPress());
+  expect(change).toHaveBeenCalledWith("cache");
+  mocks.width = 1440;
+  await act(async () => tree.update(render()));
+  expect(tree.root.findAllByProps({ testID: "drawer-nav-column" }).length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ testID: "drawer-nav-toggle" })).toHaveLength(0);
 });
 it("retains drafts across close/reopen and registers back only for the visible module", async () => {
   const close = vi.fn();

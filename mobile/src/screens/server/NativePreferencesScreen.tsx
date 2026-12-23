@@ -11,7 +11,7 @@ import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { Modal } from "../../components/ui/Modal";
-import { Checkbox, Field } from "../../components/server/Form";
+import { Field } from "../../components/server/Form";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
 import { loadSessionState } from "../../lib/session-state";
@@ -19,10 +19,9 @@ import { useNativeModuleVisible } from "../main/native-module-context";
 import {
   useServerPreferences,
   PANEL_LANGUAGES,
-  PREFERENCE_CHOICES,
-  preferenceChoiceLabel,
   PANEL_LANGUAGE_NAMES,
 } from "../../lib/use-server-preferences";
+import { ChatPreferenceFields } from "./messaging/ChatPreferenceFields";
 import { serverUserText } from "../../i18n/server-user-messages";
 export function NativePreferencesScreen({
   panelId,
@@ -113,73 +112,7 @@ export function NativePreferencesScreen({
         onPress={() => void p.saveUi()}
       />
       {heading(t("chat.settings.title"))}
-      {Object.entries(p.chat).map(([section, fields]) => (
-        <View key={section} style={{ gap: 10 }}>
-          {heading(t(`chat.settings.tabs.${section}`))}
-          {Object.entries(fields).map(([key, value]) => (
-            <Field key={key} label={t(`chat.settings.${section}.${key}`)}>
-              {typeof value === "boolean" ? (
-                <Checkbox
-                  value={value}
-                  onChange={(next) =>
-                    p.setChat((previous) => ({
-                      ...previous,
-                      [section]: { ...previous[section], [key]: next },
-                    }))
-                  }
-                />
-              ) : PREFERENCE_CHOICES[key] ? (
-                <Select
-                  value={String(value)}
-                  options={PREFERENCE_CHOICES[key].map((option) => ({
-                    value: option,
-                    label: preferenceChoiceLabel(section, key, option, t),
-                  }))}
-                  onChange={(next) =>
-                    p.setChat((previous) => ({
-                      ...previous,
-                      [section]: {
-                        ...previous[section],
-                        [key]: typeof value === "number" ? Number(next) : next,
-                      },
-                    }))
-                  }
-                />
-              ) : (
-                <Input
-                  value={String(value)}
-                  onChangeText={(next) =>
-                    p.setChat((previous) => ({
-                      ...previous,
-                      [section]: { ...previous[section], [key]: next },
-                    }))
-                  }
-                />
-              )}
-            </Field>
-          ))}
-        </View>
-      ))}
-      <Checkbox
-        value={p.presence.showOnline}
-        label={t("chat.settings.presence.showOnline")}
-        onChange={(showOnline) =>
-          p.setPresence((previous) => ({ ...previous, showOnline }))
-        }
-      />
-      <Input
-        label={t("chat.settings.presence.statusMessage")}
-        value={p.presence.statusMessage}
-        maxLength={80}
-        onChangeText={(statusMessage) =>
-          p.setPresence((previous) => ({ ...previous, statusMessage }))
-        }
-      />
-      <Button
-        label={t("chat.save")}
-        loading={p.busy}
-        onPress={() => void p.saveChat()}
-      />
+      <ChatPreferenceFields p={p} />
       </WorkspaceModuleSection><WorkspaceModuleSection views={["security"]}>{heading(t("preferences.twoFactor.sectionTitle"))}
       {text(
         t(

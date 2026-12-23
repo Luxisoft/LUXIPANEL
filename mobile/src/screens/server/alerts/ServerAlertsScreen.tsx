@@ -1,3 +1,4 @@
+import { bulkDelete, bulkState } from "../../../components/server/bulk-presets";
 import { nativeText } from '../../../i18n/native-text';
 import { FormDrawer } from "../../../components/ui/FormDrawer";
 import { ModuleTabPanel } from "../../../components/server/ModuleLayouts";
@@ -201,6 +202,12 @@ export function ServerAlertsScreen({ panelId, token, onBack }: { panelId: string
               columns={schedColumns}
               rows={scheduled}
               rowKey={(r) => r.id}
+              rowName={(r) => r.title}
+              onBulkDone={() => void load()}
+              bulkActions={[
+                ...bulkState<Scheduled>((r) => r.enabled !== false, (r, enabled) => runServerMutation(panelId, token, () => serverAlertsApi.updateScheduled(panelId, token, r.id, { enabled }))),
+                bulkDelete<Scheduled>((r) => runServerMutation(panelId, token, () => serverAlertsApi.deleteScheduled(panelId, token, r.id))),
+              ]}
               rowActions={rowActions}
               loading={loading}
               onRowAction={(id, row) => (id === "edit" ? setSchedDialog({ mode: "edit", row }) : setConfirmDel({ kind: "scheduled", id: row.id }))}
@@ -215,6 +222,12 @@ export function ServerAlertsScreen({ panelId, token, onBack }: { panelId: string
               columns={ruleColumns}
               rows={rules}
               rowKey={(r) => r.id}
+              rowName={(r) => r.name}
+              onBulkDone={() => void load()}
+              bulkActions={[
+                ...bulkState<Rule>((r) => r.enabled !== false, (r, enabled) => runServerMutation(panelId, token, () => serverAlertsApi.updateRule(panelId, token, r.id, { enabled }))),
+                bulkDelete<Rule>((r) => runServerMutation(panelId, token, () => serverAlertsApi.deleteRule(panelId, token, r.id))),
+              ]}
               rowActions={rowActions}
               loading={loading}
               onRowAction={(id, row) => (id === "edit" ? setRuleDialog({ mode: "edit", row }) : setConfirmDel({ kind: "rule", id: row.id }))}

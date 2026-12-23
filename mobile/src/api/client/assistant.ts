@@ -77,21 +77,6 @@ export async function luxAssistantProxyOk(
   } finally { invalidateAssistantReads(); }
 }
 
-/** Proveedores IA habilitados en el módulo del servidor (para el selector). */
-export async function getServerAssistantProviders(
-  panelId: string,
-  token: string,
-): Promise<{ providers: string[]; activeProvider?: string } | null> {
-  try {
-    const response = await luxAssistantProxy<{ config?: { providers?: Record<string, { active?: boolean }>; defaultChatProvider?: string; activeProvider?: string }; data?: { config?: { providers?: Record<string, { active?: boolean }>; defaultChatProvider?: string; activeProvider?: string } } }>(panelId, token, "GET", "/api/ai/config");
-    const config = response?.config ?? response?.data?.config;
-    if (!config) return null;
-    return { providers: Object.entries(config.providers ?? {}).filter(([, value]) => value.active).map(([id]) => id), activeProvider: config.defaultChatProvider ?? config.activeProvider };
-  } catch {
-    return null;
-  }
-}
-
 /** Módulos permitidos del usuario SSH de la conexión en background (assistant/
  *  terminal). Gatea los botones "Empezar conversación" / "Nueva terminal".
  *  `available` lista los módulos de LUXIPANEL habilitados en el servidor Y
@@ -176,7 +161,7 @@ export function streamServerAssistant(
   messages: Array<{ role: "user" | "assistant"; content: string }>,
   token: string,
   onEvent: (event: AssistantEvent) => void,
-  opts?: { model?: string; effort?: "low" | "medium" | "high" | "xhigh"; agentId?: string; projectId?: string; provider?: string; attachments?: Array<{ name: string; dataBase64: string; mime: string }>; conversationId?: string; approvalMode?: "manual" | "auto" | "plan"; planDecision?: "approve"; register?: (abort: () => void) => void },
+  opts?: { model?: string; effort?: "low" | "medium" | "high" | "xhigh" | "max"; agentId?: string; projectId?: string; provider?: string; attachments?: Array<{ name: string; dataBase64: string; mime: string }>; conversationId?: string; approvalMode?: "manual" | "auto" | "plan"; planDecision?: "approve"; register?: (abort: () => void) => void },
 ): Promise<AssistantStreamResult> {
   let cancelled = false;
   let abort: (() => void) | undefined;

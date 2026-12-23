@@ -16,6 +16,8 @@ export type ExpoProject = {
   projectId?: string | null;
   androidPackage?: string | null;
   iosBundleIdentifier?: string | null;
+  /** Packages the test server needs, when the panel reports them. */
+  runtime?: { expoInstalled?: boolean; ngrokInstalled?: boolean } | null;
 };
 export type ExpoBuild = {
   id: string;
@@ -37,21 +39,18 @@ export type ExpoEnvVar = {
   environments?: string[];
 };
 
-/**
- * Sesión del dev-client (Metro tunnel). Forma defensiva: el panel puede omitir
- * campos. `url` = enlace de instalación del último dev build; `artifactUrl` = la
- * descarga directa (APK/IPA); `raw` = diagnóstico legible.
- */
+/** App that opens the live address. */
+export type DevClientKind = "expoGo" | "devClient";
+/** Test server (Metro with a tunnel) of a project, as started or as reported while it runs. */
 export type DevClientSession = {
-  url?: string | null;
-  artifactUrl?: string | null;
-  buildId?: string | null;
-  platform?: string | null;
-  profile?: string | null;
   status?: string | null;
-  qr?: string | null;
-  raw?: string | null;
+  url?: string | null;
+  client?: DevClientKind | null;
+  /** Stable reason when it gave no address, plus its technical detail. */
+  messageCode?: string | null;
+  detail?: string | null;
 };
+export type ExpoInstallStatus = { done?: boolean; ok?: boolean; log?: string; message?: string };
 
 /**
  * Estado de credenciales de tienda (POST /api/expo/store-credentials). Tres
@@ -103,6 +102,9 @@ export function statusKind(status: string | null | undefined): PillKind {
   if (["new", "in-queue", "in-progress", "pending", "building", "queued"].includes(s)) return "amber";
   return "sky";
 }
+
+/** Same statuses the panel accepts to cancel. */
+export const buildCancellable = (build: ExpoBuild) => ["new", "in-queue", "in-progress"].includes((build.status ?? "").toLowerCase());
 
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "—";

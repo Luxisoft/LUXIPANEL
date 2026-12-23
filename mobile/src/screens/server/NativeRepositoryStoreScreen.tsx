@@ -1,7 +1,7 @@
 import { nativeText } from '../../i18n/native-text';
 import { localizeServerError } from '../../lib/server-error-localization';
 import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
+import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
 import { NativeOperationCard } from "./NativeOperationCard";
 import { serviceExtras } from "./native-extras/services";
 import { Select } from "../../components/ui/Select";
@@ -53,7 +53,7 @@ export function NativeRepositoryStoreScreen({ panelId, token, onBack }: { panelI
   const clones = Array.isArray(state.data?.clones) ? state.data.clones : [];
   const saved = Array.isArray(state.data?.saved) ? state.data.saved : [];
   const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const cardStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 14, gap: 9 } as const;
+  const cardStyle = moduleSection(colors, 9);
   const mutate = async (method: HttpMethod, path: string, body?: unknown) => {
     if (busy || mutationPending.current) return false;
     mutationPending.current = true;

@@ -1,3 +1,4 @@
+import { bulkDelete, bulkRequest, bulkState } from "../../../components/server/bulk-presets";
 import { nativeText } from '../../../i18n/native-text';
 import { ModuleTabPanel } from "../../../components/server/ModuleLayouts";
 import { useWorkspaceModuleTab } from "../../main/use-workspace-module-tab";
@@ -367,6 +368,12 @@ export function CronScreen({ panelId, token, onBack }: { panelId: string; token:
             columns={jobColumns}
             rows={jobs}
             rowKey={(r) => r.id}
+            rowName={(r) => r.command || r.schedule || r.id}
+            onBulkDone={() => void load()}
+            bulkActions={[
+              ...bulkState<CronJob>(jobActive, (r) => runServerMutation(panelId, token, () => serverCronApi.toggleJob(panelId, token, r.id))),
+              bulkDelete<CronJob>((r) => runServerMutation(panelId, token, () => serverCronApi.deleteJob(panelId, token, r.id))),
+            ]}
             rowActions={jobActions}
             loading={loading}
             onRowAction={(id, row) => void onJobAction(id, row)}
@@ -378,6 +385,12 @@ export function CronScreen({ panelId, token, onBack }: { panelId: string; token:
               columns={agentColumns}
               rows={agents}
               rowKey={(r) => r.id}
+              rowName={(r) => r.name || r.id}
+              onBulkDone={() => void load()}
+              bulkActions={[
+                ...bulkState<CronAiJob>((r) => r.enabled !== false, (r) => bulkRequest(panelId, token, "POST", `/api/cron/ai-jobs/${encodeURIComponent(r.id)}/toggle`)),
+                bulkDelete<CronAiJob>((r) => bulkRequest(panelId, token, "DELETE", `/api/cron/ai-jobs/${encodeURIComponent(r.id)}`)),
+              ]}
               rowActions={agentActions}
               loading={loading}
               onRowAction={(id, row) => void onAgentAction(id, row)}

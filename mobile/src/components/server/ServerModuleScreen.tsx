@@ -2,7 +2,9 @@ import { localizeServerError } from '../../lib/server-error-localization';
 import { nativeText } from "../../i18n/native-text";
 /**
  * ServerModuleScreen — scaffold común de las pantallas de módulos NATIVAS.
- * Cabecera fija del drawer web: navegación, acciones, ajustes y cierre.
+ * Marco común del panel web: barra de título con la vista activa, ajustes y
+ * cierre; las secciones se abren desde el botón flotante y las acciones pasan
+ * al menú de la tabla cuando hay una a la vista.
  * El cuerpo mantiene su scroll, guardas, errores y pull-to-refresh.
  */
 import React, { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -17,6 +19,8 @@ import { getMessages } from "../../i18n";
 import { loadSessionState } from "../../lib/session-state";
 import type { SegmentItem } from "../ui/SegmentedControl";
 import { Button } from "../ui/Button";
+import { DRAWER_NAV_CLEARANCE, DrawerNav, useCompactDrawerNav } from "../ui/DrawerNav";
+import { createModuleActionsStore, ModuleActionsContext, type ModuleAction } from "./module-actions";
 import { NativeModuleHeader } from "./NativeModuleHeader";
 import { ModuleUiContext, moduleSpacing } from "../ui/ModuleUi";
 import { workspaceModuleViews } from "../../screens/main/workspace-module-views";
@@ -33,6 +37,8 @@ export function ServerModuleScreen({
   activeTab,
   onTabChange,
   action,
+  titleAction,
+  fill = false,
   error,
   guardCode,
   onRetry,
@@ -41,7 +47,6 @@ export function ServerModuleScreen({
   onSettings,
   headerActions,
   settingsPages = [],
-  renderHeader,
   contentContainerStyle,
   showExtras = true,
   children,
@@ -52,16 +57,20 @@ export function ServerModuleScreen({
   tabs?: SegmentItem[];
   activeTab?: string;
   onTabChange?: (key: string) => void;
-  action?: { label: string; icon?: React.ReactNode; onPress: () => void } | null;
+  action?: ModuleAction | null;
+  /** Icon button of the title bar, for a module without a table or button row. */
+  titleAction?: ModuleAction | null;
+  /** The content manages its own scrolling and fills the module (a conversation). */
+  fill?: boolean;
   error?: string | null;
   guardCode?: GatewayGuardCode | null;
   onRetry?: () => void;
   refreshing?: boolean;
   onRefresh?: () => void;
   onSettings?: () => void;
-  headerActions?: React.ReactNode;
+  /** Secondary module actions, after `action`. */
+  headerActions?: ModuleAction[];
   settingsPages?: ModuleSettingsPage[];
-  renderHeader?: (controls: { onSettings?: () => void; onClose: () => void; guarded: boolean }) => React.ReactNode;
   contentContainerStyle?: StyleProp<ViewStyle>;
   showExtras?: boolean;
   children: React.ReactNode;
@@ -93,9 +102,16 @@ export function ServerModuleScreen({
   const navigationModules = ["firewall", "dns", "cloudflare", "webhooks", "preferences", "files", "codebase-graph"];
   const views = moduleContext?.selectView && navigationModules.includes(moduleContext.moduleId ?? "")
     ? workspaceModuleViews[moduleContext!.moduleId!] : undefined;
-  const headerTabs = tabs ?? views?.map(view => ({ key: view.id, label: nativeText(view.es, undefined, language) }));
+  const headerTabs: SegmentItem[] | undefined = tabs ?? views?.map(view => ({ key: view.id, label: nativeText(view.es, undefined, language) }));
   const selectedView = moduleContext?.selectedView ?? views?.[0]?.id;
   const contentContext = views && moduleContext ? { ...moduleContext, selectedView } : moduleContext;
+  const activeKey = activeTab ?? selectedView;
+  const currentTab = headerTabs?.find(tab => tab.key === activeKey);
+  const compactNav = useCompactDrawerNav();
+  const hasNav = (headerTabs?.length ?? 0) > 1;
+  const nav = hasNav ? <DrawerNav label={title} items={headerTabs!} value={activeKey} onChange={onTabChange ?? moduleContext?.selectView ?? (() => {})} /> : null;
+  const actionsStore = useMemo(createModuleActionsStore, []);
+  const tableOwnsActions = !!useSyncExternalStore(actionsStore.subscribe, actionsStore.owner);
   const scroll = useRef<ScrollView>(null);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [activeTab, selectedView]);
 
@@ -109,47 +125,55 @@ export function ServerModuleScreen({
         : t.guardPanelUnavailable
     : null;
 
+  const actions = guardMessage ? [] : [...(action ? [action] : []), ...(headerActions ?? [])];
+  actionsStore.setActions(actions);
+  const body = guardMessage ? (
+    <View style={{ alignItems: "center", paddingVertical: 40, gap: 12 }}>
+      <Text style={{ color: tokens.textMuted, fontSize: 14, textAlign: "center" }}>{guardMessage}</Text>
+      {onRetry ? <Button label={t.retry} variant="secondary" size="sm" onPress={onRetry} /> : null}
+    </View>
+  ) : (
+    <>
+      {error ? (
+        <View style={{ alignItems: "center", paddingVertical: 12, gap: 10 }}>
+          <Text style={{ color: tokens.danger, fontSize: 13, textAlign: "center" }}>{localizeServerError(error)}</Text>
+          {onRetry ? <Button label={t.retry} variant="secondary" size="sm" onPress={onRetry} /> : null}
+        </View>
+      ) : null}
+
+      {children}
+      {showExtras && moduleContext?.panelId && moduleContext.moduleId && <NativeModuleExtras panelId={moduleContext.panelId} token={moduleContext.token ?? ""} moduleId={moduleContext.moduleId} onSaved={onRefresh} />}
+    </>
+  );
+
   return (
     <ModuleUiContext.Provider value={true}>
     <ModuleSettingsPagesContext.Provider value={settingsStore}>
     <View style={{ flex: 1, minHeight: 0, backgroundColor: tokens.bgPrimary, paddingTop: moduleContext?.insideWorkspace || moduleContext?.insideModuleDrawer ? 0 : insets.top }}>
-      {renderHeader ? renderHeader({ onSettings: onSettings ?? (pages.length ? () => setSettingsOpen(true) : undefined), onClose: onBack, guarded: !!guardMessage }) : <NativeModuleHeader title={title} subtitle={subtitle} onClose={onBack}
+      <NativeModuleHeader title={currentTab?.label ?? title} icon={currentTab?.icon} onClose={onBack}
         backButton={!moduleContext?.insideModuleDrawer && !moduleContext?.insideWorkspace}
-        tabs={headerTabs} activeTab={activeTab ?? selectedView} onTabChange={onTabChange ?? moduleContext?.selectView}
         onSettings={onSettings ?? (pages.length ? () => setSettingsOpen(true) : undefined)} onRefresh={onRefresh} refreshing={refreshing}
-        actions={!guardMessage && (action || headerActions) ? <>{action ? <Button label={action.label} icon={action.icon} onPress={action.onPress} size="sm" /> : null}{headerActions}</> : undefined}
-      />}
+        actions={tableOwnsActions ? undefined : actions} titleAction={guardMessage ? null : titleAction}
+      />
+      <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
+      {compactNav ? null : nav}
       <NativeModuleContext.Provider value={contentContext}>
-      <ScrollView
+      <ModuleActionsContext.Provider value={actionsStore}>
+      {fill ? <View testID="native-module-content" style={{ flex: 1, minHeight: 0 }}>{body}</View> : <ScrollView
         ref={scroll}
         testID="native-module-content"
         style={{ flex: 1 }}
-        contentContainerStyle={[moduleContext?.moduleId === "files" ? { padding: 0, gap: 14 } : moduleSpacing, { paddingBottom: insets.bottom + 24 }, contentContainerStyle]}
+        contentContainerStyle={[moduleContext?.moduleId === "files" ? { padding: 0, gap: 14 } : moduleSpacing, { paddingBottom: insets.bottom + (hasNav && compactNav ? DRAWER_NAV_CLEARANCE : 24) }, contentContainerStyle]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tokens.brand} /> : undefined
         }
       >
-        {guardMessage ? (
-          <View style={{ alignItems: "center", paddingVertical: 40, gap: 12 }}>
-            <Text style={{ color: tokens.textMuted, fontSize: 14, textAlign: "center" }}>{guardMessage}</Text>
-            {onRetry ? <Button label={t.retry} variant="secondary" size="sm" onPress={onRetry} /> : null}
-          </View>
-        ) : (
-          <>
-            {error ? (
-              <View style={{ alignItems: "center", paddingVertical: 12, gap: 10 }}>
-                <Text style={{ color: tokens.danger, fontSize: 13, textAlign: "center" }}>{localizeServerError(error)}</Text>
-                {onRetry ? <Button label={t.retry} variant="secondary" size="sm" onPress={onRetry} /> : null}
-              </View>
-            ) : null}
-
-            {children}
-            {showExtras && moduleContext?.panelId && moduleContext.moduleId && <NativeModuleExtras panelId={moduleContext.panelId} token={moduleContext.token ?? ""} moduleId={moduleContext.moduleId} onSaved={onRefresh} />}
-          </>
-        )}
-      </ScrollView>
-      {pages.length ? <ModuleSettingsDrawer visible={settingsOpen} onClose={() => setSettingsOpen(false)} title={`${nativeText("Configuración", undefined, language)} · ${title}`} language={language}>
+        {body}
+      </ScrollView>}
+      </ModuleActionsContext.Provider>
+      {compactNav ? nav : null}
+      {pages.length ? <ModuleSettingsDrawer visible={settingsOpen} onClose={() => setSettingsOpen(false)} title={pages.find(page => page.key === pageKey)?.label ?? nativeText("Configuración", undefined, language)} language={language}>
         <SettingsColumns sections={pages} value={pageKey} onChange={setSettingsPage} language={language}>
           {pages.map(page => <SettingsSectionBody key={page.key} active={page.key === pageKey}>
             <ModuleSettingsPagesContext.Provider value={null}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16 }}>
@@ -160,6 +184,7 @@ export function ServerModuleScreen({
         </SettingsColumns>
       </ModuleSettingsDrawer> : null}
       </NativeModuleContext.Provider>
+      </View>
     </View>
     </ModuleSettingsPagesContext.Provider>
     </ModuleUiContext.Provider>

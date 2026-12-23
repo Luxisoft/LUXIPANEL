@@ -1,7 +1,8 @@
+import { bulkDelete, bulkRequest } from "../../components/server/bulk-presets";
 import { nativeText } from '../../i18n/native-text';
 import { localizeServerError } from '../../lib/server-error-localization';
 import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
+import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
 import { RelatedModuleSettings } from "../../components/server/RelatedModuleSettings";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -71,7 +72,7 @@ export function NativeDatabasesScreen({ panelId, token, onBack }: { panelId: str
     }
   }, [engines.data, engine]);
   const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const cardStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 14, gap: 8 } as const;
+  const cardStyle = moduleSection(colors, 8);
   const reload = async () => { await Promise.all([engines.reload(), databases.reload(), tables.reload(), columns.reload(), rows.reload()]); };
   const createDatabase = async () => {
     const name = newDatabase.trim();
@@ -108,6 +109,8 @@ export function NativeDatabasesScreen({ panelId, token, onBack }: { panelId: str
   const currentRows = rows.data;
   const primaryKeys = columnList.filter(column => column.isPrimaryKey).map(column => column.name);
   const identify = (row: string[]) => Object.fromEntries(primaryKeys.map(key => [key, row[currentRows?.columns.indexOf(key) ?? -1] ?? null]));
+ // The primary key keeps the selection on the same record after a refresh.
+  const recordKey = (row: string[], index: number) => primaryKeys.length ? JSON.stringify(identify(row)) : String(index);
   const saveRecord = async (values: Record<string, string | null>) => {
     if (!record || !database || !table || busy) return;
     if (pending.current) return;
@@ -156,7 +159,8 @@ export function NativeDatabasesScreen({ panelId, token, onBack }: { panelId: str
   };
   const showRows = (data: QueryResult | null) => data ? <View style={{ gap: 12 }}>
     <Text style={{ color: colors.textMuted, fontSize: 12 }}>{data.rowCount} {nativeText("filas ·")}{" "}{data.durationMs} ms{data.truncated ? nativeText(" · resultado limitado") : ""}{data.affectedRows != null ? nativeText(" · {p0} afectadas", {p0: String(data.affectedRows)}) : ""}</Text>
-    <ServerDataTable title={data === currentRows ? nativeText("Filas") : nativeText("Resultado SQL")} rows={(data.rows ?? []).map((values, index) => ({ values, index }))} rowKey={row => String(row.index)} pageSizeOptions={[Number(pageSize)]} pageSizeOverride={Number(pageSize)}
+    <ServerDataTable title={data === currentRows ? nativeText("Filas") : nativeText("Resultado SQL")} rows={(data.rows ?? []).map((values, index) => ({ values, index }))} rowKey={row => data === currentRows ? recordKey(row.values, row.index) : String(row.index)} rowName={row => data === currentRows && primaryKeys.length ? Object.values(identify(row.values)).join(" · ") : `#${row.index + 1}`}
+      bulkActions={data === currentRows && primaryKeys.length ? [bulkDelete<{ values: string[] }>(row => bulkRequest(panelId, token, "DELETE", "/api/databases/records", { engine, database, table, where: identify(row.values) }))] : []} onBulkDone={() => void rows.reload()} pageSizeOptions={[Number(pageSize)]} pageSizeOverride={Number(pageSize)}
       columns={(data.columns ?? []).map((name, index) => ({ id: `${index}:${name}`, header: name, width: 160, cell: (row: { values: string[] }) => <Text selectable style={{ color: colors.textSecondary, fontSize: 12 }}>{row.values[index] ?? "NULL"}</Text> }))}
       rowActions={data === currentRows && primaryKeys.length ? [{ id: "edit", get label() { return nativeText("Editar"); } }, { id: "delete", get label() { return nativeText("Eliminar"); }, danger: true }] : []}
       onRowAction={(action, row) => { if (busy) return; if (action === "edit") setRecord({ original: row.values, values: Object.fromEntries(data.columns.map((key, index) => [key, row.values[index] ?? null])) }); else setDeleteRow(row.values); }} />

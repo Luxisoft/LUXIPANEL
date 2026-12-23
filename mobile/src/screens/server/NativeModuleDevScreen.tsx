@@ -1,7 +1,7 @@
 import { nativeText } from '../../i18n/native-text';
 import { localizeServerError } from '../../lib/server-error-localization';
 import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
+import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
 import { RelatedModuleSettings } from "../../components/server/RelatedModuleSettings";
 import { FormSheet } from "../../components/ui/FormSheet";
 import { ServerDataTable } from "../../components/server/ServerDataTable";
@@ -53,7 +53,7 @@ function NativeMyModulesScreen({ panelId, token, onBack }: { panelId: string; to
   const projectLinks = Array.isArray(links.data?.links) ? links.data.links : [];
   const installed = Array.isArray(previews.data?.previews) ? previews.data.previews : [];
   const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const cardStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 14, gap: 9 } as const;
+  const cardStyle = moduleSection(colors, 9);
   const reload = async () => { await Promise.all([modules.reload(), links.reload(), previews.reload()]); };
   const mutate = async (path: string, body?: unknown) => {
     if (busy || mutationPending.current) return false;

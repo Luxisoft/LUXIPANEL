@@ -30,15 +30,15 @@ beforeEach(() => {
 
 describe("chat-session-store", () => {
   it("persiste y recupera la sesión por panel", async () => {
-    await saveChatSession("panel-a", { conversationId: "c-1", provider: "claude" });
-    expect(await loadChatSession("panel-a")).toEqual({ conversationId: "c-1", provider: "claude" });
+    await saveChatSession("panel-a", { conversationId: "c-1" });
+    expect(await loadChatSession("panel-a")).toEqual({ conversationId: "c-1" });
     expect(await loadChatSession("panel-otro")).toBeNull();
     expect(storage.has(KEY)).toBe(true);
   });
 
   it("logout → resetAllStores vacía la caché en memoria Y la clave de disco", async () => {
-    await saveChatSession("panel-a", { conversationId: "c-priv", provider: "claude" });
-    await saveChatSession("panel-b", { conversationId: "c-2", provider: "openai" });
+    await saveChatSession("panel-a", { conversationId: "c-priv" });
+    await saveChatSession("panel-b", { conversationId: "c-2" });
 
     resetAllStores();
 
@@ -51,12 +51,12 @@ describe("chat-session-store", () => {
   });
 
   it("tras el reset, la cuenta entrante escribe desde cero sin residuo de la saliente", async () => {
-    await saveChatSession("panel-a", { conversationId: "c-saliente", provider: "claude" });
+    await saveChatSession("panel-a", { conversationId: "c-saliente" });
     resetAllStores();
-    await saveChatSession("panel-a", { conversationId: "c-entrante", provider: "gemini" });
-    expect(await loadChatSession("panel-a")).toEqual({ conversationId: "c-entrante", provider: "gemini" });
+    await saveChatSession("panel-a", { conversationId: "c-entrante" });
+    expect(await loadChatSession("panel-a")).toEqual({ conversationId: "c-entrante" });
     expect(JSON.parse(storage.get(KEY) ?? "{}")).toEqual({
-      "panel-a": { conversationId: "c-entrante", provider: "gemini" },
+      "panel-a": { conversationId: "c-entrante" },
     });
   });
 });

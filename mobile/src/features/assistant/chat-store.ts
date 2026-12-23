@@ -26,7 +26,7 @@ import type {
   ComposerAttachment,
   ComposerState,
 } from "./types";
-import type { ActiveProviderConfig } from "./providers";
+import { attachmentTypes, type ActiveProviderConfig } from "./providers";
 import type { LocalFileAttachment } from "./attachments";
 import { registerStoreReset } from "../../lib/store-reset";
 
@@ -56,7 +56,7 @@ const EMPTY_SESSION: AssistantSession = { provider: "", providers: [], conversat
 const EMPTY_COMPOSER: ComposerState = {
   input: "", attachmentNames: [], attachments: [], busy: false, blocked: false, blockedReason: null,
   started: false, mcpExpired: false, queued: [], approvalMode: "manual", voiceAvailable: false,
-  terminalAvailable: false, imageAttachSupported: true,
+  terminalAvailable: false, attachmentTypes: attachmentTypes("", null),
 };
 const EMPTY_HEADER: AssistantHeader = {
   tokensTotal: 0, assistantTurns: 0, tokensEstimated: false, attachmentsCount: 0,
@@ -139,7 +139,7 @@ const composerSlice = createSlice<ComposerState>(EMPTY_COMPOSER, (a, b) =>
   a.started === b.started && a.mcpExpired === b.mcpExpired && sameArray(a.queued, b.queued) &&
   a.approvalMode === b.approvalMode &&
   a.realtimeEnabled === b.realtimeEnabled && a.voiceAvailable === b.voiceAvailable && a.terminalAvailable === b.terminalAvailable &&
-  a.imageAttachSupported === b.imageAttachSupported,
+  sameArray(a.attachmentTypes, b.attachmentTypes),
 );
 const headerSlice = createSlice<AssistantHeader>(EMPTY_HEADER, (a, b) =>
   a.tokensTotal === b.tokensTotal && a.assistantTurns === b.assistantTurns &&

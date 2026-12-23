@@ -27,6 +27,21 @@ export function dismissNativeConfirmation(key: string): boolean {
   entry.close();
   return true;
 }
+/** A step inside the module's own content (an open conversation): Back leaves it before the module. */
+export function useNativeModuleBack(active: boolean, onBack: () => void) {
+  const context = useContext(NativeModuleContext);
+  const close = useRef(onBack);
+  close.current = onBack;
+  const key = context?.key, shown = active && !!context?.visible;
+  useLayoutEffect(() => {
+    if (!shown || !key) return;
+    const id = Symbol("module-back");
+    const stack = dialogs.get(key) || [];
+    stack.push({ id, depth: -1, priority: 0, close: () => close.current(), setOrder: () => {} });
+    orderDialogs(key, stack);
+    return () => orderDialogs(key, dialogs.get(key)?.filter(item => item.id !== id) || []);
+  }, [key, shown]);
+}
 /** This surface lives in the host, including during a conditional owner's exit. */
 function ScopedModalSurface({ id, context, depth, layer, visible, interactive, onRequestClose, children }: {
   id: symbol; context: NonNullable<React.ContextType<typeof NativeModuleContext>>;

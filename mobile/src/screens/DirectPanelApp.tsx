@@ -1,3 +1,5 @@
+import { hasUnsavedChanges } from "../lib/unsaved-changes";
+import { nativeText } from "../i18n/native-text";
 import { GithubConnectionScreen, type GithubStatus } from "../components/login/GithubConnectionScreen";
 import { onGithubRequired } from "../api/serverApi";
 import { useConfirmation } from "../components/ui/useConfirmation";
@@ -159,6 +161,14 @@ export default function DirectPanelApp() {
     } catch(error) { setNotice(connectionError(error, language)); } finally { setBusy(false); setOperation(null); }
   };
   const edit = (p?: StandaloneServer) => { setEditing(p?.id); setName(p?.name ?? ""); setUrl((p?.baseUrl ?? "").replace(/^https:\/\//i, "")); setNotice(""); setConfig(true); };
+  // Leaving the workspace closes every open module with whatever was typed in it.
+  const leave = (action: () => void) => {
+    if (!hasUnsavedChanges()) { action(); return; }
+    askConfirmation(nativeText("Cambios sin guardar", undefined, language), nativeText("Hay cambios sin guardar. Si sales ahora se perderán.", undefined, language), [
+      { text: nativeText("Seguir editando", undefined, language), style: "cancel" },
+      { text: nativeText("Salir sin guardar", undefined, language), style: "destructive", onPress: action },
+    ]);
+  };
   const remove = (selected: StandaloneServer) => askConfirmation(c.remove, `${selected.name}\n${c.removePrompt}`, [
     { text: c.cancel, style: "cancel" },
     { text: c.remove, style: "destructive", onPress: async () => {
@@ -178,7 +188,7 @@ export default function DirectPanelApp() {
   return <>{confirmation}<NativeOverlayHost><View style={{flex:1,backgroundColor:colors.bgPrimary,paddingTop:insets.top}}>
     <StatusBar style={theme === "dark" ? "light" : "dark"}/>
     <ThemeTransitionScope value={`${profile?.id ?? ""}:${identity}:${config}:${languagePicker}:${!!partial}:${method}`} />
-    {session && profile && github?.required && !github.connected ? <GithubConnectionScreen key={identity} serverId={profile.id} language={language} dark={theme === "dark"} status={github} onConnected={setGithub} onLogout={()=>void logout()}/> : session && profile && !config ? <NativePanelWorkspace key={identity} account={identity} token={session.jwt} panels={panelRows} busy={false} language={language} active onFocusHandled={()=>{}} onPanelChange={()=>{}} onManagePanels={()=>edit()} onEditPanel={()=>edit(profile)} onDeletePanel={()=>remove(profile)} onAccount={()=>edit()} onLogout={()=>void logout()} onSupport={()=>{}} onToggleTheme={toggleTheme} onLanguageChange={changeLanguage}/> :
+    {session && profile && github?.required && !github.connected ? <GithubConnectionScreen key={identity} serverId={profile.id} language={language} dark={theme === "dark"} status={github} onConnected={setGithub} onLogout={()=>void logout()}/> : session && profile && !config ? <NativePanelWorkspace key={identity} account={identity} token={session.jwt} panels={panelRows} busy={false} language={language} active onFocusHandled={()=>{}} onPanelChange={()=>{}} onManagePanels={()=>leave(()=>edit())} onEditPanel={()=>leave(()=>edit(profile))} onDeletePanel={()=>remove(profile)} onAccount={()=>leave(()=>edit())} onLogout={()=>leave(()=>void logout())} onSupport={()=>{}} onToggleTheme={toggleTheme} onLanguageChange={changeLanguage}/> :
       <DirectLoginScreen theme={theme} language={language} layout={layout} profile={profile} methods={methods} method={method} busy={busy} partial={!!partial}
         values={{user,password,recovery,code}} remember={remember} visiblePassword={visiblePassword} notice={notice} noticeTone={noticeTone} onValue={onValue}
         onMethod={next=>{setMethod(next);setNotice("");}} onRemember={()=>setRemember(v=>!v)} onVisibility={()=>setVisiblePassword(v=>!v)}

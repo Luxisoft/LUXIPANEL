@@ -1,5 +1,5 @@
 import { nativeText } from '../../i18n/native-text';
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
+import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
 import { Select } from "../../components/ui/Select";
 import { Field } from "../../components/server/Form";
 import React, { useEffect, useContext, useState } from "react";
@@ -45,7 +45,7 @@ export function NativeCodebaseGraphScreen({ panelId, token, onBack }: { panelId:
   const projects = Array.isArray(catalog.data?.projects) ? catalog.data.projects : [];
   const selected = projects.find((project) => project.id === projectId);
   const currentTool = TOOLS.find((item) => item.key === tool);
-  const cardStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 14, gap: 9 } as const;
+  const cardStyle = moduleSection(colors, 9);
   const run = async (selectedTool = tool, queryInput = input) => {
     if (!projectId || !selected?.graphIndex?.enabled || !catalog.data?.availability?.available) return;
     const value = queryInput.trim();

@@ -17,6 +17,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelText as Text } from "../components/ui/PanelText";
 import {
+  AppState,
   ActivityIndicator,
   Animated,
   Keyboard,
@@ -45,6 +46,7 @@ import { usePullRefresh } from "../hooks/usePullRefresh";
 import { voiceCaptureSupported } from "../lib/voice-recorder";
 import { chatStore } from "../features/assistant/chat-store";
 import { sampleQuickReplies } from "../components/quick-reply-pool";
+import { chatNoticeText } from "../components/assistant/notice-text";
 import { strings } from "../components/assistant/strings";
 import { messageKeys, setAssistantLocale, turnRevision } from "../components/assistant/format";
 import { listBottomPad, paneSurface, styles } from "../components/assistant/chat-pane.styles";
@@ -273,15 +275,7 @@ export function ChatScreen({ panelId, token, language, projectPath, metricsState
     [panelId, token],
   );
 
-  // Aviso del chat: los códigos del controller se traducen aquí; los textos
-  // (p. ej. error del servidor al aprobar la huella) llegan ya legibles.
-  const notice = chat.notice
-    ? (chat.notice.kind === "error" ? t.error
-      : chat.notice.kind === "unavailable" ? t.unavailable
-      : chat.notice.kind === "attachTooLarge" ? t.attachTooLarge
-      : chat.notice.kind === "attachTooMany" ? t.attachTooMany
-      : chat.notice.text)
-    : null;
+  const notice = chat.notice ? chatNoticeText(chat.notice, language) : null;
 
   // Publica el bloqueo por métricas al composer (pinta placeholder y desactiva
   // el envío). `busy` lo posee el controller (setBusy).
@@ -318,6 +312,15 @@ export function ChatScreen({ panelId, token, language, projectPath, metricsState
     if (!getDirect(panelId) && (av.effectiveMetrics?.status !== "ok" || av.effectiveMetrics.metrics.liveStatus !== "ok")) return;
     chatController.loadProviders(panelId);
   }, [panelId, av.effectiveMetrics]);
+
+  // La IA es una sola para todos los chats: recoge un cambio hecho en la web o
+  // en otro dispositivo al volver a la app.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void chatController.refreshAiSelection(panelId);
+    });
+    return () => sub.remove();
+  }, [panelId]);
 
   const activeProviderCfg = chat.activeProviderCfg;
 

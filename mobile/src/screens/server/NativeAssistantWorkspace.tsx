@@ -7,6 +7,7 @@ import { ModuleSettingsDrawer } from "../../components/ui/ModuleSettingsDrawer";
 import { AssistantSettingsTab } from "../../components/assistant-settings/AssistantSettingsTab";
 import { ConversationsDrawer } from "../../components/assistant/drawer/ConversationsDrawer";
 import { strings } from "../../components/assistant/strings";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { NativeModuleHeader } from "../../components/server/NativeModuleHeader";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
@@ -28,9 +29,8 @@ export function NativeAssistantWorkspace({panelId,token,onBack}:{panelId:string;
   const select=(next:string)=>{if(next==="settings"){setSettingsOpen(true);return;}setVisited(current=>new Set([...current,next]));setTab(next);};
   const backToChat=()=>{setSettingsOpen(false);select("chat");};const props={panelId,token:effectiveToken};
   return <KeyboardAvoidingView behavior={Platform.OS==="ios" && tab!=="terminal"?"padding":undefined} style={{flex:1,backgroundColor:colors.bgPrimary}}>
-    <NativeModuleHeader title={language.startsWith("es") ? nativeText("Asistente") : nativeText("Assistant")} onClose={onBack} onSettings={()=>setSettingsOpen(true)}
-      tabs={[{key:"chat",get label() { return nativeText("Chat"); }},{key:"history",label:language.startsWith("es")?nativeText("Historial"):nativeText("History")},{key:"projects",label:language.startsWith("es")?nativeText("Proyectos"):nativeText("Projects")},{key:"terminal",get label() { return nativeText("Terminal"); }}]}
-      activeTab={tab} onTabChange={select}/>
+    <NativeModuleHeader title={language.startsWith("es") ? nativeText("Asistente") : nativeText("Assistant")} onClose={onBack} onSettings={()=>setSettingsOpen(true)}/>
+    <SegmentedControl scroll items={[{key:"chat",get label() { return nativeText("Chat"); }},{key:"history",label:language.startsWith("es")?nativeText("Historial"):nativeText("History")},{key:"projects",label:language.startsWith("es")?nativeText("Proyectos"):nativeText("Projects")},{key:"terminal",get label() { return nativeText("Terminal"); }}]} value={tab} onChange={select}/>
 
     <View style={[{flex:1},tab!=="chat"&&{display:"none"}]}><ChatScreen {...props} language={language} onBack={onBack} onNewTerminal={()=>select("terminal")} keyboardShift={shift}/></View>
     <ModuleSettingsDrawer visible={settingsOpen} onClose={()=>setSettingsOpen(false)} title={language.startsWith("es")?nativeText("Ajustes del asistente"):nativeText("Assistant settings")} language={language}><AssistantSettingsTab {...props} language={language} onOpenChat={backToChat} onCloseDrawer={()=>setSettingsOpen(false)}/></ModuleSettingsDrawer>

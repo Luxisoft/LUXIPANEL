@@ -5,15 +5,17 @@ const mocks=vi.hoisted(()=>({api:vi.fn(),job:vi.fn(),send:vi.fn(),open:vi.fn()})
 vi.mock('react-native',()=>({View:'View',Text:'Text',TextInput:'input',ScrollView:'scroll',ActivityIndicator:'spinner',Pressable:'press'}));
 vi.mock('expo-file-system/legacy',()=>({cacheDirectory:'/fixture/'}));
 vi.mock('expo-sharing',()=>({}));
-vi.mock('lucide-react-native',()=>({Cloud:'icon',Folder:'icon',History:'icon',Columns3:'icon',TerminalSquare:'icon',Users:'icon',Shield:'icon',BarChart3:'icon',LogIn:'icon'}));
+vi.mock('lucide-react-native',()=>({Cloud:'icon',Folder:'icon',History:'icon',Columns3:'icon',TerminalSquare:'icon',Users:'icon',Shield:'icon',BarChart3:'icon',LogIn:'icon',ChevronLeft:'icon',ChevronRight:'icon'}));
+vi.mock('../../components/assistant/drawer/pager.styles',()=>({styles:{}}));
 vi.mock('../../components/ui/PanelText',()=>({PanelText:'Text'}));
 vi.mock('../../components/ui/FormDrawer',()=>({FormDrawer:'drawer'}));
 vi.mock('../../components/ui/FormSheet',()=>({FormSheet:'sheet'}));
-vi.mock('../../components/ui/ModuleUi',()=>({moduleInputMetrics:{}}));
+vi.mock('../../components/ui/ModuleUi',()=>({moduleInputMetrics:{},moduleSection:()=>({})}));
 vi.mock('../../components/ui/ModuleSettingsDrawer',()=>({ModuleSettingsDrawer:'settings'}));
 vi.mock('../../components/server/RelatedModuleSettings',()=>({RelatedModuleSettings:'related'}));
 vi.mock('../../components/server/TableSettingsContent',()=>({TableSettingsContent:'table-settings'}));
 vi.mock('../../components/server/ServerDataTable',()=>({ServerDataTable:'table'}));
+vi.mock('../../lib/table-export',()=>({shareCsv:async()=>{}}));
 vi.mock('../../components/server/ModuleLayouts',()=>({ModuleGrid:'grid',ModuleTabPanel:({children}:any)=>children,ModuleSplitLayout:({children,sidebar}:any)=><>{sidebar}{children}</>}));
 vi.mock('../main/use-workspace-module-tab',()=>({useWorkspaceModuleTab:()=>React.useState('schedules')}));
 vi.mock('../../components/server/ServerModuleScreen',()=>({ServerModuleScreen:'module'}));
@@ -33,7 +35,6 @@ vi.mock('../../api/serverApi',()=>({serverUsersApi:{list:()=>Promise.resolve({ok
 vi.mock('./users/UserDialog',()=>({UserDialog:'user-dialog'}));
 vi.mock('./users/RoleDialog',()=>({RoleDialog:'role-dialog'}));
 vi.mock('./users/UserActionDialogs',()=>({ChangePwDialog:'pw-dialog',SshKeysDialog:'ssh-dialog',GenKeyDialog:'key-dialog'}));
-vi.mock('./users/UsersModuleHeader',()=>({UsersModuleHeader:'module-header'}));
 vi.mock('../../components/ui/Toast',()=>({Toast:'toast'}));
 vi.mock('../../components/server/badges',()=>({pillColors:()=>({}),statusDotColor:()=>''}));
 vi.mock('../../features/app/tabler-icons',()=>Object.fromEntries(['TablerUserPlus','TablerPlus','TablerEdit','TablerTrash','TablerKey','TablerLockPassword','TablerLock','TablerLockOpen','TablerActivity','TablerTerminal2'].map(k=>[k,'icon'])));
@@ -98,13 +99,27 @@ it('edits unsynchronized Linux users with the original lookup username and prese
  expect(form().props.visible).toBe(true);expect(writes()[0]).toEqual(['box','token','PUT','/api/users/1001',expect.objectContaining({_lookupUsername:'original',username:'renamed'})]);
  await act(async()=>{expect(await form().props.onSave({username:'renamed',groups:[],enabled:true})).toBe(true);});
 });
-it('bulk delete reports partial failure and resumes without deleting successful rows again',async()=>{
+it('offers bulk changes only for the rows they apply to and writes the selected user',async()=>{
  await act(async()=>{tree=create(<UsersScreen panelId="box" token="token" onBack={()=>{}}/>);});
  const users=tree.root.findAllByType('table' as any).find(n=>n.props.settingsId==='users')!;
- await act(async()=>users.props.onQuickAction('delete',[{id:1,username:'one'},{id:2,username:'two'}]));
+ const action=(id:string)=>users.props.bulkActions.find((item:any)=>item.id===id);
+ const off={id:1,username:'one',enabled:false},on={id:2,username:'two',enabled:true};
+ expect([off,on].filter(action('enable').applies)).toEqual([off]);expect([off,on].filter(action('disable').applies)).toEqual([on]);
+ expect(writes()).toHaveLength(0);
  mocks.api.mockResolvedValueOnce({ok:true}).mockResolvedValueOnce({ok:false,error:'Denied'});
- await act(async()=>tree.root.findByType('confirm' as any).props.onConfirm());expect(tree.root.findByType('confirm' as any).props.error).toContain('two: Denied');
- await act(async()=>tree.root.findByType('confirm' as any).props.onConfirm());expect(writes().map(c=>c[3])).toEqual(['/api/users/1?username=one','/api/users/2?username=two','/api/users/2?username=two']);expect(tree.root.findAllByType('confirm' as any)).toHaveLength(0);
+ expect((await action('delete').run(off)).ok).toBe(true);
+ expect(await action('delete').run(on)).toMatchObject({ok:false,error:'Denied'});
+ expect(writes().map(c=>c.slice(2,4))).toEqual([['DELETE','/api/users/1?username=one'],['DELETE','/api/users/2?username=two']]);
+});
+it('suspends and restores hosting accounts in bulk only when their state allows it',async()=>{
+ await act(async()=>{tree=create(<NativeHostingScreen panelId="box" token="token" onBack={()=>{}}/>);});
+ const table=tree.root.findAllByType('table' as any).find(n=>n.props.settingsId==='accounts')!;
+ const action=(id:string)=>table.props.bulkActions.find((item:any)=>item.id===id);
+ expect(action('suspend').applies(account)).toBe(true);expect(action('unsuspend').applies(account)).toBe(false);
+ // The panel can answer 200 with a refusal in the body.
+ mocks.api.mockResolvedValueOnce({ok:true,data:{ok:false,error:'Quota'}});
+ expect(await action('suspend').run(account)).toMatchObject({ok:false,error:'Quota'});
+ expect(writes()[0].slice(2,4)).toEqual(['POST','/api/hosting/accounts/7/suspend']);
 });
 it('review activity opens the assistant with the selected Linux user instead of only showing a toast',async()=>{
  await act(async()=>{tree=create(<UsersScreen panelId="box" token="token" onBack={()=>{}}/>);});

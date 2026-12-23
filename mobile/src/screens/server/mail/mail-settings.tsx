@@ -1,3 +1,5 @@
+import { bulkDelete, bulkRequest } from "../../../components/server/bulk-presets";
+import { moduleSection } from "../../../components/ui/ModuleUi";
 import { nativeText } from '../../../i18n/native-text';
 import { FormDrawer } from "../../../components/ui/FormDrawer";
 import { useRegisterModuleSettingsPage, type ModuleSettingsPage } from "../../../components/server/module-settings-pages";
@@ -329,7 +331,7 @@ function DomainForwardsForm({ panelId, token, showToast }: { panelId: string; to
       <InfoBox>{fw.intro}</InfoBox>
       {entries.length === 0 ? <Text style={{ color: tokens.textMuted, fontSize: 13 }}>{fw.empty}</Text> : null}
       {entries.map((entry, i) => (
-        <View key={i} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, gap: 8 }}>
+        <View key={i} style={moduleSection(tokens, 8)}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Input value={entry.domain} onChangeText={(v) => setEntries((prev) => prev.map((x, j) => (j === i ? { ...x, domain: v } : x)))} placeholder={fw.labelDomain} autoCapitalize="none" />
@@ -921,6 +923,9 @@ function GlobalFiltersForm({ panelId, token, showToast }: { panelId: string; tok
         columns={columns}
         rows={filters}
         rowKey={(f) => String(f.id)}
+        rowName={(f) => f.name}
+        onBulkDone={() => void refresh()}
+        bulkActions={[bulkDelete<MailFilter>((f) => bulkRequest(panelId, token, "DELETE", `/api/mail/global-filters/${enc(String(f.id))}`))]}
         rowActions={rowActions}
         loading={loading}
         onRowAction={(id, row) => (id === "edit" ? setDialog({ mode: "edit", row }) : setDelTarget(row))}

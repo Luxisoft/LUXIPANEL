@@ -1,7 +1,8 @@
+import { bulkDelete, bulkRequest, bulkState } from "../../components/server/bulk-presets";
 import { nativeText } from '../../i18n/native-text';
 import { localizeServerError } from '../../lib/server-error-localization';
 import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
+import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
 import { NativeOperationCard } from "./NativeOperationCard";
 import { NativeModuleContext } from "../main/native-module-visibility";
 import { chatController } from "../../features/assistant/chat-controller";
@@ -60,7 +61,7 @@ export function NativeNginxScreen({ panelId, token, onBack }: { panelId: string;
   const siteList = Array.isArray(sites.data) ? sites.data : [];
   const currentSite = siteList.find((item) => item.name === selected);
   const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const cardStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 14, gap: 10 } as const;
+  const cardStyle = moduleSection(colors, 10);
   const reload = async () => { await Promise.all([status.reload(), sites.reload(), raw.reload()]); };
   const mutate = async (method: HttpMethod, path: string, body?: unknown) => {
     if (busy || mutationPending.current) return false;
@@ -114,7 +115,10 @@ export function NativeNginxScreen({ panelId, token, onBack }: { panelId: string;
     </View></WorkspaceModuleSection>
     <WorkspaceModuleSection views={["sites"]}><Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>{nativeText("Sitios")}</Text>
     {sites.loading && !sites.data ? <ActivityIndicator color={colors.brand} /> : null}
-    <ServerDataTable settingsId="sites" title={nativeText("Sitios")} rows={siteList} rowKey={site=>site.name} columns={[{id:"name",get header() { return nativeText("Dominio"); },cell:site=>site.name,width:200},{id:"kind",get header() { return nativeText("Tipo"); },cell:site=>site.kind??"—",width:110},{id:"root",get header() { return nativeText("Directorio"); },cell:site=>site.root??"—",width:250},{id:"enabled",get header() { return nativeText("Estado"); },cell:site=>site.enabled?nativeText("Activo"):nativeText("Desactivado"),width:130}]} rowActions={[{id:"edit",get label() { return nativeText("Editar"); }},{id:"toggle",get label() { return nativeText("Activar/desactivar"); }},{id:"ssl",label:nativeText("SSL")},{id:"renewal",get label() { return nativeText("Renovación"); }},{id:"delete",get label() { return nativeText("Eliminar"); },danger:true}]} onRowAction={(action,site)=>{
+    <ServerDataTable settingsId="sites" title={nativeText("Sitios")} rows={siteList} rowKey={site=>site.name} rowName={site=>site.name} onBulkDone={()=>void reload()} bulkActions={[
+      ...bulkState<Site>(site=>!!site.enabled,(site,on)=>bulkRequest(panelId,token,"POST",`/api/nginx/sites/${encodeURIComponent(site.name)}/${on?"enable":"disable"}`)),
+      bulkDelete<Site>(site=>bulkRequest(panelId,token,"DELETE",`/api/nginx/sites/${encodeURIComponent(site.name)}`)),
+    ]} columns={[{id:"name",get header() { return nativeText("Dominio"); },cell:site=>site.name,width:200},{id:"kind",get header() { return nativeText("Tipo"); },cell:site=>site.kind??"—",width:110},{id:"root",get header() { return nativeText("Directorio"); },cell:site=>site.root??"—",width:250},{id:"enabled",get header() { return nativeText("Estado"); },cell:site=>site.enabled?nativeText("Activo"):nativeText("Desactivado"),width:130}]} rowActions={[{id:"edit",get label() { return nativeText("Editar"); }},{id:"toggle",get label() { return nativeText("Activar/desactivar"); }},{id:"ssl",label:nativeText("SSL")},{id:"renewal",get label() { return nativeText("Renovación"); }},{id:"delete",get label() { return nativeText("Eliminar"); },danger:true}]} onRowAction={(action,site)=>{
       if(action==="toggle")void mutate("POST",`/api/nginx/sites/${encodeURIComponent(site.name)}/${site.enabled?"disable":"enable"}`);
       else if(action==="delete")setConfirm({get title() { return nativeText("Eliminar sitio"); },message:nativeText("Se eliminará {p0}.", {p0: String(site.name)}),method:"DELETE",path:`/api/nginx/sites/${encodeURIComponent(site.name)}`});
       else if(action==="ssl")setSslSite(site.name);

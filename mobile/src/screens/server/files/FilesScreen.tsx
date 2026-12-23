@@ -1,3 +1,4 @@
+import { moduleSection } from "../../../components/ui/ModuleUi";
 import { nativeText } from '../../../i18n/native-text';
 import { FormDrawer } from "../../../components/ui/FormDrawer";
 import { ModuleLoading } from "../../../components/server/ModuleLoading";
@@ -427,15 +428,15 @@ export function FilesScreen({ panelId, token, onBack }: { panelId: string; token
           {key:"operation",get label() { return nativeText("Operación"); },content:<View style={{gap:20}}><NativeOperationCard embedded afterField={key=>key === "snapshotMaxTotal" ? <FileSnapshotPrune panelId={panelId} token={token}/> : null} title={nativeText("Límites y copias de archivos")} panelId={panelId} token={token} readPath="/api/files/config" path="/api/files/config" method="PATCH" selectData={data=>{const v=(data ?? {}) as Record<string,unknown>;return {...v,uploadMiB:Number(v.uploadMaxBytes)/1048576,snapshotMiB:Number(v.snapshotMaxBytes)/1048576,shareHours:Number(v.shareMaxExpiryMin)/60};}} fields={[
             {key:"uploadMiB",get heading() { return nativeText("Transferencias"); },get label() { return nativeText("Tamaño máximo de subida (MiB)"); },type:"number",min:1},{key:"snapshotsEnabled",get heading() { return nativeText("Copias de archivos"); },get label() { return nativeText("Activar copias"); },type:"boolean"},{key:"snapshotMiB",get label() { return nativeText("Tamaño máximo por copia (MiB)"); },type:"number",min:1},{key:"snapshotMaxPerPath",get label() { return nativeText("Copias por archivo"); },type:"number",min:1},{key:"snapshotMaxTotal",get label() { return nativeText("Copias totales"); },type:"number",min:1},{key:"sharingEnabled",get heading() { return nativeText("Enlaces compartidos"); },get label() { return nativeText("Permitir compartir"); },type:"boolean"},{key:"shareHours",get label() { return nativeText("Caducidad máxima (horas)"); },type:"number",min:1,max:720},{key:"sharePasswordRequired",get label() { return nativeText("Exigir contraseña"); },type:"boolean"}
           ]} toBody={v=>({uploadMaxBytes:Number(v.uploadMiB)*1048576,snapshotsEnabled:v.snapshotsEnabled,snapshotMaxBytes:Number(v.snapshotMiB)*1048576,snapshotMaxPerPath:v.snapshotMaxPerPath,snapshotMaxTotal:v.snapshotMaxTotal,sharingEnabled:v.sharingEnabled,shareMaxExpiryMin:Number(v.shareHours)*60,sharePasswordRequired:v.sharePasswordRequired})}/></View>}
-        ]} headerActions={<>
-          <Button label={t.share.button} icon={<ShareIcon size={16} />} variant="secondary" size="sm" onPress={() => setShare({ seedPath: "" })} />
-          <Button label={t.privacy.button} icon={<ShieldLockIcon size={16} />} variant="secondary" size="sm" onPress={() => setPrivacyOpen(true)} />
-          <Button label={t.tools.button} icon={<ToolIcon size={16} />} variant="secondary" size="sm" onPress={() => setToolsOpen(true)} />
-          <Button label={t.snapshots.button} icon={<TablerClock size={16} />} variant="secondary" size="sm" onPress={openSnaps} />
-          <Button label={t.git.button} icon={<GitBranchIcon size={16} />} variant="secondary" size="sm" onPress={openGit} disabled={inRepo === false} />
-          <Button label={t.actions.upload} icon={<TablerUpload size={16} />} variant="secondary" size="sm" onPress={upload} />
-          <Button label={t.actions.newFolder} icon={<TablerFolderPlus size={16} />} size="sm" onPress={() => setNewFolder("")} />
-        </>}>
+        ]} headerActions={[
+          { label: t.actions.upload, icon: <TablerUpload size={16} />, onPress: upload },
+          { label: t.actions.newFolder, icon: <TablerFolderPlus size={16} />, onPress: () => setNewFolder("") },
+          { label: t.share.button, icon: <ShareIcon size={16} />, onPress: () => setShare({ seedPath: "" }) },
+          { label: t.privacy.button, icon: <ShieldLockIcon size={16} />, onPress: () => setPrivacyOpen(true) },
+          { label: t.tools.button, icon: <ToolIcon size={16} />, onPress: () => setToolsOpen(true) },
+          { label: t.snapshots.button, icon: <TablerClock size={16} />, onPress: openSnaps },
+          { label: t.git.button, icon: <GitBranchIcon size={16} />, onPress: openGit, disabled: inRepo === false },
+        ]}>
         <View style={{flexDirection:"row",gap:8}}><View style={{flex:1}}><Select value={path} onChange={setPath} options={[...new Set([path,"/",...(preferences.data?.favoriteRoots ?? [])])].map(value=>({value,label:value}))}/></View><Button label={layout==="list"?nativeText("Cuadrícula"):nativeText("Lista")} variant="ghost" onPress={()=>setLayout(layout==="list"?"grid":"list")}/></View>
         {/* Breadcrumb */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
@@ -611,7 +612,7 @@ export function FilesScreen({ panelId, token, onBack }: { panelId: string; token
                 const sized = s.kind === "file" || s.kind === "dir";
                 const sky = pillColors(tokens, "sky");
                 return (
-                  <View key={s.id} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, gap: 6 }}>
+                  <View key={s.id} style={moduleSection(tokens, 6)}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                       <Text numberOfLines={1} style={{ flex: 1, color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{name}</Text>
                       {kindLabel ? (

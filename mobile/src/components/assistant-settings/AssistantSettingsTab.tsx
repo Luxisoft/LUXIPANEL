@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Text, View } from "react-native";
-import { Bot, SlidersHorizontal, Plug, Boxes, ChartNoAxesCombined, Server, ShieldCheck } from "lucide-react-native";
+import { Bot, SlidersHorizontal, Plug, Boxes, ChartNoAxesCombined, ShieldCheck } from "lucide-react-native";
 import { getMessages } from "../../i18n";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
@@ -95,7 +95,6 @@ export function AssistantSettingsTab({
               // Ligar el agente al chat NUEVO y arrancarlo, luego cerrar el
               // drawer y navegar a la pantalla del chat (fase A5).
               chatController.newConversation(panelId);
-              if (agent.providerId) chatController.setProvider(panelId, agent.providerId);
               chatStore.patchSession(panelId, { agentId: agent.id, agentName: agent.name ?? null });
               onCloseDrawer?.();
               onOpenChat?.(panelId);

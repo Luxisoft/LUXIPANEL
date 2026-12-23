@@ -6,6 +6,7 @@
  * desde aquí porque lo reutiliza la sección de filtros globales de
  * `mail-settings`.
  */
+import { bulkDelete, bulkRequest } from "../../../components/server/bulk-presets";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { useTheme } from "../../../hooks/useTheme";
@@ -18,7 +19,6 @@ import { ConfirmDialog, Field, Checkbox, InfoBox } from "../../../components/ser
 import { pillColors } from "../../../components/server/badges";
 import { Input } from "../../../components/ui/Input";
 import { Button } from "../../../components/ui/Button";
-import { SegmentedControl } from "../../../components/ui/SegmentedControl";
 import { Toast, type ToastVariant } from "../../../components/ui/Toast";
 import { TablerPlus, TablerEdit, TablerTrash, TablerDeviceFloppy } from "../../../features/app/tabler-icons";
 import { serverMailApi, callServerApi, unwrap } from "../../../api/serverApi";
@@ -291,27 +291,26 @@ export function AccountManageScreen({ panelId, token, account, onBack }: { panel
     <>
       <ServerModuleScreen
         title={account.address}
-        subtitle={m.subtitle}
+        tabs={tabs}
+        activeTab={tab}
+        onTabChange={setTab}
+        action={action}
         onBack={onBack}
         guardCode={guardCode}
         onRetry={onRefresh}
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
-        {/* 5 pestañas: barra propia con scroll horizontal (la del scaffold no
-            desplaza y se recortaría en pantallas estrechas). */}
-        <SegmentedControl scroll items={tabs} value={tab} onChange={setTab} />
-        {action ? (
-          <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-            <Button label={action.label} icon={action.icon} onPress={action.onPress} size="sm" />
-          </View>
-        ) : null}
+        <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{account.address}</Text>
         {tab === "filters" ? (
           <ServerDataTable
             title={m.filters.title}
             columns={filterColumns}
             rows={filters}
             rowKey={(f) => String(f.id)}
+            rowName={(f) => f.name}
+            onBulkDone={() => void load()}
+            bulkActions={[bulkDelete<MailFilter>((f) => bulkRequest(panelId, token, "DELETE", `/api/accounts/${enc(accountId)}/filters/${enc(String(f.id))}`))]}
             rowActions={rowActions(m.filters.rowEdit, m.filters.rowDelete)}
             loading={loading}
             onRowAction={(id, row) => (id === "edit" ? setFilterDialog({ mode: "edit", row }) : setConfirm({ kind: "filter", id: String(row.id), name: row.name }))}
@@ -332,6 +331,9 @@ export function AccountManageScreen({ panelId, token, account, onBack }: { panel
             columns={contactColumns}
             rows={contacts}
             rowKey={(c) => String(c.id)}
+            rowName={(c) => c.email}
+            onBulkDone={() => void load()}
+            bulkActions={[bulkDelete<Contact>((c) => bulkRequest(panelId, token, "DELETE", `/api/accounts/${enc(accountId)}/contacts/${enc(String(c.id))}`))]}
             filters={contactFilters}
             rowActions={rowActions(m.contacts.rowEdit, m.contacts.rowDelete)}
             loading={loading}
@@ -343,6 +345,9 @@ export function AccountManageScreen({ panelId, token, account, onBack }: { panel
             columns={calendarColumns}
             rows={calendars}
             rowKey={(cal) => String(cal.id)}
+            rowName={(cal) => cal.name}
+            onBulkDone={() => void load()}
+            bulkActions={[bulkDelete<Calendar>((cal) => bulkRequest(panelId, token, "DELETE", `/api/accounts/${enc(accountId)}/calendars/${enc(String(cal.id))}`))]}
             rowActions={rowActions(m.calendars.rowEdit, m.calendars.rowDelete)}
             loading={loading}
             onRowAction={(id, row) => (id === "edit" ? setCalendarDialog({ mode: "edit", row }) : setConfirm({ kind: "calendar", id: String(row.id), name: row.name }))}

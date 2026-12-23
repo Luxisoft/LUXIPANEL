@@ -1,3 +1,4 @@
+import { moduleSection } from "../../../components/ui/ModuleUi";
 import { nativeText } from '../../../i18n/native-text';
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -324,7 +325,7 @@ export function MonitorScreen({ panelId, token, onBack }: { panelId: string; tok
   // en cada render, así que el poll de 8 s desmontaba y remontaba las 4 stat
   // cards y los 3 doughnuts SVG nativos enteros. De ahí los tirones.
   const cardStyle = useMemo(
-    () => ({ borderRadius: 12, borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid, padding: 14, gap: 10 }) as const,
+    () => moduleSection(tokens, 10),
     [tokens],
   );
   const h2 = useMemo(() => ({ color: tokens.textPrimary, fontSize: 15, fontWeight: "700" }) as const, [tokens]);
@@ -615,7 +616,7 @@ const StatCard = React.memo(function StatCard({
   tokens: ThemeTokens;
 }) {
   return (
-    <View style={{ width: "48%", borderRadius: 12, borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid, padding: 14, gap: 8 }}>
+    <View style={{ ...moduleSection(tokens, 8), width: "48%" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         {icon}
         <Text style={{ color: tokens.textMuted, fontSize: 12, flex: 1 }} numberOfLines={1}>{label}</Text>

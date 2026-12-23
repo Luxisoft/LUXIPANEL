@@ -4,7 +4,7 @@ import { FormDrawer } from "../../../components/ui/FormDrawer";
  * comportamiento: lanzar build, variables de entorno, submit a tienda, OTA,
  * dev-client, credenciales Google/Apple, webhook y registro de dispositivo.
  */
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useTheme } from "../../../hooks/useTheme";
 import { getThemeTokens } from "../../../theme/colors";
@@ -14,13 +14,10 @@ import { Field, InfoBox, DialogFooter, Checkbox } from "../../../components/serv
 import { Input } from "../../../components/ui/Input";
 import { Select } from "../../../components/ui/Select";
 import { Button } from "../../../components/ui/Button";
-import { Modal } from "../../../components/ui/Modal";
-import { TablerPlayerPlay } from "../../../features/app/tabler-icons";
 import { serverExpoApi, unwrap, callServerApi } from "../../../api/serverApi";
 import { runServerMutation } from "../../../hooks/useServerApi";
-import { IconDeviceMobile, IconPlayerStop } from "./expo-icons";
+import { IconDeviceMobile } from "./expo-icons";
 import {
-  type DevClientSession,
   type ExpoCliResult,
   type ExpoEnvVar,
   type ExpoProject,
@@ -339,133 +336,6 @@ export function OtaDialog({
         <Input value={message} onChangeText={setMessage} placeholder={t.ota.messagePlaceholder} multiline style={{ minHeight: 60 }} />
       </Field>
     </FormDrawer>
-  );
-}
-
-/**
- * DevClientDialog — inicia un servidor Metro con túnel en el servidor cliente y
- * muestra el enlace/estado para probar en dispositivo (hot reload). POST
- * /api/expo/dev-client {path,tunnel?} (start) y /api/expo/dev-client/stop {path}.
- * Estos endpoints devuelven datos (la sesión) → se llaman con `callServerApi`
- * directo (sin wrapper) + `unwrap`, no con `runServerMutation`.
- */
-export function DevClientDialog({
-  panelId,
-  token,
-  path,
-  onClose,
-  onToast,
-}: {
-  panelId: string;
-  token: string;
-  path: string;
-  onClose: () => void;
-  onToast: (m: string, e?: boolean) => void;
-}) {
-  const { theme } = useTheme();
-  const tokens = getThemeTokens(theme === "dark");
-  const language = loadSessionState().language;
-  const t = getMessages(language).serverExpo;
-
-  const [tunnel, setTunnel] = useState(true);
-  const [phase, setPhase] = useState<"starting" | "running" | "error" | "stopped">("starting");
-  const [session, setSession] = useState<DevClientSession | null>(null);
-  const [stopping, setStopping] = useState(false);
-
-  const start = useCallback(async () => {
-    setPhase("starting");
-    setSession(null);
-    const res = await callServerApi(panelId, token, "POST", "/api/expo/dev-client", { path, tunnel });
-    if (res.code && GUARDS.includes(res.code)) {
-      setPhase("error");
-      onToast(t.devClient.startError, true);
-      return;
-    }
-    if (!res.ok) {
-      setPhase("error");
-      onToast(res.error ?? t.devClient.startError, true);
-      return;
-    }
-    setSession(unwrap<DevClientSession>(res) ?? {});
-    setPhase("running");
-  }, [panelId, token, path, tunnel, onToast, t.devClient]);
-
-  // Arranca al abrir el diálogo (como la vista web del QR).
-  useEffect(() => {
-    void start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const stop = useCallback(async () => {
-    setStopping(true);
-    const res = await callServerApi(panelId, token, "POST", "/api/expo/dev-client/stop", { path });
-    setStopping(false);
-    if (res.ok) {
-      setSession(null);
-      setPhase("stopped");
-      onToast(t.devClient.stopped);
-    } else onToast(res.error ?? t.devClient.stopError, true);
-  }, [panelId, token, path, onToast, t.devClient]);
-
-  const UrlBlock = ({ label, value }: { label: string; value: string }) => (
-    <View style={{ gap: 2 }}>
-      <Text style={{ color: tokens.textMuted, fontSize: 11 }}>{label}</Text>
-      <Text selectable style={{ color: tokens.textPrimary, fontSize: 12 }}>
-        {value}
-      </Text>
-    </View>
-  );
-
-  const isLive = phase === "starting" || phase === "running";
-
-  return (
-    <Modal
-      visible
-      onClose={onClose}
-      title={t.devClient.title}
-      language={language}
-      footer={
-        <View style={{ flexDirection: "row", gap: 10, flex: 1 }}>
-          {isLive ? (
-            <Button label={t.devClient.stop} variant="danger" icon={<IconPlayerStop size={16} />} onPress={stop} loading={stopping} style={{ flex: 1 }} />
-          ) : (
-            <Button label={t.devClient.start} variant="secondary" icon={<TablerPlayerPlay size={16} />} onPress={start} style={{ flex: 1 }} />
-          )}
-          <Button label={t.devClient.close} variant="ghost" onPress={onClose} style={{ flex: 1 }} />
-        </View>
-      }
-    >
-      <View style={{ gap: 12 }}>
-        <InfoBox tone="info">{t.devClient.intro}</InfoBox>
-        <Checkbox value={tunnel} onChange={setTunnel} label={t.devClient.tunnel} disabled={phase === "starting"} />
-
-        {phase === "starting" ? (
-          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-            <ActivityIndicator color={tokens.brand} />
-            <Text style={{ color: tokens.textSecondary, fontSize: 13, flex: 1 }}>{t.devClient.starting}</Text>
-          </View>
-        ) : null}
-
-        {phase === "error" ? <InfoBox tone="danger">{t.devClient.startError}</InfoBox> : null}
-        {phase === "stopped" ? <InfoBox tone="warn">{t.devClient.stopped}</InfoBox> : null}
-
-        {phase === "running" && session ? (
-          <View style={{ gap: 10 }}>
-            <Text style={{ color: tokens.textMuted, fontSize: 11 }}>{t.devClient.hint}</Text>
-            {session.url ? <UrlBlock label={t.devClient.url} value={session.url} /> : null}
-            {session.artifactUrl ? <UrlBlock label={t.devClient.artifact} value={session.artifactUrl} /> : null}
-            {!session.url && !session.artifactUrl ? (
-              <Text style={{ color: tokens.textSecondary, fontSize: 13 }}>{t.devClient.noUrl}</Text>
-            ) : null}
-            {session.raw ? (
-              <Text style={{ color: tokens.textMuted, fontSize: 11 }} numberOfLines={5}>
-                {session.raw}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-    </Modal>
   );
 }
 

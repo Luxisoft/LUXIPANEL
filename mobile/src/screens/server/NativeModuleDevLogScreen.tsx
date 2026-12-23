@@ -1,3 +1,4 @@
+import { moduleSection } from "../../components/ui/ModuleUi";
 import React, { useEffect, useRef, useState } from "react";
 import { View, Linking } from "react-native";
 import { PanelText as Text } from "../../components/ui/PanelText";
@@ -39,7 +40,7 @@ export function NativeModuleDevLogScreen({ panelId, token, onBack }: { panelId: 
   {logs.loading && <Text style={{ color: colors.textSecondary }}>{nativeText("Cargando…")}</Text>}
   <SegmentedControl items={[{ key: "luxipanel", label: "LUXIPANEL" }, { key: "modules", label: nativeText("Módulos") }]} value={view} onChange={next => { generation.current++; setView(next); setSelected(""); setError(""); setBusy(false); }} />
   {setup.data?.issues.map(issue => <Text key={issue} style={{ color: colors.textSecondary }}>{issue}</Text>)}
-  {(logs.data?.items || []).map(incident => <View key={incident.id} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, gap: 8 }}>
+  {(logs.data?.items || []).map(incident => <View key={incident.id} style={moduleSection(colors, 8)}>
    <Text style={{ color: colors.textSecondary }}>{incident.module} · {incident.severity} · ×{incident.count}</Text><Text style={{ color: colors.textPrimary }}>{incident.message}</Text>
    <Button label={nativeText("Ver detalle")} variant="secondary" onPress={() => setSelected(selected === incident.id ? "" : incident.id)} />
    <Button label={nativeText("Corregir")} disabled={busy || !setup.data?.ready} onPress={() => { void action(`/api/module-dev/logs/repairs?view=${view}`, { incidentId: incident.id }); }} />
@@ -47,7 +48,7 @@ export function NativeModuleDevLogScreen({ panelId, token, onBack }: { panelId: 
    {selected === incident.id && <NativeOperationCard embedded panelId={panelId} token={token} title={nativeText("Detalle")} readPath={`/api/module-dev/logs/incidents/${incident.id}?view=${view}`} />}
   </View>)}
   <Button label={nativeText("Actualizar")} variant="secondary" onPress={() => { void logs.reload(); void repairs.reload(); }} />
-  {(repairs.data || []).map(job => <View key={job.id} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, gap: 8 }}>
+  {(repairs.data || []).map(job => <View key={job.id} style={moduleSection(colors, 8)}>
    <Text style={{ color: colors.textPrimary }}>{nativeText("Reparación")} · {job.status}{job.publication ? ` · ${job.publication}` : ""}</Text>
    {!!job.result && <Text style={{ color: colors.textSecondary }}>{job.result}</Text>}{!!job.error && <Text style={{ color: colors.danger }}>{job.error}</Text>}
    {job.prUrl && /^https:\/\/github\.com\/Luxisoft\/LUXIPANEL\/pull\/\d+$/.test(job.prUrl) && <Button label={nativeText("Abrir en GitHub")} variant="secondary" onPress={() => { void Linking.openURL(job.prUrl!); }} />}

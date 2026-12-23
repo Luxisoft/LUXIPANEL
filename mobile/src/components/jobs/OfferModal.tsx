@@ -145,7 +145,7 @@ export function OfferModal({
       <View style={styles.body}>
         <View style={styles.controls}>
           <View style={[styles.searchRow, { flexDirection: rowDir }]}>
-            <Input value={searchEmail} onChangeText={setSearchEmail} placeholder={jt(dict, "field.email")} autoCapitalize="none" keyboardType="email-address" style={styles.searchInput} />
+            <Input draft={false} value={searchEmail} onChangeText={setSearchEmail} placeholder={jt(dict, "field.email")} autoCapitalize="none" keyboardType="email-address" style={styles.searchInput} />
             <Button label="" icon={<Search size={16} />} variant="secondary" size="sm" onPress={runSearch} />
           </View>
           <View style={[styles.toggleRow, { flexDirection: rowDir }]}>

@@ -1,7 +1,6 @@
 import { nativeText } from '../../i18n/native-text';
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
-import { ScrollView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Settings2, X } from "lucide-react-native";
 import { NativeModuleContext, ScopedNativeModal } from "../../screens/main/native-module-context";
@@ -9,6 +8,8 @@ import { cancelActiveInlineEdit } from "../../lib/inline-edit-back";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
 import { getMessages } from "../../i18n";
+import { DRAWER_NAV_CLEARANCE, DrawerNav, type DrawerNavItem } from "./DrawerNav";
+import { ModuleActionsContext } from "../server/module-actions";
 import { PanelText as Text } from "./PanelText";
 
 /** Full-height right drawer shell; form variant keeps drafts safe from backdrop taps. */
@@ -74,7 +75,7 @@ export function ModuleSettingsDrawer({ visible, onClose, title, language, childr
             </Pressable>
           </View>
           <NativeModuleContext.Provider value={context ? { ...context, visible: context.visible && visible } : null}>
-            <View style={styles.fill}>{children}</View>
+            <ModuleActionsContext.Provider value={null}><View style={styles.fill}>{children}</View></ModuleActionsContext.Provider>
             {footer ? <View testID={form ? "module-form-footer" : undefined} style={[styles.footer, { borderTopColor: tokens.border }]}>{footer}</View> : null}
           </NativeModuleContext.Provider>
         </Animated.View>
@@ -83,30 +84,17 @@ export function ModuleSettingsDrawer({ visible, onClose, title, language, childr
   </ScopedNativeModal>;
 }
 
-export type SettingsSection = { key: string; label: string; icon?: React.ReactNode };
-/** Fixed navigation column and a separately scrolling content column, also on phones. */
+export type SettingsSection = DrawerNavItem;
+/** Settings use the same section menu as the module that opens them. */
 export function SettingsColumns({ sections, value, onChange, children, language }: {
   sections: SettingsSection[]; value: string; onChange: (key: string) => void; children: React.ReactNode; language: string;
 }) {
-  const tokens = getThemeTokens(useTheme().theme === "dark");
-  const { width } = useWindowDimensions();
-  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
-  const expanded = (measuredWidth ?? width) >= 576;
-  // Operation groups may have no distinct icons; keep their names readable.
-  const showLabels = expanded;
-  return <View testID="module-settings-columns" style={styles.columns} onLayout={e => setMeasuredWidth(e.nativeEvent.layout.width)}>
-    <View style={[styles.navigation, { width: expanded ? 208 : showLabels ? 112 : 56, backgroundColor: tokens.bgSecondary, borderRightColor: tokens.border }]}>
-      <ScrollView nestedScrollEnabled accessibilityRole="tablist" accessibilityLabel={language.startsWith("es") ? nativeText("Secciones de configuración") : nativeText("Settings sections")} contentContainerStyle={styles.navContent} keyboardShouldPersistTaps="handled">
-        {sections.map(section => <Pressable key={section.key} accessibilityRole="tab" accessibilityLabel={section.label} accessibilityState={{ selected: value === section.key }} onPress={() => { Keyboard.dismiss(); onChange(section.key); }} style={[styles.navButton, { justifyContent: showLabels ? "flex-start" : "center", backgroundColor: value === section.key ? tokens.brandDim : "transparent" }]}>
-          {<View style={{ opacity: value === section.key ? 1 : 0.7 }}>{section.icon ?? <Settings2 size={20} color={value === section.key ? tokens.brand : tokens.textMuted} />}</View>}
-          {showLabels && <Text numberOfLines={expanded ? 2 : 3} style={[styles.navLabel, { fontSize: expanded ? 13 : 11, color: value === section.key ? tokens.brand : tokens.textSecondary }]}>{section.label}</Text>}
-        </Pressable>)}
-      </ScrollView>
-    </View>
-    <View testID="module-settings-content" style={styles.content}>
-      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: tokens.textPrimary, borderColor: tokens.border }]}>{sections.find(section => section.key === value)?.label}</Text>
-      <View style={styles.fill}>{children}</View>
-    </View>
+  const compact = useWindowDimensions().width <= 1024;
+  const nav = <DrawerNav label={nativeText("Secciones de configuración", undefined, language)} items={sections} value={value} onChange={onChange} />;
+  return <View testID="module-settings-columns" style={styles.columns}>
+    {compact ? null : nav}
+    <View testID="module-settings-content" style={[styles.content, compact && sections.length > 1 && { paddingBottom: DRAWER_NAV_CLEARANCE }]}>{children}</View>
+    {compact ? nav : null}
   </View>;
 }
 
@@ -126,8 +114,5 @@ const styles = StyleSheet.create({
   header: { height: 56, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderBottomWidth: 1 },
   title: { flex: 1, fontSize: 15, fontWeight: "600" }, close: { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: 8 },
   footer: { flexDirection: "row", flexShrink: 0, justifyContent: "flex-end", gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1 },
-  columns: { flex: 1, minHeight: 0, flexDirection: "row" }, navigation: { flexShrink: 0, borderRightWidth: 1 },
-  navContent: { padding: 6, gap: 4 }, navButton: { minHeight: 44, borderRadius: 8, flexDirection: "row", alignItems: "center", paddingHorizontal: 6, gap: 8 },
-  navLabel: { flex: 1, fontSize: 13, fontWeight: "500" }, content: { flex: 1, minWidth: 0, minHeight: 0 },
-  sectionTitle: { fontSize: 14, fontWeight: "600", padding: 14, borderBottomWidth: 1 },
+  columns: { flex: 1, minHeight: 0, flexDirection: "row" }, content: { flex: 1, minWidth: 0, minHeight: 0 },
 });

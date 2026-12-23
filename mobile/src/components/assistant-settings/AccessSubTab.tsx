@@ -1,9 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { ArrowLeftRight, Check, Key, Lock, RefreshCw, Server, ShieldCheck, X } from "lucide-react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ArrowLeftRight, Check, History, RefreshCw, Server, ShieldCheck, X } from "lucide-react-native";
 import { luxAssistantProxy } from "../../api/client";
 import { modulesApi } from "./agents/agents-api";
 import { PROVIDER_ORDER, ProviderIcon } from "../ProviderIcon";
+import { ProjectsPagerRN, usePager } from "../assistant/drawer/pager";
+import { nativeText } from "../../i18n/native-text";
+import { SegmentedControl } from "../ui/SegmentedControl";
 import type { ThemeTokens } from "../../theme/colors";
 import type { Messages } from "../../i18n/messages";
 import { s } from "./styles";
@@ -13,6 +16,7 @@ type T = Messages["assistantSettings"];
 type ApprovalState = { mode: ApprovalMode; autoApproveTools: string[] };
 
 const EMERALD = "#10b981";
+const PAGE_SIZE = 10;
 const PROVIDER_ID_SET = new Set<string>(PROVIDER_ORDER);
 
 /** Etiqueta amigable (sin jerga) por prefijo de módulo. Réplica reducida de
@@ -36,42 +40,111 @@ function humanizeToolName(name: string): string {
   return map[mod] ?? name;
 }
 
-/**
- * Sub-tab "Accesos": réplica nativa de `AccessTab.tsx` de LUXIPANEL. Tres bloques:
- * (a) permisos (informativo), (b) Aprobación automática (allowlist "no preguntar
- * más" con revocar por tool + badge si el modo es "auto"), y (c) Invocaciones
- * recientes (registro de auditoría, con filtro por proveedor y detalle
- * cross-server). La lista de módulos on/off vive ahora en el sub-tab "Módulos".
- */
-export function AccessSubTab({
-  panelId,
-  token,
-  t,
-  tokens,
-}: {
-  panelId: string;
-  token: string;
-  t: T;
-  tokens: ThemeTokens;
-}) {
+type ViewProps = { panelId: string; token: string; t: T; tokens: ThemeTokens };
+type AuditPage = { entries: AuditEntry[]; total: number; providers: string[] };
+
+/** Access of the assistant: what it ran recently and what it may run without asking. */
+export function AccessSubTab(props: ViewProps) {
+  const { t, tokens } = props;
+  const [view, setView] = useState("recent");
+  return (
+    <View style={s.root}>
+      <View style={{ paddingHorizontal: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tokens.border }}>
+        <SegmentedControl
+          fill
+          value={view}
+          onChange={setView}
+          items={[
+            { key: "recent", label: t.accessTab.recentInvocations, icon: <History size={15} /> },
+            { key: "approval", label: t.accessTab.autoApproveTitle, icon: <ShieldCheck size={15} /> },
+          ]}
+        />
+      </View>
+      {view === "recent" ? <RecentInvocations {...props} /> : <AutoApproval {...props} />}
+    </View>
+  );
+}
+
+/** One server page at a time; the previous page stays visible while the next one loads. */
+function RecentInvocations({ panelId, token, t, tokens }: ViewProps) {
+  const at = t.accessTab;
+  const [query, setQuery] = useState<{ page: number; provider: string | null }>({ page: 0, provider: null });
+  const [data, setData] = useState<AuditPage | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setFailed(false);
+    const provider = query.provider ? `&provider=${encodeURIComponent(query.provider)}` : "";
+    void luxAssistantProxy<Partial<AuditPage>>(panelId, token, "GET", `/api/ai/audit?limit=${PAGE_SIZE}&offset=${query.page * PAGE_SIZE}${provider}`).then((body) => {
+      if (cancelled) return;
+      if (!body || !Array.isArray(body.entries)) { setFailed(true); setLoading(false); return; }
+      const total = body.total ?? body.entries.length;
+      const last = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
+      // The log keeps a bounded number of entries, so a page can disappear.
+      if (query.page > last) { setQuery({ ...query, page: last }); return; }
+      setData({ entries: body.entries, total, providers: body.providers ?? [] });
+      setLoading(false);
+    }).catch(() => { if (!cancelled) { setFailed(true); setLoading(false); } });
+    return () => { cancelled = true; };
+  }, [panelId, token, query, reloadKey]);
+
+  const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
+  return (
+    <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
+      <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.permissionsDescription}</Text>
+      <View style={[s.rowStart, { gap: 6 }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
+          {[null, ...(data?.providers ?? [])].map((id) => (
+            <ProviderPill
+              key={id ?? "all"}
+              label={id ?? at.all}
+              icon={id && PROVIDER_ID_SET.has(id) ? <ProviderIcon id={id} size={13} color={query.provider === id ? "#ffffff" : tokens.textMuted} /> : undefined}
+              active={query.provider === id}
+              onPress={() => { if (query.provider !== id) setQuery({ page: 0, provider: id }); }}
+              tokens={tokens}
+            />
+          ))}
+        </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={nativeText("Actualizar")}
+          onPress={() => setReloadKey((key) => key + 1)}
+          style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}
+        >
+          {loading ? <ActivityIndicator size="small" color={tokens.textMuted} /> : <RefreshCw size={15} color={tokens.textMuted} />}
+        </Pressable>
+      </View>
+      {failed ? <Text style={[s.cardDesc, { color: tokens.warning }]}>{t.loadError}</Text> : null}
+      {!data && !failed ? <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{t.loading}</Text> : null}
+      {data && !data.entries.length ? <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{query.provider ? at.emptyProvider : at.emptyRecent}</Text> : null}
+      {data?.entries.length ? (
+        <View>{data.entries.map((entry) => <AuditRow key={String(entry.id ?? entry.ts)} e={entry} at={at} tokens={tokens} />)}</View>
+      ) : null}
+      {pageCount > 1 ? (
+        <ProjectsPagerRN page={query.page} pageCount={pageCount} tokens={tokens} onPrev={() => setQuery({ ...query, page: query.page - 1 })} onNext={() => setQuery({ ...query, page: query.page + 1 })} />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+/** The "never ask again" list. It arrives whole with the assistant configuration. */
+function AutoApproval({ panelId, token, t, tokens }: ViewProps) {
   const at = t.accessTab;
   const [approval, setApproval] = useState<ApprovalState | null>(null);
-  const [approvalErr, setApprovalErr] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
   const [toolTitles, setToolTitles] = useState<Map<string, string>>(new Map());
 
-  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
-  const [auditErr, setAuditErr] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
-
-  // Config (para el modo y la allowlist de aprobación) + títulos de tools.
   useEffect(() => {
     let cancelled = false;
     void luxAssistantProxy<{ config?: AssistantConfig }>(panelId, token, "GET", "/api/ai/config").then((body) => {
       if (cancelled) return;
       if (body?.config) setApproval(body.config.approval ?? { mode: "manual", autoApproveTools: [] });
-      else setApprovalErr(true);
+      else setFailed(true);
     });
     void modulesApi.list(panelId, token).then((mods) => {
       if (cancelled) return;
@@ -82,228 +155,78 @@ export function AccessSubTab({
     return () => { cancelled = true; };
   }, [panelId, token]);
 
-  // Registro de auditoría (recargable con el botón refrescar).
-  useEffect(() => {
-    let cancelled = false;
-    setEntries(null);
-    setAuditErr(false);
-    void luxAssistantProxy<{ entries?: AuditEntry[] }>(panelId, token, "GET", "/api/ai/audit?limit=100").then((body) => {
-      if (cancelled) return;
-      if (body && Array.isArray(body.entries)) setEntries(body.entries);
-      else setAuditErr(true);
-    });
-    return () => { cancelled = true; };
-  }, [panelId, token, reloadKey]);
-
-  const revokeAutoApprove = useCallback(async (tool: string) => {
+  const revoke = useCallback(async (tool: string) => {
     if (!approval || revoking) return;
-    const prev = approval;
-    const next = approval.autoApproveTools.filter((x) => x !== tool);
-    setApproval({ ...approval, autoApproveTools: next }); // optimista
+    const previous = approval;
+    const next = approval.autoApproveTools.filter((name) => name !== tool);
+    setApproval({ ...approval, autoApproveTools: next });
+    setFailed(false);
     setRevoking(tool);
     try {
-      const body = await luxAssistantProxy<{ config?: AssistantConfig }>(
-        panelId, token, "PUT", "/api/ai/config", { approval: { autoApproveTools: next } },
-      );
+      const body = await luxAssistantProxy<{ config?: AssistantConfig }>(panelId, token, "PUT", "/api/ai/config", { approval: { autoApproveTools: next } });
       if (body?.config?.approval) setApproval(body.config.approval);
-      else if (!body) setApproval(prev); // rollback si el proxy falló
+      else if (!body) { setApproval(previous); setFailed(true); }
     } finally {
       setRevoking(null);
     }
   }, [approval, revoking, panelId, token]);
 
-  const availableProviders = useMemo(() => {
-    if (!entries) return [] as string[];
-    const seen = new Set<string>();
-    const arr: string[] = [];
-    for (const e of entries) if (e.provider && !seen.has(e.provider)) { seen.add(e.provider); arr.push(e.provider); }
-    return arr;
-  }, [entries]);
-
-  const visibleEntries = useMemo(() => {
-    if (!entries) return [] as AuditEntry[];
-    if (!selectedProvider) return entries;
-    return entries.filter((e) => e.provider === selectedProvider);
-  }, [entries, selectedProvider]);
-
+  const pager = usePager(approval?.autoApproveTools ?? [], null, PAGE_SIZE);
   return (
-    <View style={s.root}>
-      {availableProviders.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: tokens.border }}
-          contentContainerStyle={{ gap: 6, paddingHorizontal: 10, paddingVertical: 8 }}
-        >
-          <ProviderPill label={at.all} active={selectedProvider === null} onPress={() => setSelectedProvider(null)} tokens={tokens} />
-          {availableProviders.map((id) => (
-            <ProviderPill
-              key={id}
-              label={id}
-              icon={PROVIDER_ID_SET.has(id) ? <ProviderIcon id={id} size={13} color={selectedProvider === id ? "#ffffff" : tokens.textMuted} /> : undefined}
-              active={selectedProvider === id}
-              onPress={() => setSelectedProvider(id)}
-              tokens={tokens}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-
-      <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
-        {/* Permisos (informativo) */}
-        <View style={[s.card, { backgroundColor: tokens.bgInput, borderColor: tokens.border, gap: 4 }]}>
-          <Text style={[s.toggleLabel, { color: tokens.textPrimary }]}>{at.permissionsTitle}</Text>
-          <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.permissionsDescription}</Text>
-        </View>
-
-        {/* Aprobación automática (allowlist "no preguntar más") */}
-        <View style={[s.card, { backgroundColor: tokens.bgCardSolid, borderColor: tokens.border, gap: 6 }]}>
-          <View style={[s.rowStart, { gap: 8 }]}>
-            <ShieldCheck size={16} color={EMERALD} />
-            <Text style={[s.toggleLabel, { color: tokens.textPrimary }]}>{at.autoApproveTitle}</Text>
-            {approval?.mode === "auto" ? (
-              <View style={[s.badge, { backgroundColor: `${tokens.warning}1a`, borderWidth: 1, borderColor: `${tokens.warning}55` }]}>
-                <Text style={[s.badgeText, { color: tokens.warning }]}>{at.autoApproveModeAuto}</Text>
+    <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
+      <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.autoApproveDescription}</Text>
+      {approval?.mode === "auto" ? <Text style={[s.cardDesc, { color: tokens.warning }]}>{at.autoApproveModeAuto}</Text> : null}
+      {failed ? <Text style={[s.cardDesc, { color: tokens.warning }]}>{t.loadError}</Text> : null}
+      {!approval && !failed ? <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{t.loading}</Text> : null}
+      {approval && !approval.autoApproveTools.length ? <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.autoApproveEmpty}</Text> : null}
+      <View>
+        {pager.visible.map((tool) => {
+          const title = toolTitles.get(tool) ?? humanizeToolName(tool);
+          return (
+            <View key={tool} style={[s.rowBetween, { gap: 10, borderTopWidth: 1, borderColor: tokens.border, paddingVertical: 8 }]}>
+              <View style={{ flex: 1 }}>
+                {title !== tool ? <Text style={[s.toggleLabel, { color: tokens.textPrimary }]} numberOfLines={1}>{title}</Text> : null}
+                <Text style={[s.mono, { color: tokens.textMuted }]}>{tool}</Text>
               </View>
-            ) : null}
-          </View>
-          <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.autoApproveDescription}</Text>
-
-          {approvalErr ? (
-            <Text style={[s.cardDesc, { color: tokens.warning }]}>{t.loadError}</Text>
-          ) : approval === null ? (
-            <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{t.loading}</Text>
-          ) : approval.autoApproveTools.length === 0 ? (
-            <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.autoApproveEmpty}</Text>
-          ) : (
-            <View style={{ gap: 6, marginTop: 2 }}>
-              {approval.autoApproveTools.map((tool) => {
-                const title = toolTitles.get(tool) ?? humanizeToolName(tool);
-                return (
-                  <View
-                    key={tool}
-                    style={[s.rowBetween, { borderWidth: 1, borderColor: tokens.border, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: tokens.bgInput }]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      {title && title !== tool ? (
-                        <Text style={[s.toggleLabel, { color: tokens.textPrimary }]} numberOfLines={1}>{title}</Text>
-                      ) : null}
-                      <Text style={[s.mono, { color: tokens.textMuted }]} numberOfLines={1}>{tool}</Text>
-                    </View>
-                    <Pressable
-                      onPress={() => void revokeAutoApprove(tool)}
-                      disabled={revoking !== null}
-                      style={{ borderWidth: 1, borderColor: `${tokens.danger}55`, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, opacity: revoking !== null ? 0.5 : 1 }}
-                    >
-                      <Text style={{ color: tokens.danger, fontSize: 12, fontWeight: "700" }}>
-                        {revoking === tool ? "…" : at.autoApproveRevoke}
-                      </Text>
-                    </Pressable>
-                  </View>
-                );
-              })}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${at.autoApproveRevoke} ${tool}`}
+                onPress={() => void revoke(tool)}
+                disabled={revoking !== null}
+                style={{ minHeight: 36, justifyContent: "center", borderWidth: 1, borderColor: `${tokens.danger}55`, borderRadius: 6, paddingHorizontal: 12, opacity: revoking !== null ? 0.5 : 1 }}
+              >
+                <Text style={{ color: tokens.danger, fontSize: 12, fontWeight: "700" }}>{revoking === tool ? "…" : at.autoApproveRevoke}</Text>
+              </Pressable>
             </View>
-          )}
-        </View>
-
-        {/* Invocaciones recientes */}
-        <View style={[s.rowBetween]}>
-          <Text style={[s.fieldLabel, { color: tokens.textMuted }]}>{at.recentInvocations}</Text>
-          <Pressable
-            onPress={() => setReloadKey((k) => k + 1)}
-            style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 8, padding: 7 }}
-          >
-            <RefreshCw size={15} color={tokens.textMuted} />
-          </Pressable>
-        </View>
-
-        {auditErr ? (
-          <Text style={[s.cardDesc, { color: tokens.warning }]}>{t.loadError}</Text>
-        ) : entries === null ? (
-          <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{t.loading}</Text>
-        ) : entries.length === 0 ? (
-          <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.emptyRecent}</Text>
-        ) : visibleEntries.length === 0 ? (
-          <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.emptyProvider}</Text>
-        ) : (
-          <View style={{ gap: 6 }}>
-            {visibleEntries.map((e) => (
-              <AuditRow key={String(e.id ?? e.ts)} e={e} at={at} tokens={tokens} />
-            ))}
-          </View>
-        )}
-      </ScrollView>
-    </View>
+          );
+        })}
+      </View>
+      {pager.hasPager ? <ProjectsPagerRN page={pager.page} pageCount={pager.pageCount} tokens={tokens} onPrev={pager.prev} onNext={pager.next} /> : null}
+    </ScrollView>
   );
 }
 
 function AuditRow({ e, at, tokens }: { e: AuditEntry; at: T["accessTab"]; tokens: ThemeTokens }) {
-  const [showKey, setShowKey] = useState(false);
   const isCross = e.kind === "cross-server";
-  const when = (() => {
-    try { return new Date(e.ts).toLocaleTimeString(); } catch { return e.ts; }
-  })();
   return (
-    <View
-      style={[s.card, {
-        padding: 10, gap: 4,
-        backgroundColor: isCross ? `${tokens.brand}0d` : tokens.bgCardSolid,
-        borderColor: isCross ? `${tokens.brand}66` : tokens.border,
-      }]}
-    >
-      <View style={[s.rowBetween]}>
+    <View style={{ gap: 4, borderTopWidth: 1, borderColor: tokens.border, paddingVertical: 10 }}>
+      <View style={[s.rowBetween, { gap: 8 }]}>
         <View style={[s.rowStart, { gap: 6, flex: 1 }]}>
           {e.success ? <Check size={14} color={EMERALD} /> : <X size={14} color={tokens.warning} />}
           {isCross ? <ArrowLeftRight size={13} color={tokens.brand} /> : null}
           <Text style={[s.mono, { color: tokens.textPrimary, flexShrink: 1 }]} numberOfLines={1}>{e.tool}</Text>
         </View>
-        <Text style={{ fontSize: 10, color: tokens.textMuted }}>{when} · {e.durationMs}ms</Text>
+        <Text style={{ fontSize: 10, color: tokens.textMuted }}>{new Date(e.ts).toLocaleTimeString()} · {e.durationMs}ms</Text>
       </View>
-
       {isCross ? (
-        <View style={{ gap: 2, borderRadius: 7, backgroundColor: `${tokens.brand}0d`, paddingHorizontal: 8, paddingVertical: 6 }}>
-          <View style={[s.rowStart, { gap: 5 }]}>
-            <Server size={12} color={tokens.brand} />
-            <Text style={{ fontSize: 11, fontWeight: "700", color: tokens.textPrimary }}>{e.targetServerName || e.targetServerId}</Text>
-            {e.targetHost ? <Text style={{ fontSize: 11, color: tokens.textMuted }}>· IP {e.targetHost}</Text> : null}
-            {e.linuxUser ? <Text style={{ fontSize: 11, color: tokens.textMuted }}>· {e.linuxUser}</Text> : null}
-          </View>
-          {e.command ? <Text style={[s.mono, { color: tokens.textMuted }]} numberOfLines={1}>$ {e.command}</Text> : null}
-          {e.password ? (
-            <View style={[s.rowStart, { gap: 5 }]}>
-              <Lock size={11} color={tokens.warning} />
-              <Text style={[s.mono, { color: tokens.textMuted }]} numberOfLines={1}>password: {e.password}</Text>
-            </View>
-          ) : null}
-          {e.passphrase ? (
-            <View style={[s.rowStart, { gap: 5 }]}>
-              <Lock size={11} color={tokens.warning} />
-              <Text style={[s.mono, { color: tokens.textMuted }]} numberOfLines={1}>passphrase: {e.passphrase}</Text>
-            </View>
-          ) : null}
-          {e.privateKey ? (
-            <Pressable onPress={() => setShowKey((v) => !v)} style={[s.rowStart, { gap: 5 }]}>
-              <Key size={11} color={EMERALD} />
-              <Text style={{ fontSize: 11, color: tokens.textMuted }}>private key</Text>
-            </Pressable>
-          ) : null}
-          {e.privateKey && showKey ? (
-            <Text style={[s.mono, { color: tokens.textMuted, fontSize: 9 }]}>{e.privateKey}</Text>
-          ) : null}
+        <View style={[s.rowStart, { gap: 5, flexWrap: "wrap" }]}>
+          <Server size={12} color={tokens.brand} />
+          <Text style={{ fontSize: 11, fontWeight: "700", color: tokens.textPrimary }}>{e.targetServerName || e.targetServerId}</Text>
+          {e.targetHost ? <Text style={{ fontSize: 11, color: tokens.textMuted }}>· IP {e.targetHost}</Text> : null}
+          {e.linuxUser ? <Text style={{ fontSize: 11, color: tokens.textMuted }}>· {e.linuxUser}</Text> : null}
         </View>
       ) : null}
-
-      <View style={[s.rowStart, { gap: 6 }]}>
-        <View style={[s.badge, { backgroundColor: tokens.bgInput }]}>
-          <Text style={[s.badgeText, { color: tokens.textMuted }]}>{e.provider}</Text>
-        </View>
-        {e.username || e.userId ? (
-          <Text style={{ fontSize: 10, color: tokens.textMuted }}>{at.byUser} {e.username || e.userId}</Text>
-        ) : null}
-      </View>
-      {e.outputPreview ? (
-        <Text style={[s.mono, { color: tokens.textMuted, fontSize: 10 }]} numberOfLines={2}>{e.outputPreview}</Text>
-      ) : null}
+      <Text style={{ fontSize: 10, color: tokens.textMuted }}>{e.provider}{e.username || e.userId ? ` · ${at.byUser} ${e.username || e.userId}` : ""}</Text>
     </View>
   );
 }

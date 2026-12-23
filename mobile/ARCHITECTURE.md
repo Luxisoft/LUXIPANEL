@@ -34,3 +34,19 @@ ChatComposer ya no monta un panel independiente de voz. El botón original y su 
 ### Resúmenes del asistente (2026-10-17)
 
 El historial y el reductor SSE conservan displaySummary como dato opcional, separado del contenido completo. CompactAnswer presenta un Text de dos líneas y un control accesible para desplegar el detalle; la misma proyección portable de la web admite mensajes anteriores y el resumen raíz de TOON. Las preguntas y aprobaciones siguen usando sus componentes habituales. Este cambio de código requiere una futura entrega del cliente nativo para llegar a instalaciones móviles existentes.
+
+### Paridad con el panel web (2026-12-23)
+
+**IA del chat.** Proveedor, modelo y razonamiento son una única selección compartida con la web. `features/assistant/ai-selection.ts` traduce `/api/ai/config` y `chat-controller` espera a que el servidor la guarde antes de enviar. El modo de aprobación pertenece a cada conversación.
+
+**Marco de los módulos.** `ServerModuleScreen` compone título, pestañas, acción principal y páginas de ajustes; las secciones son planas (`moduleSection`). `ModuleTabPanel` conserva montada cada pestaña visitada con su borrador. `ServerDataTable` guarda página, columnas, filtros y selección por `settingsId`.
+
+**Multimedia.** `NativeConversationMedia` sube en un paso desde el teléfono; `ServerFilePicker` elige del servidor y muestra solo carpetas y archivos compatibles. Los formatos salen de `attachmentTypes(provider, cfg)`.
+
+**Expo.** La pestaña Cuenta muestra una tarjeta por proyecto. `useLiveSessions` lee los servidores de pruebas cada 15 s solo con el módulo visible y `LiveQrDrawer` dibuja el QR en el dispositivo con `lib/qr-matrix.ts`, que importa únicamente el codificador de `qrcode`. La app elegida (Expo Go o app de desarrollo) se recuerda por servidor y proyecto.
+
+**Accesos y caché.** `AccessSubTab` pide el registro al servidor de diez en diez con filtro por proveedor y no muestra comandos ni credenciales. `CacheModulesTab` edita el intervalo de cada colección de `/api/admin/cache-modules`. «Restablecer ajustes de fábrica» solo devuelve la IA predeterminada: el texto describe lo que hace `POST /api/settings/reset`.
+
+**Cambios sin guardar.** `lib/unsaved-changes.ts` registra los campos editados (`Input`; los buscadores usan `draft={false}`) y `runServerMutation` los da por guardados. Cambiar de servidor no desmonta los módulos; `DirectPanelApp` pide confirmación antes de salir del workspace, que sí los cierra.
+
+Los textos propios se traducen con `nativeText` y se muestran tal cual; `localizeServerError` se aplica solo al error recibido del servidor, porque convierte cualquier texto desconocido en un mensaje genérico. Gestos, teclado, cámara y notificaciones requieren comprobación en un teléfono físico.

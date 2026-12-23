@@ -1,3 +1,4 @@
+import { moduleSection } from "../../components/ui/ModuleUi";
 import { loadSessionState } from "../../lib/session-state";
 import { permissionModuleLabel, formatPermissionLabel } from "../../lib/permission-labels";
 import { getPermissionLabelMessages } from "../../lib/permission-label-messages";
@@ -80,7 +81,7 @@ export function NativeHostingProviders({panelId,token,onSaved}:{panelId:string;t
   const payload=Object.fromEntries(Object.entries(body).filter(([key])=>allowedKeys.includes(key)));
   await mutate(editing?"PATCH":"POST",editing?`/api/hosting/providers/${encodeURIComponent(editing.id)}`:"/api/hosting/providers",payload);
  };
- const card={borderWidth:1,borderColor:colors.border,borderRadius:10,padding:12,gap:10} as const;
+ const card=moduleSection(colors);
  const input={borderWidth:1,borderColor:colors.border,borderRadius:8,padding:10,minHeight:42,color:colors.textPrimary,backgroundColor:colors.bgInput} as const;
  const textField=(key:string,label:string,numeric=false)=><Field key={key} label={nativeText(label)}><TextInput accessibilityLabel={nativeText(label)} style={input} value={String(values[key]??"")} onChangeText={value=>change(key,value)} editable={!busy} autoCapitalize="none" keyboardType={numeric?"numeric":"default"}/></Field>;
  const group=(id:string,label:string,body:React.ReactNode)=><View style={card}><Button variant="ghost" label={nativeText(label)} onPress={()=>setExpanded(current=>toggle(current,id,!current.includes(id)))}/>{expanded.includes(id)?body:null}</View>;

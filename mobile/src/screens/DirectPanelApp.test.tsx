@@ -4,6 +4,8 @@ vi.mock('../components/login/PixelSnowBackground',()=>({PixelSnowBackground:'Bac
 vi.mock('../hooks/useAmbientMotion',()=>({useAmbientMotion:()=>false}));
 vi.mock('../theme/ThemeTransitionProvider',()=>({ThemeTransitionScope:()=>null}));
 import React from 'react';
+const unsaved=vi.hoisted(()=>({value:false}));
+vi.mock('../lib/unsaved-changes',()=>({hasUnsavedChanges:()=>unsaved.value,clearSavedChanges:()=>{},useDraftField:()=>()=>{}}));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const mocks=vi.hoisted(()=>({profiles:[{id:'sa-a',name:'Panel A',baseUrl:'https://a.test',username:'alice',savePassword:false},{id:'sa-b',name:'Panel B',baseUrl:'https://b.test',username:'bob',savePassword:false}],probe:vi.fn(),branding:vi.fn(),add:vi.fn(),activeId:'sa-a',registry:new Map<string,any>(),login:vi.fn(),totp:vi.fn(),saved:vi.fn(),persist:vi.fn(),clear:vi.fn(),call:vi.fn(),unregisterPush:vi.fn(async()=>{}),reset:vi.fn(),githubRequired:null as null|((id:string)=>void)}));
@@ -171,4 +173,13 @@ it('blocks the active workspace when its GitHub connection is required and ignor
  expect(gate.props.serverId).toBe('sa-a');
  await act(async()=>gate.props.onConnected({required:true,connected:true,deviceFlowAvailable:false}));
  expect(tree.root.findAllByType('Workspace' as any)).toHaveLength(1);
+});
+
+it('asks before leaving the workspace with unsaved changes',async()=>{
+ await mount();await act(async()=>press('Iniciar sesión'));unsaved.value=true;
+ const leave=()=>act(async()=>tree.root.findByType('Workspace' as any).props.onManagePanels());
+ try{
+  await leave();await act(async()=>press('Seguir editando'));expect(tree.root.findAllByType('Workspace' as any)).toHaveLength(1);
+  await leave();await act(async()=>press('Salir sin guardar'));expect(tree.root.findAllByType('Workspace' as any)).toHaveLength(0);
+ }finally{unsaved.value=false;}
 });

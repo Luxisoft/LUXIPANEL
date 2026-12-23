@@ -161,3 +161,17 @@ it("preserves already loaded conversations when refreshing after deletion", asyn
   expect(visibleTitles()).toContain("Chat 29");
   expect(tree.root.findAllByType("ScrollView" as any).find((node) => node.props.onScroll)).toBe(scroll);
 });
+
+it("keeps asking for pages while the list does not fill the screen, up to a limit", async () => {
+  rows = Array.from({ length: 400 }, (_, i) => ({ id: `chat-${i}`, title: `Chat ${i}`, updatedAt: "2026-10-11" }));
+  await mount();
+  const pages = () => new Set(api.read.mock.calls.map(([, , , path]) => String(path)).filter((path) => path.startsWith("/api/ai/conversations?")).map((path) => new URLSearchParams(path.split("?")[1]).get("offset"))).size;
+  expect(pages()).toBe(1);
+  const scroll = tree.root.findAllByType("ScrollView" as any).find((node) => node.props.onScroll)!;
+  await act(async () => { scroll.props.onLayout({ nativeEvent: { layout: { height: 600 } } }); scroll.props.onContentSizeChange(300, 200); await vi.advanceTimersByTimeAsync(50); });
+  expect(visibleTitles()).toContain("Chat 29");
+  await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+  expect(pages()).toBe(7);
+  await act(async () => { scroll.props.onContentSizeChange(300, 200); await vi.advanceTimersByTimeAsync(500); });
+  expect(pages()).toBe(7);
+});

@@ -1,13 +1,15 @@
+import { bulkRequest } from "../../components/server/bulk-presets";
 import { nativeOptionLabel } from '../../i18n/native-options';
 import { nativeText } from '../../i18n/native-text';
 import { localizeServerError } from '../../lib/server-error-localization';
 import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
+import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
 import { RelatedModuleSettings } from "../../components/server/RelatedModuleSettings";
 import { ModuleSettingsDrawer } from "../../components/ui/ModuleSettingsDrawer";
 import { ServerDataTable } from "../../components/server/ServerDataTable";
 import { ScrollView } from "react-native";
 import { loadSessionState } from "../../lib/session-state";
+import { NativeOperationCard } from "./NativeOperationCard";
 import { NativeHostingTools } from "./NativeHostingTools";
 import React, { useEffect, useRef, useState } from "react";
 import { PanelText as Text } from "../../components/ui/PanelText";
@@ -55,7 +57,7 @@ export function NativeHostingScreen({ panelId, token, onBack }: { panelId: strin
   const selected = rows.find((item) => item.id === selectedId);
   useEffect(() => { setNewPassword(""); if (selected) { setEditPlan(selected.plan); setDiskQuotaMb(String(selected.diskQuotaMb)); setMaxDomains(String(selected.maxDomains)); } }, [selectedId]);
   const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const cardStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 14, gap: 9 } as const;
+  const cardStyle = moduleSection(colors, 9);
   const reload = async () => { await Promise.all([accounts.reload(), stats.reload()]); };
   const mutate = async (method: HttpMethod, path: string, body?: unknown) => {
     if (busy || mutationPending.current) return false;
@@ -81,11 +83,14 @@ export function NativeHostingScreen({ panelId, token, onBack }: { panelId: strin
     if (!Number.isInteger(disk) || disk < 256 || !Number.isInteger(domains) || domains < 1) { setError(nativeText("La cuota de disco debe ser al menos 256 MB y los dominios al menos 1.")); return; }
     void mutate("PUT", `/api/hosting/accounts/${selectedId}`, { plan: editPlan, diskQuotaMb: disk, maxDomains: domains });
   };
-  return <ServerModuleScreen title={nativeText("Hosting")} action={{ get label() { return nativeText("Crear cuenta"); }, onPress: () => setCreateOpen(true) }} headerActions={<Button label={nativeText("Planes")} variant="secondary" size="sm" onPress={() => setPlansOpen(true)} />} subtitle={nativeText("Cuentas y cuotas del servidor")} onBack={onBack} error={error ?? accounts.error ?? stats.error} guardCode={accounts.guardCode ?? stats.guardCode} onRetry={() => void reload()} onRefresh={() => void reload()} refreshing={accounts.loading || stats.loading}>
+  return <ServerModuleScreen title={nativeText("Hosting")} action={{ get label() { return nativeText("Crear cuenta"); }, onPress: () => setCreateOpen(true) }} headerActions={[{ label: nativeText("Planes de hosting"), onPress: () => setPlansOpen(true) }]} subtitle={nativeText("Cuentas y cuotas del servidor")} onBack={onBack} error={error ?? accounts.error ?? stats.error} guardCode={accounts.guardCode ?? stats.guardCode} onRetry={() => void reload()} onRefresh={() => void reload()} refreshing={accounts.loading || stats.loading}>
     {notice ? <Text accessibilityRole="alert" style={{ color: colors.brand }}>{notice}</Text> : null}
     <View style={{ flexDirection: "row", gap: 8 }}><TextInput value={searchDraft} onChangeText={setSearchDraft} onSubmitEditing={() => setSearch(searchDraft.trim())} placeholder={nativeText("Buscar cuentas")} placeholderTextColor={colors.textMuted} style={[inputStyle, { flex: 1 }]} /><Button label={nativeText("Buscar")} onPress={() => setSearch(searchDraft.trim())} /></View>
     {accounts.loading && !accounts.data ? <ActivityIndicator color={colors.brand} /> : null}
-    <ServerDataTable settingsBulkActions settingsId="accounts" settingsBeforeActions={<><NativeHostingTools panelId={panelId} token={token} selectedId={null} section="defaults" onSaved={() => void reload()} /><RelatedModuleSettings modules={["users","databases","dns"]}/></>} title={nativeText("Cuentas")} rows={rows} rowKey={row => String(row.id)} columns={[
+    <ServerDataTable settingsBulkActions settingsId="accounts" settingsBeforeActions={<><NativeHostingTools panelId={panelId} token={token} selectedId={null} section="defaults" onSaved={() => void reload()} /><RelatedModuleSettings modules={["users","databases","dns"]}/></>} title={nativeText("Cuentas")} rows={rows} rowKey={row => String(row.id)} rowName={row => row.username} onBulkDone={() => void reload()} bulkActions={[
+      { id: "suspend", label: nativeText("Suspender"), applies: row => row.status === "active", run: row => bulkRequest(panelId, token, "POST", `/api/hosting/accounts/${row.id}/suspend`) },
+      { id: "unsuspend", label: nativeText("Reactivar"), applies: row => row.status === "suspended", run: row => bulkRequest(panelId, token, "POST", `/api/hosting/accounts/${row.id}/unsuspend`) },
+    ]} columns={[
       { id: "username", get header() { return nativeText("Usuario"); }, cell: row => row.username, width: 160 },
       { id: "email", get header() { return nativeText("Correo"); }, cell: row => row.email ?? "—", width: 220 },
       { id: "plan", get header() { return nativeText("Plan"); }, cell: row => row.plan, width: 120 },
@@ -105,7 +110,7 @@ export function NativeHostingScreen({ panelId, token, onBack }: { panelId: strin
     </View>
     </FormDrawer>
     <ModuleSettingsDrawer visible={plansOpen} onClose={() => setPlansOpen(false)} title={nativeText("Planes de hosting")} language={language}>
-      <ScrollView contentContainerStyle={{padding: 16, gap: 16}}><NativeHostingTools panelId={panelId} token={token} selectedId={null} section="plans" onSaved={() => void reload()} /></ScrollView>
+      <ScrollView contentContainerStyle={{padding: 16, gap: 16}}><NativeHostingTools panelId={panelId} token={token} selectedId={null} section="plans" onSaved={() => void reload()} /><NativeOperationCard embedded panelId={panelId} token={token} title={nativeText("Capacidades disponibles para planes")} readPath="/api/roles/templates/capabilities" /></ScrollView>
     </ModuleSettingsDrawer>
     {selected ? <ModuleSettingsDrawer visible onClose={() => { if (!mutationPending.current) setSelectedId(null); }} title={nativeText("Gestionar {p0}", {p0: String(selected.username)})} language={language}><ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>{error ? <Text accessibilityRole="alert" style={{color: colors.danger}}>{localizeServerError(error)}</Text> : null}<View style={cardStyle}>
       <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>{nativeText("Gestionar")}{" "}{selected.username}</Text>

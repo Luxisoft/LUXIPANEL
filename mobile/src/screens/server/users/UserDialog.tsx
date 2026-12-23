@@ -142,7 +142,7 @@ export function UserDialog({
       )}
 
       <Field label={t.userDialog.labelGroups} hint={t.userDialog.groupsHelp}>
-        <Input value={groupFilter} onChangeText={setGroupFilter} placeholder={t.userDialog.placeholderFilterGroups} autoCapitalize="none" />
+        <Input draft={false} value={groupFilter} onChangeText={setGroupFilter} placeholder={t.userDialog.placeholderFilterGroups} autoCapitalize="none" />
         <ScrollView style={{ maxHeight: 180, marginTop: 8 }} nestedScrollEnabled>
           {filteredRoles.length === 0 ? (
             <Text style={{ color: tokens.textMuted, fontSize: 12, paddingVertical: 8 }}>{t.userDialog.noGroupsAvailable}</Text>

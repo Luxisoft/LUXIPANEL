@@ -1,7 +1,8 @@
+import { bulkDelete, bulkRequest } from "../../components/server/bulk-presets";
 import { nativeText } from '../../i18n/native-text';
 import { localizeServerError } from '../../lib/server-error-localization';
 import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
+import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
 import { ServerDataTable } from "../../components/server/ServerDataTable";
 import { loadSessionState } from "../../lib/session-state";
 import { NativeWebhookTables } from "./NativeWebhookTables";
@@ -43,7 +44,7 @@ export function NativeWebhooksScreen({ panelId, token, onBack }: { panelId: stri
   const [notice, setNotice] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const cardStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 14, gap: 9 } as const;
+  const cardStyle = moduleSection(colors, 9);
   const hooks = Array.isArray(hooksState.data) ? hooksState.data : [];
   const events = Array.isArray(eventsState.data) ? eventsState.data : [];
   const reload = async () => { await Promise.all([hooksState.reload(), eventsState.reload()]); };
@@ -96,7 +97,10 @@ export function NativeWebhooksScreen({ panelId, token, onBack }: { panelId: stri
     <Button label={nativeText("Nuevo webhook")} onPress={()=>{setEditing(null);setCreateOpen(true);}}/>
     <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>{nativeText("Webhooks")}</Text>
     {hooksState.loading && !hooksState.data ? <ActivityIndicator color={colors.brand} /> : null}
-    <ServerDataTable settingsId="webhooks" title={nativeText("Webhooks")} rows={hooks} rowKey={hook=>String(hook.id)} columns={[{id:"name",get header() { return nativeText("Nombre"); },cell:h=>h.name,width:170},{id:"url",get header() { return nativeText("URL"); },cell:h=>h.url,width:260},{id:"events",get header() { return nativeText("Eventos"); },cell:h=>h.events.join(", "),width:200},{id:"state",get header() { return nativeText("Estado"); },cell:h=>h.enabled?nativeText("Activo"):nativeText("Pausado"),width:100}]} rowActions={[{id:"edit",get label() { return nativeText("Editar"); }},{id:"deliveries",get label() { return nativeText("Entregas"); }},{id:"test",get label() { return nativeText("Probar"); }},{id:"toggle",get label() { return nativeText("Activar/pausar"); }},{id:"secret",get label() { return nativeText("Rotar secreto"); }},{id:"delete",get label() { return nativeText("Eliminar"); },danger:true}]} onRowAction={(id,hook)=>{
+    <ServerDataTable settingsId="webhooks" title={nativeText("Webhooks")} rows={hooks} rowKey={hook=>String(hook.id)} rowName={hook=>hook.name} onBulkDone={()=>void reload()} bulkActions={[
+      {id:"test",label:nativeText("Probar"),run:hook=>bulkRequest(panelId,token,"POST",`/api/webhooks/${hook.id}/test`)},
+      bulkDelete<Hook>(hook=>bulkRequest(panelId,token,"DELETE",`/api/webhooks/${hook.id}`)),
+    ]} columns={[{id:"name",get header() { return nativeText("Nombre"); },cell:h=>h.name,width:170},{id:"url",get header() { return nativeText("URL"); },cell:h=>h.url,width:260},{id:"events",get header() { return nativeText("Eventos"); },cell:h=>h.events.join(", "),width:200},{id:"state",get header() { return nativeText("Estado"); },cell:h=>h.enabled?nativeText("Activo"):nativeText("Pausado"),width:100}]} rowActions={[{id:"edit",get label() { return nativeText("Editar"); }},{id:"deliveries",get label() { return nativeText("Entregas"); }},{id:"test",get label() { return nativeText("Probar"); }},{id:"toggle",get label() { return nativeText("Activar/pausar"); }},{id:"secret",get label() { return nativeText("Rotar secreto"); }},{id:"delete",get label() { return nativeText("Eliminar"); },danger:true}]} onRowAction={(id,hook)=>{
       if(id==="edit"){setEditing(hook.id);setName(hook.name);setUrl(hook.url);setChosen(hook.events);setCreateOpen(true);}
       else if(id==="deliveries")void showDeliveries(hook.id);
       else if(id==="test")void test(hook.id);

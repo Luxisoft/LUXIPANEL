@@ -15,6 +15,7 @@
 // compilación, no arrastra `api/client` al runtime).
 export type { AssistantEvent, AssistantAskQuestion } from "../../api/client";
 import type { AssistantAskQuestion } from "../../api/client";
+import type { AiEffort } from "./ai-selection";
 
 // El agente IA custom completo y su rol siguen definidos en el espejo de la API
 // (`components/assistant-settings/types.ts`, junto al resto de tipos `/api/ai/*`);
@@ -87,6 +88,9 @@ export type ChatNotice =
   // (límites del gateway LP — ver `attachment-limits.ts`).
   | { kind: "attachTooLarge" }
   | { kind: "attachTooMany" }
+  | { kind: "attachUnsupported" }
+  // No se guardó la IA elegida: la selección volvió a la del servidor.
+  | { kind: "aiSelection" }
   | { kind: "text"; text: string };
 
 // ─── Conversaciones / proyectos / agentes del drawer ─────────────────────────
@@ -111,11 +115,11 @@ export type Conversation = {
 
 /** Proyecto del drawer. `parentId` define la jerarquía (proyectos anidados, como
  *  en web). El árbol se arma en cliente desde la lista plana de `/api/ai/projects`. */
-export type Project = { id: string; name?: string; title?: string; parentId?: string | null };
+export type Project = { id: string; name?: string; title?: string; parentId?: string | null; leaderAgentId?: string | null };
 
 /** Agente IA custom (sección "Agentes" del drawer, paridad con web). Clic =
  *  inicia un chat nuevo ligado al agente. Vista REDUCIDA de `AssistantAgent`. */
-export type Agent = { id: string; name?: string; providerId?: string; description?: string; icon?: string; avatar?: string };
+export type Agent = { id: string; name?: string; description?: string; icon?: string; avatar?: string };
 
 // ─── Sesión / composer / header (antes en assistant-bridge.ts) ───────────────
 
@@ -137,8 +141,9 @@ export type AssistantSession = {
   /** Proyecto al que ligar el chat NUEVO (botón "+" de una carpeta de proyecto
    *  del drawer): se incluye al crear la conversación. `null` = chat suelto. */
   projectId: string | null;
+  /** Selección de IA compartida por todos los chats; vacío = Auto. */
   model?: string;
-  effort?: "low" | "medium" | "high" | "xhigh";
+  effort?: Exclude<AiEffort, "">;
 };
 
 /** Modo de aprobación del agente (paridad con la web): manual pregunta cada
@@ -179,10 +184,9 @@ export type ComposerState = {
   /** La terminal del servidor está disponible (permiso `terminal` + opener). El
    *  composer muestra el chip "Terminal" encima del pill (paridad con la web). */
   terminalAvailable: boolean;
-  /** El proveedor/modelo activo acepta adjuntos de imagen (visión). Alterna el
-   *  placeholder del input: "Escribe o pega una imagen…" vs "Escribe tu mensaje…"
-   *  (paridad con `support.enabled` de `attachmentSupport` en la web). */
-  imageAttachSupported: boolean;
+  /** Tipos MIME que acepta la IA activa (vacío = solo texto). Alterna el
+   *  placeholder del input y filtra los archivos que se pueden elegir. */
+  attachmentTypes: string[];
 };
 
 /** Ocupación estimada de la ventana de contexto del chat activo (espejo de

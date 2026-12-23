@@ -2,14 +2,16 @@ vi.mock('../../theme/ThemeTransitionProvider',()=>({ThemeTransitionScope:()=>nul
 import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
-const mocks=vi.hoisted(()=>({newConversation:vi.fn(),openConversation:vi.fn(),setProvider:vi.fn(),chatMounts:0,chatUnmounts:0,storage:vi.fn(),connect:vi.fn(async()=> 'context'),modules:vi.fn(async()=>({ids:new Set(['assistant','terminal','files','users','modules','settings','preferences','project-map','server-alerts','chat']),available:[{id:'users',name:'Usuarios'},{id:'files',name:'Archivos'}],sidebar:[{id:'assistant'},{id:'users'},{id:'settings'},{id:'files'},{id:'terminal'},{id:'modules'}]}))}));
+const mocks=vi.hoisted(()=>({newConversation:vi.fn(),openConversation:vi.fn(),setProvider:vi.fn(),userRequest:vi.fn(async(_id:string,_method:string,path:string):Promise<any>=>path==='/api/ui/releases'?{updateAvailable:true}:{count:0}),chatMounts:0,chatUnmounts:0,storage:vi.fn(),connect:vi.fn(async()=> 'context'),modules:vi.fn(async()=>({ids:new Set(['assistant','terminal','files','users','modules','settings','preferences','project-map','server-alerts','chat']),available:[{id:'users',name:'Usuarios'},{id:'files',name:'Archivos'}],sidebar:[{id:'assistant'},{id:'users'},{id:'settings'},{id:'files'},{id:'terminal'},{id:'modules'}]}))}));
 vi.mock('react-native',()=>({View:'View',Pressable:'Pressable',Text:'Text',ScrollView:'ScrollView',ActivityIndicator:'Spinner',BackHandler:{addEventListener:()=>({remove:()=>{}})},PanResponder:{create:(handlers:any)=>({panHandlers:handlers})},Animated:{Value:class{}},StyleSheet:{create:(s:any)=>s},useWindowDimensions:()=>({width:320,height:700})}));
 vi.mock('react-native-safe-area-context',()=>({useSafeAreaInsets:()=>({top:24,bottom:20,left:0,right:0})}));
 vi.mock('react-native-gesture-handler',()=>({State:{ACTIVE:4},PanGestureHandler:'PanGestureHandler'}));
 vi.mock('@react-native-async-storage/async-storage',()=>({default:{getItem:async()=>null,setItem:mocks.storage}}));
-vi.mock('lucide-react-native',()=>Object.fromEntries(['ArrowLeft','Image','Terminal','Bell','ChevronDown','ChevronLeft','ChevronRight','Folder','FolderPlus','History','LogOut','Menu','MessageCircle','Plus','Search','Server','Settings','Sun','Moon','X'].map(name=>[name,'Icon'])));
+vi.mock('lucide-react-native',()=>Object.fromEntries(['ArrowLeft','Image','Terminal','Bell','ChevronDown','ChevronLeft','ChevronRight','Folder','FolderPlus','LogOut','Menu','MessageCircle','Plus','Search','Server','X','Bot','Github','LayoutGrid'].map(name=>[name,'Icon'])));
 vi.mock('../../api/serverApi',()=>({callServerApi:vi.fn(),unwrap:()=>null}));
 vi.mock('../../api/client',()=>({luxAssistantProxy:vi.fn(async()=>({projects:[{id:'root',title:'Proyecto raíz',parentId:null},{id:'project',title:'Subproyecto',parentId:'root'}]}))}));
+vi.mock('../../api/serverUserApi',()=>({userRequest:mocks.userRequest}));
+vi.mock('./WorkspaceAgentSelect',()=>({WorkspaceAgentSelect:'AgentSelect'}));
 vi.mock('../../api/workspaceContext',()=>({connectWorkspaceContext:mocks.connect,disposeWorkspaceContext:vi.fn(),retainWorkspaceContext:vi.fn(),returnWorkspaceToLocal:vi.fn()}));
 vi.mock('../server/native-module-access',()=>({fetchNativeModuleMenu:mocks.modules}));
 vi.mock('../ChatScreen',()=>({ChatScreen:(props:any)=>{React.useEffect(()=>{mocks.chatMounts++;return()=>{mocks.chatUnmounts++;};},[]);return React.createElement('Chat',{onBottomChromeLayout:props.onBottomChromeLayout,projectPath:props.projectPath},props.topBar,props.bottomNavigation);}}));
@@ -25,7 +27,7 @@ vi.mock('../../components/ui/ModuleSettingsDrawer',()=>({ModuleSettingsDrawer:'S
 vi.mock('../../components/assistant-settings/AssistantSettingsTab',()=>({AssistantSettingsTab:'Settings'}));
 vi.mock('../../features/app/luxipanel-modules',()=>({TOOL_MODULES:[{id:'assistant',labelKey:'assistant',icon:'Icon'},{id:'terminal',labelKey:'terminal',icon:'Icon'}],LUX_MODULES:[{id:'files',labelKey:'files',icon:'Icon'},{id:'users',labelKey:'users',icon:'Icon'},{id:'project-map',labelKey:'projectMap',icon:'Icon'}],CORE_MODULES:[{id:'settings',labelKey:'settings',icon:'Icon'},{id:'modules',labelKey:'modules',icon:'Icon'},{id:'preferences',labelKey:'preferences',icon:'Icon'}]}));
 vi.mock('./PersistentNativeModules',()=>({PersistentNativeModules:'Modules'}));
-vi.mock('./WorkspaceTopPanels',()=>({WorkspaceNotifications:'NotificationsPanel',WorkspaceSearch:'SearchPanel'}));
+vi.mock('./WorkspaceTopPanels',()=>({WorkspaceNotifications:'NotificationsPanel',WorkspaceSearch:'SearchPanel',WorkspaceVersions:'VersionsPanel'}));
 vi.mock('../../components/ui/Avatar',()=>({Avatar:'Avatar'}));
 vi.mock('../../components/assistant/NativeConversationMedia',()=>({NativeConversationMedia:'Media'}));
 vi.mock('../../components/ui/PanelLogo',()=>({PanelLogo:'Logo'}));
@@ -62,7 +64,7 @@ it('matches the web menu order with fixed tools outside the scroll and keeps the
  expect(rows).toEqual(['workspace-menu-module:users','workspace-menu-module:files','workspace-menu-module:terminal']);
  expect(tree!.root.findAllByProps({testID:'workspace-menu-module:assistant'})).toHaveLength(0);
  const footer=tree!.root.findByProps({testID:'workspace-modules-tools'});
- expect(footer.findAllByType('Pressable' as any).map(node=>node.props.testID)).toEqual(['workspace-menu-tool:modules','workspace-menu-tool:settings']);
+ expect(footer.findAllByType('Pressable' as any).map(node=>node.props.testID)).toEqual(['workspace-menu-tool:modules','workspace-menu-tool:settings','workspace-menu-assistant-settings']);
  let parent=footer.parent;while(parent){expect(parent.type).not.toBe('ScrollView');parent=parent.parent;}
  await act(async()=>tree!.root.findByProps({testID:'workspace-menu-module:files'}).props.onPress());
  expect(tree!.root.findByProps({testID:'workspace-modules-tools'})).toBe(footer);
@@ -124,14 +126,14 @@ it('single-panel login connects with stored credentials and opens Chatbox automa
  expect(tree!.root.findAllByType('Chat' as any)).toHaveLength(1);expect(mocks.storage).toHaveBeenCalledWith('luxipanel.workspace.owner',JSON.stringify({panelId:'box',targetId:'local'}));
 });
 
-it('keeps the deployed mobile action order and places the project action before new chat',async()=>{
+it('follows the web mobile action order and places new chat before the project actions',async()=>{
  await act(async()=>{tree=create(<WorkspaceSurface {...props} drawer="history" setDrawer={()=>{}}/>);});
  const chat=tree!.root.findByType('Chat' as any);
  const actions=chat.findAllByType('Pressable' as any).map(node=>node.props.accessibilityLabel).filter(Boolean);
- expect(actions.slice(0,4)).toEqual(['Notificaciones','Seleccionar servidor','Mensajes','Buscar en LUXIPANEL']);
- expect(actions).toContain('Nueva terminal');expect(actions).toContain('Multimedia');
+ expect(actions).toEqual(['Notificaciones','Mensajes','Comunidad y versiones','Seleccionar servidor','Buscar en LUXIPANEL','Abrir historial','Nueva terminal','Multimedia','Módulos']);
+ expect(chat.findAllByType('AgentSelect' as any)).toHaveLength(1);
  const creates=tree!.root.findAllByType('Pressable' as any).flatMap(node=>node.findAllByType('Text' as any).flatMap(text=>text.children)).filter(text=>text==='Nuevo proyecto'||text==='Nueva conversación'||text==='Nueva conversación en Proyecto raíz');
- expect(creates).toEqual(['Nuevo proyecto','Nueva conversación','Nueva conversación en Proyecto raíz']);
+ expect(creates).toEqual(['Nueva conversación','Nueva conversación en Proyecto raíz','Nuevo proyecto']);
  const rootChat=tree!.root.findAllByType('Pressable' as any).find(node=>node.findAllByType('Text' as any).some(text=>text.children.includes('Nueva conversación en Proyecto raíz')))!;
  await act(async()=>rootChat.props.onPress());
  expect(mocks.newConversation).toHaveBeenCalledWith('context',{projectId:'root'});
@@ -153,11 +155,11 @@ it('opens the correct top panels, keeps messaging native, and leaves navigation 
  expect(layer?.props.style).toContainEqual({top:56,bottom:220});
 });
 it('offers the web-style root project picker and starts chats in the selected scope',async()=>{
- await act(async()=>{tree=create(<WorkspaceSurface {...props} drawer={null} setDrawer={()=>{}}/>);});
+ await act(async()=>{tree=create(<WorkspaceSurface {...props} drawer="history" setDrawer={()=>{}}/>);});
  await act(async()=>press('Proyectos'));
  const picker=tree!.root.findByType('Projects' as any);
  expect(picker.props.pickerOnly).toBe(true);
- expect(tree!.root.findByType('Chat' as any).findAllByType('Text' as any).some(node=>node.children.includes('Proyecto raíz / Subproyecto'))).toBe(true);
+ expect(tree!.root.findAllByType('Text' as any).some(node=>node.children.includes('Proyecto raíz / Subproyecto'))).toBe(true);
  expect(tree!.root.findByType('Chat' as any).props.projectPath).toBe('Proyecto raíz / Subproyecto');
  await act(async()=>picker.props.onPick('root'));
  expect(mocks.newConversation).toHaveBeenCalledWith('context',{projectId:'root'});
@@ -177,4 +179,36 @@ it('opens both side menus from their physical screen edges and leaves the histor
  const reopenedEdges=tree!.root.findAllByType('PanGestureHandler' as any);
  await act(async()=>reopenedEdges[1].props.onHandlerStateChange({nativeEvent:{oldState:4,translationX:-70,velocityX:0}}));
  expect(drawer).toBe('modules');
+});
+it('signs out with a labelled row and keeps the assistant settings in the modules menu',async()=>{
+ const onLogout=vi.fn(),setDrawer=vi.fn();
+ await act(async()=>{tree=create(<WorkspaceSurface {...props} onLogout={onLogout} drawer="history" setDrawer={setDrawer}/>);});
+ const signOut=tree!.root.findAllByType('Pressable' as any).find(node=>node.findAllByType('Text' as any).some(text=>text.children.includes('Cerrar sesión')))!;
+ await act(async()=>signOut.props.onPress());
+ expect(onLogout).toHaveBeenCalledOnce();
+ expect(tree!.root.findAllByProps({testID:'workspace-menu-assistant-settings'})).toHaveLength(0);
+ await act(async()=>{tree!.update(<WorkspaceSurface {...props} drawer="modules" setDrawer={setDrawer}/>);});
+ await act(async()=>tree!.root.findByProps({testID:'workspace-menu-assistant-settings'}).props.onPress());
+ expect(setDrawer).toHaveBeenLastCalledWith(null);
+ expect(tree!.root.findByType('SettingsDrawer' as any).props.visible).toBe(true);
+});
+it('opens versions from its own button and marks a pending update until the panel is current',async()=>{
+ await act(async()=>{tree=create(<WorkspaceSurface {...props} drawer={null} setDrawer={()=>{}}/>);});
+ expect(tree!.root.findAllByProps({testID:'workspace-update-dot'}).length).toBeGreaterThan(0);
+ await act(async()=>press('Comunidad y versiones'));
+ const versions=tree!.root.findByType('VersionsPanel' as any);
+ expect(tree!.root.findAllByType('NotificationsPanel' as any)).toHaveLength(0);
+ await act(async()=>versions.props.onUpdateAvailable(false));
+ expect(tree!.root.findAllByProps({testID:'workspace-update-dot'})).toHaveLength(0);
+ await act(async()=>versions.props.onClose());
+ expect(tree!.root.findAllByType('VersionsPanel' as any)).toHaveLength(0);
+});
+it('mirrors both menus in right-to-left languages',async()=>{
+ const setDrawer=vi.fn();
+ await act(async()=>{tree=create(<WorkspaceSurface {...props} language="ar" drawer={null} setDrawer={setDrawer}/>);});
+ const edges=tree!.root.findAllByType('PanGestureHandler' as any);
+ await act(async()=>edges[1].props.onHandlerStateChange({nativeEvent:{oldState:4,translationX:-70,velocityX:0}}));
+ expect(setDrawer).toHaveBeenLastCalledWith('history');
+ await act(async()=>edges[0].props.onHandlerStateChange({nativeEvent:{oldState:4,translationX:70,velocityX:0}}));
+ expect(setDrawer).toHaveBeenLastCalledWith('modules');
 });

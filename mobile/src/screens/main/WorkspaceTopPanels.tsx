@@ -3,7 +3,7 @@ import { nativeText } from '../../i18n/native-text';
 import { localizeServerError } from '../../lib/server-error-localization';
 import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
-import { Bell, CheckCheck, Search, X } from "lucide-react-native";
+import { Bell, CheckCheck, Github, Search, X } from "lucide-react-native";
 import { PanelText as Text } from "../../components/ui/PanelText";
 import { luxAssistantProxy } from "../../api/client";
 import { serverNotificationsApi, type GatewayResponse } from "../../api/serverApi";
@@ -71,7 +71,6 @@ export function WorkspaceNotifications({ panelId, token, language, colors, onClo
       {sources.map(source => <Pressable key={source} onPress={() => setFilter(source)} style={[panelStyles.chip, { borderColor: colors.border, backgroundColor: filter === source ? colors.brandDim : colors.bgInput }]}><Text style={{ color: filter === source ? colors.brand : colors.textSecondary, fontSize: 12 }}>{nativeText(labels[source])}</Text></Pressable>)}
     </ScrollView>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 30, gap: 8 }}>
-      <WorkspaceCommunity panelId={panelId} token={token} colors={colors} />
       {busy && <ActivityIndicator color={colors.brand}/>}
       {!!error && <Pressable onPress={() => void load()}><Text style={{ color: colors.danger }}>{localizeServerError(error)} · {es ? nativeText("Reintentar") : nativeText("Retry")}</Text></Pressable>}
       {!busy && !error && !visible.length && <Text style={{ color: colors.textMuted }}>{es ? nativeText("No hay notificaciones.") : nativeText("No notifications.")}</Text>}
@@ -80,6 +79,18 @@ export function WorkspaceNotifications({ panelId, token, language, colors, onClo
         <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{row.message}</Text>
         <Text style={{ color: colors.textMuted, fontSize: 11 }}>{new Date(row.createdAt).toLocaleString(language)}</Text>
       </Pressable>)}
+    </ScrollView>
+  </View>;
+}
+
+export function WorkspaceVersions({ panelId, token, colors, onClose, onUpdateAvailable }: Omit<Common, "language"> & { onUpdateAvailable: (value: boolean) => void }) {
+  return <View style={[panelStyles.overlay, { backgroundColor: colors.bgPrimary }]}>
+    <View style={[panelStyles.header, { borderColor: colors.border }]}>
+      <Github size={20} color={colors.textPrimary}/><Text style={[panelStyles.heading, { color: colors.textPrimary }]}>{nativeText("Comunidad y versiones")}</Text>
+      <Pressable accessibilityLabel={nativeText("Cerrar")} onPress={onClose}><X size={22} color={colors.textSecondary}/></Pressable>
+    </View>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 30 }}>
+      <WorkspaceCommunity panelId={panelId} token={token} colors={colors} onUpdateAvailable={onUpdateAvailable}/>
     </ScrollView>
   </View>;
 }

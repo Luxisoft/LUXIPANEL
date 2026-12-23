@@ -1,473 +1,147 @@
-import { nativeText } from '../../i18n/native-text';
-import { localizeServerError } from '../../lib/server-error-localization';
-import { FormDrawer } from "../../components/ui/FormDrawer";
 import React, { useContext, useEffect, useState } from "react";
-import { PanelText as Text } from "../../components/ui/PanelText";
-import { Pressable, TextInput, View } from "react-native";
+import { Image, TextInput, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import { MessageCirclePlus, MessagesSquare, User, UsersRound } from "lucide-react-native";
+import { downloadServerFile } from "../../api/serverApi";
+import type { Attachment, DirectoryUser, Message } from "../../api/serverUserApi";
 import { ServerModuleScreen } from "../../components/server/ServerModuleScreen";
 import { Button } from "../../components/ui/Button";
-import { Modal } from "../../components/ui/Modal";
+import { ConfirmationModal } from "../../components/ui/ConfirmationModal";
+import { FormDrawer } from "../../components/ui/FormDrawer";
+import { FormSheet } from "../../components/ui/FormSheet";
+import { PanelText as Text } from "../../components/ui/PanelText";
 import { useTheme } from "../../hooks/useTheme";
-import { getThemeTokens } from "../../theme/colors";
-import { loadSessionState } from "../../lib/session-state";
-import { useNativeModuleVisible } from "../main/native-module-context";
-import { NativeModuleContext } from "../main/native-module-context";
-import { useServerMessaging } from "../../lib/use-server-messaging";
-import { startServerCall } from "../../lib/server-calls";
-import { downloadServerFile } from "../../api/serverApi";
+import { nativeText } from "../../i18n/native-text";
 import { serverUserText } from "../../i18n/server-user-messages";
-import type { Message } from "../../api/serverUserApi";
+import { blobToBase64 } from "../../lib/blob-base64";
+import { isViewableImage, viewOf, type MessagingView } from "../../lib/messaging-format";
+import { startServerCall } from "../../lib/server-calls";
+import { localizeServerError } from "../../lib/server-error-localization";
+import { serverMediaSource } from "../../lib/server-media-source";
+import { loadSessionState } from "../../lib/session-state";
+import { useServerMessaging } from "../../lib/use-server-messaging";
+import { useServerPreferences } from "../../lib/use-server-preferences";
+import { getThemeTokens } from "../../theme/colors";
+import { NativeModuleContext, useNativeModuleBack, useNativeModuleVisible } from "../main/native-module-context";
+import { ChatPreferenceFields } from "./messaging/ChatPreferenceFields";
+import { ConversationFiles } from "./messaging/ConversationFiles";
+import { attachmentPath, MessageThread } from "./messaging/MessageThread";
+import { MessagingList } from "./messaging/MessagingList";
+import { NewConversation } from "./messaging/NewConversation";
+
 type PendingAttachment = { name: string; mimeType: string; dataBase64: string };
-export function NativeMessagingScreen({
-  panelId,
-  onBack,
-}: {
-  panelId: string;
-  token: string;
-  onBack: () => void;
-}) {
-  const visible = useNativeModuleVisible(),
-    moduleContext = useContext(NativeModuleContext),
-    chat = useServerMessaging(panelId, visible),
-    { theme } = useTheme(),
-    colors = getThemeTokens(theme === "dark");
-  const language = loadSessionState().language,
-    t = serverUserText(language);
-  const [newChat, setNewChat] = useState(false),
-    [groupName, setGroupName] = useState(""),
-    [members, setMembers] = useState<string[]>([]);
-  const [editing, setEditing] = useState<Message | null>(null),
-    [editBody, setEditBody] = useState(""),
-    [deleting, setDeleting] = useState<Message | null>(null),
-    [attachments, setAttachments] = useState<
-      Record<string, PendingAttachment[]>
-    >({}),
-    [transcript, setTranscript] = useState("");
+const MAX_ATTACHMENT_MB = 15;
+const FONT_SIZES: Record<string, number> = { sm: 12, lg: 18 };
+
+export function NativeMessagingScreen({ panelId, onBack }: { panelId: string; token: string; onBack: () => void }) {
+  const visible = useNativeModuleVisible(), moduleContext = useContext(NativeModuleContext);
+  const chat = useServerMessaging(panelId, visible), tokens = getThemeTokens(useTheme().theme === "dark");
+  const language = loadSessionState().language, t = serverUserText(language);
+  const [view, setView] = useState<MessagingView>("people");
+  const [newChat, setNewChat] = useState(false), [files, setFiles] = useState(false), [preview, setPreview] = useState<Attachment | null>(null);
+  const [editing, setEditing] = useState<Message | null>(null), [editBody, setEditBody] = useState(""), [deleting, setDeleting] = useState<Message | null>(null);
+  const [saving, setSaving] = useState(false), [transcript, setTranscript] = useState("");
+  const [attachments, setAttachments] = useState<Record<string, PendingAttachment[]>>({});
+  const selected = chat.conversations.find(row => row.id === chat.active), pending = chat.active ? attachments[chat.active] ?? [] : [];
+
   useEffect(() => {
     if (visible && moduleContext?.selectedView) void chat.select(moduleContext.selectedView);
   }, [visible, moduleContext?.selectedView, moduleContext?.viewRevision]);
-  const input = {
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    color: colors.textPrimary,
-    padding: 12,
-    backgroundColor: colors.bgInput,
+  // Leaving a chat opened from a notification returns to the list it belongs to.
+  useEffect(() => { if (selected) setView(viewOf(selected)); }, [selected?.id]);
+  useNativeModuleBack(!!selected, chat.clearSelection);
+
+  const safely = async (action: () => Promise<unknown>) => {
+    try { await action(); } catch (error) { chat.setError(error instanceof Error ? error.message : t("chat.errorLoad")); }
   };
-  const safely = async (fn: () => Promise<unknown>) => {
-    try {
-      await fn();
-    } catch (error) {
-      chat.setError(
-        error instanceof Error ? error.message : t("chat.errorLoad"),
-      );
+  const open = async (id: string | undefined, create: () => Promise<boolean>) => {
+    if (id) { await chat.select(id); setNewChat(false); }
+    else if (await create()) setNewChat(false);
+  };
+  const openPerson = (user: DirectoryUser) => void open(chat.conversations.find(row => row.kind === "dm" && row.otherUser === user.username)?.id, () => chat.create({ kind: "dm", username: user.username }));
+  const openGroup = (group: string) => void open(chat.conversations.find(row => row.kind === "linux-group" && row.linuxGroup === group)?.id, () => chat.create({ kind: "linux-group", group }));
+
+  const attach = () => safely(async () => {
+    const id = chat.active, result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
+    if (result.canceled || !id) return;
+    const chosen: PendingAttachment[] = [];
+    for (const asset of result.assets) {
+      const file = new File(asset.uri);
+      if ((asset.size ?? file.size ?? 0) > MAX_ATTACHMENT_MB * 1_000_000) throw new Error(nativeText("{name} supera el límite de {size} MB.", { name: asset.name, size: MAX_ATTACHMENT_MB }, language));
+      chosen.push({ name: asset.name, mimeType: asset.mimeType ?? "application/octet-stream", dataBase64: await file.base64() });
     }
+    setAttachments(previous => ({ ...previous, [id]: [...(previous[id] ?? []), ...chosen] }));
+  });
+  const send = () => {
+    const id = chat.active;
+    if (id) void chat.send(pending).then(sent => { if (sent) setAttachments(previous => ({ ...previous, [id]: [] })); });
   };
-  const attach = () =>
-    safely(async () => {
-      const result = await DocumentPicker.getDocumentAsync({
-        multiple: true,
-        copyToCacheDirectory: true,
-      });
-      if (result.canceled || !chat.active) return;
-      const chosen: PendingAttachment[] = [];
-      for (const asset of result.assets) {
-        if ((asset.size ?? 0) > 15_000_000) throw new Error("20 MB");
-        chosen.push({
-          name: asset.name,
-          mimeType: asset.mimeType ?? "application/octet-stream",
-          dataBase64: await new File(asset.uri).base64(),
-        });
-      }
-      const id = chat.active;
-      setAttachments((previous) => ({
-        ...previous,
-        [id]: [...(previous[id] ?? []), ...chosen],
-      }));
+  const download = (file: Attachment) => safely(async () => {
+    const blob = await downloadServerFile(panelId, "", attachmentPath(file.id));
+    const target = new File(Paths.cache, file.name.replace(/[^a-zA-Z0-9._-]/g, "_"));
+    target.write(Uint8Array.from(atob(await blobToBase64(blob)), char => char.charCodeAt(0)));
+    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(target.uri);
+  });
+  const openFile = (file: Attachment) => { if (isViewableImage(file)) setPreview(file); else void download(file); };
+  const change = async (request: () => Promise<Message>, done: () => void) => {
+    setSaving(true);
+    await safely(async () => {
+      const updated = await request();
+      chat.setMessages(previous => previous.map(row => row.id === updated.id ? updated : row));
+      chat.setError("");
+      done();
     });
-  const download = (id: string, name: string) =>
-    safely(async () => {
-      const blob = await downloadServerFile(
-        panelId,
-        "",
-        `/api/chat/attachments/${encodeURIComponent(id)}`,
-      );
-      const file = new File(Paths.cache, name.replace(/[^a-zA-Z0-9._-]/g, "_"));
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(reader.error);
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.readAsDataURL(blob);
-      });
-      file.write(Uint8Array.from(atob(data), (char) => char.charCodeAt(0)));
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri);
-    });
-  const selected = chat.conversations.find((row) => row.id === chat.active),
-    pending = chat.active ? (attachments[chat.active] ?? []) : [];
-  return (
-    <ServerModuleScreen
-      title={t("chat.pageTitle")}
-      onBack={onBack}
-      error={chat.error}
-      onRetry={() => void chat.refresh()}
-      action={{
-        label: t("chat.newConversation"),
-        onPress: () => setNewChat(true),
-      }}
-    >
-      <View style={selected ? { display: "none" } : undefined}>
-        {chat.rows.map((conversation) => (
-          <Pressable
-            key={conversation.id}
-            onPress={() => void chat.select(conversation.id)}
-            style={{
-              padding: 12,
-              borderRadius: 10,
-              backgroundColor:
-                conversation.id === chat.active
-                  ? colors.bgInput
-                  : colors.bgCardSolid,
-            }}
-          >
-            <Text
-              style={{
-                color: colors.textPrimary,
-                fontWeight: conversation.unread ? "700" : "400",
-              }}
-            >
-              {conversation.displayTitle}
-            </Text>
-            <Text numberOfLines={1} style={{ color: colors.textMuted }}>
-              {conversation.lastMessagePreview}
-            </Text>
-          </Pressable>
-        ))}
-        <Button
-          variant="ghost"
-          label={`${t("chat.sections.groups")} ${chat.groupsExpanded ? "−" : "+"}`}
-          onPress={() => chat.setGroupsExpanded((value) => !value)}
-        />
-        {chat.groupsExpanded && chat.groupPageCount > 1 && (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button
-              variant="ghost"
-              label={t("chat.pager.prev")}
-              disabled={!chat.groupPage}
-              onPress={() => chat.setGroupPage((value) => value - 1)}
-            />
-            <Button
-              variant="ghost"
-              label={t("chat.pager.next")}
-              disabled={chat.groupPage >= chat.groupPageCount - 1}
-              onPress={() => chat.setGroupPage((value) => value + 1)}
-            />
-          </View>
-        )}
-      </View>
-      {selected ? (
-        <View style={{ gap: 12 }}>
-          <Button
-            label={t("chat.media.previous")}
-            variant="ghost"
-            onPress={chat.clearSelection}
-          />
-          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-            <Text
-              style={{ color: colors.textPrimary, flex: 1, fontWeight: "700" }}
-            >
-              {selected.displayTitle}
-            </Text>
-            <Button
-              label={t("chat.call.action")}
-              onPress={() =>
-                void safely(() => startServerCall(panelId, selected.id))
-              }
-            />
-          </View>
-          <Button
-            variant="ghost"
-            label={t("chat.pager.prev")}
-            loading={chat.busy}
-            onPress={() => void chat.older()}
-          />
-          {chat.messages.map((message) => (
-            <View
-              key={message.id}
-              style={{
-                padding: 12,
-                backgroundColor: colors.bgCardSolid,
-                borderRadius: 12,
-                gap: 6,
-              }}
-            >
-              <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                {message.fromDisplayName || t("chat.unknownUser")}
-              </Text>
-              <Text
-                selectable
-                style={{
-                  color: colors.textPrimary,
-                  fontSize:
-                    chat.preferences.appearance.fontSize === "sm"
-                      ? 12
-                      : chat.preferences.appearance.fontSize === "lg"
-                        ? 18
-                        : 14,
-                }}
-              >
-                {message.deletedAt ? t("chat.deletedMessage") : message.body}
-              </Text>
-              {message.attachments?.map((attachment) => (
-                <Button
-                  key={attachment.id}
-                  variant="ghost"
-                  label={attachment.name}
-                  onPress={() => void download(attachment.id, attachment.name)}
-                />
-              ))}
-              {!message.deletedAt && message.from === chat.me ? (
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    label={t("chat.edit")}
-                    onPress={() => {
-                      setEditing(message);
-                      setEditBody(message.body);
-                    }}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    label={t("chat.delete")}
-                    onPress={() => setDeleting(message)}
-                  />
-                </View>
-              ) : null}
-              {!message.deletedAt && message.system ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  label={t("chat.call.transcript.open")}
-                  onPress={() =>
-                    void safely(async () => {
-                      const response = await chat.api.transcript(
-                        selected.id,
-                        message.id,
-                      );
-                      setTranscript(
-                        response.segments
-                          .map(
-                            (segment) =>
-                              `${segment.speakerDisplayName ?? ""}: ${segment.text}`,
-                          )
-                          .join("\n") || t("chat.call.transcript.empty"),
-                      );
-                    })
-                  }
-                />
-              ) : null}
-            </View>
-          ))}
-          {pending.map((attachment, index) => (
-            <Button
-              key={index}
-              variant="ghost"
-              label={`${attachment.name} ×`}
-              onPress={() =>
-                setAttachments((previous) => ({
-                  ...previous,
-                  [selected.id]: pending.filter((_, i) => i !== index),
-                }))
-              }
-            />
-          ))}
-          <TextInput
-            accessibilityLabel={t("chat.composerPlaceholder")}
-            style={input}
-            multiline
-            value={chat.draft}
-            onChangeText={chat.setDraft}
-            placeholder={t("chat.composerPlaceholder")}
-            placeholderTextColor={colors.textMuted}
-          />
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button
-              label={t("chat.attach")}
-              variant="ghost"
-              onPress={() => void attach()}
-            />
-            <Button
-              label={t("chat.send")}
-              loading={chat.busy}
-              onPress={() => {
-                const id = selected.id;
-                void chat.send(pending).then((sent) => {
-                  if (sent)
-                    setAttachments((previous) => ({ ...previous, [id]: [] }));
-                });
-              }}
-            />
-          </View>
-        </View>
-      ) : (
-        <Text style={{ color: colors.textMuted }}>
-          {t("chat.selectConversation")}
-        </Text>
-      )}
-      <FormDrawer
-        visible={newChat}
-        onClose={() => setNewChat(false)}
-        title={t("chat.newConversation")}
-      >
-        {chat.error && (
-          <Text accessibilityRole="alert" style={{ color: colors.textPrimary }}>
-            {localizeServerError(chat.error)}
-          </Text>
-        )}
-        {chat.directory.users.map((user) => (
-          <View
-            key={user.username}
-            style={{ flexDirection: "row", gap: 8, alignItems: "center" }}
-          >
-            <Button
-              variant="ghost"
-              label={user.displayName || t("chat.unknownUser")}
-              onPress={() =>
-                void safely(async () => {
-                  const created = await chat.create({
-                    kind: "dm",
-                    username: user.username,
-                  });
-                  if (created) setNewChat(false);
-                })
-              }
-            />
-            <Button
-              variant="ghost"
-              label={members.includes(user.username) ? "✓" : nativeText("+")}
-              onPress={() =>
-                setMembers((previous) =>
-                  previous.includes(user.username)
-                    ? previous.filter((id) => id !== user.username)
-                    : [...previous, user.username],
-                )
-              }
-            />
-          </View>
-        ))}
-        {chat.directory.groups.map((group) => (
-          <Button
-            key={group.name}
-            variant="ghost"
-            label={group.name}
-            onPress={() =>
-              void safely(async () => {
-                const created = await chat.create({
-                  kind: "linux-group",
-                  group: group.name,
-                });
-                if (created) setNewChat(false);
-              })
-            }
-          />
-        ))}
-        <TextInput
-          style={input}
-          value={groupName}
-          onChangeText={setGroupName}
-          placeholder={t("chat.newChat.customName")}
-        />
-        <Button
-          label={t("chat.newChat.create")}
-          disabled={!groupName.trim() || !members.length}
-          onPress={() =>
-            void safely(async () => {
-              const created = await chat.create({
-                kind: "group",
-                title: groupName,
-                members,
-              });
-              if (created) setNewChat(false);
-            })
-          }
-        />
-      </FormDrawer>
-      <FormDrawer
-        visible={!!editing}
-        onClose={() => setEditing(null)}
-        title={t("chat.edit")}
-      >
-        {chat.error && (
-          <Text accessibilityRole="alert" style={{ color: colors.textPrimary }}>
-            {localizeServerError(chat.error)}
-          </Text>
-        )}
-        <TextInput
-          style={input}
-          value={editBody}
-          onChangeText={setEditBody}
-          multiline
-        />
-        <Button
-          label={t("chat.save")}
-          onPress={() =>
-            void safely(async () => {
-              if (!editing) return;
-              const updated = await chat.api.edit(
-                editing.convId,
-                editing.id,
-                editBody,
-              );
-              chat.setMessages((previous) =>
-                previous.map((row) => (row.id === updated.id ? updated : row)),
-              );
-              setEditing(null);
-            })
-          }
-        />
-      </FormDrawer>
-      <Modal
-        visible={!!deleting}
-        onClose={() => setDeleting(null)}
-        title={t("chat.delete")}
-      >
-        {chat.error && (
-          <Text accessibilityRole="alert" style={{ color: colors.textPrimary }}>
-            {localizeServerError(chat.error)}
-          </Text>
-        )}
-        <Button
-          label={t("chat.delete")}
-          variant="danger"
-          onPress={() =>
-            void safely(async () => {
-              if (!deleting) return;
-              const updated = await chat.api.remove(
-                deleting.convId,
-                deleting.id,
-              );
-              chat.setMessages((previous) =>
-                previous.map((row) => (row.id === updated.id ? updated : row)),
-              );
-              setDeleting(null);
-            })
-          }
-        />
-      </Modal>
-      <Modal
-        visible={!!transcript}
-        onClose={() => setTranscript("")}
-        title={t("chat.call.transcript.title")}
-      >
-        <Text selectable style={{ color: colors.textPrimary }}>
-          {transcript}
-        </Text>
-      </Modal>
-    </ServerModuleScreen>
-  );
+    setSaving(false);
+  };
+  const showTranscript = (message: Message) => safely(async () => {
+    const { segments } = await chat.api.transcript(message.convId, message.id);
+    setTranscript(segments.map(segment => `${segment.speakerDisplayName ?? ""}: ${segment.text}`).join("\n") || t("chat.call.transcript.empty"));
+  });
+
+  const unread = (key: MessagingView) => chat.conversations.filter(row => row.unread && viewOf(row) === key).length || undefined;
+  const failure = chat.error ? <Text accessibilityRole="alert" style={{ color: tokens.danger }}>{localizeServerError(chat.error)}</Text> : null;
+  return <ServerModuleScreen fill title={t("chat.pageTitle")} onBack={onBack} error={chat.error} onRetry={() => void chat.refresh()}
+    // The floating menu would cover the composer: inside a chat, the arrow and Back return to the list.
+    tabs={selected ? [] : [{ key: "people", label: t("chat.newChat.tabDirect"), icon: <User size={16} />, count: unread("people") }, { key: "groups", label: t("chat.sections.groups"), icon: <UsersRound size={16} />, count: unread("groups") }]}
+    activeTab={view} onTabChange={key => setView(key as MessagingView)}
+    titleAction={{ label: t("chat.newConversation"), icon: <MessageCirclePlus />, onPress: () => setNewChat(true) }}
+    settingsPages={[{ key: "chat", label: t("chat.settings.title"), icon: <MessagesSquare size={20} />, content: <MessagingSettings panelId={panelId} /> }]}>
+    <View style={selected ? { display: "none" } : { flex: 1, minHeight: 0 }}>
+      <MessagingList key={view} view={view} conversations={chat.conversations} directory={chat.directory} me={chat.me} loading={!chat.listLoaded} pageSize={Number(chat.preferences.groups.latestPageSize) || 5}
+        groupsCollapsed={!!chat.preferences.groups.collapsedByDefault} onSelect={id => void chat.select(id)} onOpenPerson={openPerson} onOpenGroup={openGroup} tokens={tokens} language={language} />
+    </View>
+    {selected ? <MessageThread key={selected.id} serverId={panelId} conversation={selected} messages={chat.messages} me={chat.me} loading={chat.loading} busy={chat.busy} hasOlder={chat.hasOlder}
+      fontSize={FONT_SIZES[String(chat.preferences.appearance.fontSize)] ?? 14} draft={chat.draft} pending={pending} onDraft={chat.setDraft} onSend={send} onAttach={() => void attach()}
+      onRemovePending={index => setAttachments(previous => ({ ...previous, [selected.id]: pending.filter((_, i) => i !== index) }))} onOlder={() => void chat.older()} onBack={chat.clearSelection}
+      onCall={() => void safely(() => startServerCall(panelId, selected.id))} onFiles={() => setFiles(true)} onEdit={message => { setEditing(message); setEditBody(message.body); }} onDelete={setDeleting}
+      onTranscript={message => void showTranscript(message)} onOpenFile={openFile} tokens={tokens} language={language} /> : null}
+    {selected ? <ConversationFiles serverId={panelId} conversation={selected} visible={files} revision={chat.messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0)} load={chat.api.attachments} onOpen={openFile} onClose={() => setFiles(false)} tokens={tokens} language={language} /> : null}
+    <NewConversation visible={newChat} directory={chat.directory} me={chat.me} error={chat.error} busy={chat.busy} onPerson={openPerson} onGroup={openGroup} onCreate={(title, members) => void open(undefined, () => chat.create({ kind: "group", title, members }))} onClose={() => setNewChat(false)} tokens={tokens} language={language} />
+    <FormSheet visible={!!preview} onClose={() => setPreview(null)} title={preview?.name} language={language} fillHeight>
+      {preview ? <>
+        <Image source={serverMediaSource(panelId, attachmentPath(preview.id))} resizeMode="contain" resizeMethod="resize" style={{ width: "100%", height: 360 }} />
+        <Button label={t("chat.media.download")} variant="secondary" onPress={() => void download(preview)} />
+      </> : null}
+    </FormSheet>
+    <FormDrawer visible={!!editing} onClose={() => setEditing(null)} title={t("chat.edit")} language={language}
+      footer={<Button label={t("chat.save")} loading={saving} disabled={!editBody.trim()} onPress={() => { if (editing) void change(() => chat.api.edit(editing.convId, editing.id, editBody.trim()), () => setEditing(null)); }} />}>
+      {failure}
+      <TextInput accessibilityLabel={t("chat.edit")} multiline value={editBody} onChangeText={setEditBody} style={{ minHeight: 120, textAlignVertical: "top", borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 12, color: tokens.textPrimary, backgroundColor: tokens.bgInput }} />
+    </FormDrawer>
+    <ConfirmationModal visible={!!deleting} danger submitting={saving} language={language} title={t("chat.delete")} message={deleting?.body} confirmLabel={t("chat.delete")} cancelLabel={t("chat.cancel")} onCancel={() => setDeleting(null)}
+      onConfirm={async () => { if (deleting) await change(() => chat.api.remove(deleting.convId, deleting.id), () => setDeleting(null)); }}>{failure}</ConfirmationModal>
+    <FormSheet visible={!!transcript} onClose={() => setTranscript("")} title={t("chat.call.transcript.title")} language={language}>
+      <Text selectable style={{ color: tokens.textPrimary }}>{transcript}</Text>
+    </FormSheet>
+  </ServerModuleScreen>;
+}
+
+function MessagingSettings({ panelId }: { panelId: string }) {
+  const p = useServerPreferences(panelId, useNativeModuleVisible()), tokens = getThemeTokens(useTheme().theme === "dark");
+  return <>
+    {p.error ? <Text accessibilityRole="alert" style={{ color: tokens.danger }}>{localizeServerError(p.error)}</Text> : p.notice ? <Text style={{ color: tokens.textSecondary }}>{p.notice}</Text> : null}
+    <ChatPreferenceFields p={p} />
+  </>;
 }

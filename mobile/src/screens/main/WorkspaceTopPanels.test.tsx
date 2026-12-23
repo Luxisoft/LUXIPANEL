@@ -10,12 +10,12 @@ const mocks = vi.hoisted(() => ({
   search: vi.fn(async () => ({ items: [{ id: "c1", title: "Servidor de prueba" }] })),
 }));
 vi.mock("react-native", () => ({ View: "View", Pressable: "Pressable", ScrollView: "ScrollView", TextInput: "TextInput", ActivityIndicator: "Spinner" }));
-vi.mock("lucide-react-native", () => Object.fromEntries(["Bell", "CheckCheck", "Search", "X"].map(name => [name, "Icon"])));
+vi.mock("lucide-react-native", () => Object.fromEntries(["Bell", "CheckCheck", "Github", "Search", "X"].map(name => [name, "Icon"])));
 vi.mock("../../components/ui/PanelText", () => ({ PanelText: "Text" }));
 vi.mock("../../api/serverApi", () => ({ serverNotificationsApi: { list: mocks.list, markRead: mocks.markRead, readAll: mocks.readAll } }));
 vi.mock("../../api/client", () => ({ luxAssistantProxy: mocks.search }));
 vi.mock("./WorkspaceCommunity", () => ({ WorkspaceCommunity: "Community" }));
-import { WorkspaceNotifications, WorkspaceSearch } from "./WorkspaceTopPanels";
+import { WorkspaceNotifications, WorkspaceSearch, WorkspaceVersions } from "./WorkspaceTopPanels";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let tree: ReactTestRenderer | undefined;
@@ -47,4 +47,12 @@ it("searches native modules and conversation history rather than opening the his
   const conversation = tree!.root.findAllByType("Pressable" as any).find(node => node.findAllByType("Text" as any).some(text => text.children.includes("Servidor de prueba")))!;
   await act(async () => conversation.props.onPress());
   expect(onConversation).toHaveBeenCalledWith("c1");
+});
+
+it("keeps community and versions out of the notification inbox", async () => {
+  await act(async () => { tree = create(<WorkspaceNotifications {...props} onCount={vi.fn()} onOpen={vi.fn()}/>); });
+  expect(tree!.root.findAllByType("Community" as any)).toHaveLength(0);
+  const onUpdateAvailable = vi.fn();
+  await act(async () => { tree!.update(<WorkspaceVersions {...props} onUpdateAvailable={onUpdateAvailable}/>); });
+  expect(tree!.root.findByType("Community" as any).props).toMatchObject({ panelId: "server", token: "session", onUpdateAvailable });
 });

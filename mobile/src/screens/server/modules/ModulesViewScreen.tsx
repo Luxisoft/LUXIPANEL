@@ -1,3 +1,4 @@
+import { moduleSection } from "../../../components/ui/ModuleUi";
 import { nativeText } from '../../../i18n/native-text';
 import { ModuleGrid } from "../../../components/server/ModuleLayouts";
 import { Select } from "../../../components/ui/Select";
@@ -155,7 +156,7 @@ export function ModulesViewScreen({ panelId, token, onBack }: { panelId: string;
               const isFirst = i === 0;
               const isLast = i === filtered.length - 1;
               return (
-                <View key={m.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 18, minHeight:130, borderWidth:1, borderRadius:16, borderColor:tokens.border,backgroundColor:tokens.bgCardSolid }}>
+                <View key={m.id} style={{ ...moduleSection(tokens, 12), flexDirection: "row", alignItems: "center" }}>
                   <TablerPuzzle size={18} color={on ? tokens.brand : tokens.textMuted} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: tokens.textPrimary, fontSize: 14, fontWeight: "600" }} numberOfLines={1}>{m.name}</Text>

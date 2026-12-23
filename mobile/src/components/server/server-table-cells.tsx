@@ -26,7 +26,7 @@ import {
 // Dimensiones de layout de la tabla (compartidas con ServerDataTable).
 export const ROW_H = 52;
 export const HEAD_H = 40;
-export const SELECT_W = 44;
+export const SELECT_W = 64;
 export const ACTIONS_W = 52;
 export const DEFAULT_COL_W = 150;
 
@@ -38,15 +38,18 @@ export const Checkbox = React.memo(function Checkbox({
   on,
   onPress,
   tokens,
+  label,
 }: {
   on: boolean;
   onPress: () => void;
   tokens: ThemeTokens;
+  label?: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="checkbox"
+      accessibilityLabel={label}
       accessibilityState={{ checked: on }}
       hitSlop={8}
       style={{
@@ -83,7 +86,7 @@ export const SelectCell = React.memo(function SelectCell({
 }) {
   const onPress = useCallback(() => onToggle(rowKey), [onToggle, rowKey]);
   return (
-    <View style={[bodyCell, { height, borderBottomColor: tokens.border }, isLast && { borderBottomWidth: 0 }]}>
+    <View style={[bodyCell, { height, alignItems: "flex-start", paddingHorizontal: 10, borderBottomColor: tokens.border }, isLast && { borderBottomWidth: 0 }]}>
       <Checkbox on={on} onPress={onPress} tokens={tokens} />
     </View>
   );
@@ -117,7 +120,7 @@ function HeaderCellInner<Row>({ col, sort, onPress, tokens, compact, height = HE
         },
       ]}
     >
-      <Text numberOfLines={1} style={{ color: tokens.textMuted, fontSize: compact ? 11 : 12, fontWeight: compact ? "400" : "600", flexShrink: 1 }}>
+      <Text numberOfLines={2} style={{ color: tokens.textMuted, fontSize: compact ? 11 : 12, lineHeight: 14, fontWeight: compact ? "400" : "600", flexShrink: 1 }}>
         {col.header}
       </Text>
       {col.sortable && col.sortValue && (!compact || (col.width ?? DEFAULT_COL_W) >= 50) ? (
@@ -182,9 +185,11 @@ type ActionCellProps<Row> = {
   compact?: boolean;
   height?: number;
   label?: string;
+  /** The row offers no action. */
+  empty?: boolean;
   onAnchor?: (row: Row, anchor: TableMenuAnchor) => void;
 };
-function ActionCellInner<Row>({ row, onPress, isLast, tokens, compact, height = ROW_H, label, onAnchor }: ActionCellProps<Row>) {
+function ActionCellInner<Row>({ row, onPress, isLast, tokens, compact, height = ROW_H, label, empty, onAnchor }: ActionCellProps<Row>) {
   const trigger = useRef<View>(null);
   const press = useCallback(() => {
     if (onAnchor && trigger.current) trigger.current.measureInWindow((x, y, width, measuredHeight) => onAnchor(row, { x, y, width, height: measuredHeight }));
@@ -192,9 +197,9 @@ function ActionCellInner<Row>({ row, onPress, isLast, tokens, compact, height = 
   }, [onPress, onAnchor, row]);
   return (
     <View style={[bodyCell, { height, borderBottomColor: tokens.border, alignItems: "center" }, isLast && { borderBottomWidth: 0 }]}>
-      <Pressable ref={trigger} onPress={press} accessibilityRole="button" accessibilityLabel={label} style={{ width: 40, height: 44, alignItems: "center", justifyContent: "center" }}>
+      {empty ? null : <Pressable ref={trigger} onPress={press} accessibilityRole="button" accessibilityLabel={label} style={{ width: 40, height: 44, alignItems: "center", justifyContent: "center" }}>
         {compact ? <MoreHorizontal size={16} color={tokens.textMuted} /> : <TablerDotsVertical size={18} color={tokens.textMuted} />}
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }
@@ -215,9 +220,12 @@ export const RowActionItem = React.memo(function RowActionItem({
   return (
     <Pressable
       onPress={press}
+      disabled={action.disabled}
       accessibilityRole="button"
       accessibilityLabel={action.label}
+      accessibilityState={{ disabled: !!action.disabled }}
       style={{
+        opacity: action.disabled ? 0.4 : 1,
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
@@ -335,15 +343,6 @@ export const SearchField = React.memo(function SearchField({
 });
 
 export function noop() {}
-
-export const iconBtn = {
-  width: 38,
-  height: 38,
-  borderRadius: 10,
-  borderWidth: 1,
-  alignItems: "center" as const,
-  justifyContent: "center" as const,
-};
 
 export const headCell = {
   paddingHorizontal: 12,

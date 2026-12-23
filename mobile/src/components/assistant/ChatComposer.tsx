@@ -216,7 +216,7 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
             value={input}
             onChangeText={setInput}
             onFocus={() => setPlusOpen(false)}
-            placeholder={realtime.active ? (realtime.phase === "connecting" ? "Conectando voz…" : realtime.muted ? "Micrófono silenciado" : "Habla con el agente…") : composer.blocked ? (composer.blockedReason ?? at.unavailable) : (composer.imageAttachSupported ? ct.inputPlaceholder : ct.inputPlaceholderPlain)}
+            placeholder={realtime.active ? (realtime.phase === "connecting" ? "Conectando voz…" : realtime.muted ? "Micrófono silenciado" : "Habla con el agente…") : composer.blocked ? (composer.blockedReason ?? at.unavailable) : (composer.attachmentTypes.length ? ct.inputPlaceholder : ct.inputPlaceholderPlain)}
             placeholderTextColor={controlMuted}
             multiline
             onContentSizeChange={(e) => setInputHeight(Math.min(120, Math.max(20, e.nativeEvent.contentSize.height)))}

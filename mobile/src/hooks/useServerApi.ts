@@ -12,6 +12,7 @@
  * Las MUTACIONES se hacen llamando `serverApi`/wrappers directamente y luego
  * `await withJob(res, panelId, token)` (cola write-behind) antes de `reload()`.
  */
+import { clearSavedChanges } from "../lib/unsaved-changes";
 import { useLiveModuleData } from "../lib/use-live-module-data";
 import { useNativeModuleVisible } from "../screens/main/native-module-visibility";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -163,6 +164,7 @@ export async function runServerMutation(
     if (job && job.state !== "done") {
       return { ok: false, status: res.status, error: job.error ?? "No se confirmó la operación en el servidor" };
     }
+    clearSavedChanges(panelId);
     return { ok: true, status: res.status };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Error de red" };

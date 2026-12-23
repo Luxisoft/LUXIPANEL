@@ -2,7 +2,7 @@ import { nativeOptionLabel } from '../../i18n/native-options';
 import { localizeServerError } from '../../lib/server-error-localization';
 import { nativeText } from '../../i18n/native-text';
 import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
+import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
 import { RelatedModuleSettings } from "../../components/server/RelatedModuleSettings";
 import { Select } from "../../components/ui/Select";
 import { ServerDataTable } from "../../components/server/ServerDataTable";
@@ -81,7 +81,7 @@ export function NativeFirewallScreen({ panelId, token, onBack }: { panelId: stri
     void mutate("POST", `/api/firewall/fail2ban/${kind}`, { jail: jail.trim(), ip: ip.trim() });
   };
   const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const sectionStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 15, gap: 10 } as const;
+  const sectionStyle = moduleSection(colors, 10);
   return <ServerModuleScreen
     title={nativeText("Firewall")}
     action={{get label() { return nativeText("Añadir regla"); },onPress:()=>setCreateOpen(true)}}
