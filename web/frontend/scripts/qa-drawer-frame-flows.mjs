@@ -4,11 +4,17 @@ const askAi = async (page, step, faults, name) => {
   if (!await field.count()) { faults.push('sin barra de IA en ' + name); return; }
   const place = await field.evaluate(node => { const r = node.getBoundingClientRect(); return { bottom: innerHeight - r.bottom, width: r.width }; });
   if (place.bottom > 40 || place.width < 120) faults.push(`barra de IA mal colocada en ${name}: ${JSON.stringify(place)}`);
-  await page.evaluate(() => { window.__asked = []; });
+  const route = await page.evaluate(() => { window.__asked = []; return location.href; });
   await field.fill('Pregunta de prueba'); await field.press('Enter'); await page.waitForTimeout(120);
   const sent = await page.evaluate(() => window.__asked);
   if (sent.length !== 1) faults.push(`${sent.length} preguntas enviadas en ${name}`);
   else console.log('   IA', name, '→', String((sent[0]?.request ?? sent[0]?.detail ?? sent[0])?.prompt).replace(/\s+/g, ' ').slice(0, 330));
+  // The answer is in the chat, so the module steps aside and keeps its place.
+  const after = await page.evaluate(() => ({ open: document.querySelector('.lxp-workspace-quick-drawer').dataset.open, path: location.pathname }));
+  if (after.open !== 'false' || after.path !== '/panel') faults.push(`el drawer no se cierra al preguntar en ${name}: ${JSON.stringify(after)}`);
+  await page.evaluate(url => window.__lxpInternalModules.open(url), route); await page.waitForTimeout(350);
+  const back = await page.locator('#workspace-quick-title').textContent();
+  if (back !== name && name !== 'Archivos') faults.push(`al volver a ${name} queda «${back}»`);
   if (await field.inputValue()) faults.push('la barra no se vacía en ' + name);
 };
 const selectRow = async (page, tableId) => {
@@ -36,6 +42,7 @@ export const flows = {
     await page.locator('#proxy-add-upstream').click(); await step('proxy-abierto');
     await page.locator('#proxy-cancel').click(); await page.waitForTimeout(250);
   },
+  async files(page, { step, faults }) { await askAi(page, step, faults, 'Archivos'); },
   async backups(page, { step, faults }) {
     await page.evaluate(() => document.getElementById('btn-backup-now').click()); await page.waitForTimeout(350);
     if (!await page.locator('#dialog-backup').evaluate(node => node.open)) { faults.push('no abre la copia'); return; }

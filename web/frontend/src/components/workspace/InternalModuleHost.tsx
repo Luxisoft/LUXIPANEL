@@ -16,13 +16,14 @@ import { mountModuleAiFooter } from "@/lib/module-ai-footer";
 import { MODULE_REGISTRY } from "./module-registry";
 import { disposeChatStreams } from "@/lib/chat-event-stream";
 import { INTERNAL_ROUTE_CHANGED_EVENT } from "@/lib/panel-routes";
+import { ASSISTANT_REQUEST_EVENT, type AssistantRequestBusEntry } from "@/lib/assistant-request";
 import { ModuleVisibilityContext } from "./module-visibility";
 import { describeModule, type ModuleDescriptor } from "./module-descriptor";
 import {
   createControllerScope,
   type ControllerScope,
 } from "./controller-scope";
-import { createViewContext, InternalViewContext } from "./view-context";
+import { canSeeSidebar, createViewContext, InternalViewContext } from "./view-context";
 import { mountInboxTopbar } from "./inbox-topbar";
 import { mountModuleTopbar } from "./module-topbar";
 import ModuleShell from "./ModuleShell";
@@ -293,6 +294,19 @@ export default function InternalModuleHost({
       });
     if (opener.current?.isConnected) opener.current.focus();
   }, []);
+  // The answer to a question asked from a module appears in the chat behind it.
+  const canAsk = canSeeSidebar(user, "assistant");
+  useEffect(() => {
+    if (!canAsk) return;
+    const showAnswer = (event: Event) => {
+      const entry = (event as CustomEvent<AssistantRequestBusEntry>).detail;
+      if (entry?.request?.kind !== "prompt" || !activeRef.current) return;
+      parentRoute.current = null; // Go to the chat, not to the module that opened this one.
+      close();
+    };
+    window.addEventListener(ASSISTANT_REQUEST_EVENT, showAnswer);
+    return () => window.removeEventListener(ASSISTANT_REQUEST_EVENT, showAnswer);
+  }, [canAsk, close]);
   const open = useCallback(
     (
       input: string | URL,
