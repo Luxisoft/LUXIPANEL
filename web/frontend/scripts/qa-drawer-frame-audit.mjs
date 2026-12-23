@@ -30,7 +30,7 @@ export function audit() {
     if (!boxed(n)) continue; const parent = n.parentElement.closest('*'); for (let e = parent; e && e !== root; e = e.parentElement) if (boxed(e)) { faults.push('caja en caja ' + name(n)); break; }
   }
   const bar = root.querySelector(':scope > .lxp-workspace-quick-header');
-  if (bar && [...bar.querySelectorAll('button,select,input,a')].length !== 1) faults.push('la barra superior tiene más controles que cerrar');
+  if (bar && [...bar.querySelectorAll('button,select,input,a')].filter(node => !node.closest('[data-module-title-actions]')).length !== 1) faults.push('la barra superior tiene más controles que cerrar');
   return [...new Set(faults)];
 }
 

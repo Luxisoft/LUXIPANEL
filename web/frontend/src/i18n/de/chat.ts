@@ -3,6 +3,7 @@ const chat = {
   "newConversation": "Neue Unterhaltung",
   "searchPlaceholder": "Suchen...",
   "emptyConversations": "Du hast noch keine Unterhaltungen.",
+  "noResults": "Keine Ergebnisse.",
   "selectConversation": "Wähle eine Unterhaltung oder beginne eine neue.",
   "emptyThread": "Sende die erste Nachricht.",
   "composerPlaceholder": "Nachricht schreiben...",

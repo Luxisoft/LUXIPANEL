@@ -3,6 +3,7 @@ const chat = {
   "newConversation": "محادثة جديدة",
   "searchPlaceholder": "بحث...",
   "emptyConversations": "لا توجد لديك محادثات بعد.",
+  "noResults": "لا توجد نتائج.",
   "selectConversation": "اختر محادثة أو ابدأ محادثة جديدة.",
   "emptyThread": "أرسل أول رسالة.",
   "composerPlaceholder": "اكتب رسالة...",

@@ -1,5 +1,5 @@
 /* LuxiPanel Service Worker */
-const SW_VERSION = "luxipanel-v58-20261222-server-files";
+const SW_VERSION = "luxipanel-v59-20261222-messages";
 const RUNTIME_CACHE = `${SW_VERSION}-runtime`;
 const SHELL_CACHE = `${SW_VERSION}-shell`;
 

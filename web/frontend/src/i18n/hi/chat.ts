@@ -3,6 +3,7 @@ const chat = {
   "newConversation": "नई बातचीत",
   "searchPlaceholder": "खोजें...",
   "emptyConversations": "आपके पास अभी तक कोई बातचीत नहीं है।",
+  "noResults": "कोई परिणाम नहीं।",
   "selectConversation": "कोई बातचीत चुनें या नई शुरू करें।",
   "emptyThread": "पहला संदेश भेजें।",
   "composerPlaceholder": "एक संदेश लिखें...",

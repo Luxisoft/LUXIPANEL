@@ -23,6 +23,7 @@ it("keeps only the title and close in the top bar, with settings in the left men
   await render("mail");
   const buttons = host.querySelectorAll<HTMLElement>("[data-module-title-bar] button");
   expect(buttons).toHaveLength(1);
+  expect(host.querySelector("[data-module-title-actions]")!.childElementCount).toBe(0);
   buttons[0].click();
   expect(close).toHaveBeenCalledOnce();
   host.querySelector<HTMLElement>("[data-module-menu] #workspace-quick-settings")!.click();

@@ -1496,3 +1496,12 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
 .terminal-history-table [data-table-pagination] { flex-direction:row; flex-wrap:wrap; align-items:center; gap:.5rem; }
 .terminal-history-table [data-table-pagination] > p { flex:1 1 12rem; min-width:0; }
 .terminal-history-table [data-table-page-buttons] { flex-wrap:wrap; justify-content:flex-end; min-width:0; }
+
+/* Messages: edge to edge, and its floating menu never covers the composer. */
+.lxp-module-title-actions { display:flex; flex:none; align-items:center; gap:.25rem; }
+.lxp-module-title-actions:empty { display:none; }
+.lxp-internal-module[data-internal-module='chat'][data-module-uniform-content] > [data-panel-content][data-panel-content] { padding:0!important; overflow:hidden; }
+@media (max-width:1024px) {
+  .lxp-workspace-quick-drawer[data-module='chat']:has([data-messenger][data-thread-open]) .lxp-drawer-nav-toggle { display:none; }
+  .lxp-drawer-nav-toggle ~ .lxp-module-main .lxp-internal-module[data-internal-module='chat'][data-module-uniform-content]:not([data-module-layout='table']) > [data-panel-content] { padding:0!important; }
+}

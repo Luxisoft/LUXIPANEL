@@ -24,7 +24,8 @@ export function layoutModuleContent(root: HTMLElement, mode: "table" | "mixed" |
   for (const node of root.querySelectorAll('[data-module-surface],[data-module-stack],[data-module-pane],[data-module-card-body],[data-module-content-frame],[data-module-divided]')) {
     node.removeAttribute('data-module-divided'); node.removeAttribute('data-module-surface'); node.removeAttribute('data-module-stack'); node.removeAttribute('data-module-pane'); node.removeAttribute('data-module-card-body'); node.removeAttribute('data-module-content-frame');
   }
-  if (mode === 'table') return;
+  // Messages lays out its own panes; card insets would strip its composer's.
+  if (mode === 'table' || root.dataset.internalModule === 'chat') return;
   const content = root.querySelector<HTMLElement>('[data-module-content-root]')!;
   const panes = [...content.querySelectorAll<HTMLElement>('[role="tabpanel"],.tab-panel,[data-mail-main-panel],[data-module-section]')].filter(node => !excluded(node, root));
   const frames = panes.filter(node => !panes.some(other => other !== node && other.contains(node)));

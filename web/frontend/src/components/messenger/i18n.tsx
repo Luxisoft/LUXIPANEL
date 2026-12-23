@@ -14,6 +14,7 @@ export interface ChatMessages {
   newConversation: string;
   searchPlaceholder: string;
   emptyConversations: string;
+  noResults: string;
   selectConversation: string;
   emptyThread: string;
   composerPlaceholder: string;
@@ -217,6 +218,7 @@ export const CHAT_FALLBACK: ChatMessages = {
   newConversation: "Nueva conversación",
   searchPlaceholder: "Buscar…",
   emptyConversations: "No tienes conversaciones todavía.",
+  noResults: "Sin resultados.",
   selectConversation: "Elige una conversación o empieza una nueva.",
   emptyThread: "Envía el primer mensaje.",
   composerPlaceholder: "Escribe un mensaje…",

@@ -60,6 +60,8 @@ export default function ModuleShell({ title, moduleKey, labels, context, setting
     <header className="lxp-workspace-quick-header" data-module-title-bar>
       <i className={`ti ${icon}`} aria-hidden="true" />
       <h2 id="workspace-quick-title" title={heading}>{heading}</h2>
+      {/* Filled by the visible module; empty for the rest. */}
+      <div data-module-title-actions className="lxp-module-title-actions" />
       <button type="button" className="lxp-workspace-quick-close" data-close-drawer onClick={onClose} aria-label={labels.close}>
         <i className="ti ti-x text-lg" aria-hidden="true" />
       </button>

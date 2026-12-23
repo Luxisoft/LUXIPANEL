@@ -109,6 +109,13 @@ try {
           await step(`${i + 1}-${title}`); if (heading !== title) rows[`${i + 1}-${title}`].push(`título «${heading}»`);
           if (page.viewportSize().height === 4200) await page.setViewportSize({ width: size, height: size < 600 ? 844 : 1024 });
         }
+        // Messages: one bar with its own buttons, and nothing over the composer.
+        if (name === 'chat') {
+          const own = await page.locator('[data-module-title-actions] button').count(); if (own !== 2) errors.push(`${own} botones en la barra`);
+          const gap = await page.evaluate(() => { const box = document.querySelector('[data-messenger]').getBoundingClientRect(), main = document.querySelector('.lxp-module-main').getBoundingClientRect(); return Math.round(Math.max(box.left - main.left, main.right - box.right, main.bottom - box.bottom)); });
+          if (gap > 1) errors.push(`margen de ${gap} px`);
+          if (!process.env.QA_EMPTY_CHAT) { await page.locator('[data-search-target=chat-latest] li button').first().click(); await step('chat-abierto'); if (size > 1024 && !await page.locator('[data-messenger-list]').isVisible()) errors.push('la lista desaparece en escritorio'); if (size <= 1024 && await page.locator('.lxp-drawer-nav-toggle').isVisible()) errors.push('botón flotante sobre el chat'); }
+        }
         const settings = page.locator('#workspace-quick-settings');
         if (await settings.evaluate(node => !node.hidden).catch(() => false)) {
           await openMenu('[data-module-menu]'); await settings.click(); await page.waitForTimeout(350);

@@ -56,6 +56,13 @@ export async function apiMock(route) {
   if (path === '/api/ai/config') return json({ ok: true, config: aiConfig });
   if (path.startsWith('/api/ai/')) return json(assistant);
   if (path === '/api/settings/connector-status') return json({ ok: true, data: { enabledModules: ['cloudflare', 'expo', 'repository-store', 'backups', 'assistant', 'chat', 'hosting'], statuses: { '/api/backups/provider-creds': [] } } });
+  if (path.startsWith('/api/chat/') && !process.env.QA_EMPTY_CHAT) {
+    const users = [['ana', 'Ana López', true], ['luis', 'Luis Pérez', false], ['marta', 'Marta Ruiz', true], ['pablo', 'Pablo Gómez', false]].map(([username, displayName, online]) => ({ username, displayName, online, status: null }));
+    const conv = (id, kind, displayTitle, extra) => ({ id, kind, displayTitle, title: displayTitle, members: ['admin', 'ana'], lastMessageAt: date, lastMessagePreview: 'Queda listo para revisar mañana a primera hora', lastMessageFrom: 'ana', unread: false, memberNames: { ana: 'Ana López' }, ...extra });
+    if (path === '/api/chat/conversations') return json({ ok: true, data: [conv('d1', 'dm', 'Ana López', { otherUser: 'ana', online: true, unread: true }), conv('d2', 'dm', 'Luis Pérez', { otherUser: 'luis' }), conv('g1', 'group', 'Equipo de soporte', { unread: true }), conv('g2', 'linux-group', 'www-data', {})] });
+    if (path === '/api/chat/directory') return json({ ok: true, data: { users, groups: [{ name: 'www-data', members: users }, { name: 'soporte', members: users.slice(0, 2) }] } });
+    if (/\/messages$/.test(path)) return json({ ok: true, data: rows(6, i => ({ id: 'm' + i, convId: 'd1', from: i % 2 ? 'admin' : 'ana', fromDisplayName: i % 2 ? 'Admin' : 'Ana López', body: 'Mensaje de ejemplo ' + i, attachments: [], createdAt: date })) });
+  }
   if (path.endsWith('/module-dev/logs')) return json({ items: [{ id: 'a'.repeat(24), severity: 'error', state: 'new', source: 'backend', module: 'ejemplo', message: 'La conexión con el servicio se cerró antes de recibir la respuesta completa', firstSeen: date, lastSeen: date, count: 3 }], total: 1, page: 1, modules: ['ejemplo'], sources: ['backend'], summary: { error: 1, warn: 0, fatal: 0 } });
   const known = answers.find(([match]) => match.test(path)) ?? tables.find(([match]) => match.test(path));
   // An empty list also answers like an empty object, so it suits both kinds of reader.
