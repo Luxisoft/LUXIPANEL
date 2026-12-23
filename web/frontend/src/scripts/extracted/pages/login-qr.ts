@@ -27,7 +27,7 @@ export function createQrLogin({ texts, onApproved, ensureCsrf }: Options) {
     byId("qr-status")!.textContent = text[view];
     const usable = view === "ready" || view === "scanned";
     byId("qr-match")!.textContent = usable && request ? request.match : "";
-    byId("qr-match-row")!.classList.toggle("invisible", !usable);
+    byId("qr-match-row")!.classList.toggle("hidden", !usable);
     byId("qr-image")!.classList.toggle("opacity-10", view !== "ready");
     byId("qr-overlay")!.classList.toggle("hidden", view === "ready");
     const icon: Record<View, string> = { loading: "ti-loader-2 animate-spin", ready: "", scanned: "ti-device-mobile-check", approved: "ti-circle-check", expired: "ti-clock", rejected: "ti-ban", error: "ti-alert-triangle" };

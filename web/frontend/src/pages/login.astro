@@ -93,7 +93,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
 const hideEmbeddedControls = isDesktopChromeUA(Astro.request.headers.get("user-agent"));
 const setupFooterCopy = t.components.setupWizardFooter;
 const themeCopy = t.panelLayout.actions;
-const methodTabBaseClass = "method-tab flex-1 rounded-xl px-3 py-2 text-xs font-medium transition-all";
+const methodTabBaseClass = "method-tab flex-1 rounded-xl px-3 py-2 text-xs font-medium transition-all [&>i]:mr-1.5";
 const methodTabIdleClass = `${methodTabBaseClass} text-muted-foreground hover:text-foreground`;
 const textInputBaseClass =
   "h-11 w-full rounded-lg border border-input bg-background text-sm transition-colors placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -361,7 +361,7 @@ const iconButtonTextClass = "btn-text flex items-center justify-center gap-2";
                 </div>
               </div>
               <p id="qr-status" class="mx-auto min-h-10 max-w-sm text-sm text-muted-foreground" role="status" aria-live="polite">{t.login.qr.loading}</p>
-              <p id="qr-match-row" class="invisible text-sm">
+              <p id="qr-match-row" class="hidden h-11 text-sm">
                 {t.login.qr.code} <strong id="qr-match" class="ml-1 font-mono text-2xl tracking-widest"></strong>
               </p>
               <button type="button" id="btn-qr-refresh" class={`${primarySubmitButtonClass} hidden`}>

@@ -375,7 +375,7 @@
 
   /* Phones and tablets: the login IS the screen. No margins, card or
      background; the fields stay centred at a comfortable width. */
-  @media (max-width: 1023.98px) {
+  @media (max-width: 1024px) {
     #login-aside {
       display: none;
     }
@@ -469,6 +469,7 @@
     margin: 0 auto;
   }
 
+  .login-submit-btn.hidden,
   .login-submit-btn .btn-text.hidden,
   .login-submit-btn .btn-spinner.hidden {
     display: none !important;
