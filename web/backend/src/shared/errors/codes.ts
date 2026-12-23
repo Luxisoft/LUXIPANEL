@@ -55,6 +55,9 @@ export const ErrorCodes = {
   PASSPHRASE_VERIFY_FAILED: "PASSPHRASE_VERIFY_FAILED",
   PASSWORD_MANAGED_EXTERNALLY: "PASSWORD_MANAGED_EXTERNALLY",
   RECOVERY_LOGIN_DISABLED: "RECOVERY_LOGIN_DISABLED",
+  QR_LOGIN_DISABLED: "QR_LOGIN_DISABLED",
+  QR_LOGIN_EXPIRED: "QR_LOGIN_EXPIRED",
+  QR_LOGIN_FORBIDDEN: "QR_LOGIN_FORBIDDEN",
   // 2FA has TWO distinct wire codes, kept on purpose (do NOT collapse):
   //  - TWOFA_REQUIRED  → emitted by the TOTP/change-password path
   //    (totp.controller); frontend handles "TWOFA_REQUIRED"

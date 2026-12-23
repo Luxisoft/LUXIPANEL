@@ -18,7 +18,7 @@ import { qrController } from "../controllers/qr.controller.js";
 import { totpController } from "../controllers/totp.controller.js";
 import { requireAuth, requireAuthNoExecutor, requireMfaPending } from "../middlewares/session.middleware.js";
 import { csrfCookieSetter, csrfProtection } from "../middlewares/csrf.middleware.js";
-import { loginRateLimiter, ssoExchangeRateLimiter } from "../middlewares/rate-limiter.middleware.js";
+import { loginRateLimiter, qrApproveRateLimiter, qrPollRateLimiter, qrRequestRateLimiter, ssoExchangeRateLimiter } from "../middlewares/rate-limiter.middleware.js";
 
 import { githubController } from "../controllers/github.controller.js";
 
@@ -98,11 +98,12 @@ router.get("/api/auth/recovery/status", requireAuth, recoveryController.status);
 router.post("/api/auth/recovery/generate", requireAuth, csrfProtection, recoveryController.generate);
 router.post("/api/auth/recovery/verify", loginRateLimiter, csrfProtection, recoveryController.verify);
 
-// ---- QR Auth (desktop ↔ mobile handoff) ----
-// request + poll are public and brute-forceable → rate-limit them.
-router.post("/api/auth/qr/request", loginRateLimiter, qrController.request);
-router.post("/api/auth/qr/approve", requireAuth, csrfProtection, qrController.approve);
-router.get("/api/auth/qr/poll/:requestId", loginRateLimiter, qrController.poll);
+// ---- QR login (a signed-in phone authorizes a computer) ----
+router.post("/api/auth/qr/request", qrRequestRateLimiter, csrfProtection, qrController.request);
+router.post("/api/auth/qr/poll", qrPollRateLimiter, csrfProtection, qrController.poll);
+router.post("/api/auth/qr/inspect", requireAuth, qrApproveRateLimiter, csrfProtection, qrController.inspect);
+router.post("/api/auth/qr/approve", requireAuth, qrApproveRateLimiter, csrfProtection, qrController.approve);
+router.post("/api/auth/qr/reject", requireAuth, qrApproveRateLimiter, csrfProtection, qrController.reject);
 
 // ---- TOTP 2FA management ----
 router.get("/api/auth/totp/status", requireAuth, totpController.status);

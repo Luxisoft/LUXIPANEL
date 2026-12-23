@@ -97,6 +97,7 @@ const SECURITY_KEYS_TO_FIELD: Record<string, keyof Awaited<ReturnType<typeof sec
   login_allow_password: "loginAllowPassword",
   login_allow_passkey: "loginAllowPasskey",
   login_allow_recovery: "loginAllowRecovery",
+  login_allow_qr: "loginAllowQr",
   hcaptcha_enabled: "hcaptchaEnabled",
   hcaptcha_sitekey: "hcaptchaSitekey",
   hcaptcha_secret: "hcaptchaSecret",

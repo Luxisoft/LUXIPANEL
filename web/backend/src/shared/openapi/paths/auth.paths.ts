@@ -191,43 +191,18 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
+const qrRequest = z.object({ requestId: z.string() });
+const qrPath = (action: string, summary: string, body: z.ZodTypeAny | null, data: z.ZodTypeAny | null, isPublic = false) => registry.registerPath({
   method: "post",
-  path: "/api/auth/qr/request",
+  path: `/api/auth/qr/${action}`,
   tags: [tag],
-  summary: "Request QR auth token (desktop initiates)",
-  security: [],
-  responses: {
-    200: {
-      description: "QR request created",
-      content: {
-        "application/json": {
-          schema: z.object({ ok: z.literal(true), requestId: z.string(), qrData: z.string() }),
-        },
-      },
-    },
-  },
+  summary,
+  ...(isPublic ? { security: [] } : {}),
+  ...(body ? { request: { body: { content: { "application/json": { schema: body } } } } } : {}),
+  responses: { [action === "request" ? 201 : 200]: { description: summary, content: { "application/json": { schema: z.object({ ok: z.literal(true), ...(data ? { data } : {}) }) } } } },
 });
-
-registry.registerPath({
-  method: "get",
-  path: "/api/auth/qr/poll/{requestId}",
-  tags: [tag],
-  summary: "Poll QR auth status (desktop polls until approved)",
-  security: [],
-  request: { params: z.object({ requestId: z.string() }) },
-  responses: {
-    200: {
-      description: "Poll result",
-      content: {
-        "application/json": {
-          schema: z.object({
-            ok: z.literal(true),
-            status: z.enum(["pending", "approved", "expired"]),
-            token: z.string().optional(),
-          }),
-        },
-      },
-    },
-  },
-});
+qrPath("request", "Create a QR login request (computer)", null, z.object({ requestId: z.string(), secret: z.string(), match: z.string(), expiresAt: z.number() }), true);
+qrPath("poll", "Wait for the phone and collect the session cookie (computer)", qrRequest.extend({ secret: z.string(), seen: z.enum(["pending", "scanned"]).optional() }), z.object({ status: z.enum(["pending", "scanned", "approved", "rejected", "expired"]), expiresAt: z.number().optional() }), true);
+qrPath("inspect", "Show who is asking (signed-in app)", qrRequest, z.object({ origin: z.string(), username: z.string(), match: z.string(), ip: z.string(), browser: z.string(), expiresAt: z.number() }));
+qrPath("approve", "Authorize the computer (signed-in app)", qrRequest, null);
+qrPath("reject", "Refuse the computer (signed-in app)", qrRequest, null);

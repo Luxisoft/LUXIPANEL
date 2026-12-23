@@ -30,6 +30,7 @@ export interface SecuritySettings {
   loginAllowPassword: boolean;
   loginAllowPasskey: boolean;
   loginAllowRecovery: boolean;
+  loginAllowQr: boolean;
   hcaptchaEnabled: boolean;
   hcaptchaSitekey: string;
   hcaptchaSecret: string;
@@ -43,6 +44,7 @@ const DEFAULTS: SecuritySettings = {
   loginAllowPassword: true,
   loginAllowPasskey: false,
   loginAllowRecovery: false,
+  loginAllowQr: true,
   hcaptchaEnabled: false,
   hcaptchaSitekey: "",
   hcaptchaSecret: "",
@@ -64,6 +66,7 @@ function normalize(raw: Partial<SecuritySettings> | null | undefined): SecurityS
     loginAllowPassword: typeof raw.loginAllowPassword === "boolean" ? raw.loginAllowPassword : DEFAULTS.loginAllowPassword,
     loginAllowPasskey: typeof raw.loginAllowPasskey === "boolean" ? raw.loginAllowPasskey : DEFAULTS.loginAllowPasskey,
     loginAllowRecovery: typeof raw.loginAllowRecovery === "boolean" ? raw.loginAllowRecovery : DEFAULTS.loginAllowRecovery,
+    loginAllowQr: typeof raw.loginAllowQr === "boolean" ? raw.loginAllowQr : DEFAULTS.loginAllowQr,
     hcaptchaEnabled: typeof raw.hcaptchaEnabled === "boolean" ? raw.hcaptchaEnabled : DEFAULTS.hcaptchaEnabled,
     hcaptchaSitekey: typeof raw.hcaptchaSitekey === "string" ? raw.hcaptchaSitekey : DEFAULTS.hcaptchaSitekey,
     hcaptchaSecret: typeof raw.hcaptchaSecret === "string" ? raw.hcaptchaSecret : DEFAULTS.hcaptchaSecret,
@@ -111,6 +114,7 @@ export const securitySettingsService = {
     executor = executor ?? getContextExecutor();
     const current = await this.read(executor);
     const next: SecuritySettings = normalize({ ...current, ...partial });
+    // QR does not count: it needs a session opened with one of these.
     if (!next.loginAllowPassword && !next.loginAllowPasskey && !next.loginAllowRecovery) {
       throw new ValidationError("Debe quedar al menos un método de inicio de sesión activo.");
     }

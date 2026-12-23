@@ -13,6 +13,7 @@ export interface SessionUser {
   github?: import("../github/user-connection.js").GithubConnectionStatus;
   sessionIssuedAt?: number;
   mfaAuthenticated?: boolean;
+  viaQr?: boolean;
   direct?: boolean;
   local?: boolean;
   /** Server that resolved the live authorization revision; independent of the operation target. */

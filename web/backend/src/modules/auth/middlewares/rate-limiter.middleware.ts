@@ -118,6 +118,24 @@ export const loginRateLimiter = rateLimit({
   },
 });
 
+/** QR login has its own buckets: showing a code must never use up the few
+ * password attempts, nor the other way round. */
+const qrLimiter = (prefix: string, max: number) => rateLimit({
+  windowMs: serverConfig.loginRateLimit.windowMs,
+  max,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  store: buildStore(prefix),
+  keyGenerator: clientIpKey,
+  handler: (_req, res, _next, options) => {
+    log.warn({ ip: _req.ip, client: clientIpKey(_req) }, "QR login rate limit exceeded");
+    res.status(options.statusCode).json({ ok: false, error: apiErrorMessage(res.locals.locale, "rateLimit"), code: ErrorCodes.RATE_LIMIT });
+  },
+});
+export const qrRequestRateLimiter = qrLimiter("rl:qr-request:", 30);
+export const qrPollRateLimiter = qrLimiter("rl:qr-poll:", 300);
+export const qrApproveRateLimiter = qrLimiter("rl:qr-approve:", 60);
+
 const ssoExchangeStore = buildStore("rl:sso-exchange:");
 
 /**
