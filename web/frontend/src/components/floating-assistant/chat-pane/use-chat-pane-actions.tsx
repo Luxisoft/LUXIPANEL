@@ -294,14 +294,16 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
       return !(latest?.blocked ?? d.agentInputBlocked) || freshAssistant;
     };
     const stillCurrent = () => canSend() && (!admitted || (
-      d.agentAdmissionRef.current.binding === admitted.binding
+      // A new assistant chat replaces the open one, so that binding must change.
+      (freshAssistant || d.agentAdmissionRef.current.binding === admitted.binding)
       && admitted.scope === JSON.stringify([resolveTargetScope(), scopeHeaders(true)])
     ));
     if (!stillCurrent()) return;
     const voiceInput = !!opts?.attachmentsOverride?.some(a => a.voice);
-    if (chatInputLocked(chatKey) && !voiceInput && !opts?.planDecision) return;
+    if (chatInputLocked(chatKey) && !freshAssistant && !voiceInput && !opts?.planDecision) return;
     if (!await (props.selectionSettled?.() ?? true)) return;
-    if (!await s.conversationOptions.beforeSend() || !stillCurrent()) return;
+    // These options belong to the chat being left; the new one has its own.
+    if ((!freshAssistant && !await s.conversationOptions.beforeSend()) || !stillCurrent()) return;
     const text = (explicitText ?? draft).trim();
     // No `streaming` guard: if a run is in flight the engine appends this as an
     // ADDENDUM to the active bubble (default) or QUEUES it as a separate turn
@@ -318,7 +320,7 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     const lastLiveTurn = liveTurns[liveTurns.length - 1];
     const lastWasStopped = lastLiveTurn?.role === "assistant" && lastLiveTurn.stopped === true;
     // Capture and clear the edit flag before any async work so it's atomic.
-    const willTrim = (editPendingTrim || lastWasStopped) && !opts?.forceNew;
+    const willTrim = (editPendingTrim || lastWasStopped) && !opts?.forceNew && !freshAssistant;
 
     let convId: string | null;
     let key: string;

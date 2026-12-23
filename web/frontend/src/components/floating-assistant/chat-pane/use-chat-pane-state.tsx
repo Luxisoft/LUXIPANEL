@@ -352,7 +352,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
         }
         const message = prepared ? `${prompt}\n\n${prepared.context}` : prompt;
         try {
-          const meta = await assistantConversationsApi.create(provider, prompt, null, null);
+          const meta = await assistantConversationsApi.create(provider, prompt, null, null, { approvalMode, speed: "normal" });
           // (3) Idempotencia: una vez creado, marcamos consumido.
           setActiveId(meta.id);
           // Forzar reset del pane snapshot (activeId aún null en el state pero
@@ -367,7 +367,8 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
             conversationIdOverride: meta.id,
             agentIdOverride: null,
             projectIdOverride: null,
-            attachmentsOverride: prepared?.attachments,
+            // Never the files left in the previous chat's composer.
+            attachmentsOverride: prepared?.attachments ?? [],
           });
         } catch {
           // The bridge must not discard the user's question when the explicit
@@ -378,7 +379,8 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
             forceNew: true,
             agentIdOverride: null,
             projectIdOverride: null,
-            attachmentsOverride: prepared?.attachments,
+            // Never the files left in the previous chat's composer.
+            attachmentsOverride: prepared?.attachments ?? [],
           });
         }
       })();
