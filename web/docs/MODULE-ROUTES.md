@@ -574,9 +574,11 @@ Referencia estática generada el 2026-10-13. Cada enlace lleva al archivo fuente
 | POST | `/api/firewall/rules` | [firewall.routes.ts:29](../backend/src/modules/firewall/routes/firewall.routes.ts) |
 | DELETE | `/api/firewall/rules/:number` | [firewall.routes.ts:30](../backend/src/modules/firewall/routes/firewall.routes.ts) |
 | POST | `/api/firewall/cloudflare-allow` | [firewall.routes.ts:32](../backend/src/modules/firewall/routes/firewall.routes.ts) |
-| GET | `/api/firewall/fail2ban/jails` | [firewall.routes.ts:35](../backend/src/modules/firewall/routes/firewall.routes.ts) |
-| POST | `/api/firewall/fail2ban/unban` | [firewall.routes.ts:36](../backend/src/modules/firewall/routes/firewall.routes.ts) |
-| POST | `/api/firewall/fail2ban/ban` | [firewall.routes.ts:37](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| GET | `/api/firewall/fail2ban` | [firewall.routes.ts:35](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| POST | `/api/firewall/fail2ban/start` | [firewall.routes.ts:36](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| GET | `/api/firewall/fail2ban/jails` | [firewall.routes.ts:37](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| POST | `/api/firewall/fail2ban/unban` | [firewall.routes.ts:38](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| POST | `/api/firewall/fail2ban/ban` | [firewall.routes.ts:39](../backend/src/modules/firewall/routes/firewall.routes.ts) |
 
 ## hosting
 

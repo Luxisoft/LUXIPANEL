@@ -11,7 +11,7 @@
 
 import { describe, it, expect } from "vitest";
 import { quoteCmd } from "../../../shared/executor/index.js";
-import { execCmds, mockExecutor } from "../../../shared/executor/__fixtures__/mock-executor.js";
+import { execCmds, handlerExecutor, mockExecutor } from "../../../shared/executor/__fixtures__/mock-executor.js";
 import { ufwService } from "./ufw.service.js";
 
 // Real `sudo ufw status numbered` output (active firewall, IPv4 + IPv6 rules,
@@ -125,9 +125,33 @@ describe("ufwService mutations via executor (injection regression)", () => {
     // Comment metacharacters survive as literal text but are single-quoted, so
     // the shell never interprets `;`, `$( )` etc. — no injection, no lost arg.
     expect(cmds).toEqual([
-      quoteCmd("sudo", ["ufw", "allow", "from", "1.2.3.4", "22/tcp", "comment", "hi; rm -rf / $(id)"]),
+      quoteCmd("sudo", ["ufw", "allow", "proto", "tcp", "from", "1.2.3.4", "to", "any", "port", "22", "comment", "hi; rm -rf / $(id)"]),
     ]);
     expect(cmds[0]!.startsWith("sudo '")).toBe(true);
+  });
+
+  it.each([
+    ["allow", "80", "any", "ufw allow 80"],
+    ["limit", "22/tcp", "any", "ufw limit 22/tcp"],
+    ["allow", "ssh", "203.0.113.4", "ufw allow from 203.0.113.4 to any port ssh"],
+    ["limit", "8000:8010/tcp", "203.0.113.4", "ufw limit proto tcp from 203.0.113.4 to any port 8000:8010"],
+    // Blocking a source goes before the rules that already allow it.
+    ["deny", "", "203.0.113.4", "ufw prepend deny from 203.0.113.4"],
+    ["reject", "25/udp", "2001:db8::/32", "ufw prepend reject proto udp from 2001:db8::/32 to any port 25"],
+    ["deny", "22/tcp", "any", "ufw deny 22/tcp"],
+  ])("builds %s %s from %s", (action, port, from, expected) => {
+    expect(ufwService._addRuleArgv(action, port, from).join(" ")).toBe(expected);
+  });
+
+  it("fails with UFW's own reason when it rejects a rule", async () => {
+    const executor = handlerExecutor(() => ({ exitCode: 1, stderr: "ERROR: Bad port\n" }));
+    await expect(ufwService.addRuleWithExecutor(executor, "allow", "x")).rejects.toMatchObject({ message: "Bad port", statusCode: 422 });
+  });
+
+  it("does not enable the firewall when opening SSH failed", async () => {
+    const executor = handlerExecutor((cmd) => ({ exitCode: cmd.includes("22/tcp") ? 1 : 0, stderr: "ERROR: denied" }));
+    await expect(ufwService.secureBaselineWithExecutor(executor)).rejects.toThrow("denied");
+    expect(execCmds(executor).some((cmd) => cmd.includes("enable"))).toBe(false);
   });
 
   it("addRuleWithExecutor sanitizes action/port/from and omits `from` when any", async () => {
