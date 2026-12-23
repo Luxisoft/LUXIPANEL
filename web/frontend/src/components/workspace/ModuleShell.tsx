@@ -36,6 +36,9 @@ function useActiveTab(menu: RefObject<HTMLElement | null>, moduleKey: string | n
  * left menu with the module's tabs and settings, and a bar above the content
  * for that view's search, filters and actions. Controls keep reaching their
  * `data-module-header-*-slot`, wherever the frame places it.
+ *
+ * Files and Terminal own their layout: on desktop their single bar also holds
+ * settings and close, with no title bar or left menu around it.
  */
 export default function ModuleShell({ title, moduleKey, labels, context, settingsAvailable = false, onSettings, onClose, footer, children }: {
   title: string; moduleKey: string | null;
@@ -57,7 +60,7 @@ export default function ModuleShell({ title, moduleKey, labels, context, setting
     <i className="ti ti-settings" aria-hidden="true" /><span className="lxp-drawer-nav-label">{labels.settings}</span>
   </button>;
   return <>
-    <header className="lxp-workspace-quick-header" data-module-title-bar>
+    <header className="lxp-workspace-quick-header" data-module-title-bar data-own-layout-frame={ownLayout ? "" : undefined}>
       <i className={`ti ${icon}`} aria-hidden="true" />
       <h2 id="workspace-quick-title" title={heading}>{heading}</h2>
       {/* Filled by the visible module; empty for the rest. */}
@@ -66,7 +69,7 @@ export default function ModuleShell({ title, moduleKey, labels, context, setting
         <i className="ti ti-x text-lg" aria-hidden="true" />
       </button>
     </header>
-    <div className="lxp-module-shell">
+    <div className="lxp-module-shell" data-own-layout-frame={ownLayout ? "" : undefined}>
       {withMenu && <DrawerNav ref={menu} data-module-menu aria-label={title}>
         {!ownLayout && <div key="tabs" data-module-header-tabs-slot className="lxp-module-menu-tabs" />}
         {!active && moduleKey && <div key="view" className="lxp-module-menu-tabs"><button type="button" className="lxp-drawer-nav-item" aria-current="page" title={title} aria-label={title}>
@@ -80,6 +83,15 @@ export default function ModuleShell({ title, moduleKey, labels, context, setting
           <div data-module-header-controls-slot className="lxp-workspace-header-controls" />
           <div data-module-header-actions-slot className="lxp-workspace-header-actions" />
           <div data-module-header-status-slot className="lxp-workspace-header-status" />
+          {/* Desktop only: there this bar replaces the title bar and the menu. */}
+          <div data-own-layout-controls className="lxp-own-layout-controls">
+            <button type="button" title={labels.settings} hidden={!settingsAvailable} className="lxp-workspace-header-settings" onClick={onSettings}>
+              <i className="ti ti-settings text-sm" aria-hidden="true" />{labels.settings}
+            </button>
+            <button type="button" className="lxp-workspace-quick-close" data-close-drawer onClick={onClose} aria-label={labels.close}>
+              <i className="ti ti-x text-lg" aria-hidden="true" />
+            </button>
+          </div>
         </div> : <div key="uniform" ref={bar} className="lxp-module-bar" data-uniform-topbar>
           {!withMenu && <div data-module-header-tabs-slot hidden />}
           <ModuleTopbarGroup kind="query" icon="adjustments-horizontal" label={labels.search ?? labels.filters}>

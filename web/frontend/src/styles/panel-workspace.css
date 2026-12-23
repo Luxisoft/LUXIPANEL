@@ -1322,9 +1322,22 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
 .lxp-module-bar { display:flex; flex:none; align-items:center; gap:8px; min-height:49px; padding:8px 12px; border-bottom:1px solid var(--border); background:var(--card); }
 .lxp-module-bar[data-bar-empty] { height:0; min-height:0; padding-block:0; border:0; overflow:hidden; }
 .lxp-module-bar[data-own-layout-bar] { flex-wrap:wrap; }
-.lxp-module-bar[data-own-layout-bar]:not(:has(> :not(:empty))) { display:none; }
+.lxp-module-bar[data-own-layout-bar]:not(:has(> :not(:empty,[data-own-layout-controls]))) { display:none; }
+.lxp-own-layout-controls { display:none; flex:none; align-items:center; gap:8px; }
 .lxp-module-bar[data-own-layout-bar] > .lxp-workspace-header-tabs { flex:1 1 16rem; }
 .lxp-module-bar[data-own-layout-bar] > :is(.lxp-workspace-header-controls,.lxp-workspace-header-status) { flex:none; }
+/* Files and Terminal keep one full-width bar on desktop: no title bar, no menu. */
+@media (min-width:1025px) {
+  .lxp-workspace-quick-header[data-own-layout-frame],
+  .lxp-module-shell[data-own-layout-frame] > .lxp-drawer-nav { display:none; }
+  .lxp-module-bar[data-own-layout-bar][data-own-layout-bar] { display:flex; flex-wrap:nowrap; gap:.75rem; height:3.5rem; padding:0 1rem; }
+  .lxp-module-bar[data-own-layout-bar] > .lxp-workspace-header-tabs { flex:1 1 0; }
+  .lxp-own-layout-controls { display:flex; }
+  .lxp-terminal-header-sidebar-tabs .lxp-drawer-nav-item[role='tab'] { display:inline-flex; flex:none; gap:.4rem; width:auto; min-height:2.25rem; margin-top:.25rem; padding:.35rem .7rem; font-size:.75rem; font-weight:600; white-space:nowrap; }
+  .lxp-terminal-header-sidebar-tabs .lxp-drawer-nav-item[data-active='true'] { color:var(--foreground); }
+  .lxp-terminal-header-sidebar-tabs .lxp-drawer-nav-item > i { font-size:.875rem; }
+  .lxp-terminal-header-sidebar-tabs .lxp-drawer-nav-label { display:inline; }
+}
 [data-uniform-topbar] [data-topbar-group] { display:flex; flex:1 1 0; min-width:0; align-items:center; }
 [data-uniform-topbar] [data-topbar-group="actions"] { flex:0 0 auto; margin-inline-start:auto; max-width:100%; justify-content:flex-end; }
 [data-uniform-topbar] [data-topbar-inline] { display:flex; align-items:center; gap:8px; min-width:0; width:max-content; max-width:100%; overflow:hidden; flex:0 1 auto; }

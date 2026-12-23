@@ -120,8 +120,10 @@ Los controles llegan por los mismos slots `data-module-header-*-slot`: las pesta
 y acciones son proxies del nodo original y los campos nativos se trasladan y se
 restauran al ocultar el módulo. `module-icons.ts` da icono a las pestañas que no lo
 traen. Los slots con `display:contents` no reciben indicador Rubber propio.
-Archivos y Terminal usan la misma barra y menú; sus carpetas y sesiones abiertas
-quedan en la cabecera del contenido y su interior no se normaliza. La bandeja y
+Archivos y Terminal conservan su diseño propio: en escritorio (>1024 px) no llevan
+menú izquierdo ni barra de título, y una sola barra reúne sus carpetas o sesiones,
+Configuración y cerrar. En tablet y móvil usan la barra y el botón flotante comunes.
+El cambio es solo CSS, sin remontar el módulo, y su interior no se normaliza. La bandeja y
 redactar no llevan menú: sus carpetas ya lo son, o son una sola tarea.
 Los drawers de configuración usan también `DrawerNav`, y `useDrawerSection`
 pone en su barra el nombre y el icono de la sección activa.
@@ -828,7 +830,8 @@ submenú mantiene estado seleccionado o `aria-current`, aunque su drawer esté
 abierto. La carga inicial SSR y la reconstrucción de módulos instalados conservan
 este comportamiento en escritorio y móvil; hover y foco siguen disponibles.
 
-Files and Terminal share the title bar and left menu. Keep their edge-to-edge
+Files and Terminal have no title bar or left menu on desktop: one bar holds their
+tabs, settings and close. Tablet and phone use the shared frame. Keep their edge-to-edge
 workspaces, live tab controls and mobile navigation. They must never use
 ModuleContent cards, spacing normalization or individual native-control
 extraction. Use hasOwnModuleLayout for these exclusions.

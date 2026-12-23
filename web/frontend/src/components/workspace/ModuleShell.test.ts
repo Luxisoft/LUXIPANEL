@@ -64,3 +64,17 @@ it("gives an icon to tabs that do not bring one", () => {
   tab.id = "tab-unknown";
   expect(tabIcon("nginx", tab)).toBe("point");
 });
+
+it.each(["files", "terminal"])("gives %s its own settings and close beside its tabs", async (moduleKey) => {
+  await render(moduleKey);
+  const [open, exit] = host.querySelectorAll<HTMLElement>("[data-own-layout-bar] [data-own-layout-controls] button");
+  open.click(); exit.click();
+  expect(open.textContent).toBe("Configuración");
+  expect(settings).toHaveBeenCalledOnce();
+  expect(close).toHaveBeenCalledOnce();
+  expect(host.querySelectorAll("#workspace-quick-settings")).toHaveLength(1);
+  await render(moduleKey, false);
+  expect(host.querySelector<HTMLElement>("[data-own-layout-controls] button")!.hidden).toBe(true);
+  await render("mail");
+  expect(host.querySelector("[data-own-layout-controls],[data-own-layout-frame]")).toBeNull();
+});

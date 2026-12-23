@@ -116,9 +116,33 @@ try {
           if (gap > 1) errors.push(`margen de ${gap} px`);
           if (!process.env.QA_EMPTY_CHAT) { await page.locator('[data-search-target=chat-latest] li button').first().click(); await step('chat-abierto'); if (size > 1024 && !await page.locator('[data-messenger-list]').isVisible()) errors.push('la lista desaparece en escritorio'); if (size <= 1024 && await page.locator('.lxp-drawer-nav-toggle').isVisible()) errors.push('botón flotante sobre el chat'); }
         }
-        const settings = page.locator('#workspace-quick-settings');
+        // Files and Terminal: one full-width bar on desktop, the shared frame below.
+        const ownBar = ['files', 'terminal'].includes(name) && size > 1024;
+        if (ownBar) {
+          const check = () => page.evaluate(() => {
+            const seen = selector => !!document.querySelector(selector)?.getClientRects().length, faults = [], box = node => node.getBoundingClientRect();
+            const main = document.querySelector('.lxp-module-main'), sheet = document.querySelector('.lxp-workspace-quick-sheet'), bar = document.querySelector('[data-own-layout-bar]'), controls = bar.querySelector('[data-own-layout-controls]');
+            if (seen('.lxp-workspace-quick-header') || seen('[data-module-menu]') || seen('.lxp-drawer-nav-toggle')) faults.push('queda título o menú');
+            if (Math.abs(box(main).left - box(sheet).left) > 2 || Math.abs(box(main).right - box(sheet).right) > 2 || box(bar).height !== 56) faults.push('la barra no ocupa todo');
+            for (const button of controls.querySelectorAll('button')) { const r = box(button), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!button.contains(hit)) faults.push('tapado ' + (button.textContent || 'cerrar')); }
+            const row = [...bar.children].filter(node => node.getClientRects().length); row.slice(1).forEach((node, i) => { if (box(node).left < box(row[i]).right - 1) faults.push('grupos encimados'); });
+            const tops = [...bar.querySelectorAll('.lxp-terminal-header-sidebar-tabs [role=tab]')].map(node => box(node).top); if (new Set(tops).size > 1) faults.push('pestañas apiladas');
+            return faults;
+          });
+          errors.push(...await check());
+          const add = page.locator('[data-own-layout-bar] :is(#files-tab-new,[id*="new-tab"],[id*="tab-add"],[title*="ueva"]):visible').first();
+          for (let i = 0; i < 9 && await add.count(); i++) { await add.click({ timeout: 1000 }).catch(() => {}); await page.waitForTimeout(90); }
+          const tabs = () => page.locator('[data-own-layout-bar] [role=tab]').count(), before = await tabs(); console.log('  pestañas', name, before);
+          await step('muchas'); errors.push(...await check().then(list => list.map(fault => 'muchas: ' + fault)));
+          await page.setViewportSize({ width: 900, height: 1024 }); await page.waitForTimeout(400);
+          if (!await page.locator('.lxp-workspace-quick-header').isVisible() || !await page.locator('.lxp-drawer-nav-toggle').first().isVisible()) errors.push('tablet sin barra o botón flotante');
+          if (await page.locator('[data-own-layout-controls]').isVisible()) errors.push('controles duplicados en tablet');
+          await page.setViewportSize({ width: size, height: 1024 }); await page.waitForTimeout(400);
+          if (await tabs() !== before) errors.push('se pierden pestañas al cambiar el ancho'); errors.push(...await check().then(list => list.map(fault => 'al volver: ' + fault)));
+        }
+        const settings = page.locator(ownBar ? '[data-own-layout-controls] .lxp-workspace-header-settings' : '#workspace-quick-settings');
         if (await settings.evaluate(node => !node.hidden).catch(() => false)) {
-          await openMenu('[data-module-menu]'); await settings.click(); await page.waitForTimeout(350);
+          if (!ownBar) await openMenu('[data-module-menu]'); await settings.click(); await page.waitForTimeout(350);
           const items = page.locator('dialog[open] .lxp-drawer-nav button'), n = await items.count();
           if (!n) await step('config');
           for (let i = 0; i < n; i++) if (await items.nth(i).evaluate(node => !node.hidden)) { await openMenu('dialog[open] .lxp-drawer-nav'); if (!i && flags.has('--menu')) await step('config-menu'); const label = await items.nth(i).getAttribute('title') || String(i); if (n > 1 || size > 1024) await items.nth(i).click({ timeout: 1500 }).catch(() => errors.push('no abre ' + label)); await step(`config-${i + 1}-${label}`); }

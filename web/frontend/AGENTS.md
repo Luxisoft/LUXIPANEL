@@ -40,7 +40,8 @@ auxiliary drawer padding must not affect module settings. Validate settings
 separately with `scripts/qa-module-drawers.mjs --settings-audit` and
 `--react-settings-audit` for Chat/Assistant portal navigation.
 
-Files and Terminal share the title bar and left menu. Keep their edge-to-edge
+Files and Terminal have no title bar or left menu on desktop: one bar holds their
+tabs, settings and close. Tablet and phone use the shared frame. Keep their edge-to-edge
 workspaces, live tab controls and mobile navigation. They must never use
 ModuleContent cards, spacing normalization or individual native-control
 extraction. Use hasOwnModuleLayout for these exclusions.
