@@ -1,5 +1,5 @@
 /* LuxiPanel Service Worker */
-const SW_VERSION = "luxipanel-v64-20261223-module-question-sent";
+const SW_VERSION = "luxipanel-v65-20261223-unsent-question";
 const RUNTIME_CACHE = `${SW_VERSION}-runtime`;
 const SHELL_CACHE = `${SW_VERSION}-shell`;
 

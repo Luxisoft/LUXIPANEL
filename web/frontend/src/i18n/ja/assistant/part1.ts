@@ -93,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "この質問は送信されていません。確認してもう一度送信してください。",
     "agentShortcuts": {
       "heading": "プロジェクトのエージェント",
       "description": "エージェントを選択するか、下にメッセージを入力してください。",

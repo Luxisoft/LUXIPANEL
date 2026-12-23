@@ -93,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "This question was never sent. Review it and send it again.",
     "agentShortcuts": {
       "heading": "Project agents",
       "description": "Choose an agent to chat with or write your message below.",

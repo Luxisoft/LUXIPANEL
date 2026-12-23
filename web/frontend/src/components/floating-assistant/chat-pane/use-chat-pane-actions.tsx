@@ -18,6 +18,7 @@ import { prepareImageForUpload } from "../image-compress";
 import { chatUiState } from "../chat-ui-state";
 import { preloadMonaco } from "../CodeBlock";
 import { PAGE, MAX_ATTACH_BYTES, MAX_DECODE_BYTES, formatMb, buildAgentMessages } from "./helpers";
+import { unsentQuestion } from "./unsent-question";
 import { type ChatPaneProps } from "./vm-types";
 import { type useChatPaneState } from "./use-chat-pane-state";
 import { type useChatPaneDerived } from "./use-chat-pane-derived";
@@ -172,6 +173,16 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
       // a reload picks up the run.
       if (!chatEngine.isBackgroundRunning(id)) {
         await chatEngine.refreshBackgroundRuns().catch(() => undefined);
+      }
+      // A chat whose question never arrived would look like a new one: offer
+      // the question again instead of an unexplained welcome screen.
+      if (!items.length && !chatEngine.isBackgroundRunning(id)) {
+        const meta = convos.find((c) => c.id === id) ?? await assistantConversationsApi.get(id).catch(() => null);
+        const question = unsentQuestion(meta?.preview);
+        if (question && s.conversationOptions.isCurrent(id) && !chatEngine.get(id)?.turns.length) {
+          setDraft((current) => current || question);
+          setAttachError(ct.unsentQuestion ?? null);
+        }
       }
       const last = items[items.length - 1];
       const lastCli = last?.role === "assistant" ? !!last.cli : undefined;
@@ -363,6 +374,7 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
 
     if (!stillCurrent()) return;
     if (!voiceInput) setDraft("");
+    setAttachError(null);
     if (editPendingTrim) setEditPendingTrim(false);
 
     // Edit mode: drop the stopped user turn + assistant turn before resending.

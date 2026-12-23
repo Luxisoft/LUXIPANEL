@@ -93,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "لم يتم إرسال هذا السؤال. راجعه ثم أرسله مرة أخرى.",
     "agentShortcuts": {
       "heading": "وكلاء المشروع",
       "description": "اختر وكيلاً للمحادثة أو اكتب رسالتك أدناه.",

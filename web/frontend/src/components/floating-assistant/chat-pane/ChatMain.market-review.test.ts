@@ -30,7 +30,7 @@ vi.mock("../assistant-api", async original => ({...await original<Record<string,
 vi.mock("../assistant-api/conversations", async original => ({...await original<Record<string,unknown>>(),
  assistantConversationsApi:{
  list:async()=>({items:[],total:0}), create:m.create, activity:async()=>[],
- get:async(id:string)=>({id,provider:"claude",agentId:"worker",projectId:id==="historical"?null:"child",title:"History",messageCount:0,preview:""}), messages:async()=>({items:[],total:0,hasMore:false}),
+ get:async(id:string)=>({id,provider:"claude",agentId:"worker",projectId:id==="historical"?null:"child",title:"History",messageCount:0,preview:id==="unsent"?"dame los últimos logs (Contexto: estoy en LUXIPANEL, módulo NGINX, sección Logs. Consulta los datos reales con t…":""}), messages:async()=>({items:[],total:0,hasMore:false}),
  session:async()=>({sessionId:null}),context:async()=>({enabled:false}),markReviewed:async()=>{},
  },
 }));
@@ -145,6 +145,18 @@ it.each(["existing","fails"])("sends a module question in a new chat while anoth
  expect(send).toHaveBeenCalledWith(expect.objectContaining({conversationId:"from-module",agentId:null,projectId:null,userText:"¿Está bien esta regla?",attachments:[]}));
  expect(m.create.mock.calls[0]).toEqual(["claude","¿Está bien esta regla?",null,null,{approvalMode:"auto",speed:"normal"}]);
  expect(vm.activeId).toBe("from-module");
+});
+
+it("offers the question again when opening a chat that never received it",async()=>{
+ const send=vi.spyOn(chatEngine,"send").mockResolvedValue(undefined);
+ await mount();
+ await act(async()=>vm.openConversation("unsent"));
+ expect(vm.activeId).toBe("unsent");
+ expect(vm.draft).toBe("dame los últimos logs");
+ expect(vm.attachError).toMatch(/no llegó a enviarse|never sent/);
+ expect(send).not.toHaveBeenCalled();
+ await act(async()=>vm.openConversation("empty"));
+ expect(vm.draft).toBe("");expect(vm.attachError).toBeNull();
 });
 
 it("preserves the original draft and attachments when a suggested send cannot create its chat",async()=>{
