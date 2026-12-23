@@ -83,7 +83,7 @@ function fmtHitRatio(ratio: number, observed: number): string {
   return `${(ratio * 100).toFixed(0)}%`;
 }
 
-// ── Lista: una cabecera por módulo y una fila por colección ─────────────────
+// ── Lista: un desplegable por módulo y una fila por colección ─────────────────
 let rows: RowDTO[] = [];
 
 const keyOf = (row: RowDTO) => `${row.module}/${row.collection}`;
@@ -92,10 +92,38 @@ function groupMarkup(module: string, items: RowDTO[]): string {
   const active = items.filter((r) => r.enabled).length;
   const total = items.length === 1 ? t("modulesCache.collectionSingular", "colección") : t("modulesCache.collectionPlural", "colecciones");
   const on = active === 1 ? t("modulesCache.activeSingular", "activa") : t("modulesCache.activePlural", "activas");
-  return `<div data-key="group:${escapeHtml(module)}" class="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-border pb-1.5 pt-5 first:pt-0">
-    <h3 class="text-sm font-semibold capitalize">${escapeHtml(module)}</h3>
-    <span class="text-xs text-muted-foreground">${items.length} ${escapeHtml(total)} · ${active} ${escapeHtml(on)}</span>
-  </div>`;
+  return `<details data-key="group:${escapeHtml(module)}" data-cache-module="${escapeHtml(module)}" data-patch-children class="group overflow-hidden rounded-(--radius) border border-border bg-card">
+    <summary data-key="summary" class="flex cursor-pointer select-none list-none items-center gap-3 p-3 transition-colors hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30 [&::-webkit-details-marker]:hidden">
+      <span class="min-w-0 flex-1">
+        <span class="block break-words text-sm font-semibold capitalize">${escapeHtml(module)}</span>
+        <span class="mt-0.5 block text-xs text-muted-foreground">${items.length} ${escapeHtml(total)} · ${active} ${escapeHtml(on)}</span>
+      </span>
+      <i class="ti ti-chevron-down shrink-0 text-base text-muted-foreground transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
+    </summary>${items.map(rowMarkup).join("")}
+  </details>`;
+}
+
+// Los módulos abiertos se recuerdan mientras dura la sesión del navegador.
+const OPEN_KEY = "lxp:settings:cache-modules-open";
+
+function openModules(): Set<string> {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? "[]");
+    return new Set(Array.isArray(saved) ? saved.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function wireModule(el: HTMLDetailsElement) {
+  const module = el.dataset.cacheModule!;
+  el.open = openModules().has(module);
+  el.addEventListener("toggle", () => {
+    const open = openModules();
+    if (el.open) open.add(module);
+    else open.delete(module);
+    try { sessionStorage.setItem(OPEN_KEY, JSON.stringify([...open])); } catch { /* storage blocked: not remembered */ }
+  });
 }
 
 function rowMarkup(row: RowDTO): string {
@@ -110,7 +138,7 @@ function rowMarkup(row: RowDTO): string {
     [t("modules.tableHeaders.size", "Tamaño"), fmtBytes(row.engineStat?.bytes)],
     [t("modules.tableHeaders.hitRatio", "Tasa de aciertos"), fmtHitRatio(row.panelMetrics.hitRatio, row.panelMetrics.observed)],
   ].map(([name, value]) => `<span class="whitespace-nowrap">${escapeHtml(name!)}: <span class="text-foreground/80">${escapeHtml(value!)}</span></span>`).join("");
-  return `<div data-key="${escapeHtml(keyOf(row))}" data-cache-row class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/40 py-3">
+  return `<div data-key="${escapeHtml(keyOf(row))}" data-cache-row class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border p-3">
     <div class="min-w-0 flex-[1_1_16rem]">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span class="min-w-0 break-words text-sm font-medium">${escapeHtml(row.collection)}</span>
@@ -134,7 +162,7 @@ function setStatus(message: string, kind: "info" | "error" | "ok" = "info") {
   const el = $<HTMLDivElement>("cache-modules-status");
   if (!el) return;
   el.textContent = message;
-  el.className = `text-xs ${
+  el.className = `empty:hidden text-xs ${
     kind === "error" ? "text-red-500" :
     kind === "ok"    ? "text-emerald-500" :
                         "text-muted-foreground"
@@ -178,23 +206,23 @@ function wireRow(el: HTMLElement, row: RowDTO) {
 }
 
 /** Patches in place: an interval being typed in another row is kept. */
-function render(): number {
+function render(): void {
   const list = $<HTMLDivElement>("cache-modules-list");
-  if (!list) return 0;
+  if (!list) return;
   const byModule = new Map<string, RowDTO[]>();
   for (const row of rows) byModule.set(row.module, [...(byModule.get(row.module) ?? []), row]);
-  const html = [...byModule].map(([module, items]) => groupMarkup(module, items) + items.map(rowMarkup).join("")).join("");
+  const html = [...byModule].map(([module, items]) => groupMarkup(module, items)).join("");
   const byKey = new Map(rows.map((row) => [keyOf(row), row]));
   for (const el of patchMarkup(list, html) as HTMLElement[]) {
+    if (el.matches("[data-cache-module]")) wireModule(el as HTMLDetailsElement);
     const row = byKey.get(el.dataset.key ?? "");
     if (row) wireRow(el, row);
   }
-  return byModule.size;
 }
 
 function showSkeletonRows() {
   const list = $<HTMLDivElement>("cache-modules-list");
-  if (list) list.innerHTML = '<div class="border-b border-border/40 py-3"><div class="h-4 w-40 animate-pulse rounded bg-muted"></div><div class="mt-2 h-3 w-64 max-w-full animate-pulse rounded bg-muted"></div></div>'.repeat(6);
+  if (list) list.innerHTML = '<div class="rounded-xl border border-border p-3"><div class="h-4 w-40 animate-pulse rounded bg-muted"></div><div class="mt-2 h-3 w-64 max-w-full animate-pulse rounded bg-muted"></div></div>'.repeat(6);
 }
 
 let loadInFlight: Promise<void> | null = null;
@@ -216,10 +244,7 @@ async function loadModules() {
       const res = await api.get<RowDTO[]>(ENDPOINT);
       if (!res || !res.ok || !Array.isArray(res.data)) throw new Error(res?.error || "no data");
       rows = [...res.data].sort((a, b) => a.module.localeCompare(b.module) || a.collection.localeCompare(b.collection));
-      const modules = render();
-      setStatus(
-        fmt(t("modulesCache.loadedSummary", "{count} colecciones cacheables en {modules} módulos. Los cambios se aplican en la siguiente vuelta del recolector (≤60s)."), { count: rows.length, modules }),
-      );
+      render();
     } catch (err) {
       if (!hasRealData()) list.innerHTML = "";
       const message = err instanceof Error ? err.message : String(err);

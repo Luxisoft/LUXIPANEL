@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Internal component migrated from src/components/settings/SettingsModulesPanel.astro.
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -16,23 +15,20 @@ export default function components_settings_SettingsModulesPanel(props: any) {
   const window = context.scope.window;
 
   const { t } = Astro.props;
+  const [before, after] = String(t.settings.modules.intro).split("{link}");
 
   return (
     <Fragment>
       <div id="panel-modules" className="tab-panel hidden space-y-4">
-        <p className="text-xs text-muted-foreground">
-          <strong>{t.settings.modules.sectionDescBold}</strong>
-          {t.settings.modules.managedInPre}
-          <a href="/panel/modules" className="underline">
-            {t.settings.modules.modulesLink}
-          </a>
-          {t.settings.modules.managedInPost}
-          {t.settings.modules.sectionDesc2}
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {before}
+          <a href="/panel/modules" className="underline">{t.settings.modules.modulesLink}</a>
+          {after}
         </p>
-        <div id="cache-modules-status" role="status" className="text-xs text-muted-foreground">
+        <div id="cache-modules-status" role="status" className="empty:hidden text-xs text-muted-foreground">
           {t.settings.modules.loading}
         </div>
-        <div id="cache-modules-list"></div>
+        <div id="cache-modules-list" className="flex flex-col gap-3"></div>
       </div>
     </Fragment>
   );

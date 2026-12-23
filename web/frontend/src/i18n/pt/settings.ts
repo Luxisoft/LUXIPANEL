@@ -128,6 +128,15 @@ const settings = {
       "tabHelp": "Ajuda",
       "openLink": "Abrir link",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "Acesse dashboard.hcaptcha.com, crie um site e adicione o domínio deste painel.",
+            "Copie a chave do site e a chave secreta da sua conta.",
+            "Cole as duas na aba «Configurar» e salve."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "Painel do hCaptcha"
+        },
         "cloudflare": {
           "steps": [
             "Acesse dash.cloudflare.com → «Meu perfil» → «Tokens de API».",
@@ -288,11 +297,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "Motores de cache por módulo",
-    "sectionDesc1": "Estado e ajuste da coleta programada no servidor do cliente.",
-    "sectionDescBold": "Ativo/Inativo deriva do módulo pai",
+    "intro": "O painel guarda uma cópia dos dados de cada módulo para abri-lo mais rápido. Aqui você escolhe a cada quantos segundos essa cópia é atualizada. Os módulos são ativados ou desativados em {link}.",
     "modulesLink": "Módulos",
-    "sectionDesc2": ": ao desativar um módulo, sua coleta é interrompida; ao reativá-lo, é reagendada. Aqui apenas se ajusta a frequência. As DataTables leem dados pré-formatados do Redis dedicado naquele servidor; se estiver desligado ou muito desatualizado, cai para o JSON normal.",
     "loading": "Carregando…",
     "tableHeaders": {
       "module": "Módulo / coleção",
@@ -303,9 +309,7 @@ const settings = {
       "duration": "Duração",
       "size": "Tamanho",
       "hitRatio": "Proporção de acertos"
-    },
-    "managedInPre": " (gerenciado em ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -401,7 +405,6 @@ const settings = {
     "saving": "Salvando…",
     "savedStatus": "{module}/{collection} atualizado",
     "saveError": "Erro ao salvar {module}/{collection}: {message}",
-    "loadedSummary": "{count} coleções armazenáveis em {modules} módulos. As mudanças se aplicam no próximo ciclo do coletor (≤60s).",
     "loadError": "Erro: {message}"
   },
   "labels": {

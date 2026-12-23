@@ -128,6 +128,15 @@ const settings = {
       "tabHelp": "Aide",
       "openLink": "Ouvrir le lien",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "Accédez à dashboard.hcaptcha.com, créez un site et ajoutez le domaine de ce panneau.",
+            "Copiez la clé du site et la clé secrète de votre compte.",
+            "Collez les deux dans l'onglet « Configurer » et enregistrez."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "Tableau de bord hCaptcha"
+        },
         "cloudflare": {
           "steps": [
             "Accédez à dash.cloudflare.com → « Mon profil » → « Tokens API ».",
@@ -288,11 +297,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "Moteurs de cache par module",
-    "sectionDesc1": "État et réglage de la collecte planifiée sur le serveur client.",
-    "sectionDescBold": "Actif/Inactif découle du module parent",
+    "intro": "Le panneau garde une copie des données de chaque module pour l'ouvrir plus vite. Choisissez ici toutes les combien de secondes cette copie est mise à jour. Les modules s'activent ou se désactivent dans {link}.",
     "modulesLink": "Modules",
-    "sectionDesc2": ": désactiver un module éteint sa collecte ; le réactiver la replanifie. Seule la fréquence est ajustée ici. Les DataTables lisent des données pré-formatées depuis Redis dédié sur ce serveur ; si celui-ci est éteint ou trop ancien, on bascule sur le JSON normal.",
     "loading": "Chargement…",
     "tableHeaders": {
       "module": "Module / collection",
@@ -303,9 +309,7 @@ const settings = {
       "duration": "Durée",
       "size": "Taille",
       "hitRatio": "Taux de succès"
-    },
-    "managedInPre": " (géré dans ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -401,7 +405,6 @@ const settings = {
     "saving": "Enregistrement…",
     "savedStatus": "{module}/{collection} mis à jour",
     "saveError": "Erreur lors de l'enregistrement de {module}/{collection} : {message}",
-    "loadedSummary": "{count} collections cachéables dans {modules} modules. Les modifications s'appliquent au prochain cycle du collecteur (≤60s).",
     "loadError": "Erreur : {message}"
   },
   "labels": {

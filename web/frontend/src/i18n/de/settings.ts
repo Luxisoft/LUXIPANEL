@@ -128,6 +128,15 @@ const settings = {
       "tabHelp": "Hilfe",
       "openLink": "Link öffnen",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "Öffnen Sie dashboard.hcaptcha.com, legen Sie eine Website an und fügen Sie die Domain dieses Panels hinzu.",
+            "Kopieren Sie den Websiteschlüssel und den geheimen Schlüssel Ihres Kontos.",
+            "Fügen Sie beide auf der Registerkarte «Konfigurieren» ein und speichern Sie."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "hCaptcha-Dashboard"
+        },
         "cloudflare": {
           "steps": [
             "Gehe zu dash.cloudflare.com → «Mein Profil» → «API-Tokens».",
@@ -288,11 +297,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "Cache-Engines pro Modul",
-    "sectionDesc1": "Status und Anpassung der geplanten Erfassung auf dem Client-Server.",
-    "sectionDescBold": "Aktiv/Inaktiv wird vom übergeordneten Modul abgeleitet",
+    "intro": "Das Panel speichert eine Kopie der Daten jedes Moduls, damit es schneller öffnet. Hier legen Sie fest, nach wie vielen Sekunden diese Kopie aktualisiert wird. Module werden unter {link} aktiviert oder deaktiviert.",
     "modulesLink": "Module",
-    "sectionDesc2": ": Beim Deaktivieren eines Moduls wird die Erfassung gestoppt; beim Reaktivieren wird sie neu geplant. Hier wird nur die Häufigkeit eingestellt. DataTables lesen vorformatierte Daten aus dediziertem Redis auf diesem Server; wenn dieser abgeschaltet oder zu veraltet ist, wird auf normales JSON zurückgegriffen.",
     "loading": "Wird geladen…",
     "tableHeaders": {
       "module": "Modul / Sammlung",
@@ -303,9 +309,7 @@ const settings = {
       "duration": "Dauer",
       "size": "Größe",
       "hitRatio": "Trefferquote"
-    },
-    "managedInPre": " (verwaltet in ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -401,7 +405,6 @@ const settings = {
     "saving": "Wird gespeichert…",
     "savedStatus": "{module}/{collection} aktualisiert",
     "saveError": "Fehler beim Speichern von {module}/{collection}: {message}",
-    "loadedSummary": "{count} Kollektionen cachebar in {modules} Modulen. Änderungen werden in der nächsten Erfassungsrunde angewendet (≤60s).",
     "loadError": "Fehler: {message}"
   },
   "labels": {

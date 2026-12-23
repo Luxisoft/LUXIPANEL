@@ -433,25 +433,25 @@ export default function pages_panel_hosting_index(props: any) {
               <input type="hidden" id="edit-id" defaultValue="" />
 
               {/** Sub-pestañas del formulario */}
-              <div className="flex gap-4 border-b border-border">
+              <div className="flex gap-1 pb-1.5 border-b border-border">
                 <button
                   type="button"
                   data-host-tab="account"
-                  className="host-tab -mb-px border-b-2 transition-colors duration-200 ease-out border-primary pb-2 text-xs font-semibold text-foreground"
+                  className="host-tab rounded-md border-b-2 transition-colors duration-200 ease-out border-primary px-3 py-1.5 text-xs font-semibold text-foreground"
                 >
                   {t.hosting.modal.tabs?.account ?? "Cuenta"}
                 </button>
                 <button
                   type="button"
                   data-host-tab="resources"
-                  className="host-tab -mb-px border-b-2 transition-colors duration-200 ease-out border-transparent pb-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                  className="host-tab rounded-md border-b-2 transition-colors duration-200 ease-out border-transparent px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
                 >
                   {t.hosting.modal.tabs?.resources ?? "Recursos"}
                 </button>
                 <button
                   type="button"
                   data-host-tab="security"
-                  className="host-tab -mb-px border-b-2 transition-colors duration-200 ease-out border-transparent pb-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                  className="host-tab rounded-md border-b-2 transition-colors duration-200 ease-out border-transparent px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
                 >
                   {t.hosting.modal.tabs?.security ?? "Módulos y seguridad"}
                 </button>

@@ -128,6 +128,15 @@ const settings = {
       "tabHelp": "مساعدة",
       "openLink": "فتح الرابط",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "ادخل إلى dashboard.hcaptcha.com وأنشئ موقعاً وأضف نطاق هذه اللوحة.",
+            "انسخ مفتاح الموقع والمفتاح السري لحسابك.",
+            "الصق المفتاحين في تبويب «تكوين» ثم احفظ."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "لوحة تحكم hCaptcha"
+        },
         "cloudflare": {
           "steps": [
             "ادخل إلى dash.cloudflare.com ← «ملفي الشخصي» ← «رموز API».",
@@ -288,11 +297,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "محركات التخزين المؤقت لكل وحدة",
-    "sectionDesc1": "حالة وضبط الجمع المجدول على خادم العميل.",
-    "sectionDescBold": "النشاط/الخمول مشتق من الوحدة الأصل",
+    "intro": "تحتفظ اللوحة بنسخة من بيانات كل وحدة لفتحها بشكل أسرع. هنا تختار كل كم ثانية تُحدَّث هذه النسخة. تُفعَّل الوحدات أو تُعطَّل من {link}.",
     "modulesLink": "الوحدات",
-    "sectionDesc2": ": عند تعطيل وحدة يتوقف جمعها؛ وعند إعادة تفعيلها يُجدوَل مجدداً. هنا يُضبط التكرار فقط. تقرأ DataTables البيانات المُهيأة مسبقاً من Redis المخصص على ذلك الخادم؛ وإذا كان متوقفاً أو قديماً جداً تتراجع إلى JSON العادي.",
     "loading": "جارٍ التحميل…",
     "tableHeaders": {
       "module": "الوحدة / المجموعة",
@@ -303,9 +309,7 @@ const settings = {
       "duration": "المدة",
       "size": "الحجم",
       "hitRatio": "نسبة الإصابة"
-    },
-    "managedInPre": " (مُدار في ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -401,7 +405,6 @@ const settings = {
     "saving": "جارٍ الحفظ…",
     "savedStatus": "تم تحديث {module}/{collection}",
     "saveError": "خطأ في حفظ {module}/{collection}: {message}",
-    "loadedSummary": "{count} مجموعات قابلة للتخزين المؤقت في {modules} وحدات. تُطبَّق التغييرات في الدورة التالية للمجمّع (≤60s).",
     "loadError": "خطأ: {message}"
   },
   "labels": {

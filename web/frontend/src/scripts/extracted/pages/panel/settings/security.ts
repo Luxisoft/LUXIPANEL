@@ -227,13 +227,20 @@ export function setHcaptchaSecretConfigured(configured: boolean) {
   hcaptchaSecretConfigured = configured;
   const badge = document.getElementById("cred-hcaptcha-status");
   const hint = document.getElementById("cred-hcaptcha-secret-hint");
+  const label = configured
+    ? t("credentials.hcaptcha.statusConfigured", "Configured")
+    : t("credentials.hcaptcha.statusMissing", "Not configured");
   if (badge) {
-    badge.className = configured
-      ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
-      : "inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground";
-    badge.innerHTML = configured
-      ? `<i class="ti ti-circle-check text-xs"></i> ${t("credentials.hcaptcha.statusConfigured", "Configured")}`
-      : `<i class="ti ti-circle-x text-xs"></i> ${t("credentials.hcaptcha.statusMissing", "Not configured")}`;
+    badge.className = `cred-badge inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+      configured ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600" : "border-border bg-muted text-muted-foreground"
+    }`;
+    badge.innerHTML = `<i class="ti ${configured ? "ti-circle-check" : "ti-circle-x"} text-xs"></i> ${label}`;
+  }
+  const state = document.querySelector<HTMLElement>("#cred-card-hcaptcha .cred-state");
+  if (state) {
+    state.textContent = label;
+    state.classList.toggle("text-emerald-600", configured);
+    state.classList.toggle("text-muted-foreground", !configured);
   }
   hint?.classList.toggle("hidden", !configured);
 }

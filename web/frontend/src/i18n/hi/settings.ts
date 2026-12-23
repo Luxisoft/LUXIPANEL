@@ -128,6 +128,15 @@ const settings = {
       "tabHelp": "मदद",
       "openLink": "लिंक खोलें",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "dashboard.hcaptcha.com पर जाएँ, एक साइट बनाएँ और इस पैनल का डोमेन जोड़ें।",
+            "साइट कुंजी और अपने खाते की गुप्त कुंजी कॉपी करें।",
+            "दोनों को «कॉन्फ़िगर» टैब में पेस्ट करके सहेजें।"
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "hCaptcha डैशबोर्ड"
+        },
         "cloudflare": {
           "steps": [
             "dash.cloudflare.com → «मेरी प्रोफ़ाइल» → «API टोकन» पर जाएँ।",
@@ -288,11 +297,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "मॉड्यूल के अनुसार कैश इंजन",
-    "sectionDesc1": "क्लाइंट सर्वर पर शेड्यूल्ड संग्रह की स्थिति और समायोजन।",
-    "sectionDescBold": "सक्रिय/निष्क्रिय मूल मॉड्यूल से निर्धारित होता है",
+    "intro": "पैनल हर मॉड्यूल के डेटा की एक प्रति रखता है ताकि वह तेज़ी से खुले। यहाँ आप चुनते हैं कि वह प्रति कितने सेकंड में अपडेट हो। मॉड्यूल को {link} में सक्रिय या निष्क्रिय किया जाता है।",
     "modulesLink": "मॉड्यूल",
-    "sectionDesc2": ": किसी मॉड्यूल को निष्क्रिय करने पर उसका संग्रह बंद हो जाता है; पुनः सक्रिय करने पर पुनः शेड्यूल हो जाता है। यहाँ केवल आवृत्ति समायोजित होती है। DataTables उस सर्वर के समर्पित Redis से पूर्व-संसाधित डेटा पढ़ती हैं; यदि बंद हो या बहुत पुराना हो तो सामान्य JSON पर वापस आ जाता है।",
     "loading": "लोड हो रहा है…",
     "tableHeaders": {
       "module": "मॉड्यूल / संग्रह",
@@ -303,9 +309,7 @@ const settings = {
       "duration": "अवधि",
       "size": "आकार",
       "hitRatio": "हिट अनुपात"
-    },
-    "managedInPre": " (में प्रबंधित ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -401,7 +405,6 @@ const settings = {
     "saving": "सहेजा जा रहा है…",
     "savedStatus": "{module}/{collection} अपडेट हुआ",
     "saveError": "{module}/{collection} सहेजने में त्रुटि: {message}",
-    "loadedSummary": "{modules} मॉड्यूल में {count} कैशयोग्य संग्रह। बदलाव अगले संग्रहकर्ता चक्र में लागू होंगे (≤60s)।",
     "loadError": "त्रुटि: {message}"
   },
   "labels": {

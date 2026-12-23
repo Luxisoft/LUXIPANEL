@@ -128,6 +128,15 @@ const settings = {
       "tabHelp": "সাহায্য",
       "openLink": "লিঙ্ক খুলুন",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "dashboard.hcaptcha.com-এ যান, একটি সাইট তৈরি করুন এবং এই প্যানেলের ডোমেইন যোগ করুন।",
+            "সাইট কী এবং আপনার অ্যাকাউন্টের গোপন কী কপি করুন।",
+            "দুটিই «কনফিগার» ট্যাবে পেস্ট করে সংরক্ষণ করুন।"
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "hCaptcha ড্যাশবোর্ড"
+        },
         "cloudflare": {
           "steps": [
             "dash.cloudflare.com-এ প্রবেশ করুন → «আমার প্রোফাইল» → «API Tokens»।",
@@ -288,11 +297,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "মডিউল অনুযায়ী ক্যাশ ইঞ্জিন",
-    "sectionDesc1": "ক্লায়েন্ট সার্ভারে নির্ধারিত সংগ্রহের অবস্থা ও সমন্বয়।",
-    "sectionDescBold": "সক্রিয়/নিষ্ক্রিয় মূল মডিউল থেকে নির্ধারিত হয়",
+    "intro": "দ্রুত খোলার জন্য প্যানেল প্রতিটি মডিউলের ডেটার একটি কপি রাখে। কত সেকেন্ড পরপর সেই কপি আপডেট হবে তা এখানে ঠিক করুন। মডিউল সক্রিয় বা নিষ্ক্রিয় করতে {link} খুলুন।",
     "modulesLink": "মডিউল",
-    "sectionDesc2": ": একটি মডিউল নিষ্ক্রিয় করলে তার সংগ্রহ বন্ধ হয়; পুনরায় সক্রিয় করলে আবার নির্ধারিত হয়। এখানে শুধু ফ্রিকোয়েন্সি সমন্বয় করা হয়। DataTables সেই সার্ভারের ডেডিকেটেড Redis থেকে প্রি-ফর্মড ডেটা পড়ে; বন্ধ বা অনেক পুরনো হলে সাধারণ JSON-এ পড়ে।",
     "loading": "লোড হচ্ছে…",
     "tableHeaders": {
       "module": "মডিউল / সংগ্রহ",
@@ -303,9 +309,7 @@ const settings = {
       "duration": "সময়কাল",
       "size": "আকার",
       "hitRatio": "হিট অনুপাত"
-    },
-    "managedInPre": " (",
-    "managedInPost": "-এ পরিচালিত)"
+    }
   },
   "system": {
     "factoryReset": {
@@ -401,7 +405,6 @@ const settings = {
     "saving": "সংরক্ষণ হচ্ছে…",
     "savedStatus": "{module}/{collection} আপডেট হয়েছে",
     "saveError": "{module}/{collection} সংরক্ষণে ত্রুটি: {message}",
-    "loadedSummary": "{modules} মডিউলে {count}টি ক্যাশযোগ্য কালেকশন। পরিবর্তনগুলো কালেক্টরের পরবর্তী চক্রে প্রয়োগ হবে (≤60s)।",
     "loadError": "ত্রুটি: {message}"
   },
   "labels": {

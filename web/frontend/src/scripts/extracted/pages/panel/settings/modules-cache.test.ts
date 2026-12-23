@@ -15,16 +15,38 @@ const save = (key: string) => entry(key).querySelector("button")!;
 const type = (key: string, value: string) => { input(key).value = value; input(key).dispatchEvent(new Event("input", { bubbles: true })); };
 
 beforeEach(async () => {
-  vi.resetModules(); vi.clearAllMocks();
+  vi.resetModules(); vi.clearAllMocks(); sessionStorage.clear();
   document.body.innerHTML = '<div id="panel-modules"><div id="cache-modules-status"></div><div id="cache-modules-list"></div></div>';
   api.get.mockResolvedValue({ ok: true, data: [row("users", "system"), row("mail", "accounts"), row("users", "roles")] });
   await import("./modules-cache"); await settle();
 });
 
-it("lists every collection under its module, with nothing to expand", () => {
-  expect([...document.querySelectorAll("[data-key]")].map(node => node.getAttribute("data-key")))
-    .toEqual(["group:mail", "mail/accounts", "group:users", "users/roles", "users/system"]);
-  expect(document.querySelector("table, details, [aria-expanded], .hidden")).toBeNull();
+const group = (module: string) => document.querySelector<HTMLDetailsElement>(`[data-cache-module="${module}"]`)!;
+const summary = (module: string) => group(module).querySelector("summary")!;
+
+it("shows one closed section per module, with its collections one level inside", () => {
+  expect([...document.querySelectorAll("details")].map(node => [node.dataset.cacheModule, node.open])).toEqual([["mail", false], ["users", false]]);
+  expect([...group("users").querySelectorAll("[data-cache-row]")].map(node => node.getAttribute("data-key"))).toEqual(["users/roles", "users/system"]);
+  expect(document.querySelector("details details")).toBeNull();
+  expect(document.getElementById("cache-modules-status")!.textContent).toBe("");
+});
+
+it("keeps several sections open and remembers them for the session", async () => {
+  summary("mail").click(); summary("users").click(); await settle();
+  expect([group("mail").open, group("users").open]).toEqual([true, true]);
+  summary("users").click(); await settle();
+  document.getElementById("cache-modules-list")!.replaceChildren();
+  vi.resetModules(); await import("./modules-cache"); await settle();
+  expect([group("mail").open, group("users").open]).toEqual([true, false]);
+});
+
+it("does not close the section when one of its rows is saved", async () => {
+  api.put.mockResolvedValue({ ok: true, data: { ...row("users", "roles", 600), enabled: false } });
+  summary("users").click(); await settle();
+  type("users/system", "900"); type("users/roles", "600"); save("users/roles").click(); await settle();
+  expect(group("users").open).toBe(true);
+  expect(summary("users").textContent).toContain("1 activa");
+  expect(input("users/system").value).toBe("900");
 });
 
 it("offers Save only while the interval differs from the saved one", () => {

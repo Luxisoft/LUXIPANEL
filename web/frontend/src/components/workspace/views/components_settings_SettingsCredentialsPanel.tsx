@@ -95,18 +95,18 @@ export default function components_settings_SettingsCredentialsPanel(
                       ></i>
                     </div>
                     <div className="m-4 overflow-hidden rounded-xl bg-muted/30">
-                      <div className="cred-tabs flex gap-4 border-b border-border px-5">
+                      <div className="cred-tabs flex gap-1 border-b border-border px-5">
                         <button
                           type="button"
                           data-cred-tab="config"
-                          className="cred-tab -mb-px border-b-2 border-primary py-2.5 text-xs font-medium text-foreground"
+                          className="cred-tab rounded-md border-b-2 border-primary px-3 py-1.5 text-xs font-medium text-foreground"
                         >
                           {credHelp.tabConfig}
                         </button>
                         <button
                           type="button"
                           data-cred-tab="help"
-                          className="cred-tab -mb-px border-b-2 border-transparent py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                          className="cred-tab rounded-md border-b-2 border-transparent px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                         >
                           {credHelp.tabHelp}
                         </button>
@@ -283,18 +283,18 @@ export default function components_settings_SettingsCredentialsPanel(
                       ></i>
                     </div>
                     <div className="m-4 overflow-hidden rounded-xl bg-muted/30">
-                      <div className="cred-tabs flex gap-4 border-b border-border px-5">
+                      <div className="cred-tabs flex gap-1 border-b border-border px-5">
                         <button
                           type="button"
                           data-cred-tab="config"
-                          className="cred-tab -mb-px border-b-2 border-primary py-2.5 text-xs font-medium text-foreground"
+                          className="cred-tab rounded-md border-b-2 border-primary px-3 py-1.5 text-xs font-medium text-foreground"
                         >
                           {credHelp.tabConfig}
                         </button>
                         <button
                           type="button"
                           data-cred-tab="help"
-                          className="cred-tab -mb-px border-b-2 border-transparent py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                          className="cred-tab rounded-md border-b-2 border-transparent px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                         >
                           {credHelp.tabHelp}
                         </button>
@@ -475,13 +475,12 @@ export default function components_settings_SettingsCredentialsPanel(
                   </div>
                 </Fragment>
               ))}
-            </div>
 
-            {isAdmin&&<>
+              {isAdmin&&<>
               {/** ── hCaptcha (site key + secret; protege el login del panel) ── */}
               <div
                 id="cred-card-hcaptcha"
-                className="col-span-full rounded-xl border border-border bg-card overflow-hidden"
+                className="cred-card rounded-xl border border-border bg-card overflow-hidden transition-shadow"
                 data-lxp-collapse
               >
                 <div
@@ -498,13 +497,13 @@ export default function components_settings_SettingsCredentialsPanel(
                     <h3 className="truncate text-sm font-semibold">
                       {t.settings.credentials.hcaptcha.title}
                     </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {t.settings.credentials.hcaptcha.desc}
+                    <p className="cred-state mt-0.5 text-xs text-muted-foreground">
+                      {t.settings.credentials.hcaptcha.statusMissing}
                     </p>
                   </div>
                   <span
                     id="cred-hcaptcha-status"
-                    className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                    className="cred-badge inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
                   >
                     <i className="ti ti-circle-x text-xs"></i>{" "}
                     {t.settings.credentials.hcaptcha.statusMissing}
@@ -515,7 +514,26 @@ export default function components_settings_SettingsCredentialsPanel(
                   ></i>
                 </div>
                 <div className="m-4 overflow-hidden rounded-xl bg-muted/30">
-                  <div className="space-y-4 p-5">
+                  <div className="cred-tabs flex gap-1 border-b border-border px-5">
+                    <button
+                      type="button"
+                      data-cred-tab="config"
+                      className="cred-tab rounded-md border-b-2 border-primary px-3 py-1.5 text-xs font-medium text-foreground"
+                    >
+                      {credHelp.tabConfig}
+                    </button>
+                    <button
+                      type="button"
+                      data-cred-tab="help"
+                      className="cred-tab rounded-md border-b-2 border-transparent px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      {credHelp.tabHelp}
+                    </button>
+                  </div>
+                  <div className="cred-pane space-y-4 p-5" data-pane="config">
+                    <p className="text-xs text-muted-foreground">
+                      {t.settings.credentials.hcaptcha.desc}
+                    </p>
                     <div className="space-y-1.5">
                       <label
                         htmlFor="cred-hcaptcha-sitekey"
@@ -578,9 +596,30 @@ export default function components_settings_SettingsCredentialsPanel(
                       </button>
                     </div>
                   </div>
+                  <div className="cred-pane hidden space-y-3 p-5" data-pane="help">
+                    <ol className="list-decimal space-y-2 pl-4 text-xs leading-relaxed text-muted-foreground">
+                      {(credGuides.hcaptcha?.steps??[]).map((step: string) => (
+                        <li key={step}>{step}</li>
+                      ))}
+                    </ol>
+                    {credGuides.hcaptcha?.docUrl&&(
+                      <a
+                        href={credGuides.hcaptcha.docUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+                      >
+                        <i className="ti ti-external-link text-sm"></i>{" "}
+                        {credGuides.hcaptcha.docLabel||credHelp.openLink}
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
+              </>}
+            </div>
 
+            {isAdmin&&<>
               {/** ── Credenciales Git (gestión movida desde el módulo Files) ── */}
 
               {/** GitHub · SSH manager (migrado desde el módulo repository-store) */}

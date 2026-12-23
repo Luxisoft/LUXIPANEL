@@ -128,6 +128,15 @@ const settings = {
       "tabHelp": "Help",
       "openLink": "Open link",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "Go to dashboard.hcaptcha.com, create a site and add this panel's domain.",
+            "Copy the site key and your account's secret key.",
+            "Paste both in the \"Configure\" tab and save."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "hCaptcha dashboard"
+        },
         "cloudflare": {
           "steps": [
             "Go to dash.cloudflare.com → \"My Profile\" → \"API Tokens\".",
@@ -288,11 +297,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "Cache engines per module",
-    "sectionDesc1": "Status and adjustment of scheduled collection on the client server.",
-    "sectionDescBold": "Active/Inactive derives from the parent module",
+    "intro": "The panel keeps a copy of each module's data so it opens faster. Here you choose how many seconds pass between updates of that copy. Turn modules on or off in {link}.",
     "modulesLink": "Modules",
-    "sectionDesc2": ": disabling a module turns off its collection; re-enabling it reschedules it. Only frequency is adjusted here. DataTables read pre-formed data from dedicated Redis on that server; if it is off or very stale it falls back to plain JSON.",
     "loading": "Loading…",
     "tableHeaders": {
       "module": "Module / collection",
@@ -303,9 +309,7 @@ const settings = {
       "duration": "Duration",
       "size": "Size",
       "hitRatio": "Hit ratio"
-    },
-    "managedInPre": " (managed in ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -401,7 +405,6 @@ const settings = {
     "saving": "Saving…",
     "savedStatus": "{module}/{collection} updated",
     "saveError": "Error saving {module}/{collection}: {message}",
-    "loadedSummary": "{count} cacheable collections in {modules} modules. Changes apply at the next collector cycle (≤60s).",
     "loadError": "Error: {message}"
   },
   "labels": {

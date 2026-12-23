@@ -128,6 +128,15 @@ const settings = {
       "tabHelp": "Ayuda",
       "openLink": "Abrir enlace",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "Entra en dashboard.hcaptcha.com, crea un sitio y añade el dominio de este panel.",
+            "Copia la clave del sitio y la clave secreta de tu cuenta.",
+            "Pega las dos en la pestaña «Configurar» y pulsa «Guardar»."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "Panel de hCaptcha"
+        },
         "cloudflare": {
           "steps": [
             "Entra a dash.cloudflare.com → «Mi perfil» → «Tokens de API».",
@@ -283,11 +292,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "Motores de caché por módulo",
-    "sectionDesc1": "Estado y ajuste de la recolección programada en el servidor del cliente.",
-    "sectionDescBold": "Activo/Inactivo deriva del módulo padre",
+    "intro": "El panel guarda una copia de los datos de cada módulo para abrirlo más rápido. Aquí eliges cada cuántos segundos se actualiza esa copia. Los módulos se activan o desactivan en {link}.",
     "modulesLink": "Módulos",
-    "sectionDesc2": ": al desactivar un módulo se apaga su recolección; al reactivarlo se vuelve a programar. Aquí solo se ajusta la frecuencia. Las DataTables leen datos pre-formados desde Redis dedicado en ese servidor; si está apagado o muy viejo se cae al JSON normal.",
     "loading": "Cargando…",
     "tableHeaders": {
       "module": "Módulo / colección",
@@ -298,9 +304,7 @@ const settings = {
       "duration": "Duración",
       "size": "Tamaño",
       "hitRatio": "Tasa de aciertos"
-    },
-    "managedInPre": " (gestionado en ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -396,7 +400,6 @@ const settings = {
     "saving": "Guardando…",
     "savedStatus": "{module}/{collection} actualizado",
     "saveError": "Error guardando {module}/{collection}: {message}",
-    "loadedSummary": "{count} colecciones cacheables en {modules} módulos. Los cambios se aplican en la siguiente vuelta del recolector (≤60s).",
     "loadError": "Error: {message}"
   },
   "imageList": {

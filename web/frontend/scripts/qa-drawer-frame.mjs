@@ -80,9 +80,34 @@ try {
           if (flags.has('--table-menu') && await tableMenu.count()) {
             await tableMenu.click(); const items = await page.locator('[data-topbar-content]:popover-open button:visible').allTextContents();
             if (!items.length) errors.push('menú de tabla vacío en ' + title); else console.log('   ⋮', title, '→', items.map(t => t.trim()).filter(Boolean).join(' | '));
-            await step(`menu-${title}`); await page.keyboard.press('Escape');
+            await step(`menu-${title}`);
+            const add = page.locator('[data-topbar-content]:popover-open #srv-new');
+            if (await add.count()) {
+              await add.click(); await page.waitForTimeout(300);
+              if (!await page.locator('#dlg-server').evaluate(node => node.open)) errors.push('«Añadir servidor» no abre su formulario');
+              await page.evaluate(() => document.getElementById('dlg-server').close());
+            } else await page.keyboard.press('Escape');
+          }
+          // Settings: open every credential card and every module section, and
+          // measure that nothing inside touches the frame of its card.
+          if (name === 'settings' && await page.locator('#panel-credentials:not(.hidden), #panel-modules:not(.hidden)').count()) {
+            await step(`${i + 1}-${title}-cerrado`); await page.setViewportSize({ width: size, height: 4200 });
+            await page.evaluate(() => {
+              document.querySelectorAll('#cache-modules-list details').forEach(node => { node.open = true; });
+              document.querySelectorAll('#panel-credentials:not(.hidden) [data-lxp-collapse-toggle]').forEach(head => { head.setAttribute('aria-expanded', 'true'); for (let node = head.nextElementSibling; node; node = node.nextElementSibling) node.hidden = false; });
+            });
+            await page.waitForTimeout(400);
+            const tight = await page.evaluate(() => [...document.querySelectorAll('#panel-credentials [data-lxp-collapse], [data-ai-credentials] > section, #cache-modules-list details')].filter(card => card.getClientRects().length).flatMap(card => {
+              const box = card.getBoundingClientRect();
+              return [...card.querySelectorAll('.cred-tab, h3, p, label, input, select, textarea, button, a, summary span, li')].filter(node => node.checkVisibility() && node.getBoundingClientRect().width > 1).flatMap(node => {
+                const rect = node.getBoundingClientRect(), gap = Math.min(rect.left - box.left, box.right - rect.right);
+                return gap < 11.5 ? [`a ${Math.round(gap)} px del borde en ${card.id || card.dataset.cacheModule || 'proveedor IA'}: ${node.tagName} «${(node.textContent || node.id).trim().slice(0, 24)}»`] : [];
+              });
+            }));
+            if (tight.length) errors.push(...tight.slice(0, 12));
           }
           await step(`${i + 1}-${title}`); if (heading !== title) rows[`${i + 1}-${title}`].push(`título «${heading}»`);
+          if (page.viewportSize().height === 4200) await page.setViewportSize({ width: size, height: size < 600 ? 844 : 1024 });
         }
         const settings = page.locator('#workspace-quick-settings');
         if (await settings.evaluate(node => !node.hidden).catch(() => false)) {

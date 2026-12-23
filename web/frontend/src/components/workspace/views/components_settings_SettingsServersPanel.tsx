@@ -57,13 +57,15 @@ export default function components_settings_SettingsServersPanel(props: any) {
     <Fragment>
       <div className="tab-panel hidden" id="panel-servers">
         <div id="servers-root">
-          <div className="mb-4 flex justify-between items-start gap-4">
-
+          {/* Shown inside the table's ⋮ menu (native-module-controls). */}
+          <div>
             <button
+              type="button"
               id="srv-new"
-              className="shrink-0 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 active:scale-[0.98]"
+              data-module-topbar-region="native-actions"
+              className="inline-flex items-center gap-2 hover:bg-accent"
             >
-              <i className="ti ti-plus text-base"></i>
+              <i className="ti ti-plus text-base" aria-hidden="true"></i>
               {s.btnNew}
             </button>
           </div>

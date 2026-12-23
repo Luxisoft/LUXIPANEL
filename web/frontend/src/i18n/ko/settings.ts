@@ -128,6 +128,15 @@ const settings = {
       "tabHelp": "도움말",
       "openLink": "링크 열기",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "dashboard.hcaptcha.com에 접속해 사이트를 만들고 이 패널의 도메인을 추가합니다.",
+            "사이트 키와 계정의 비밀 키를 복사합니다.",
+            "두 키를 «구성» 탭에 붙여넣고 저장합니다."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "hCaptcha 대시보드"
+        },
         "cloudflare": {
           "steps": [
             "dash.cloudflare.com → «내 프로필» → «API 토큰»으로 이동합니다.",
@@ -288,11 +297,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "모듈별 캐시 엔진",
-    "sectionDesc1": "고객 서버에서 예약된 수집의 상태 및 조정.",
-    "sectionDescBold": "활성/비활성은 상위 모듈에서 파생됩니다",
+    "intro": "패널은 각 모듈의 데이터 사본을 보관해 더 빨리 엽니다. 여기에서 그 사본을 몇 초마다 업데이트할지 선택합니다. 모듈은 {link}에서 켜거나 끕니다.",
     "modulesLink": "모듈",
-    "sectionDesc2": ": 모듈을 비활성화하면 수집이 중단되고, 재활성화하면 다시 예약됩니다. 여기서는 빈도만 조정합니다. DataTable은 해당 서버의 전용 Redis에서 사전 형성된 데이터를 읽습니다. 꺼져 있거나 너무 오래된 경우 일반 JSON으로 대체됩니다.",
     "loading": "불러오는 중…",
     "tableHeaders": {
       "module": "모듈 / 컬렉션",
@@ -303,9 +309,7 @@ const settings = {
       "duration": "소요 시간",
       "size": "크기",
       "hitRatio": "적중률"
-    },
-    "managedInPre": " (관리 위치: ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -401,7 +405,6 @@ const settings = {
     "saving": "저장 중…",
     "savedStatus": "{module}/{collection} 업데이트됨",
     "saveError": "{module}/{collection} 저장 오류: {message}",
-    "loadedSummary": "{modules}개 모듈의 캐시 가능한 컬렉션 {count}개. 변경 사항은 다음 수집 주기(≤60초)에 적용됩니다.",
     "loadError": "오류: {message}"
   },
   "labels": {
