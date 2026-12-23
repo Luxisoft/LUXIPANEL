@@ -164,6 +164,13 @@ describe('login method selection', () => {
   password.checked = true; enforceAtLeastOneMethod(); expect(passkey.disabled).toBe(false);
   passkey.checked = false; enforceAtLeastOneMethod(); expect(password.disabled).toBe(true); expect(passkey.disabled).toBe(false);
  });
+ it('does not let QR replace the last method that opens a first session', async () => {
+  const {enforceAtLeastOneMethod} = await import('./security');
+  document.body.insertAdjacentHTML('beforeend', '<input type="checkbox" id="s-login-allow-qr" checked>');
+  const [password] = checks(); password.checked = true; enforceAtLeastOneMethod();
+  expect(password.disabled).toBe(true);
+  expect((document.getElementById('s-login-allow-qr') as HTMLInputElement).disabled).toBe(false);
+ });
  it('restores only the last unchecked method without enabling the others', async () => {
   const {enforceAtLeastOneMethod} = await import('./security'); const passkey = checks()[1];
   passkey.addEventListener('change', enforceAtLeastOneMethod); passkey.dispatchEvent(new Event('change'));

@@ -68,6 +68,20 @@ const { t } = Astro.props;
                     </div>
                   </div>
                 </label>
+                <!-- Código QR: no cuenta como único método, necesita una sesión previa -->
+                <label class="flex items-start gap-3 rounded-xl border-2 border-border p-4 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                  <input type="checkbox" id="s-login-allow-qr" class="mt-0.5 h-4 w-4 accent-primary" checked />
+                  <div>
+                    <div class="flex items-center gap-2 mb-1">
+                      <i class="ti ti-qrcode text-sm text-violet-500"></i>
+                      <p class="text-sm font-medium">{t.settings.security.qr.name}</p>
+                    </div>
+                    <p class="text-xs text-muted-foreground">{t.settings.security.qr.desc}</p>
+                    <span class="inline-flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+                      <i class="ti ti-info-circle text-xs"></i> {t.settings.security.qr.note}
+                    </span>
+                  </div>
+                </label>
               </div>
               <!-- Aviso de mínimo 1 activo -->
               <p id="login-methods-warning" class="hidden mt-3 text-xs text-destructive">

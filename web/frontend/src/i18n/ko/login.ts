@@ -12,7 +12,20 @@ const login = {
   "tabs": {
     "password": "비밀번호",
     "passkey": "Passkey",
-    "recovery": "복구"
+    "recovery": "복구",
+    "qr": "QR 코드"
+  },
+  "qr": {
+    "alt": "로그인용 QR 코드",
+    "loading": "코드를 준비하는 중…",
+    "help": "LUXIPANEL 앱으로 스캔하세요: 메뉴 › QR 스캔하여 PC 로그인",
+    "code": "내 코드:",
+    "confirm": "휴대폰에서 확인하세요. 번호가 일치해야 합니다.",
+    "approved": "로그인이 승인되었습니다. 여는 중…",
+    "expired": "코드가 만료되었습니다.",
+    "rejected": "휴대폰에서 로그인이 거부되었습니다.",
+    "unavailable": "코드를 준비하지 못했습니다. 다시 시도하세요.",
+    "refresh": "코드 새로고침"
   },
   "labels": {
     "user": "사용자",

@@ -287,6 +287,11 @@ const settings = {
       "verifying": "確認中...",
       "btnManage": "管理"
     },
+    "qr": {
+      "name": "QRコード",
+      "desc": "このサーバーにログイン済みのLUXIPANELアプリでコードをスキャンし、PCにログインします。",
+      "note": "有効な別の方法が必要です。"
+    },
     "twoFaStatus": {
       "groupTitle": "このアカウントの 2FA 状態",
       "badgeDisabled": "無効",

@@ -287,6 +287,11 @@ const settings = {
       "verifying": "확인 중...",
       "btnManage": "관리"
     },
+    "qr": {
+      "name": "QR 코드",
+      "desc": "이 서버에 로그인된 LUXIPANEL 앱으로 코드를 스캔해 컴퓨터에 로그인합니다.",
+      "note": "다른 활성 방법이 필요합니다."
+    },
     "twoFaStatus": {
       "groupTitle": "이 계정의 2FA 상태",
       "badgeDisabled": "비활성화됨",

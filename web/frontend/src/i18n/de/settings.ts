@@ -287,6 +287,11 @@ const settings = {
       "verifying": "Wird überprüft...",
       "btnManage": "Verwalten"
     },
+    "qr": {
+      "name": "QR-Code",
+      "desc": "Am Computer anmelden, indem ein Code mit der LUXIPANEL-App gescannt wird, die bereits an diesem Server angemeldet ist.",
+      "note": "Benötigt eine weitere aktive Methode."
+    },
     "twoFaStatus": {
       "groupTitle": "2FA-Status für dieses Konto",
       "badgeDisabled": "Deaktiviert",

@@ -287,6 +287,11 @@ const settings = {
       "verifying": "सत्यापित हो रहा है...",
       "btnManage": "प्रबंधित करें"
     },
+    "qr": {
+      "name": "QR कोड",
+      "desc": "इस सर्वर में साइन इन LUXIPANEL ऐप से कोड स्कैन करके कंप्यूटर पर प्रवेश करें।",
+      "note": "एक और सक्रिय तरीका चाहिए।"
+    },
     "twoFaStatus": {
       "groupTitle": "इस खाते के लिए 2FA स्थिति",
       "badgeDisabled": "निष्क्रिय",

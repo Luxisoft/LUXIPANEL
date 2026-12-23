@@ -373,31 +373,51 @@
     color: var(--auth-amber-text) !important;
   }
 
-  @media (max-width: 1024px) {
-    /* On mobile the aside is positioned `absolute inset-0` (full-screen
-       behind the form) and the section sits on top with `z-10`. The desktop
-       split-gradient on `#login-shell` and the opaque iridescent gradient
-       baked into `#login-stage` would otherwise cover the animated
-       background painted inside the aside, so we strip them here. */
-    #login-shell {
-      background: transparent !important;
+  /* Phones and tablets: the login IS the screen. No margins, card or
+     background; the fields stay centred at a comfortable width. */
+  @media (max-width: 1023.98px) {
+    #login-aside {
+      display: none;
+    }
+
+    #login-shell,
+    #login-stage,
+    .dark #login-stage {
+      background: var(--auth-right-card) !important;
+      animation: none !important;
+      border: 0;
     }
 
     #login-stage {
-      background: transparent !important;
-      animation: none !important;
-      border-left: none;
-      border-right: none;
+      align-items: stretch;
+      padding: 0;
+      min-height: 100dvh;
     }
 
-    .dark #login-stage {
-      background: transparent !important;
-      animation: none !important;
+    #login-stage > div {
+      display: flex;
+      max-width: none;
     }
 
-    .dark #login-aside {
-      border-left: none;
-      border-right: none;
+    #login-stage #login-card {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none !important;
+      padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, calc((100% - 32rem) / 2)) max(1.25rem, env(safe-area-inset-bottom));
+    }
+
+    /* Header on top, footer at the bottom and the form centred between them. */
+    #login-stage #login-card > :nth-child(2),
+    #login-stage #login-card > :last-child {
+      margin-top: auto !important;
+    }
+
+    #login-stage #login-card > :last-child {
+      padding-top: 1.25rem;
     }
   }
 

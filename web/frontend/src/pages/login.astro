@@ -3,7 +3,7 @@
 // Copyright (C) 2026 LUXISOFT
 /**
  * Login page - /login
- * Métodos: Password - Passkey - Código de recuperación
+ * Métodos: Password - Passkey - Código de recuperación - Código QR
  */
 import AuthLayout from "@/layouts/AuthLayout.astro";
 import SetupWizardFooter from "@/components/auth/AuthWizardFooter.astro";
@@ -54,7 +54,7 @@ const t = await getPageMessages(Astro, ['login', 'components', 'panelLayout', 'b
 // so the backend resolves the right panel (BACKEND_URL points at localhost
 // which loses the original subdomain otherwise).
 const backendUrl = getBackendUrl();
-let loginMethods = { password: false, passkey: false, recovery: false };
+let loginMethods = { password: false, passkey: false, recovery: false, qr: false };
 // hCaptcha config lives on the same login-methods payload (the secret is never
 // exposed — only the public site key + the enabled flag).
 let hcaptchaEnabled = false;
@@ -74,6 +74,7 @@ try {
         password: data.data.password === true,
         passkey: data.data.passkey === true,
         recovery: data.data.recovery === true,
+        qr: data.data.qr === true && !Astro.url.searchParams.has("nativeRequest"),
       };
       hcaptchaEnabled = Boolean(data.data.hcaptchaEnabled);
       hcaptchaSitekey = typeof data.data.hcaptchaSitekey === "string" ? data.data.hcaptchaSitekey : "";
@@ -129,6 +130,7 @@ const iconButtonTextClass = "btn-text flex items-center justify-center gap-2";
             data-allow-password={String(loginMethods.password)}
             data-allow-passkey={String(loginMethods.passkey)}
             data-allow-recovery={String(loginMethods.recovery)}
+            data-allow-qr={String(loginMethods.qr)}
             data-hcaptcha-enabled={String(hcaptchaEnabled)}
             data-hcaptcha-sitekey={hcaptchaSitekey}
           >
@@ -178,6 +180,10 @@ const iconButtonTextClass = "btn-text flex items-center justify-center gap-2";
               </button>}
               {loginMethods.recovery && <button type="button" id="tab-recovery" data-method="recovery" class={methodTabIdleClass}>
                 <i class="ti ti-shield-check"></i>{t.login.tabs.recovery}
+              </button>}
+              {/* A phone cannot scan its own screen: tablets and computers only. */}
+              {loginMethods.qr && <button type="button" id="tab-qr" data-method="qr" class={`${methodTabIdleClass} max-md:hidden`}>
+                <i class="ti ti-qrcode"></i>{t.login.tabs.qr}
               </button>}
             </div>
 
@@ -346,6 +352,23 @@ const iconButtonTextClass = "btn-text flex items-center justify-center gap-2";
               </button>
             </form>}
 
+            <!-- QR code: approved from the signed-in app -->
+            {loginMethods.qr && <div id="form-qr" class="method-form hidden space-y-4 text-center" data-state="loading">
+              <div class="relative mx-auto h-56 w-56 rounded-xl bg-white p-2 shadow-sm ring-1 ring-black/5">
+                <img id="qr-image" alt={t.login.qr.alt} class="h-full w-full opacity-10 transition-opacity [image-rendering:pixelated]" />
+                <div id="qr-overlay" class="absolute inset-0 flex items-center justify-center text-slate-900">
+                  <i id="qr-overlay-icon" class="ti ti-loader-2 animate-spin text-4xl" aria-hidden="true"></i>
+                </div>
+              </div>
+              <p id="qr-status" class="mx-auto min-h-10 max-w-sm text-sm text-muted-foreground" role="status" aria-live="polite">{t.login.qr.loading}</p>
+              <p id="qr-match-row" class="invisible text-sm">
+                {t.login.qr.code} <strong id="qr-match" class="ml-1 font-mono text-2xl tracking-widest"></strong>
+              </p>
+              <button type="button" id="btn-qr-refresh" class={`${primarySubmitButtonClass} hidden`}>
+                <span class={iconButtonTextClass}><i class="ti ti-refresh text-base"></i>{t.login.qr.refresh}</span>
+              </button>
+            </div>}
+
             <!-- Two-factor -->
             <div id="form-2fa" class="hidden space-y-5">
               <div class="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-center">
@@ -400,6 +423,6 @@ const iconButtonTextClass = "btn-text flex items-center justify-center gap-2";
 </style>
 
 <script type="module" define:vars={{ locale }}>
-  import initScript from "/scripts/extracted/pages/login-define-vars-script1.js?v=20261016-login-methods";
+  import initScript from "/scripts/extracted/pages/login-define-vars-script1.js?v=20261223-qr";
   void initScript({ locale });
 </script>

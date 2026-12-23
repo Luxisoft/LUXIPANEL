@@ -131,6 +131,20 @@ export default function components_settings_SettingsSecurityPanel(props: any) {
                     </div>
                   </div>
                 </label>
+                {/** Código QR: no cuenta como único método, necesita una sesión previa */}
+                <label className="flex items-start gap-3 rounded-xl border-2 border-border p-4 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                  <input type="checkbox" id="s-login-allow-qr" className="mt-0.5 h-4 w-4 accent-primary" defaultChecked />
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <i className="ti ti-qrcode text-sm text-violet-500"></i>
+                      <p className="text-sm font-medium">{t.settings.security.qr.name}</p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t.settings.security.qr.desc}</p>
+                    <span className="inline-flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+                      <i className="ti ti-info-circle text-xs"></i> {t.settings.security.qr.note}
+                    </span>
+                  </div>
+                </label>
               </div>
               {/** Aviso de mínimo 1 activo */}
               <p

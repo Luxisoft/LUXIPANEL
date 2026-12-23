@@ -12,7 +12,20 @@ const login = {
   "tabs": {
     "password": "Contraseña",
     "passkey": "Passkey",
-    "recovery": "Recuperación"
+    "recovery": "Recuperación",
+    "qr": "Código QR"
+  },
+  "qr": {
+    "alt": "Código QR para iniciar sesión",
+    "loading": "Preparando el código…",
+    "help": "Escanéalo desde la app LUXIPANEL: menú › Escanear QR para entrar en PC.",
+    "code": "Tu código:",
+    "confirm": "Confirma en tu teléfono. El número debe coincidir.",
+    "approved": "Ingreso autorizado. Entrando…",
+    "expired": "El código venció.",
+    "rejected": "El ingreso fue rechazado desde el teléfono.",
+    "unavailable": "No se pudo preparar el código. Inténtalo de nuevo.",
+    "refresh": "Actualizar código"
   },
   "labels": {
     "user": "Usuario",

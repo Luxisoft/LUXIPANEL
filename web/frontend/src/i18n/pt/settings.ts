@@ -287,6 +287,11 @@ const settings = {
       "verifying": "Verificando...",
       "btnManage": "Gerenciar"
     },
+    "qr": {
+      "name": "Código QR",
+      "desc": "Entre no computador escaneando um código com o app LUXIPANEL já conectado a este servidor.",
+      "note": "Precisa de outro método ativo."
+    },
     "twoFaStatus": {
       "groupTitle": "Status 2FA para esta conta",
       "badgeDisabled": "Desativado",
