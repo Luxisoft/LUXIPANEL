@@ -166,7 +166,6 @@ export function ChatPane(props: ChatPaneProps) {
           open={attachSourceOpen}
           support={support}
           provider={provider}
-          mode={mode}
           model={selectedModel || model}
           onClose={() => setAttachSourceOpen(false)}
           onAttachServerFiles={addFiles}

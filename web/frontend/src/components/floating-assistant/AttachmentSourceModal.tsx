@@ -23,7 +23,6 @@ interface AttachmentSourceModalProps {
   open: boolean;
   support: AttachmentSupportLike;
   provider: string;
-  mode: "api" | "cli";
   model?: string;
   onClose(): void;
   onAttachServerFiles(files: File[]): Promise<boolean | void>;
@@ -58,7 +57,6 @@ export function AttachmentSourceModal({
   open,
   support,
   provider,
-  mode,
   model,
   onClose,
   onAttachServerFiles,
@@ -128,10 +126,12 @@ export function AttachmentSourceModal({
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
-    const items = entries.filter((entry) => entry.name !== "." && entry.name !== "..");
+    // Folders to open and files the model takes; anything else is left out.
+    const items = entries.filter((entry) => entry.name !== "." && entry.name !== ".."
+      && (entry.isDir || entry.type === "dir" || support.accepts(guessMime(entry.name))));
     if (!term) return items;
     return items.filter((entry) => entry.name.toLowerCase().includes(term) || entry.path.toLowerCase().includes(term));
-  }, [entries, query]);
+  }, [entries, query, support]);
 
   const selectedCount = Object.keys(selected).length;
 
@@ -206,19 +206,12 @@ export function AttachmentSourceModal({
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <input
               value={query}
               onChange={(e) => setQuery(e.currentTarget.value)}
               placeholder={mt.searchPlaceholder}
-              className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+              className="h-10 w-full shrink-0 rounded-xl border border-border bg-background px-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
             />
-            <div className="text-xs text-muted-foreground">
-              {selectedCount > 0
-                ? formatAssistantMessage(mt.selectedCount, { count: selectedCount })
-                : formatAssistantMessage(mt.modeLabel, { mode: mode.toUpperCase() })}
-            </div>
-          </div>
 
           {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500">{error}</p>}
 
@@ -236,7 +229,6 @@ export function AttachmentSourceModal({
                 filtered.map((entry) => {
                   const isDir = entry.isDir || entry.type === "dir";
                   const mime = guessMime(entry.name);
-                  const supported = !isDir && support.accepts(mime);
                   return (
                     <div key={entry.path} className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border/50 px-4 py-2 last:border-b-0">
                       {isDir ? (
@@ -253,7 +245,7 @@ export function AttachmentSourceModal({
                           <i className={`ti ${mime.startsWith("image/") ? "ti-photo" : mime === "application/pdf" ? "ti-file-type-pdf" : "ti-file"} text-muted-foreground`} aria-hidden></i>
                           <div className="min-w-0">
                             <p className="truncate">{entry.name}</p>
-                            <p className="truncate text-[11px] text-muted-foreground">{supported ? mime : mt.unsupportedMime}</p>
+                            <p className="truncate text-[11px] text-muted-foreground">{mime}</p>
                           </div>
                         </div>
                       )}
@@ -266,11 +258,10 @@ export function AttachmentSourceModal({
                           {mt.open}
                         </button>
                       ) : (
-                        <label className={`inline-flex items-center gap-2 text-xs ${supported ? "cursor-pointer" : "cursor-not-allowed text-muted-foreground/60"}`}>
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs">
                           <input
                             type="checkbox"
                             checked={!!selected[entry.path]}
-                            disabled={!supported}
                             onChange={() => toggleSelected(entry.path, entry.name)}
                             className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                           />
@@ -287,7 +278,7 @@ export function AttachmentSourceModal({
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-border px-6 py-4">
-        <p className="text-xs text-muted-foreground">{mt.footerServer}</p>
+        <p className="text-xs text-muted-foreground" aria-live="polite">{selectedCount > 0 ? formatAssistantMessage(mt.selectedCount, { count: selectedCount }) : mt.footerServer}</p>
         <div className="flex items-center gap-2">
           <button
             type="button"
