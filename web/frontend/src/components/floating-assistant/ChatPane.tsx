@@ -58,7 +58,6 @@ export function ChatPane(props: ChatPaneProps) {
     ct,
     currentProjectId,
     editorPath,
-    fileInputRef,
     galleryIndex,
     mobileListOpen,
     modalProject,
@@ -126,8 +125,10 @@ export function ChatPane(props: ChatPaneProps) {
           attachments={convAttachments}
           imageUrls={attachmentImages}
           onOpenImage={(imageIndex) => setGalleryIndex(imageIndex)}
-          onUpload={support.enabled ? () => { setBrowserOpen(false); setAttachSourceOpen(true); } : undefined}
-          onDropFiles={support.enabled ? addFiles : undefined}
+          accept={support.acceptAttr}
+          formats={support.label || support.acceptAttr || provider}
+          onAddFiles={support.enabled ? addFiles : undefined}
+          onPickServer={support.enabled ? () => { setBrowserOpen(false); setAttachSourceOpen(true); } : undefined}
           onAttachExisting={support.enabled ? async (attachment) => {
             const response = await fetch(resolvePanelApiPath(attachment.url), { credentials: "include", headers: scopeHeaders() });
             if (!response.ok) throw new Error(`Attachment download failed: ${response.status}`);
@@ -168,7 +169,6 @@ export function ChatPane(props: ChatPaneProps) {
           mode={mode}
           model={selectedModel || model}
           onClose={() => setAttachSourceOpen(false)}
-          onPickLocal={() => fileInputRef.current?.click()}
           onAttachServerFiles={addFiles}
         />
       )}

@@ -216,7 +216,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   const selectionError = props.selectionFailed ? (ct.aiSelectionSaveError ?? "No se pudo guardar la IA elegida. Inténtalo de nuevo.") : null;
   const conversationOptions = useConversationOptions({ id: activeId, active: !!active, defaultApproval: approvalMode });
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   // Whether the view is "stuck" to the bottom. True while the user is at (or
@@ -730,7 +729,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     editPendingTrim,
     expandedConvAgents,
     expandedConvProjects,
-    fileInputRef,
     hasMore,
     i18n,
     isMobile,

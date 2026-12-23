@@ -64,7 +64,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     draft,
     dragDepthRef,
     editPendingTrim,
-    fileInputRef,
     hasMore,
     live,
     loadedCount,
@@ -75,7 +74,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     selectedModel,
     setActiveId,
     setAttachError,
-    setAttachSourceOpen,
     setAttachments,
     setChatLoading,
     setConfirmDelete,
@@ -517,17 +515,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     return next.length > 0;
   }
 
-  async function onFilesPicked(files: FileList | null) {
-    if (!files) return;
-    await addFiles(Array.from(files));
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  function openAttachSourceModal() {
-    setAttachError(null);
-    setAttachSourceOpen(true);
-  }
-
   /** Paste image clippings / screenshots from the clipboard (desktop/web). */
   async function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     if (!support.enabled) return;
@@ -589,10 +576,8 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     onChatDragLeave,
     onChatDragOver,
     onChatDrop,
-    onFilesPicked,
     onKeyDown,
     onPaste,
-    openAttachSourceModal,
     openConversation,
     renameConversation,
     send,

@@ -94,7 +94,6 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
     dragActive,
     editMessage,
     editQueuedMessage,
-    fileInputRef,
     hasMore,
     headerAgent,
     isMobile,
@@ -120,7 +119,6 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
     onChatDragOver,
     onChatDrop,
     onCloseDrawer,
-    onFilesPicked,
     onKeyDown,
     onPaste,
     onScrollerScroll,
@@ -617,7 +615,6 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
 
           {attachError && <p className="lxp-chat-alert lxp-chat-alert--attachment" role="alert">⚠ {attachError}</p>}
 
-          {support.enabled && <input ref={fileInputRef} type="file" multiple accept={support.acceptAttr} className="hidden" onChange={(event) => void onFilesPicked(event.target.files)} />}
           {!!currentAgentId && !agentCatalogReady && (vm.agentCatalogError
             ? <div role="alert" className="flex items-center justify-center gap-2 text-sm"><span>{marketMessages.error}</span><button type="button" className="min-h-11 rounded-md border border-border px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" onClick={vm.retryAgentCatalog}>{marketMessages.retry}</button></div>
             : <p role="status" className="text-center text-sm text-muted-foreground">{marketMessages.loading}</p>)}

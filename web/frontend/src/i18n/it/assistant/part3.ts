@@ -519,7 +519,7 @@ const assistantPart3 = {
     "emptyDocuments": "Nessun documento.",
     "attachToChat": "Allega alla chat",
     "uploadToChat": "Carica file nella chat",
-    "uploadHint": "Trascinali qui o fai clic per sceglierli",
+    "uploadHint": "Trascinali qui o scegli da dove prenderli",
     "attachFailed": "Impossibile allegare il file alla chat.",
     "mediaTitle": "Multimedia"
   },

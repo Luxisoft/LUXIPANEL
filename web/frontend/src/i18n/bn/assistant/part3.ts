@@ -520,7 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "মিডিয়া",
     "attachToChat": "চ্যাটে সংযুক্ত করুন",
     "uploadToChat": "চ্যাটে ফাইল আপলোড করুন",
-    "uploadHint": "এখানে টেনে আনুন অথবা বেছে নিতে ক্লিক করুন",
+    "uploadHint": "এখানে টেনে আনুন অথবা উৎস বেছে নিন",
     "attachFailed": "চ্যাটে ফাইলটি সংযুক্ত করা যায়নি।"
   },
   "teamBoard": {
