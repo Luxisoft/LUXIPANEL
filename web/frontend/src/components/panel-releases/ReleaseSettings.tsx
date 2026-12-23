@@ -30,13 +30,13 @@ export default function ReleaseSettings() {
     <p className="text-sm text-muted-foreground">Instalada: {status?.installed?.tag ?? status?.currentVersion ?? "—"}{status?.installed?.commit ? ` · ${status.installed.commit.slice(0, 12)}` : ""}</p>
     {status?.latest && <p className="text-sm">Última publicada: {status.latest.tag} · {status.latest.name}</p>}
     {status?.error && <p className="text-sm text-amber-600">{status.error}</p>}
-    <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor="panel-release-select" className="text-sm">Cambiar o restaurar versión</label>
-      <select id="panel-release-select" className="rounded-lg border border-border bg-background px-3 py-2 text-sm" value={selected} onChange={event => setSelected(event.target.value)} disabled={running || busy}>
+    <label htmlFor="panel-release-select" className="block text-sm">Cambiar o restaurar versión</label>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2" data-release-install-row>
+      <select id="panel-release-select" className="w-full min-w-0 truncate rounded-lg border border-border bg-background px-3 py-2 text-sm" value={selected} onChange={event => setSelected(event.target.value)} disabled={running || busy}>
         <option value="">Selecciona una Release</option>
         {choices.map(release => <option key={release.tag} value={release.tag}>{release.tag} · {release.name}</option>)}
       </select>
-      <button type="button" className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50" disabled={!selected || running || busy} onClick={() => void install()}>{running ? "En curso…" : "Instalar versión"}</button>
+      <button type="button" className="whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50" disabled={!selected || running || busy} onClick={() => void install()}>{running ? "En curso…" : "Instalar versión"}</button>
     </div>
     {status?.operation && <p className="text-sm" role="status">Operación {status.operation.tag}: {status.operation.status}{status.operation.stage ? ` · ${status.operation.stage}` : ""}{status.operation.error ? ` · ${status.operation.error}` : ""}{status.operation.rollbackError ? ` · Restauración fallida: ${status.operation.rollbackError}` : ""}</p>}
     {error && <p className="text-sm text-red-500" role="alert">{error}</p>}

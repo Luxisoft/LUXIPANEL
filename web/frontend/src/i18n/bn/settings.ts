@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "প্যানেল সেটিংস",
-    "subtitle": "LuxiPanel-এর গ্লোবাল কনফিগারেশন",
-    "autosave": "স্বয়ংক্রিয় সেভ"
+    "subtitle": "LuxiPanel-এর গ্লোবাল কনফিগারেশন"
   },
   "tabs": {
     "general": "সাধারণ",

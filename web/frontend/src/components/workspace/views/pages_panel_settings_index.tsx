@@ -15,7 +15,6 @@ import {
  * Configuración global del panel (solo admins)
  */
 import PanelLayout from "../module-frame";
-import { ModuleHeaderStatus } from "../ModuleHeaderStatus";
 import { getPageMessages } from "../view-context";
 import {
   buildCustomLayoutPalette,
@@ -398,7 +397,7 @@ export default function pages_panel_settings_index(props: any) {
             {/** Tab nav (estilo modules: underline + count badge).
          El badge contador solo se pinta en los tabs que reciben un número
          real (Seguridad / Credenciales / Uso de datos); el resto no lleva
-         badge. El estado se muestra en el encabezado del drawer. */}
+         badge. */}
             <div className="flex gap-1 overflow-x-auto border-b border-border pb-3 mb-5">
               {tabs.map((t: any) => {
                 const hasCount = ["security", "credentials"].includes(t.id);
@@ -429,13 +428,6 @@ export default function pages_panel_settings_index(props: any) {
                 );
               })}
             </div>
-            <ModuleHeaderStatus>
-              <div id="settings-autosave-status" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
-                {t.settings.header.autosave}
-              </div>
-            </ModuleHeaderStatus>
-
             {/** ── General ─────────────────────────────────────────── */}
             <SettingsGeneralPanel t={t} />
 

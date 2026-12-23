@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "إعدادات اللوحة",
-    "subtitle": "الإعداد العام لـ LuxiPanel",
-    "autosave": "حفظ تلقائي"
+    "subtitle": "الإعداد العام لـ LuxiPanel"
   },
   "tabs": {
     "general": "عام",

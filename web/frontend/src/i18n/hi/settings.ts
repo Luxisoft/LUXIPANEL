@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "पैनल सेटिंग्स",
-    "subtitle": "LUXIPANEL का वैश्विक कॉन्फ़िगरेशन",
-    "autosave": "स्वतः सहेजना"
+    "subtitle": "LUXIPANEL का वैश्विक कॉन्फ़िगरेशन"
   },
   "tabs": {
     "general": "सामान्य",

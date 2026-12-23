@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "パネル設定",
-    "subtitle": "LUXIPANELのグローバル設定",
-    "autosave": "自動保存"
+    "subtitle": "LUXIPANELのグローバル設定"
   },
   "tabs": {
     "general": "一般",

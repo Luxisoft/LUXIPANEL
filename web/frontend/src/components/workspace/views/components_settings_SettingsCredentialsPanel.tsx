@@ -11,7 +11,6 @@ import {
 import ModalNavbar from "./components_ui_ModalNavbar";
 import { GitCredentialFields } from "../credentials/GitCredentialFields";
 import { AssistantCredentialSettings } from "../credentials/AssistantCredentialSettings";
-import { useCredentialsLayout } from "../use-credentials-layout";
 import { DIALOG_CHROME } from "@/lib/ui-classes";
 export default function components_settings_SettingsCredentialsPanel(
   props: any,
@@ -31,7 +30,6 @@ export default function components_settings_SettingsCredentialsPanel(
     STORAGE_CREDENTIALS,
     MANAGED_CREDENTIALS,
   }=Astro.props;
-  useCredentialsLayout(Boolean(cred));
 
   return (
     <Fragment>
@@ -50,7 +48,7 @@ export default function components_settings_SettingsCredentialsPanel(
               {t.settings.credentials.empty}
             </div>
 
-            <div id="cred-grid" className="grid gap-4 lg:grid-cols-2">
+            <div id="cred-grid" className="grid gap-4">
               {TOKEN_CREDENTIALS.map((c: any) => (
                 <Fragment>
                   <div

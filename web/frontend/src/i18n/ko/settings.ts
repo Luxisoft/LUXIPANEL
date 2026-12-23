@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "패널 설정",
-    "subtitle": "LUXIPANEL 전역 설정",
-    "autosave": "자동 저장"
+    "subtitle": "LUXIPANEL 전역 설정"
   },
   "tabs": {
     "general": "일반",
