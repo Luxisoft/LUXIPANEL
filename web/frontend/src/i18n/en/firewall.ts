@@ -18,19 +18,28 @@ const firewall = {
     "btnInstallScanner": "Install",
     "scanProgress": "Scan progress",
     "scanAi": "AI analysis: 0%",
-    "noReports": "No completed audits. Start a new one to begin."
+    "noReports": "No completed audits. Start a new one to begin.",
+    "scannerInstalled": "Installed",
+    "scannerMissing": "Not installed",
+    "scannerUnknown": "Could not be checked"
   },
   "ufwRules": {
     "title": "UFW Rules",
     "btnNewRule": "New rule",
-    "loading": "Loading rules...",
     "btnAllowCloudflare": "Allow Cloudflare",
-    "searchLabel": "Search rules",
     "searchPlaceholder": "Search port, IP, or comment…"
   },
   "fail2ban": {
     "btnBanIp": "Ban IP",
-    "loading": "Loading jails..."
+    "missingTitle": "Fail2ban is not installed",
+    "missingDescription": "It blocks IPs that repeatedly fail to sign in. Install it to protect this server.",
+    "stoppedTitle": "Fail2ban is stopped",
+    "stoppedDescription": "No IP is blocked while it is not running.",
+    "errorTitle": "Fail2ban could not be checked",
+    "btnStart": "Start",
+    "starting": "Starting Fail2ban…",
+    "started": "Fail2ban is running.",
+    "installing": "Installing Fail2ban… this may take a few minutes."
   },
   "ruleDialog": {
     "title": "New UFW Rule",
@@ -47,7 +56,8 @@ const firewall = {
     "labelComment": "Comment (optional)",
     "placeholderComment": "Inbound SMTP",
     "btnCancel": "Cancel",
-    "btnAdd": "Add rule"
+    "btnAdd": "Add rule",
+    "portHint": "Empty: every port for that IP."
   },
   "banDialog": {
     "title": "Ban IP manually",
@@ -74,8 +84,6 @@ const firewall = {
   "labels": {
     "active": "Active",
     "inactive": "Inactive",
-    "bannedCount": "{count} banned",
-    "moreIps": "+{n} more",
     "installingText": "Installing UFW and Fail2ban… may take a few minutes.",
     "installSuccessText": "Firewall installed successfully.",
     "cfEdgeBlockQuestion": "Also block {ip} at Cloudflare edge?",
@@ -85,21 +93,18 @@ const firewall = {
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%",
-    "any": "any",
     "overallRisk": "Overall Risk",
     "unknown": "UNKNOWN",
     "keyThreats": "Key threats",
     "recommendations": "Recommendations",
     "findingsTitle": "Findings ({n})",
-    "moreFindingsCount": "+{n} more findings",
-    "from": "from"
+    "moreFindingsCount": "+{n} more findings"
   },
   "empty": {
-    "noRules": "No rules",
     "noJails": "No active jails"
   },
   "actions": {
-    "unban": "unban",
+    "unban": "Unblock",
     "blockInCloudflare": "Block on Cloudflare",
     "dismiss": "Dismiss"
   },
@@ -111,7 +116,9 @@ const firewall = {
     "disableFwBtn": "Yes, disable",
     "cfAllowMsg": "UFW rules will be added to allow 80/443 from official Cloudflare ranges. Continue?",
     "cfAllowTitle": "Allow Cloudflare IPs",
-    "cfAllowBtn": "Continue"
+    "cfAllowBtn": "Continue",
+    "sshWarning": "This includes SSH access: you could lose the connection to the server.",
+    "unbanMsg": "Unblock {ip} in {jail}?"
   },
   "toasts": {
     "ruleDeleted": "Rule deleted",
@@ -135,24 +142,22 @@ const firewall = {
     "reportOf": "Report of {date}"
   },
   "errors": {
-    "addRule": "Error adding rule"
+    "addRule": "Error adding rule",
+    "portOrIp": "Enter a port or a source IP.",
+    "rangeProtocol": "Choose TCP or UDP for a port range."
   },
   "runtime": {
     "statusError": "Could not check the status",
     "rulesLoadError": "Could not load the rules.",
-    "noMatchingRules": "No rules match the filter.",
     "loggingSaved": "Logging level saved.",
     "loggingSaveError": "Could not save the logging level."
   },
   "settingsUi": {
-    "rulesView": "Rule view",
     "ufwLog": "UFW log",
     "related": "Related",
     "title": "Firewall settings",
-    "description": "Personal filters and the active server’s UFW log.",
+    "description": "The active server’s UFW log and related modules.",
     "sectionsLabel": "Firewall settings sections",
-    "showActions": "Show actions",
-    "all": "All",
     "limit": "Limit",
     "serverSettingHint": "This setting changes the active server configuration.",
     "logLevel": "Logging level",
@@ -163,6 +168,23 @@ const firewall = {
     "full": "Full",
     "saveLevel": "Save level",
     "relatedModules": "Related modules"
+  },
+  "table": {
+    "number": "No.",
+    "source": "Source",
+    "direction": "Direction",
+    "comment": "Comment",
+    "in": "Incoming",
+    "out": "Outgoing",
+    "forward": "Forwarded",
+    "all": "All",
+    "blockedIps": "Blocked IPs",
+    "jails": "Jails",
+    "searchIp": "Search IP…",
+    "searchJail": "Search jail…",
+    "bannedNow": "Blocked now",
+    "bannedTotal": "Total blocked",
+    "failed": "Failed attempts"
   }
 } as const;
 

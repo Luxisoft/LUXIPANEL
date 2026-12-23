@@ -18,19 +18,28 @@ const firewall = {
     "btnInstallScanner": "Instalar",
     "scanProgress": "Progreso de escaneo",
     "scanAi": "Análisis IA: 0%",
-    "noReports": "No hay auditorías completadas. Inicia una nueva para comenzar."
+    "noReports": "No hay auditorías completadas. Inicia una nueva para comenzar.",
+    "scannerInstalled": "Instalado",
+    "scannerMissing": "No instalado",
+    "scannerUnknown": "No se pudo comprobar"
   },
   "ufwRules": {
     "title": "Reglas UFW",
     "btnNewRule": "Nueva regla",
-    "loading": "Cargando reglas...",
     "btnAllowCloudflare": "Permitir Cloudflare",
-    "searchLabel": "Buscar regla",
     "searchPlaceholder": "Buscar puerto, IP o comentario…"
   },
   "fail2ban": {
-    "btnBanIp": "Banear IP",
-    "loading": "Cargando jails..."
+    "btnBanIp": "Bloquear IP",
+    "missingTitle": "Fail2ban no está instalado",
+    "missingDescription": "Bloquea las IP que fallan muchas veces al iniciar sesión. Instálalo para proteger este servidor.",
+    "stoppedTitle": "Fail2ban está detenido",
+    "stoppedDescription": "Mientras no esté en marcha no bloquea ninguna IP.",
+    "errorTitle": "No se pudo consultar Fail2ban",
+    "btnStart": "Iniciar",
+    "starting": "Iniciando Fail2ban…",
+    "started": "Fail2ban está en marcha.",
+    "installing": "Instalando Fail2ban… puede tardar unos minutos."
   },
   "ruleDialog": {
     "title": "Nueva regla UFW",
@@ -47,15 +56,16 @@ const firewall = {
     "labelComment": "Comentario (opcional)",
     "placeholderComment": "SMTP entrante",
     "btnCancel": "Cancelar",
-    "btnAdd": "Agregar regla"
+    "btnAdd": "Agregar regla",
+    "portHint": "Vacío: todos los puertos de esa IP."
   },
   "banDialog": {
-    "title": "Banear IP manualmente",
+    "title": "Bloquear IP",
     "labelIp": "Dirección IP",
     "placeholderIp": "192.168.1.100",
-    "labelJail": "Jaula de Fail2ban",
+    "labelJail": "Jaula",
     "btnCancel": "Cancelar",
-    "btnBan": "Banear"
+    "btnBan": "Bloquear"
   },
   "auditReportDialog": {
     "title": "Reporte de auditoría de seguridad",
@@ -74,8 +84,6 @@ const firewall = {
   "labels": {
     "active": "Activo",
     "inactive": "Inactivo",
-    "bannedCount": "{count} baneadas",
-    "moreIps": "+{n} más",
     "installingText": "Instalando UFW y Fail2ban… puede tardar unos minutos.",
     "installSuccessText": "Firewall instalado correctamente.",
     "cfEdgeBlockQuestion": "¿Bloquear {ip} también en el borde de Cloudflare?",
@@ -85,21 +93,18 @@ const firewall = {
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%",
-    "any": "any",
     "overallRisk": "Riesgo General",
     "unknown": "DESCONOCIDO",
     "keyThreats": "Amenazas clave",
     "recommendations": "Recomendaciones",
     "findingsTitle": "Hallazgos ({n})",
-    "moreFindingsCount": "+{n} hallazgos más",
-    "from": "desde"
+    "moreFindingsCount": "+{n} hallazgos más"
   },
   "empty": {
-    "noRules": "Sin reglas",
-    "noJails": "Sin jails activos"
+    "noJails": "Sin jaulas activas"
   },
   "actions": {
-    "unban": "desbanear",
+    "unban": "Desbloquear",
     "blockInCloudflare": "Bloquear en Cloudflare",
     "dismiss": "Descartar"
   },
@@ -111,21 +116,23 @@ const firewall = {
     "disableFwBtn": "Sí, desactivar",
     "cfAllowMsg": "Se añadirán reglas UFW para permitir 80/443 desde los rangos oficiales de Cloudflare. ¿Continuar?",
     "cfAllowTitle": "Permitir IPs de Cloudflare",
-    "cfAllowBtn": "Continuar"
+    "cfAllowBtn": "Continuar",
+    "sshWarning": "Incluye el acceso SSH: podrías perder la conexión con el servidor.",
+    "unbanMsg": "¿Desbloquear {ip} en {jail}?"
   },
   "toasts": {
     "ruleDeleted": "Regla eliminada",
     "errorDelete": "Error al eliminar",
-    "ipUnbanned": "{ip} desbaneada",
-    "errorUnban": "Error al desbanear",
+    "ipUnbanned": "{ip} desbloqueada",
+    "errorUnban": "Error al desbloquear",
     "fwEnabled": "Firewall activado",
     "errorEnable": "Error al activar",
     "fwDisabled": "Firewall desactivado",
     "errorDisable": "Error al desactivar",
     "fwInstalled": "Firewall instalado",
     "ruleAdded": "Regla agregada",
-    "ipBanned": "{ip} baneada en {jail}",
-    "errorBan": "Error al banear",
+    "ipBanned": "{ip} bloqueada en {jail}",
+    "errorBan": "Error al bloquear",
     "cfRulesApplied": "Reglas de Cloudflare aplicadas ({applied})",
     "errorCfRules": "Error al aplicar reglas de Cloudflare",
     "errorStartAudit": "Error al iniciar auditoría",
@@ -135,24 +142,22 @@ const firewall = {
     "reportOf": "Reporte de {date}"
   },
   "errors": {
-    "addRule": "Error al agregar regla"
+    "addRule": "Error al agregar regla",
+    "portOrIp": "Indica un puerto o una IP de origen.",
+    "rangeProtocol": "Para un rango de puertos elige TCP o UDP."
   },
   "runtime": {
     "statusError": "No se pudo consultar el estado",
     "rulesLoadError": "No se pudieron cargar las reglas.",
-    "noMatchingRules": "Ninguna regla coincide con el filtro.",
     "loggingSaved": "Nivel de registro guardado.",
     "loggingSaveError": "No se pudo guardar el nivel de registro."
   },
   "settingsUi": {
-    "rulesView": "Vista de reglas",
     "ufwLog": "Registro UFW",
     "related": "Relacionados",
     "title": "Configuración de Firewall",
-    "description": "Filtros personales y registro UFW del servidor activo.",
+    "description": "Registro UFW del servidor activo y módulos relacionados.",
     "sectionsLabel": "Secciones de configuración de Firewall",
-    "showActions": "Mostrar acciones",
-    "all": "Todas",
     "limit": "Limitar",
     "serverSettingHint": "Este ajuste cambia la configuración del servidor activo.",
     "logLevel": "Nivel de registro",
@@ -163,6 +168,23 @@ const firewall = {
     "full": "Completo",
     "saveLevel": "Guardar nivel",
     "relatedModules": "Módulos relacionados"
+  },
+  "table": {
+    "number": "Nº",
+    "source": "Origen",
+    "direction": "Dirección",
+    "comment": "Comentario",
+    "in": "Entrada",
+    "out": "Salida",
+    "forward": "Reenvío",
+    "all": "Todos",
+    "blockedIps": "IPs bloqueadas",
+    "jails": "Jaulas",
+    "searchIp": "Buscar IP…",
+    "searchJail": "Buscar jaula…",
+    "bannedNow": "Bloqueadas ahora",
+    "bannedTotal": "Total bloqueadas",
+    "failed": "Intentos fallidos"
   }
 } as const;
 

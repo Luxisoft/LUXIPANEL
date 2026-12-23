@@ -25,8 +25,9 @@ const answers = [
   [/server-alerts\/channels$/, { publicKey: '', devices: { web: 2, mobile: 1 } }],
   [/server-alerts\/me\/preferences$/, { enabled: true, manual: true, scheduled: true, metrics: true, web: true, mobile: true, channels: { web: true, mobile: true }, kinds: {} }],
   [/server-alerts\/history$/, { items: [{ id: 'h1', title: 'Copia de seguridad terminada', createdAt: date, panel: 'sent', web: 'sent', mobile: 'skipped' }], total: 1, page: 1 }],
-  [/firewall\/status$/, { active: true, installed: true, defaults: { incoming: 'deny', outgoing: 'allow' }, rules: 2 }],
-  [/fail2ban\/jails$/, [{ name: 'sshd', enabled: true, bannedIps: ['203.0.113.10', '203.0.113.24'], banned: ['203.0.113.10'], currentlyBanned: 2, totalBanned: 14 }]],
+  [/firewall\/status$/, { ufw: { installed: true, active: true, logging: 'on (low)', rules: [] }, fail2ban: {} }],
+  [/firewall\/fail2ban$/, { installed: process.env.QA_FAIL2BAN !== 'missing', running: !process.env.QA_FAIL2BAN, error: process.env.QA_FAIL2BAN === 'error' ? 'sudo: a password is required' : null, jails: process.env.QA_FAIL2BAN ? [] : [{ name: 'sshd', currentlyBanned: 23, totalBanned: 140, totalFailed: 912, bannedIPs: [...Array.from({ length: 22 }, (_, i) => '203.0.113.' + (10 + i)), '2001:db8:85a3::8a2e:370:7334'] }, { name: 'nginx-http-auth', currentlyBanned: 0, totalBanned: 3, totalFailed: 18, bannedIPs: [] }] }],
+  [/security-audit\/scanners$/, { lynis: true, rkhunter: false, chkrootkit: false }],
   [/ui\/releases$/, { currentVersion: '2.1.2', installed: { tag: 'v2.1.2', commit: '70a773ac0000' }, latest: { tag: 'v2.1.2', name: 'LUXIPANEL 2.1.2' }, releases: rows(3, i => ({ tag: 'v2.1.' + (2 - i), name: 'LUXIPANEL 2.1.' + (2 - i) + ' con mejoras en los paneles laterales' })) }],
   [/modules\/installed$/, [{ id: 'mail', name: 'Correo', installed: true, enabled: true }, { id: 'backups', name: 'Copias de seguridad', installed: true, enabled: true }]],
   [/admin\/cache-modules$/, ['users/system', 'users/roles', 'mail/accounts', 'mail/autoresponders', 'databases/inventory', 'nginx/sites'].map((key, i) => ({ module: key.split('/')[0], collection: key.split('/')[1], source: i % 2 ? 'system-collector' : 'sidecar-mirror', collector: i % 2 ? 'users-roles' : undefined, defaultIntervalSeconds: 300, enabled: i !== 3, intervalSeconds: 300 + i * 60, lastCollectedAt: i === 3 ? null : now / 1000 - 120 * (i + 1), engineStat: i === 3 ? null : { bytes: 14000 * (i + 1), wallMs: 120 + i }, panelMetrics: { hitRatio: .92, avgDurationMs: 4, counts: {}, lastOutcome: null, observed: i === 3 ? 0 : 50 } }))],
@@ -35,6 +36,7 @@ const answers = [
   [/totp\/status$/, { enabled: false }], [/recovery\/status$/, { configured: false, enabled: false }],
 ];
 const tables = [
+  [/firewall\/rules$/, process.env.QA_EMPTY ? [] : [['22/tcp', 'LIMIT IN', 'Anywhere', 'SSH'], ['Anywhere', 'DENY IN', '203.0.113.4', null], ['80,443/tcp', 'ALLOW IN', '2400:cb00::/32', 'cloudflare'], ['Nginx Full', 'ALLOW IN', 'Anywhere', null], ['25/tcp (v6)', 'REJECT IN', 'Anywhere (v6)', 'Correo entrante bloqueado por IPv6'], ['53/udp', 'ALLOW OUT', 'Anywhere', null], ...rows(18, i => [8000 + i + '/tcp', 'ALLOW IN', '198.51.100.' + i, 'Servicio ' + i])].map(([to, action, from, comment], i) => ({ number: i + 1, to, action, from, comment }))],
   [/\/users$/, rows(6, i => ({ id: 'u' + i, username: 'usuario_' + i, displayName: 'Persona de ejemplo ' + i, uid: 1000 + i, home: '/home/usuario_' + i, shell: '/bin/bash', groups: ['www-data'], locked: i === 3, status: 'active' }))],
   [/\/accounts$/, rows(5, i => ({ id: 'a' + i, address: `contacto${i}@ejemplo.com`, domain: 'ejemplo.com', enabled: true, active: true, quotaMb: 1024, usedMb: 120 * i, createdAt: date }))],
   [/\/(jobs|cron)$/, rows(5, i => ({ id: 'j' + i, schedule: '*/15 * * * *', command: '/usr/local/bin/tarea-de-ejemplo --numero ' + i, user: 'root', enabled: true, comment: 'Tarea ' + i }))],

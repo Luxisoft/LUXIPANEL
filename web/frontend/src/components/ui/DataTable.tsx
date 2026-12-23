@@ -589,7 +589,7 @@ export function DataTable({
             >
               {filter.type === "select" ? (
                 <select
-                  className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+                  className="h-9 rounded-lg border border-input bg-background pl-3 pr-6 text-sm"
                   aria-label={filter.label}
                   value={filterState[filter.id] ?? ""}
                   onChange={(event) => updateFilter(filter.id, event.target.value)}

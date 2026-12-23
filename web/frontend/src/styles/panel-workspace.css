@@ -1091,7 +1091,7 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
 .lxp-module-bar [data-data-table-toolbar] > div:first-child > div:first-child { flex:1 1 8rem; }
 .lxp-module-bar [data-data-table-toolbar] select { max-width:100%; }
 .lxp-module-native-controls :is(input,select) { min-width:0; max-width:100%; }
-.lxp-internal-module :is(#rules-list,#jails-list,#jobs-list,#agents-list)[data-module-table-path] { overflow:auto; }
+.lxp-internal-module :is(#jobs-list,#agents-list)[data-module-table-path] { overflow:auto; }
 .lxp-internal-module :is(#jobs-list,#agents-list)[data-module-table-path] > div:last-child:not(:first-child) { position:sticky; bottom:0; background:var(--card); }
 .lxp-module-bar .lxp-workspace-header-actions { max-width:100%; }
 .lxp-internal-module [data-module-native-source-row] { display:none!important; }

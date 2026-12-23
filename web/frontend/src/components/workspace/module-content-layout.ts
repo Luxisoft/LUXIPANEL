@@ -35,7 +35,7 @@ export function layoutModuleContent(root: HTMLElement, mode: "table" | "mixed" |
     for (let node = pane.parentElement; node && content.contains(node); node = node.parentElement) node.setAttribute('data-module-content-frame', '');
     pane.setAttribute('data-module-pane', '');
     const cards = [...pane.querySelectorAll<HTMLElement>('section,article,form,aside,div')].filter(node =>
-      !excluded(node, root) && !node.matches('[role=alert],[role=status],[aria-live],[role=group],[role=tablist]') && !/(?:destructive|amber|red|emerald|orange)-/.test(node.className) && !node.closest('[data-module-table],[role=toolbar]') && !node.hasAttribute('data-module-table-path') &&
+      !excluded(node, root) && !node.matches('[role=alert],[role=status],[aria-live],[role=group],[role=tablist]') && !/(?:destructive|amber|yellow|red|emerald|orange)-/.test(node.className) && !node.closest('[data-module-table],[role=toolbar]') && !node.hasAttribute('data-module-table-path') &&
       (node.hasAttribute('data-module-card') || node.classList.contains('border') && /rounded/.test(node.className) || node.classList.contains('monitor-overview-card') || node.classList.contains('nginx-summary-card')));
     // A single existing outer card is the reference frame; otherwise the pane is.
     const anchors = [...pane.querySelectorAll<HTMLElement>('input:not([type=hidden]),select,textarea,button,table,[data-module-table],pre,canvas,p:not(:empty)')].filter(node => !excluded(node, root));
@@ -45,7 +45,7 @@ export function layoutModuleContent(root: HTMLElement, mode: "table" | "mixed" |
     for (const card of cards) if (card !== frame) card.dataset.moduleSurface = 'inner';
     // Bare forms and independent groups receive their own inner surface.
     for (const form of pane.querySelectorAll<HTMLElement>('form')) if (!excluded(form, root) && (!form.closest('[data-module-surface]') || form.closest('[data-module-surface]') === frame)) form.dataset.moduleSurface = 'inner';
-    for (const node of pane.querySelectorAll<HTMLElement>('div,section,main,article')) if (!excluded(node, root) && !node.hasAttribute('data-module-surface') && node.closest('[data-module-surface]') && !node.closest('[data-module-table]') && !/(?:destructive|amber|red|emerald|orange)-/.test(node.className) && /(?:^|\s)p[xy]?-(?:4|5|6|8)(?:\s|$)/.test(node.className)) node.setAttribute('data-module-card-body', '');
+    for (const node of pane.querySelectorAll<HTMLElement>('div,section,main,article')) if (!excluded(node, root) && !node.hasAttribute('data-module-surface') && node.closest('[data-module-surface]') && !node.closest('[data-module-table]') && !/(?:destructive|amber|yellow|red|emerald|orange)-/.test(node.className) && /(?:^|\s)p[xy]?-(?:4|5|6|8)(?:\s|$)/.test(node.className)) node.setAttribute('data-module-card-body', '');
     for (const node of [pane, ...pane.querySelectorAll<HTMLElement>('div,section,form,main,article')]) {
       if (excluded(node, root) || node.closest('[data-module-table]')) continue;
       if (node.hasAttribute('data-module-surface') || [...node.children].some(child => child.hasAttribute('data-module-surface')) || /\b(grid|space-y-(?:3|4|5|6|8|10|12))\b/.test(node.className)) { const style = getComputedStyle(node); node.dataset.moduleStack = style.display === 'grid' ? 'grid' : style.display === 'flex' && style.flexDirection === 'row' ? 'row' : 'column'; }

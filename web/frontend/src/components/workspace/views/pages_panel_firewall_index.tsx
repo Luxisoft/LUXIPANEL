@@ -18,6 +18,10 @@ import ModalNavbar from "./components_ui_ModalNavbar";
 import InstallModal from "./components_InstallModal";
 import ViewSettingsModal from "./components_ui_ViewSettingsModal";
 import SettingsSectionLayout from "./components_ui_SettingsSectionLayout";
+import DataTable from "../ModuleDataTable";
+import { ModuleSection, ModuleSubsections } from "../ModuleSections";
+import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
+import * as tables from "@/config/tables/firewall-table-config";
 import { hasAction } from "../view-context";
 import { getPageMessages } from "../view-context";
 export default function pages_panel_firewall_index(props: any) {
@@ -26,15 +30,16 @@ export default function pages_panel_firewall_index(props: any) {
   const Astro=context.forView(props,slots);
   const document=context.scope.document;
   const window=context.scope.window;
-  const t=getPageMessages(Astro,["firewall","panelLayout"]);
+  const t=getPageMessages(Astro,["firewall","panelLayout","components"]);
   const user=Astro.locals.user;
   const userModules=new Set(user?.modules??[]);
   const canUseSecurityAudit=
     user?.kind==="admin"||userModules.has("security-audit");
   const canManageFirewall=!!user&&hasAction(user,"firewall.manage");
   const fws=t.firewall.settingsUi;
+  const table={ scopedPreferences: true,i18n: t.components.dataTable,data: [] };
+  const unban=tables.buildUnbanAction(t.firewall);
   const firewallSettingsSections=[
-    { id: "rules",label: fws.rulesView,icon: "ti-adjustments-horizontal" },
     ...(canManageFirewall
       ? [{ id: "logging",label: fws.ufwLog,icon: "ti-file-text" }]
       :[]),
@@ -66,34 +71,6 @@ export default function pages_panel_firewall_index(props: any) {
               label={fws.sectionsLabel}
               sections={firewallSettingsSections}
             >
-              <section
-                id="firewall-settings-panel-rules"
-                data-lxp-settings-panel="rules"
-                role="tabpanel"
-                aria-labelledby="firewall-settings-tab-rules"
-                className="space-y-4 text-sm"
-              >
-                <h2 className="font-semibold">{fws.rulesView}</h2>
-                <label className="block">
-                  {fws.showActions}
-                  <select
-                    id="fw-filter-action"
-                    className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2"
-                  >
-                    <option value="">{fws.all}</option>
-                    <option value="ALLOW">
-                      {t.firewall.ruleDialog.optionAllow}
-                    </option>
-                    <option value="DENY">
-                      {t.firewall.ruleDialog.optionDeny}
-                    </option>
-                    <option value="REJECT">
-                      {t.firewall.ruleDialog.optionReject}
-                    </option>
-                    <option value="LIMIT">{fws.limit}</option>
-                  </select>
-                </label>
-              </section>
               {canManageFirewall&&(
                 <Fragment>
                   <section
@@ -101,7 +78,7 @@ export default function pages_panel_firewall_index(props: any) {
                     data-lxp-settings-panel="logging"
                     role="tabpanel"
                     aria-labelledby="firewall-settings-tab-logging"
-                    className="hidden space-y-4 text-sm"
+                    className="space-y-4 text-sm"
                   >
                     <h2 className="font-semibold">{fws.ufwLog}</h2>
                     <p className="text-xs text-muted-foreground">
@@ -135,7 +112,7 @@ export default function pages_panel_firewall_index(props: any) {
                 data-lxp-settings-panel="related"
                 role="tabpanel"
                 aria-labelledby="firewall-settings-tab-related"
-                className="hidden space-y-4 text-sm"
+                className={canManageFirewall? "hidden space-y-4 text-sm":"space-y-4 text-sm"}
               >
                 <h2 className="font-semibold">{fws.relatedModules}</h2>
                 <div className="flex flex-col gap-2 text-xs">
@@ -268,65 +245,27 @@ export default function pages_panel_firewall_index(props: any) {
                     id="audit-scanners-grid"
                     className="mb-4 grid gap-2 sm:grid-cols-2"
                   >
-                    <div
-                      data-scanner="lynis"
+                    {["lynis","rkhunter","chkrootkit"].map(name => <div
+                      key={name}
+                      data-scanner={name}
                       className="audit-scanner-row flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2"
                     >
                       <div>
-                        <p className="text-sm font-medium">Lynis</p>
+                        <p className="text-sm font-medium">{name==="lynis"? "Lynis":name}</p>
                         <p className="audit-scanner-status text-xs text-muted-foreground">
                           {t.firewall.securityAudit.scannerChecking}
                         </p>
                       </div>
                       <button
-                        data-scanner-install="lynis"
+                        type="button"
+                        data-scanner-install={name}
                         className="hidden inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/20"
                       >
                         <i className="ti ti-download text-sm"></i>
                         {t.firewall.securityAudit.btnInstallScanner}
                       </button>
-                    </div>
-                    <div
-                      data-scanner="rkhunter"
-                      className="audit-scanner-row flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">rkhunter</p>
-                        <p className="audit-scanner-status text-xs text-muted-foreground">
-                          {t.firewall.securityAudit.scannerChecking}
-                        </p>
-                      </div>
-                      <button
-                        data-scanner-install="rkhunter"
-                        className="hidden inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/20"
-                      >
-                        <i className="ti ti-download text-sm"></i>
-                        {t.firewall.securityAudit.btnInstallScanner}
-                      </button>
-                    </div>
-                    <div
-                      data-scanner="chkrootkit"
-                      className="audit-scanner-row flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">chkrootkit</p>
-                        <p className="audit-scanner-status text-xs text-muted-foreground">
-                          {t.firewall.securityAudit.scannerChecking}
-                        </p>
-                      </div>
-                      <button
-                        data-scanner-install="chkrootkit"
-                        className="hidden inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/20"
-                      >
-                        <i className="ti ti-download text-sm"></i>
-                        {t.firewall.securityAudit.btnInstallScanner}
-                      </button>
-                    </div>
+                    </div>)}
                   </div>
-                  <pre
-                    id="audit-install-output"
-                    className="hidden mb-4 max-h-48 overflow-y-auto rounded-lg border border-yellow-500/30 bg-yellow-500/5 p-2 text-[11px] font-mono whitespace-pre-wrap"
-                  ></pre>
 
                   {/** Active audit progress */}
                   <div id="audit-progress" className="hidden space-y-4">
@@ -426,23 +365,17 @@ export default function pages_panel_firewall_index(props: any) {
                     </button>
                   </div>
                 </div>
-                <div className="border-b border-border px-5 py-3">
-                  <label className="sr-only" htmlFor="fw-rule-search">
-                    {t.firewall.ufwRules.searchLabel}
-                  </label>
-                  <input
-                    id="fw-rule-search"
-                    type="search"
-                    placeholder={t.firewall.ufwRules.searchPlaceholder}
-                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-                <div id="rules-list" className="divide-y divide-border">
-                  <div className="px-5 py-3 text-sm text-muted-foreground">
-                    {t.firewall.ufwRules.loading}
-                  </div>
-                </div>
-                <div id="rules-pagination" className="hidden"></div>
+                <p id="fw-rules-error" role="alert" className="hidden px-5 py-3 text-sm text-destructive"></p>
+                <DataTable
+                  {...table}
+                  tableId={tables.FW_RULES_TABLE_ID}
+                  title={t.firewall.ufwRules.title}
+                  columns={tables.buildRulesColumns(t.firewall)}
+                  filters={tables.buildRulesFilters(t.firewall)}
+                  rowActions={tables.buildRulesRowActions(t.firewall,t.components.dataTable.bulkDelete)}
+                  quickActions={BULK_DELETE_ONLY}
+                  valueBadges={tables.buildRulesBadges(t.firewall)}
+                />
               </div>
             </Fragment>
           )}
@@ -475,12 +408,54 @@ export default function pages_panel_firewall_index(props: any) {
                     </button>
                   </div>
                 </div>
-                <div id="jails-list" className="divide-y divide-border">
-                  <div className="px-5 py-3 text-sm text-muted-foreground">
-                    {t.firewall.fail2ban.loading}
+                <div
+                  id="f2b-notice"
+                  role="status"
+                  className="hidden m-5 rounded-xl border border-yellow-500/30 bg-yellow-500/10 p-4 text-sm text-yellow-700 dark:text-yellow-400"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-2 font-semibold">
+                        <i className="ti ti-alert-triangle"></i>
+                        <span id="f2b-notice-title"></span>
+                      </p>
+                      <p id="f2b-notice-text" className="mt-1 break-words"></p>
+                    </div>
+                    {canManageFirewall&&<button
+                      id="btn-f2b-fix"
+                      type="button"
+                      className="inline-flex shrink-0 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+                    ></button>}
                   </div>
                 </div>
-                <div id="jails-pagination" className="hidden"></div>
+                <div id="f2b-tables">
+                  <ModuleSubsections sections={[
+                    { id: "bans",label: t.firewall.table.blockedIps },
+                    { id: "jails",label: t.firewall.table.jails },
+                  ]}>
+                    <ModuleSection id="bans">
+                      <DataTable
+                        {...table}
+                        tableId={tables.FW_BANS_TABLE_ID}
+                        title={t.firewall.table.blockedIps}
+                        columns={tables.buildBansColumns(t.firewall)}
+                        filters={tables.buildBansFilters(t.firewall)}
+                        rowActions={[unban]}
+                        quickActions={[unban]}
+                      />
+                    </ModuleSection>
+                    <ModuleSection id="jails">
+                      <DataTable
+                        {...table}
+                        tableId={tables.FW_JAILS_TABLE_ID}
+                        title={t.firewall.table.jails}
+                        columns={tables.buildJailsColumns(t.firewall)}
+                        filters={tables.buildJailsFilters(t.firewall)}
+                        rowActions={tables.buildJailsRowActions(t.firewall)}
+                      />
+                    </ModuleSection>
+                  </ModuleSubsections>
+                </div>
               </div>
             </Fragment>
           )}
@@ -508,7 +483,7 @@ export default function pages_panel_firewall_index(props: any) {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">
+                    <label className="text-sm font-medium" htmlFor="rule-action">
                       {t.firewall.ruleDialog.labelAction}
                     </label>
                     <select
@@ -518,6 +493,7 @@ export default function pages_panel_firewall_index(props: any) {
                       <option value="allow">
                         {t.firewall.ruleDialog.optionAllow}
                       </option>
+                      <option value="limit">{fws.limit}</option>
                       <option value="deny">
                         {t.firewall.ruleDialog.optionDeny}
                       </option>
@@ -527,7 +503,7 @@ export default function pages_panel_firewall_index(props: any) {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">
+                    <label className="text-sm font-medium" htmlFor="rule-proto">
                       {t.firewall.ruleDialog.labelProtocol}
                     </label>
                     <select
@@ -551,10 +527,11 @@ export default function pages_panel_firewall_index(props: any) {
                     <input
                       id="rule-port"
                       type="text"
-                      required
+                      aria-describedby="rule-port-hint"
                       placeholder={t.firewall.ruleDialog.placeholderPort}
                       className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
+                    <p id="rule-port-hint" className="text-xs text-muted-foreground">{t.firewall.ruleDialog.portHint}</p>
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium" htmlFor="rule-from">
@@ -616,6 +593,11 @@ export default function pages_panel_firewall_index(props: any) {
             />
             <form data-aux-form id="form-ban" className="flex flex-col gap-4 px-6 py-5">
               <div data-aux-body>
+                <div
+                  id="ban-error"
+                  role="alert"
+                  className="hidden rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+                ></div>
 
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium" htmlFor="ban-ip">
@@ -638,9 +620,6 @@ export default function pages_panel_firewall_index(props: any) {
                     id="ban-jail"
                     className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
                   >
-                    <option value="sshd">sshd</option>
-                    <option value="postfix-sasl">postfix-sasl</option>
-                    <option value="nginx-http-auth">nginx-http-auth</option>
                   </select>
                 </div>
 

@@ -88,6 +88,9 @@ try {
               await page.evaluate(() => document.getElementById('dlg-server').close());
             } else await page.keyboard.press('Escape');
           }
+          // Sections inside a tab (Fail2ban, webhooks) keep their own table each.
+          const inner = page.locator('.lxp-module-section > [role=tablist]:visible > [role=tab]');
+          for (let j = 1; j < await inner.count(); j++) { await inner.nth(j).click(); await step(`${i + 1}-${title}-seccion-${await inner.nth(j).textContent()}`); }
           // Settings: open every credential card and every module section, and
           // measure that nothing inside touches the frame of its card.
           if (name === 'settings' && await page.locator('#panel-credentials:not(.hidden), #panel-modules:not(.hidden)').count()) {

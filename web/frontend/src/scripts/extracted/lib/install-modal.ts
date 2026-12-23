@@ -82,7 +82,11 @@ export async function runInstall(opts: InstallModalOptions): Promise<InstallModa
   }
   // Running state: spinner on, close disabled (avoid interrupting apt mid-run).
   spinner?.classList.remove("hidden");
-  if (statusEl) statusEl.textContent = opts.runningText ?? INSTALL_I18N.running;
+  if (statusEl) {
+    statusEl.textContent = opts.runningText ?? INSTALL_I18N.running;
+    // The modal is reused: drop the colour of the previous result.
+    statusEl.className = "text-muted-foreground";
+  }
   if (closeBtn) closeBtn.disabled = true;
 
   const res = await withSudo((sudoPassword?: string) =>

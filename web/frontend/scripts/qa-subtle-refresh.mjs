@@ -29,7 +29,7 @@ const MODULES = {
     make: (n, id, edited) => ({ id: n, address: `${id}@example.test`, domain: "example.test", quotaMb: edited ? 4321 : 1024, usedMb: 1, enabled: true }) },
   cron: { api: "/api/cron/jobs", refresh: live("cron/jobs"),
     make: (n, id, edited) => ({ id: `job-${n}`, schedule: edited ? "13 1 * * *" : "0 0 * * *", command: `/bin/${edited ? "qa-edited" : "true"}`, comment: id, enabled: true, managed: true }) },
-  firewall: { api: "/api/firewall/rules", refresh: live("firewall/rules"), section: "rules",
+  firewall: { api: "/api/firewall/rules", refresh: live("firewall/rules"), table: true, section: "rules",
     make: (n, id, edited) => ({ number: n, to: id, from: edited ? "qa-edited" : "Anywhere", action: "ALLOW" }) },
   backups: { api: "/api/backups/schedules", refresh: live("backup/schedules"), section: "schedules",
     make: (n, id, edited) => ({ id: n, name: id, schedule: edited ? "qa-edited" : "0 3 * * *", retainCount: 7, enabled: true, provider: "local" }) },

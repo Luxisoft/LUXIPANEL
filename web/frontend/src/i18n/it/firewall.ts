@@ -18,19 +18,28 @@ const firewall = {
     "btnInstallScanner": "Installa",
     "scanProgress": "Avanzamento scansione",
     "scanAi": "Analisi IA: 0%",
-    "noReports": "Nessun audit completato. Avvia uno nuovo per iniziare."
+    "noReports": "Nessun audit completato. Avvia uno nuovo per iniziare.",
+    "scannerInstalled": "Installato",
+    "scannerMissing": "Non installato",
+    "scannerUnknown": "Impossibile verificare"
   },
   "ufwRules": {
     "title": "Regole UFW",
     "btnNewRule": "Nuova regola",
-    "loading": "Caricamento regole...",
     "btnAllowCloudflare": "Consenti Cloudflare",
-    "searchLabel": "Cerca regola",
     "searchPlaceholder": "Cerca porta, IP o commento…"
   },
   "fail2ban": {
     "btnBanIp": "Banna IP",
-    "loading": "Caricamento jail..."
+    "missingTitle": "Fail2ban non è installato",
+    "missingDescription": "Blocca gli IP che falliscono ripetutamente l'accesso. Installalo per proteggere questo server.",
+    "stoppedTitle": "Fail2ban è fermo",
+    "stoppedDescription": "Finché non è in esecuzione non blocca alcun IP.",
+    "errorTitle": "Impossibile consultare Fail2ban",
+    "btnStart": "Avvia",
+    "starting": "Avvio di Fail2ban…",
+    "started": "Fail2ban è in esecuzione.",
+    "installing": "Installazione di Fail2ban… potrebbe richiedere alcuni minuti."
   },
   "ruleDialog": {
     "title": "Nuova regola UFW",
@@ -47,7 +56,8 @@ const firewall = {
     "labelComment": "Commento (facoltativo)",
     "placeholderComment": "SMTP in entrata",
     "btnCancel": "Annulla",
-    "btnAdd": "Aggiungi regola"
+    "btnAdd": "Aggiungi regola",
+    "portHint": "Vuoto: tutte le porte per quell'IP."
   },
   "banDialog": {
     "title": "Banna IP manualmente",
@@ -74,8 +84,6 @@ const firewall = {
   "labels": {
     "active": "Attivo",
     "inactive": "Inattivo",
-    "bannedCount": "{count} bloccati",
-    "moreIps": "+{n} altri",
     "installingText": "Installazione UFW e Fail2ban… potrebbe richiedere alcuni minuti.",
     "installSuccessText": "Firewall installato correttamente.",
     "cfEdgeBlockQuestion": "Bloccare anche {ip} al bordo di Cloudflare?",
@@ -88,18 +96,15 @@ const firewall = {
     "recommendations": "Raccomandazioni",
     "findingsTitle": "Risultati ({n})",
     "moreFindingsCount": "+{n} risultati in più",
-    "from": "da",
-    "any": "qualsiasi",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%"
   },
   "empty": {
-    "noRules": "Nessuna regola",
     "noJails": "Nessun jail attivo"
   },
   "actions": {
-    "unban": "sblocca",
+    "unban": "Sblocca",
     "blockInCloudflare": "Blocca in Cloudflare",
     "dismiss": "Scarta"
   },
@@ -111,7 +116,9 @@ const firewall = {
     "disableFwBtn": "Sì, disattiva",
     "cfAllowMsg": "Verranno aggiunte regole UFW per consentire 80/443 dai range ufficiali di Cloudflare. Continuare?",
     "cfAllowTitle": "Consenti IP Cloudflare",
-    "cfAllowBtn": "Continua"
+    "cfAllowBtn": "Continua",
+    "sshWarning": "Include l'accesso SSH: potresti perdere la connessione al server.",
+    "unbanMsg": "Sbloccare {ip} in {jail}?"
   },
   "toasts": {
     "ruleDeleted": "Regola eliminata",
@@ -135,24 +142,22 @@ const firewall = {
     "reportOf": "Report di {date}"
   },
   "errors": {
-    "addRule": "Errore nell'aggiunta regola"
+    "addRule": "Errore nell'aggiunta regola",
+    "portOrIp": "Indica una porta o un IP di origine.",
+    "rangeProtocol": "Per un intervallo di porte scegli TCP o UDP."
   },
   "runtime": {
     "statusError": "Impossibile verificare lo stato",
     "rulesLoadError": "Impossibile caricare le regole.",
-    "noMatchingRules": "Nessuna regola corrisponde al filtro.",
     "loggingSaved": "Livello di registrazione salvato.",
     "loggingSaveError": "Impossibile salvare il livello di registrazione."
   },
   "settingsUi": {
-    "rulesView": "Vista delle regole",
     "ufwLog": "Registro UFW",
     "related": "Correlati",
     "title": "Impostazioni firewall",
-    "description": "Filtri personali e registro UFW del server attivo.",
+    "description": "Registro UFW del server attivo e moduli correlati.",
     "sectionsLabel": "Sezioni delle impostazioni firewall",
-    "showActions": "Mostra azioni",
-    "all": "Tutte",
     "limit": "Limita",
     "serverSettingHint": "Questa impostazione modifica la configurazione del server attivo.",
     "logLevel": "Livello di registrazione",
@@ -163,6 +168,23 @@ const firewall = {
     "full": "Completo",
     "saveLevel": "Salva livello",
     "relatedModules": "Moduli correlati"
+  },
+  "table": {
+    "number": "N.",
+    "source": "Origine",
+    "direction": "Direzione",
+    "comment": "Commento",
+    "in": "In entrata",
+    "out": "In uscita",
+    "forward": "Inoltrato",
+    "all": "Tutti",
+    "blockedIps": "IP bloccati",
+    "jails": "Jail",
+    "searchIp": "Cerca IP…",
+    "searchJail": "Cerca jail…",
+    "bannedNow": "Bloccati ora",
+    "bannedTotal": "Totale bloccati",
+    "failed": "Tentativi falliti"
   }
 } as const;
 

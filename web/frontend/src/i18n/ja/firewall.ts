@@ -18,19 +18,28 @@ const firewall = {
     "btnInstallScanner": "インストール",
     "scanProgress": "スキャンの進行状況",
     "scanAi": "AI解析：0%",
-    "noReports": "完了した監査がありません。新しい監査を開始してください。"
+    "noReports": "完了した監査がありません。新しい監査を開始してください。",
+    "scannerInstalled": "インストール済み",
+    "scannerMissing": "未インストール",
+    "scannerUnknown": "確認できませんでした"
   },
   "ufwRules": {
     "title": "UFWルール",
     "btnNewRule": "新しいルール",
-    "loading": "ルールを読み込み中...",
     "btnAllowCloudflare": "Cloudflareを許可",
-    "searchLabel": "ルールを検索",
     "searchPlaceholder": "ポート、IP、コメントを検索…"
   },
   "fail2ban": {
     "btnBanIp": "IPをブロック",
-    "loading": "jailを読み込み中..."
+    "missingTitle": "Fail2ban がインストールされていません",
+    "missingDescription": "ログインに何度も失敗する IP をブロックします。このサーバーを保護するにはインストールしてください。",
+    "stoppedTitle": "Fail2ban は停止しています",
+    "stoppedDescription": "起動していない間は IP をブロックしません。",
+    "errorTitle": "Fail2ban を確認できませんでした",
+    "btnStart": "起動",
+    "starting": "Fail2ban を起動しています…",
+    "started": "Fail2ban は動作中です。",
+    "installing": "Fail2ban をインストールしています… 数分かかることがあります。"
   },
   "ruleDialog": {
     "title": "新しいUFWルール",
@@ -47,7 +56,8 @@ const firewall = {
     "labelComment": "コメント（任意）",
     "placeholderComment": "受信SMTP",
     "btnCancel": "キャンセル",
-    "btnAdd": "ルールを追加"
+    "btnAdd": "ルールを追加",
+    "portHint": "空欄: その IP の全ポート。"
   },
   "banDialog": {
     "title": "IPを手動でブロック",
@@ -74,8 +84,6 @@ const firewall = {
   "labels": {
     "active": "有効",
     "inactive": "無効",
-    "bannedCount": "{count}件Ban済み",
-    "moreIps": "+{n} 件以上",
     "installingText": "UFWとFail2banをインストール中…数分かかる場合があります。",
     "installSuccessText": "ファイアウォールを正常にインストールしました。",
     "cfEdgeBlockQuestion": "{ip}をCloudflareエッジでもブロックしますか？",
@@ -88,18 +96,15 @@ const firewall = {
     "recommendations": "推奨事項",
     "findingsTitle": "検出結果（{n}）",
     "moreFindingsCount": "+{n} 件の検出",
-    "from": "送信元",
-    "any": "すべて",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%"
   },
   "empty": {
-    "noRules": "ルールなし",
     "noJails": "アクティブなJailなし"
   },
   "actions": {
-    "unban": "BAN解除",
+    "unban": "ブロック解除",
     "blockInCloudflare": "Cloudflareでブロック",
     "dismiss": "閉じる"
   },
@@ -111,7 +116,9 @@ const firewall = {
     "disableFwBtn": "はい、無効にする",
     "cfAllowMsg": "Cloudflareの公式IPレンジからの80/443を許可するUFWルールが追加されます。続行しますか？",
     "cfAllowTitle": "CloudflareのIPを許可",
-    "cfAllowBtn": "続行"
+    "cfAllowBtn": "続行",
+    "sshWarning": "SSH アクセスが含まれます。サーバーに接続できなくなる可能性があります。",
+    "unbanMsg": "{jail} の {ip} のブロックを解除しますか？"
   },
   "toasts": {
     "ruleDeleted": "ルールを削除しました",
@@ -135,24 +142,22 @@ const firewall = {
     "reportOf": "{date} のレポート"
   },
   "errors": {
-    "addRule": "ルールの追加エラー"
+    "addRule": "ルールの追加エラー",
+    "portOrIp": "ポートまたは送信元 IP を入力してください。",
+    "rangeProtocol": "ポート範囲には TCP か UDP を選択してください。"
   },
   "runtime": {
     "statusError": "状態を確認できませんでした",
     "rulesLoadError": "ルールを読み込めませんでした。",
-    "noMatchingRules": "フィルターに一致するルールはありません。",
     "loggingSaved": "ログレベルを保存しました。",
     "loggingSaveError": "ログレベルを保存できませんでした。"
   },
   "settingsUi": {
-    "rulesView": "ルール表示",
     "ufwLog": "UFWログ",
     "related": "関連",
     "title": "ファイアウォール設定",
-    "description": "個人用フィルターとアクティブなサーバーのUFWログ。",
+    "description": "アクティブなサーバーの UFW ログと関連モジュール。",
     "sectionsLabel": "ファイアウォール設定の項目",
-    "showActions": "操作を表示",
-    "all": "すべて",
     "limit": "制限",
     "serverSettingHint": "この設定はアクティブなサーバーの構成を変更します。",
     "logLevel": "ログレベル",
@@ -163,6 +168,23 @@ const firewall = {
     "full": "すべて",
     "saveLevel": "レベルを保存",
     "relatedModules": "関連モジュール"
+  },
+  "table": {
+    "number": "番号",
+    "source": "送信元",
+    "direction": "方向",
+    "comment": "コメント",
+    "in": "受信",
+    "out": "送信",
+    "forward": "転送",
+    "all": "すべて",
+    "blockedIps": "ブロック中の IP",
+    "jails": "ジェイル",
+    "searchIp": "IP を検索…",
+    "searchJail": "ジェイルを検索…",
+    "bannedNow": "現在ブロック中",
+    "bannedTotal": "ブロック合計",
+    "failed": "失敗した試行"
   }
 } as const;
 

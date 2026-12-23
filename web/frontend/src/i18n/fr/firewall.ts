@@ -18,19 +18,28 @@ const firewall = {
     "btnInstallScanner": "Installer",
     "scanProgress": "Progression de l'analyse",
     "scanAi": "Analyse IA : 0 %",
-    "noReports": "Aucun audit terminé. Lancez-en un nouveau pour commencer."
+    "noReports": "Aucun audit terminé. Lancez-en un nouveau pour commencer.",
+    "scannerInstalled": "Installé",
+    "scannerMissing": "Non installé",
+    "scannerUnknown": "Vérification impossible"
   },
   "ufwRules": {
     "title": "Règles UFW",
     "btnNewRule": "Nouvelle règle",
-    "loading": "Chargement des règles...",
     "btnAllowCloudflare": "Autoriser Cloudflare",
-    "searchLabel": "Rechercher une règle",
     "searchPlaceholder": "Rechercher un port, une IP ou un commentaire…"
   },
   "fail2ban": {
     "btnBanIp": "Bannir l'IP",
-    "loading": "Chargement des jails..."
+    "missingTitle": "Fail2ban n'est pas installé",
+    "missingDescription": "Il bloque les IP qui échouent plusieurs fois à se connecter. Installez-le pour protéger ce serveur.",
+    "stoppedTitle": "Fail2ban est arrêté",
+    "stoppedDescription": "Aucune IP n'est bloquée tant qu'il n'est pas démarré.",
+    "errorTitle": "Impossible de consulter Fail2ban",
+    "btnStart": "Démarrer",
+    "starting": "Démarrage de Fail2ban…",
+    "started": "Fail2ban est démarré.",
+    "installing": "Installation de Fail2ban… cela peut prendre quelques minutes."
   },
   "ruleDialog": {
     "title": "Nouvelle règle UFW",
@@ -47,7 +56,8 @@ const firewall = {
     "labelComment": "Commentaire (optionnel)",
     "placeholderComment": "SMTP entrant",
     "btnCancel": "Annuler",
-    "btnAdd": "Ajouter la règle"
+    "btnAdd": "Ajouter la règle",
+    "portHint": "Vide : tous les ports pour cette IP."
   },
   "banDialog": {
     "title": "Bannir une IP manuellement",
@@ -74,8 +84,6 @@ const firewall = {
   "labels": {
     "active": "Actif",
     "inactive": "Inactif",
-    "bannedCount": "{count} bannies",
-    "moreIps": "+{n} plus",
     "installingText": "Installation de UFW et Fail2ban… cela peut prendre quelques minutes.",
     "installSuccessText": "Pare-feu installé avec succès.",
     "cfEdgeBlockQuestion": "Bloquer également {ip} au bord de Cloudflare ?",
@@ -88,18 +96,15 @@ const firewall = {
     "recommendations": "Recommandations",
     "findingsTitle": "Résultats ({n})",
     "moreFindingsCount": "+{n} résultats supplémentaires",
-    "from": "depuis",
-    "any": "tous",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%"
   },
   "empty": {
-    "noRules": "Aucune règle",
     "noJails": "Aucun jail actif"
   },
   "actions": {
-    "unban": "débannir",
+    "unban": "Débloquer",
     "blockInCloudflare": "Bloquer dans Cloudflare",
     "dismiss": "Rejeter"
   },
@@ -111,12 +116,14 @@ const firewall = {
     "disableFwBtn": "Oui, désactiver",
     "cfAllowMsg": "Les règles UFW seront ajoutées pour autoriser 80/443 depuis les plages officielles de Cloudflare. Continuer ?",
     "cfAllowTitle": "Autoriser les IPs de Cloudflare",
-    "cfAllowBtn": "Continuer"
+    "cfAllowBtn": "Continuer",
+    "sshWarning": "Cela inclut l'accès SSH : vous pourriez perdre la connexion au serveur.",
+    "unbanMsg": "Débloquer {ip} dans {jail} ?"
   },
   "toasts": {
     "ruleDeleted": "Règle supprimée",
     "errorDelete": "Erreur lors de la suppression",
-    "ipUnbanned": "{ip} débannies",
+    "ipUnbanned": "{ip} débloquée",
     "errorUnban": "Erreur lors du débannissement",
     "fwEnabled": "Pare-feu activé",
     "errorEnable": "Erreur lors de l'activation",
@@ -135,24 +142,22 @@ const firewall = {
     "reportOf": "Rapport du {date}"
   },
   "errors": {
-    "addRule": "Erreur lors de l'ajout de la règle"
+    "addRule": "Erreur lors de l'ajout de la règle",
+    "portOrIp": "Indiquez un port ou une IP source.",
+    "rangeProtocol": "Choisissez TCP ou UDP pour une plage de ports."
   },
   "runtime": {
     "statusError": "Impossible de vérifier l’état",
     "rulesLoadError": "Impossible de charger les règles.",
-    "noMatchingRules": "Aucune règle ne correspond au filtre.",
     "loggingSaved": "Niveau de journalisation enregistré.",
     "loggingSaveError": "Impossible d’enregistrer le niveau de journalisation."
   },
   "settingsUi": {
-    "rulesView": "Vue des règles",
     "ufwLog": "Journal UFW",
     "related": "Associés",
     "title": "Paramètres du pare-feu",
-    "description": "Filtres personnels et journal UFW du serveur actif.",
+    "description": "Journal UFW du serveur actif et modules liés.",
     "sectionsLabel": "Sections des paramètres du pare-feu",
-    "showActions": "Afficher les actions",
-    "all": "Toutes",
     "limit": "Limiter",
     "serverSettingHint": "Ce réglage modifie la configuration du serveur actif.",
     "logLevel": "Niveau de journalisation",
@@ -163,6 +168,23 @@ const firewall = {
     "full": "Complet",
     "saveLevel": "Enregistrer le niveau",
     "relatedModules": "Modules associés"
+  },
+  "table": {
+    "number": "N°",
+    "source": "Source",
+    "direction": "Direction",
+    "comment": "Commentaire",
+    "in": "Entrant",
+    "out": "Sortant",
+    "forward": "Transféré",
+    "all": "Tous",
+    "blockedIps": "IP bloquées",
+    "jails": "Jails",
+    "searchIp": "Rechercher une IP…",
+    "searchJail": "Rechercher un jail…",
+    "bannedNow": "Bloquées actuellement",
+    "bannedTotal": "Total bloquées",
+    "failed": "Tentatives échouées"
   }
 } as const;
 

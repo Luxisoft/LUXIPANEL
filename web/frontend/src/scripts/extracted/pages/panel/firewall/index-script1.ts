@@ -1,5 +1,4 @@
 import { fillField } from "/scripts/extracted/lib/dirty-form.js";
-import { patchMarkup, showListError } from "/scripts/extracted/lib/keyed-list.js";
   import { watchModuleData } from "/scripts/extracted/lib/live-data.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
   import { awaitJob } from "/scripts/extracted/lib/job-poll.js?v=1";
@@ -7,13 +6,16 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
   import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
   import { runInstall, bindInstallModalClose } from "/scripts/extracted/lib/install-modal.js?v=1";
   import { requestAssistant } from "/scripts/extracted/lib/assistant-request.js?v=1";
-  import { escapeHtml, escapeJsAttr } from "/scripts/extracted/lib/escape.js";
+  import { escapeHtml } from "/scripts/extracted/lib/escape.js";
   import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
   import { showToast as showSharedToast } from "/scripts/extracted/lib/toast.js";
   import { confirmMutateReload } from "/scripts/extracted/lib/crud.js";
   import { openDialog } from "/scripts/extracted/lib/dom.js";
   import { readScopedPreference, writeScopedPreference } from "/scripts/extracted/lib/scoped-preferences.js";
-  import { listPage, renderPagination } from "./pagination";
+  import { createTableFeed, DATATABLE_EVENTS } from "/scripts/extracted/lib/datatable-events.js";
+  import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
+  import { FW_BANS_TABLE_ID, FW_JAILS_TABLE_ID, FW_RULES_TABLE_ID } from "@/config/tables/firewall-table-config";
+  import { banRows, jailRows, opensSsh, ruleRow, type Jail, type UfwRule } from "./rows";
 
   // F-03/T-08: trío i18n compartido; solo cambia el id del payload.
   const { loadI18n, t, fmt } = createPageI18n("firewall-i18n");
@@ -42,9 +44,10 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
   // response, so we detect the abort via `signal.aborted` (see startAudit).
   let auditAbort: AbortController | null = null;
   let auditSupported: boolean | null = null;
-  let firewallRules: any[] = [];
-  let fail2banJails: any[] = [];
-  let rulesPage = 0, jailsPage = 0;
+  let scannersRun = 0;
+  let fail2banJails: Jail[] = [];
+  const feed = createTableFeed([FW_RULES_TABLE_ID, FW_BANS_TABLE_ID, FW_JAILS_TABLE_ID]);
+  feed.bindReady();
   let activeFirewallTab = "";
   let firewallInstalled: boolean | null = null;
 
@@ -98,7 +101,7 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     if (load) {
       if (tab === "rules") void loadRules();
       else if (tab === "fail2ban") void loadJails();
-      else void loadAuditReports();
+      else { void loadAuditReports(); void loadScanners(); }
     }
   }
 
@@ -154,122 +157,86 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     const myRun = ++rulesRun;
     const res = await api.get<any>("/api/firewall/rules");
     if (myRun !== rulesRun || !isActiveRun(epoch)) return;
+    const error = document.getElementById("fw-rules-error");
+    error?.classList.toggle("hidden", res.ok);
     if (!res.ok) {
-      const el = document.getElementById("rules-list");
-      const message = res.error || t("runtime.rulesLoadError", "No se pudieron cargar las reglas.");
-      if (showListError(el, message)) return;
-      if (el) el.textContent = message;
-      renderPagination(document.getElementById("rules-pagination"), 0, 0, () => {});
+      if (error) error.textContent = res.error || t("runtime.rulesLoadError", "No se pudieron cargar las reglas.");
+      // Rules already on screen stay: a failed refresh is not an empty firewall.
+      if (!feed.cache[FW_RULES_TABLE_ID]) feed.publish(FW_RULES_TABLE_ID, []);
       return;
     }
-    firewallRules = (res.data as any)?.rules ?? res.data ?? [];
-    renderRules();
+    const rules: UfwRule[] = (res.data as any)?.rules ?? res.data ?? [];
+    feed.publish(FW_RULES_TABLE_ID, rules.map((rule) => ruleRow(rule, t)));
   }
 
-  function renderRules() {
-    const el = document.getElementById("rules-list");
-    if (!el) return;
-    const search = (document.getElementById("fw-rule-search") as HTMLInputElement | null)?.value.trim().toLowerCase() || "";
-    const actionFilter = readScopedPreference("firewall", "action-filter", "");
-    const visible = firewallRules.filter((rule) =>
-      (!actionFilter || String(rule.action || "").toUpperCase().split(/\s+/)[0] === actionFilter)
-      && (!search || [rule.to, rule.from, rule.action, rule.comment].some((value) => String(value || "").toLowerCase().includes(search))));
-    const page = listPage(visible, rulesPage);
-    rulesPage = page.page;
-    renderPagination(document.getElementById("rules-pagination"), rulesPage, visible.length, next => { rulesPage = next; renderRules(); });
-    if (visible.length === 0) {
-      patchMarkup(el, `<div class="px-5 py-5 text-center text-sm text-muted-foreground">${firewallRules.length ? t("runtime.noMatchingRules", "Ninguna regla coincide con el filtro.") : t("empty.noRules", "Sin reglas")}</div>`);
-      return;
-    }
-    // UFW renumbers rules after a deletion, so the number is not an identity.
-    patchMarkup(el, page.items.map((r: any) => {
-      const action = String(r.action ?? "").toUpperCase();
-      const allowish = action === "ALLOW" || action === "LIMIT";
-      const badgeCls = allowish ? "bg-emerald-500/10 text-emerald-500" : "bg-destructive/10 text-destructive";
-      const dest = r.to && String(r.to).trim() ? esc(r.to) : t("labels.any", "any");
-      return `
-      <div data-key="${esc(JSON.stringify([r.action, r.to, r.from, r.comment]))}" class="flex items-center justify-between px-5 py-2.5">
-        <div class="flex items-center gap-3">
-          <span class="inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${badgeCls}">
-            ${esc(action || "ALLOW")}
-          </span>
-          <span class="text-sm font-medium font-mono">${dest}</span>
-          ${r.from && r.from !== "any" ? `<span class="text-xs text-muted-foreground">${t("labels.from", "from")} ${esc(r.from)}</span>` : ""}
-          ${r.comment ? `<span class="text-xs text-muted-foreground italic">${esc(r.comment)}</span>` : ""}
-        </div>
-        <button onclick="analyzeRuleWithAssistant(${Number(r.number)})" class="rounded-md p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-primary" title="${t("aiAssistant.analyzeRule", "Analizar con IA")}">
-          <i class="ti ti-sparkles text-sm"></i>
-        </button>
-        <button onclick="deleteRule(${Number(r.number)})" class="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
-          <i class="ti ti-trash text-sm"></i>
-        </button>
-      </div>`;
-    }).join(""));
+  /**
+   * Remote changes are applied by a queue after the request is accepted. Wait
+   * for it and report its failure: accepted does not mean UFW took the rule.
+   */
+  async function settled(res: any): Promise<{ ok: boolean; error?: string; data?: unknown }> {
+    const job = res.data?.job ?? res.job;
+    if (!res.ok || !job?.id || job.mode === "applied") return res;
+    await awaitJob(res);
+    const status = await api.get<any>(`/api/jobs/${encodeURIComponent(job.id)}`);
+    return status.ok && status.data?.state === "failed" ? { ok: false, error: status.data.error ?? undefined } : res;
+  }
+
+  type Fail2banFix = "install" | "start";
+  let fail2banFix: Fail2banFix = "install";
+
+  /** Say why there is nothing to list instead of showing an empty table. */
+  function showFail2banNotice(notice: { title: string; text: string; fix?: Fail2banFix } | null) {
+    document.getElementById("f2b-notice")?.classList.toggle("hidden", !notice);
+    document.getElementById("f2b-tables")?.classList.toggle("hidden", !!notice);
+    document.getElementById("btn-ban-ip")?.classList.toggle("hidden", !!notice);
+    if (!notice) return;
+    document.getElementById("f2b-notice-title")!.textContent = notice.title;
+    document.getElementById("f2b-notice-text")!.textContent = notice.text;
+    const button = document.getElementById("btn-f2b-fix");
+    if (!button) return;
+    button.classList.toggle("hidden", !notice.fix);
+    if (!notice.fix) return;
+    fail2banFix = notice.fix;
+    button.textContent = notice.fix === "install" ? t("securityAudit.btnInstallScanner", "Instalar") : t("fail2ban.btnStart", "Iniciar");
   }
 
   async function loadJails() {
     const epoch = firewallRunId;
     const myRun = ++jailsRun;
-    const res = await api.get<any>("/api/firewall/fail2ban/jails");
+    const res = await api.get<any>("/api/firewall/fail2ban");
     if (myRun !== jailsRun || !isActiveRun(epoch)) return;
-    if (!res.ok) {
-      const el = document.getElementById("jails-list");
-      const message = res.error || t("runtime.statusError", "No se pudo consultar el estado");
-      if (showListError(el, message)) return;
-      if (el) el.textContent = message;
-      renderPagination(document.getElementById("jails-pagination"), 0, 0, () => {});
-      return;
-    }
-    fail2banJails = (res.data as any)?.jails ?? res.data ?? [];
-    renderJails();
+    const state = res.data as any;
+    const failure = res.ok ? state?.error : res.error || t("runtime.statusError", "No se pudo consultar el estado");
+    if (failure) showFail2banNotice({ title: t("fail2ban.errorTitle", "No se pudo consultar Fail2ban"), text: String(failure) });
+    else if (!state?.installed) showFail2banNotice({ title: t("fail2ban.missingTitle", "Fail2ban no está instalado"), text: t("fail2ban.missingDescription", ""), fix: "install" });
+    else if (!state.running) showFail2banNotice({ title: t("fail2ban.stoppedTitle", "Fail2ban está detenido"), text: t("fail2ban.stoppedDescription", ""), fix: "start" });
+    else showFail2banNotice(null);
+    fail2banJails = failure ? [] : state?.jails ?? [];
+    feed.publish(FW_BANS_TABLE_ID, banRows(fail2banJails));
+    feed.publish(FW_JAILS_TABLE_ID, jailRows(fail2banJails));
   }
 
-  function renderJails() {
-    const el = document.getElementById("jails-list");
-    if (!el) return;
-    // Page the actual blocked addresses, keeping empty jails visible too.
-    // No IP is truncated behind an inaccessible "+ more" label.
-    const entries: { jail: any; ip?: string }[] = fail2banJails.flatMap(jail =>
-      jail.bannedIPs?.length ? jail.bannedIPs.map((ip: string) => ({ jail, ip })) : [{ jail }]);
-    const page = listPage(entries, jailsPage);
-    jailsPage = page.page;
-    renderPagination(document.getElementById("jails-pagination"), jailsPage, entries.length, next => { jailsPage = next; renderJails(); });
-    if (entries.length === 0) {
-      patchMarkup(el, `<div class="px-5 py-5 text-center text-sm text-muted-foreground">${t("empty.noJails", "Sin jails activos")}</div>`);
-      return;
-    }
-    const groups = new Map<any, string[]>();
-    for (const entry of page.items) {
-      if (!groups.has(entry.jail)) groups.set(entry.jail, []);
-      if (entry.ip) groups.get(entry.jail)!.push(entry.ip);
-    }
-    patchMarkup(el, [...groups].map(([j, ips]) => {
-      const count = j.currentlyBanned ?? j.bannedIPs?.length ?? 0;
-      return `
-      <div data-key="${esc(j.name)}" class="px-5 py-3">
-        <div class="flex items-center justify-between mb-1.5">
-          <span class="text-sm font-medium">${esc(j.name)}</span>
-          <span class="text-xs text-muted-foreground">${fmt(t("labels.bannedCount", "{count} baneadas"), { count })}</span>
-        </div>
-        ${ips.map((ip: string) => `
-          <div data-fail2ban-entry class="flex items-center justify-between ml-3 py-0.5">
-            <code class="text-xs text-muted-foreground">${esc(ip)}</code>
-            <button onclick="unbanIp('${escapeJsAttr(j.name)}', '${escapeJsAttr(ip)}')" class="text-xs text-primary hover:underline">${t("actions.unban", "desbanear")}</button>
-          </div>`).join("")}
-      </div>`;
-    }).join(""));
-  }
+  document.getElementById("btn-f2b-fix")?.addEventListener("click", async () => {
+    const install = fail2banFix === "install";
+    const started = t("fail2ban.started", "Fail2ban está en marcha.");
+    await runInstall({
+      id: "firewall",
+      endpoint: install ? "/api/firewall/install" : "/api/firewall/fail2ban/start",
+      body: install ? { ufw: false, fail2ban: true } : {},
+      runningText: install ? t("fail2ban.installing", "Instalando Fail2ban…") : t("fail2ban.starting", "Iniciando Fail2ban…"),
+      successText: started,
+    });
+    void loadJails();
+  });
 
-  (window as any).analyzeRuleWithAssistant = (number: number) => {
-    const rule = firewallRules.find((item) => Number(item.number) === Number(number));
-    if (!rule) return;
+  function analyzeRule(rule: any) {
     const prompt = fmt(
       t(
         "aiAssistant.promptRule",
         "Analiza esta regla UFW existente del servidor conectado. Explica qué tráfico permite o bloquea, evalúa sus riesgos y sugiere si debe mantenerse, ajustarse o reemplazarse. Si propones cambios, incluye los comandos exactos.\n\nRegla #{number}\nAcción: {action}\nDestino/puerto: {to}\nOrigen: {from}\nProtocolo: {proto}\nComentario: {comment}",
       ),
       {
-        number: Number(rule.number) || number,
+        number: Number(rule.number),
         action: String(rule.action ?? "—"),
         to: String(rule.to ?? "any"),
         from: String(rule.from ?? "any"),
@@ -278,55 +245,83 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
       },
     );
     askAssistant(prompt, "analyzeRule");
-  };
+  }
 
-  // E-04: secuencia "confirmar → mutar → toast → awaitJob → recargar" compartida.
-  (window as any).deleteRule = async (number: number) => {
-    // The list can be cached while UFW renumbers rules after a deletion. Send
-    // the rule's identity so the backend resolves its current position from a
-    // live status read instead of deleting whatever now occupies this number.
-    const rule = firewallRules.find((item) => Number(item.number) === number);
-    if (!rule) {
-      showToast(t("toasts.errorDelete", "No se encontró la regla; actualiza la lista."), false);
-      void loadRules();
-      return;
-    }
+  type RuleRow = ReturnType<typeof ruleRow>;
+  const ruleName = (row: RuleRow) => [`#${row.number}`, row.port, row.source, row.comment].filter((part) => part && part !== "—").join(" · ");
+  const sshWarning = (rows: RuleRow[]) => rows.some((row) => opensSsh(row._rule))
+    ? t("confirm.sshWarning", "Incluye el acceso SSH: podrías perder la conexión con el servidor.") : undefined;
+
+  /** The list can be cached and UFW renumbers after every deletion: the server
+   * finds the rule by its content in a live read, never by its number alone. */
+  async function removeRule({ _rule: rule }: RuleRow) {
     const signature = new URLSearchParams({
       to: String(rule.to ?? ""),
       from: String(rule.from ?? ""),
       action: String(rule.action ?? ""),
       comment: String(rule.comment ?? ""),
     });
+    return settled(await api.delete(`/api/firewall/rules/${rule.number}?${signature}`));
+  }
+
+  async function deleteRule(row: RuleRow) {
     await confirmMutateReload({
       confirm: {
-        message: fmt(t("confirm.deleteRuleMsg", "¿Eliminar la regla #{number}?"), { number }),
+        message: [fmt(t("confirm.deleteRuleMsg", "¿Eliminar la regla #{number}?"), { number: row.number }), `(${ruleName(row)})`, sshWarning([row])].filter(Boolean).join(" "),
         options: { title: t("confirm.deleteRuleTitle", "Eliminar regla"), variant: "danger" },
       },
-      request: () => api.delete(`/api/firewall/rules/${number}?${signature}`),
+      request: () => removeRule(row),
       toast: showToast,
       success: t("toasts.ruleDeleted", "Regla eliminada"),
-      error: t("toasts.errorDelete", "Error al eliminar"),
-      reload: () => { loadRules(); },
+      error: (res) => res.error || t("toasts.errorDelete", "Error al eliminar"),
+      reload: loadRules,
     });
-  };
+  }
 
-  (window as any).unbanIp = async (jail: string, ip: string) => {
-    const res = await api.post("/api/firewall/fail2ban/unban", { jail, ip });
-    if (res.ok) { showToast(fmt(t("toasts.ipUnbanned", "{ip} desbaneada"), { ip })); loadJails(); }
-    else showToast(t("toasts.errorUnban", "Error al desbanear"), false);
-  };
+  const requestUnban = (row: any) => api.post("/api/firewall/fail2ban/unban", { jail: row.jail, ip: row.ip });
+
+  window.addEventListener(DATATABLE_EVENTS.ROW_ACTION, (event: Event) => {
+    const { tableId, actionId, row } = (event as CustomEvent<any>).detail ?? {};
+    if (!row) return;
+    if (tableId === FW_RULES_TABLE_ID) {
+      if (actionId === "delete") void deleteRule(row);
+      else if (actionId === "analyze") analyzeRule(row._rule);
+    } else if (tableId === FW_JAILS_TABLE_ID && actionId === "ban") openBan(row.name);
+    else if (tableId === FW_BANS_TABLE_ID && actionId === "unban") {
+      void confirmMutateReload({
+        confirm: {
+          message: fmt(t("confirm.unbanMsg", "¿Desbloquear {ip} en {jail}?"), { ip: row.ip, jail: row.jail }),
+          options: { title: t("actions.unban", "Desbloquear"), confirmText: t("actions.unban", "Desbloquear") },
+        },
+        request: () => requestUnban(row),
+        toast: showToast,
+        success: fmt(t("toasts.ipUnbanned", "{ip} desbloqueada"), { ip: row.ip }),
+        error: (res) => res.error || t("toasts.errorUnban", "Error al desbloquear"),
+        reload: loadJails,
+      });
+    }
+  });
+
+  window.addEventListener(DATATABLE_EVENTS.QUICK_ACTION, (event: Event) => {
+    const detail = (event as CustomEvent<BulkDetail>).detail;
+    if (detail?.tableId === FW_RULES_TABLE_ID && detail.actionId === "delete") {
+      void runBulkAction(detail, { name: ruleName as (row: any) => string, warning: sshWarning(detail.rows as RuleRow[]), request: removeRule as (row: any) => ReturnType<typeof removeRule>, reload: loadRules });
+    } else if (detail?.tableId === FW_BANS_TABLE_ID && detail.actionId === "unban") {
+      void runBulkAction(detail, { name: (row) => String(row.ip), request: requestUnban, reload: loadJails });
+    }
+  });
 
   document.getElementById("btn-enable-fw")?.addEventListener("click", async () => {
     const res = await api.post("/api/firewall/enable");
     if (res.ok) { showToast(t("toasts.fwEnabled", "Firewall activado")); loadStatus(); }
-    else showToast(t("toasts.errorEnable", "Error al activar"), false);
+    else showToast(res.error || t("toasts.errorEnable", "Error al activar"), false);
   });
 
   document.getElementById("btn-disable-fw")?.addEventListener("click", async () => {
     if (!await openConfirm(t("confirm.disableFwMsg", "¿Desactivar el firewall? El servidor quedará sin protección de red."), { title: t("confirm.disableFwTitle", "Desactivar firewall"), confirmText: t("confirm.disableFwBtn", "Sí, desactivar"), variant: "danger" })) return;
     const res = await api.post("/api/firewall/disable");
     if (res.ok) { showToast(t("toasts.fwDisabled", "Firewall desactivado")); loadStatus(); }
-    else showToast(t("toasts.errorDisable", "Error al desactivar"), false);
+    else showToast(res.error || t("toasts.errorDisable", "Error al desactivar"), false);
   });
 
   // Install UFW + Fail2ban on the target through the shared install modal. The
@@ -355,6 +350,20 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
   document.getElementById("rule-close")?.addEventListener("click", () => (document.getElementById("dialog-rule") as HTMLDialogElement).close());
   document.getElementById("rule-cancel")?.addEventListener("click", () => (document.getElementById("dialog-rule") as HTMLDialogElement).close());
 
+  // Without a port the rule covers the whole IP, so there is no protocol to pick.
+  const rulePort = document.getElementById("rule-port") as HTMLInputElement | null;
+  const ruleProto = document.getElementById("rule-proto") as HTMLSelectElement | null;
+  let chosenProto = "tcp";
+  function syncRuleProtocol() {
+    if (!rulePort || !ruleProto) return;
+    const wholeIp = !rulePort.value.trim();
+    if (wholeIp && !ruleProto.disabled) chosenProto = ruleProto.value;
+    if (wholeIp || ruleProto.disabled) ruleProto.value = wholeIp ? "any" : chosenProto;
+    ruleProto.disabled = wholeIp;
+  }
+  rulePort?.addEventListener("input", syncRuleProtocol);
+  syncRuleProtocol();
+
   document.getElementById("form-rule")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const errEl = document.getElementById("rule-error")!;
@@ -362,15 +371,19 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     const body = {
       action: (document.getElementById("rule-action") as HTMLSelectElement).value,
       proto: (document.getElementById("rule-proto") as HTMLSelectElement).value,
-      port: (document.getElementById("rule-port") as HTMLInputElement).value,
-      from: (document.getElementById("rule-from") as HTMLInputElement).value || "any",
+      port: (document.getElementById("rule-port") as HTMLInputElement).value.trim(),
+      from: (document.getElementById("rule-from") as HTMLInputElement).value.trim() || "any",
       comment: (document.getElementById("rule-comment") as HTMLInputElement).value || undefined,
     };
-    const res = await api.post("/api/firewall/rules", body);
+    const invalid = !body.port && body.from === "any" ? t("errors.portOrIp", "Indica un puerto o una IP de origen.")
+      : body.port.includes(":") && !body.port.includes("/") && body.proto === "any" ? t("errors.rangeProtocol", "Para un rango de puertos elige TCP o UDP.") : "";
+    const submit = (e.currentTarget as HTMLFormElement).querySelector<HTMLButtonElement>("button[type=submit]");
+    if (submit) submit.disabled = true;
+    const res = invalid ? { ok: false, error: invalid } : await settled(await api.post("/api/firewall/rules", body));
+    if (submit) submit.disabled = false;
     if (res.ok) {
       (document.getElementById("dialog-rule") as HTMLDialogElement).close();
       showToast(t("toasts.ruleAdded", "Regla agregada"));
-      await awaitJob(res);
       loadRules();
       maybeOfferCloudflareEdgeBlock(body.action, body.from);
     } else {
@@ -379,20 +392,39 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     }
   });
 
-  document.getElementById("btn-ban-ip")?.addEventListener("click", () => openDialog("dialog-ban"));
+  /** Only the jails this server has: Fail2ban rejects any other name. */
+  function openBan(jail?: string) {
+    if (!fail2banJails.length) { showToast(t("empty.noJails", "Sin jaulas activas"), false); return; }
+    const select = document.getElementById("ban-jail") as HTMLSelectElement;
+    const chosen = jail ?? select.value;
+    select.replaceChildren(...fail2banJails.map(({ name }) => {
+      const option = document.createElement("option");
+      option.value = option.textContent = name;
+      return option;
+    }));
+    select.value = fail2banJails.some(({ name }) => name === chosen) ? chosen : fail2banJails[0]!.name;
+    document.getElementById("ban-error")?.classList.add("hidden");
+    openDialog("dialog-ban");
+  }
+  document.getElementById("btn-ban-ip")?.addEventListener("click", () => openBan());
   document.getElementById("ban-close")?.addEventListener("click", () => (document.getElementById("dialog-ban") as HTMLDialogElement).close());
   document.getElementById("ban-cancel")?.addEventListener("click", () => (document.getElementById("dialog-ban") as HTMLDialogElement).close());
 
   document.getElementById("form-ban")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const ip = (document.getElementById("ban-ip") as HTMLInputElement).value;
+    const ip = (document.getElementById("ban-ip") as HTMLInputElement).value.trim();
+    const error = document.getElementById("ban-error")!;
+    error.classList.add("hidden");
     const jail = (document.getElementById("ban-jail") as HTMLSelectElement).value;
     const res = await api.post("/api/firewall/fail2ban/ban", { ip, jail });
     if (res.ok) {
       (document.getElementById("dialog-ban") as HTMLDialogElement).close();
-      showToast(fmt(t("toasts.ipBanned", "{ip} baneada en {jail}"), { ip, jail }));
+      showToast(fmt(t("toasts.ipBanned", "{ip} bloqueada en {jail}"), { ip, jail }));
       loadJails();
-    } else showToast(t("toasts.errorBan", "Error al banear"), false);
+    } else {
+      error.textContent = res.error || t("toasts.errorBan", "Error al bloquear");
+      error.classList.remove("hidden");
+    }
   });
 
   // ---- CLOUDFLARE INTEGRATION ----
@@ -558,6 +590,27 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
     }).join("");
   }
 
+  async function loadScanners() {
+    if (!isSecurityAuditEnabled() || auditSupported === false) return;
+    const epoch = firewallRunId;
+    const myRun = ++scannersRun;
+    const res = await api.get<any>("/api/security-audit/scanners");
+    if (myRun !== scannersRun || !isActiveRun(epoch)) return;
+    document.querySelectorAll<HTMLElement>("[data-scanner]").forEach((row) => {
+      const installed = res.ok ? (res.data as any)?.[row.dataset.scanner!] === true : null;
+      const status = row.querySelector<HTMLElement>(".audit-scanner-status")!;
+      status.textContent = installed === null ? t("securityAudit.scannerUnknown", "No se pudo comprobar")
+        : installed ? t("securityAudit.scannerInstalled", "Instalado") : t("securityAudit.scannerMissing", "No instalado");
+      status.className = `audit-scanner-status text-xs ${installed ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`;
+      row.querySelector("[data-scanner-install]")?.classList.toggle("hidden", installed !== false);
+    });
+  }
+
+  document.querySelectorAll<HTMLButtonElement>("[data-scanner-install]").forEach((button) => button.addEventListener("click", async () => {
+    await runInstall({ id: "firewall", endpoint: `/api/security-audit/scanners/${button.dataset.scannerInstall}/install` });
+    void loadScanners();
+  }));
+
   async function startAudit() {
     if (!isSecurityAuditEnabled()) return;
     if (auditSupported === false) return;
@@ -711,17 +764,12 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
   const INIT_COOLDOWN_MS = SCRIPT_INIT_COOLDOWN_MS;
   function init() {
     if (!isFirewallPage()) return;
-    const liveRoot = document.getElementById("fw-rules-tbody") ?? document.getElementById("fw-rule-search");
+    const liveRoot = document.getElementById("fw-rules-panel");
     if (liveRoot) watchModuleData(["firewall/rules"], () => loadRules(), liveRoot);
     if (Date.now() - initLastAt < INIT_COOLDOWN_MS) return;
     initLastAt = Date.now();
     loadI18n();
-    const filter = document.getElementById("fw-filter-action") as HTMLSelectElement | null;
-    if (filter) {
-      filter.value = readScopedPreference("firewall", "action-filter", "");
-      filter.addEventListener("change", () => { writeScopedPreference("firewall", "action-filter", filter.value); rulesPage = 0; renderRules(); });
-    }
-    document.getElementById("fw-rule-search")?.addEventListener("input", () => { rulesPage = 0; renderRules(); });
+    feed.requestReady();
     document.querySelectorAll<HTMLButtonElement>("[data-firewall-tab]").forEach(button => {
       button.addEventListener("click", () => selectFirewallTab(button.dataset.firewallTab!));
       button.addEventListener("keydown", event => {
