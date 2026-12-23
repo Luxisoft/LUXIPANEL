@@ -56,6 +56,13 @@
           "microphonePermission": "El asistente IA del panel usa el micrófono para dictar mensajes por voz."
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "LUXIPANEL usa la cámara para escanear el código QR que autoriza tu ingreso en el PC.",
+          "microphonePermission": "El asistente IA del panel usa el micrófono para dictar mensajes por voz."
+        }
+      ],
       "react-native-iap",
       [
         "react-native-audio-api",

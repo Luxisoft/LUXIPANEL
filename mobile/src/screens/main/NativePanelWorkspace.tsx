@@ -34,6 +34,7 @@ import {
   Menu,
   MessageCircle,
   Plus,
+  QrCode,
   Search,
   Server,
   Terminal,
@@ -57,6 +58,7 @@ import { useAssistantChat, useAssistantSession } from "../../features/assistant/
 import { ConversationsDrawer } from "../../components/assistant/drawer/ConversationsDrawer";
 import { ProjectsModal } from "../../components/account/ProjectsModal";
 import { strings } from "../../components/assistant/strings";
+import { QrLoginScanner } from "../../components/QrLoginScanner";
 import { ModuleSettingsDrawer } from "../../components/ui/ModuleSettingsDrawer";
 import { AssistantSettingsTab } from "../../components/assistant-settings/AssistantSettingsTab";
 import { TOOL_MODULES, LUX_MODULES, CORE_MODULES } from "../../features/app/luxipanel-modules";
@@ -575,6 +577,7 @@ export function WorkspaceSurface({
     setDrawer(null);
   };
   const openHistory = useCallback(() => setDrawer("history"), [setDrawer]);
+  const [qrLogin, setQrLogin] = useState(false);
   const openSettings = useCallback(() => { setSettingsVisited(true); setSettings(true); }, []);
   useEffect(() => {
     if (!active) return;
@@ -725,6 +728,10 @@ export function WorkspaceSurface({
             </ModuleSettingsDrawer>
           </NativeModuleContext.Provider>
         )}
+        {/* Always the server of this session, even while managing another one. */}
+        <NativeModuleContext.Provider value={{ ...context, visible: active }}>
+          <QrLoginScanner visible={qrLogin && active} onClose={() => setQrLogin(false)} panelId={connection.panelId} token={token} language={language} />
+        </NativeModuleContext.Provider>
         {drawer === "history" || drawer === "modules" ? (
           <Pressable
             style={styles.backdrop}
@@ -838,7 +845,11 @@ export function WorkspaceSurface({
                 <Text numberOfLines={1} ellipsizeMode="head" style={{ color: darkRail.textSecondary, fontSize: 13, flex: 1 }}>{chatProjectPath ?? selectedProjectLabel}</Text>
                 <ChevronDown size={14} color={darkRail.textMuted} />
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={onLogout} style={[styles.create, { height: 44, borderTopWidth: 1, borderColor: darkRail.border, marginTop: 4 }]}>
+              <Pressable testID="workspace-qr-login" accessibilityRole="button" onPress={() => { setDrawer(null); setQrLogin(true); }} style={[styles.create, { height: 44, borderTopWidth: 1, borderColor: darkRail.border, marginTop: 4 }]}>
+                <QrCode size={18} color={darkRail.brand} />
+                <Text style={{ color: darkRail.textPrimary, fontSize: 14, flexShrink: 1 }}>{nativeText("Escanear QR para entrar en PC", undefined, language)}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={onLogout} style={[styles.create, { height: 44 }]}>
                 <LogOut size={18} color={darkRail.textMuted} />
                 <Text style={{ color: darkRail.textPrimary, fontSize: 14 }}>{labels.actions.closeSession}</Text>
               </Pressable>

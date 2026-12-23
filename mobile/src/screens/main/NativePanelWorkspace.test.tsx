@@ -7,7 +7,7 @@ vi.mock('react-native',()=>({View:'View',Pressable:'Pressable',Text:'Text',Scrol
 vi.mock('react-native-safe-area-context',()=>({useSafeAreaInsets:()=>({top:24,bottom:20,left:0,right:0})}));
 vi.mock('react-native-gesture-handler',()=>({State:{ACTIVE:4},PanGestureHandler:'PanGestureHandler'}));
 vi.mock('@react-native-async-storage/async-storage',()=>({default:{getItem:async()=>null,setItem:mocks.storage}}));
-vi.mock('lucide-react-native',()=>Object.fromEntries(['ArrowLeft','Image','Terminal','Bell','ChevronDown','ChevronLeft','ChevronRight','Folder','FolderPlus','LogOut','Menu','MessageCircle','Plus','Search','Server','X','Bot','Github','LayoutGrid'].map(name=>[name,'Icon'])));
+vi.mock('lucide-react-native',()=>Object.fromEntries(['ArrowLeft','Image','Terminal','Bell','ChevronDown','ChevronLeft','ChevronRight','Folder','FolderPlus','LogOut','Menu','MessageCircle','Plus','Search','Server','X','Bot','Github','LayoutGrid','QrCode'].map(name=>[name,'Icon'])));
 vi.mock('../../api/serverApi',()=>({callServerApi:vi.fn(),unwrap:()=>null}));
 vi.mock('../../api/client',()=>({luxAssistantProxy:vi.fn(async()=>({projects:[{id:'root',title:'Proyecto raíz',parentId:null},{id:'project',title:'Subproyecto',parentId:'root'}]}))}));
 vi.mock('../../api/serverUserApi',()=>({userRequest:mocks.userRequest}));
@@ -23,6 +23,7 @@ vi.mock('../../features/assistant/chat-store',()=>({chatStore:{patchSession:vi.f
 vi.mock('../../features/assistant/hooks',()=>({useAssistantChat:()=>({activeProject:null}),useAssistantSession:()=>({conversationId:'thread',projectId:'project'})}));
 vi.mock('../../components/assistant/drawer/ConversationsDrawer',()=>({ConversationsDrawer:'HistoryList'}));
 vi.mock('../../components/account/ProjectsModal',()=>({ProjectsModal:'Projects'}));
+vi.mock('../../components/QrLoginScanner',()=>({QrLoginScanner:'QrLogin'}));
 vi.mock('../../components/ui/ModuleSettingsDrawer',()=>({ModuleSettingsDrawer:'SettingsDrawer'}));
 vi.mock('../../components/assistant-settings/AssistantSettingsTab',()=>({AssistantSettingsTab:'Settings'}));
 vi.mock('../../features/app/luxipanel-modules',()=>({TOOL_MODULES:[{id:'assistant',labelKey:'assistant',icon:'Icon'},{id:'terminal',labelKey:'terminal',icon:'Icon'}],LUX_MODULES:[{id:'files',labelKey:'files',icon:'Icon'},{id:'users',labelKey:'users',icon:'Icon'},{id:'project-map',labelKey:'projectMap',icon:'Icon'}],CORE_MODULES:[{id:'settings',labelKey:'settings',icon:'Icon'},{id:'modules',labelKey:'modules',icon:'Icon'},{id:'preferences',labelKey:'preferences',icon:'Icon'}]}));
@@ -211,4 +212,14 @@ it('mirrors both menus in right-to-left languages',async()=>{
  expect(setDrawer).toHaveBeenLastCalledWith('history');
  await act(async()=>edges[0].props.onHandlerStateChange({nativeEvent:{oldState:4,translationX:70,velocityX:0}}));
  expect(setDrawer).toHaveBeenLastCalledWith('modules');
+});
+
+it('opens the QR scanner above log out and always for the server of this session',async()=>{
+ const setDrawer=vi.fn();const remote={...props.connection,id:'remote-context',targetId:'remote'};
+ await act(async()=>{tree=create(<WorkspaceSurface {...props} connection={remote} drawer="history" setDrawer={setDrawer}/>);});
+ const labels=tree!.root.findAllByType('Pressable' as any).flatMap(node=>node.findAllByType('Text' as any).flatMap(text=>text.children));
+ expect(labels.indexOf('Escanear QR para entrar en PC')).toBe(labels.indexOf('Cerrar sesión')-1);
+ await act(async()=>tree!.root.findByProps({testID:'workspace-qr-login'}).props.onPress());
+ expect(setDrawer).toHaveBeenCalledWith(null);
+ expect(tree!.root.findByType('QrLogin' as any).props).toMatchObject({visible:true,panelId:'box',token:'account'});
 });
