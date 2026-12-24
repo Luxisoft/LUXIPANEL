@@ -21,12 +21,10 @@ export const workspaceModuleViews: Record<string, WorkspaceModuleView[]> = {
     v("global-filters", "Filtros", "Filters", "settings"),
   ],
   dns: [
-    v("overview", "Estado", "Overview"),
-    v("sites", "Sitios y HTTPS", "Sites and HTTPS"),
+    v("overview", "Resumen", "Overview"),
+    v("sites", "Sitios", "Sites"),
     v("proxy", "Tráfico", "Traffic"),
-    v("perf", "Rendimiento", "Performance"),
     v("logs", "Registros", "Logs"),
-    v("status", "Servicio", "Service"),
   ],
   backups: [
     v("overview", "Estado", "Overview"),
@@ -34,6 +32,12 @@ export const workspaceModuleViews: Record<string, WorkspaceModuleView[]> = {
     v("history", "Historial", "History"),
   ],
   cron: [v("jobs", "Tareas", "Jobs"), v("agents", "Agentes IA", "AI agents")],
+  monitor: [
+    v("overview", "Monitor del Sistema", "System Monitor"),
+    v("history", "Historial", "History"),
+    v("processes", "Procesos", "Processes"),
+    v("services", "Estado de servicios", "Service status"),
+  ],
   cloudflare: [
     v("dns", "DNS", "DNS"),
     v("cache", "Caché", "Cache"),
@@ -42,21 +46,21 @@ export const workspaceModuleViews: Record<string, WorkspaceModuleView[]> = {
     v("config", "Configuración", "Settings"),
   ],
   "server-alerts": [
-    v("prefs", "Preferencias", "Preferences"),
-    v("send", "Enviar", "Send"),
+    v("prefs", "Resumen", "Overview"),
+    v("send", "Enviar ahora", "Send now"),
     v("scheduled", "Programadas", "Scheduled"),
     v("rules", "Reglas", "Rules"),
     v("history", "Historial", "History"),
   ],
   "module-dev": [
     v("my-modules", "Mis módulos", "My modules"),
-    v("logs", "LOG", "LOG"),
     v("project-map", "Mapa proyecto", "Project map"),
+    v("logs", "LOG", "LOG"),
   ],
   webhooks: [
-    v("receive", "Recibir", "Receive"),
-    v("webhooks", "Webhooks", "Webhooks"),
-    v("keys", "Claves", "Keys"),
+    v("receive", "Recibir datos", "Receive data"),
+    v("webhooks", "Salientes", "Outbound"),
+    v("keys", "Clave APIs", "API keys"),
     v("discovered", "Detectados", "Discovered"),
   ],
   "codebase-graph": [

@@ -16,11 +16,6 @@ import { AccessSubTab } from "./AccessSubTab";
 import { GeneralSubTab } from "./GeneralSubTab";
 import { ModulesSubTab } from "./ModulesSubTab";
 import { ServersSubTab } from "./ServersSubTab";
-import { AutoRoutingSettings } from "./AutoRoutingSettings";
-import { TranslationSettings } from "./TranslationSettings";
-import { VoiceSettings } from "./VoiceSettings";
-import { NotifySettings } from "./NotifySettings";
-import { SkillsSettings } from "./SkillsSettings";
 
 // Navigation follows the current AssistantSettingsModal SECTION_ORDER.
 type SettingsSubTab = "general" | "agents" | "providers" | "modules" | "stats" | "servers" | "access";
@@ -82,7 +77,7 @@ export function AssistantSettingsTab({
       return { key: section.value, label: section.label, icon: <Icon size={20} color={tokens.textMuted} /> };
     })}>
         <SettingsSectionBody active={sub === "general"}>
-          <GeneralSubTab panelId={panelId} token={token} t={t} tokens={tokens} />
+          <GeneralSubTab panelId={panelId} token={token} language={language} t={t} tokens={tokens} />
         </SettingsSectionBody>
         <SettingsSectionBody active={sub === "agents"}>
           <AgentsModule
@@ -108,17 +103,6 @@ export function AssistantSettingsTab({
             t={assistantStrings(language)}
             tokens={tokens}
             onProvidersChanged={() => {}}
-            // Vista "Todos" (paridad ProvidersTab.tsx:205-215): bloques globales
-            // ARRIBA de las tarjetas de proveedor, en el mismo orden que la web.
-            topSections={
-              <>
-                <AutoRoutingSettings panelId={panelId} token={token} t={t} tokens={tokens} />
-                <TranslationSettings panelId={panelId} token={token} t={t} tokens={tokens} />
-                <VoiceSettings panelId={panelId} token={token} t={t} tokens={tokens} />
-                <NotifySettings panelId={panelId} token={token} t={t} tokens={tokens} />
-                <SkillsSettings panelId={panelId} token={token} t={t} tokens={tokens} />
-              </>
-            }
           />
         </SettingsSectionBody>
         <SettingsSectionBody active={sub === "modules"}>

@@ -6,19 +6,26 @@ import type { Messages } from "../../i18n/messages";
 import { Select } from "../ui/Select";
 import { s } from "./styles";
 import { SectionHead, LoadState } from "./parts";
+import { AutoRoutingSettings } from "./AutoRoutingSettings";
+import { ChatContextSettings, ChatDisplaySettings, ChatProjectSettings } from "./ChatSettings";
+import { NotifySettings } from "./NotifySettings";
+import { SkillsSettings } from "./SkillsSettings";
+import { VoiceSettings } from "./VoiceSettings";
 import type { AssistantConfig, AgentsTabPref, ConversationsTabPref } from "./types";
 
 type T = Messages["assistantSettings"];
 
-/** Which tab each list opens on. The AI is chosen only in the chat. */
+/** Everything about the chat of this server. The AI itself is chosen only in the chat. */
 export function GeneralSubTab({
   panelId,
   token,
+  language,
   t,
   tokens,
 }: {
   panelId: string;
   token: string;
+  language: string;
   t: T;
   tokens: ThemeTokens;
 }) {
@@ -92,6 +99,14 @@ export function GeneralSubTab({
           onChange={(k) => void patch({ defaultConversationsTab: k }, { defaultConversationsTab: k as ConversationsTabPref })}
         />
       </View>
+
+      <ChatContextSettings panelId={panelId} language={language} tokens={tokens} />
+      <ChatProjectSettings panelId={panelId} token={token} language={language} tokens={tokens} />
+      <AutoRoutingSettings panelId={panelId} token={token} t={t} tokens={tokens} />
+      <VoiceSettings panelId={panelId} token={token} t={t} tokens={tokens} />
+      <ChatDisplaySettings config={config} language={language} tokens={tokens} />
+      <NotifySettings panelId={panelId} token={token} t={t} tokens={tokens} />
+      <SkillsSettings panelId={panelId} token={token} t={t} tokens={tokens} />
     </ScrollView>
   );
 }

@@ -777,7 +777,7 @@ export function ConversationsDrawer({
   // cuando la lista no se pudo traer (proxy caído / 429 / 5xx). Sin él, un fallo
   // se leía como "no tienes chats".
   const listError = (
-    <View>
+    <View style={{ alignItems: "center", gap: 8, paddingVertical: 12 }}>
       <Text style={[styles.drawerEmpty, { color: tokens.textMuted }]}>{localizeServerError(t.error)}</Text>
       <Pressable onPress={retryLoad} style={[styles.loadMoreBtn, { borderColor: tokens.border }]}>
         <Text style={[styles.loadMoreText, { color: tokens.textMuted }]}>{t.retry ?? "Reintentar"}</Text>

@@ -22,6 +22,7 @@ export function Select({
   accessibilityLabel,
   compact = false,
   showPlaceholderWhenEmpty = false,
+  disabled = false,
 }: {
   value: string;
   options: SelectOption[];
@@ -33,6 +34,7 @@ export function Select({
   /** Trigger reducido para barras con varios selectores; las opciones conservan su tamaño. */
   compact?: boolean;
   showPlaceholderWhenEmpty?: boolean;
+  disabled?: boolean;
 }) {
   const { theme } = useTheme();
   const moduleUi = useModuleUi();
@@ -47,6 +49,8 @@ export function Select({
     <>
       <Pressable
         onPress={() => setOpen(true)}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? placeholder}
         style={[
@@ -54,6 +58,7 @@ export function Select({
           { backgroundColor: tokens.bgInput, borderColor: tokens.border, direction, flexDirection: getLocaleRowDirection(language) },
           moduleUi && { minHeight: 32, paddingVertical: 6, borderRadius: 5, backgroundColor: tokens.bgPrimary },
           compact && { gap: 3 },
+          disabled && { opacity: 0.5 },
           style,
         ]}
       >

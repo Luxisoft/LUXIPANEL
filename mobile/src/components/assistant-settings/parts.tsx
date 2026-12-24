@@ -3,7 +3,9 @@ import { ActivityIndicator, Pressable, Switch, Text, View } from "react-native";
 import { ChevronDown, ChevronRight } from "lucide-react-native";
 import type { ThemeTokens } from "../../theme/colors";
 import type { Messages } from "../../i18n/messages";
+import { Ti, type TiName } from "../../features/app/Ti";
 import { Button } from "../ui/Button";
+import { Collapsible as Section } from "../ui/Collapsible";
 import { s } from "./styles";
 
 type T = Messages["assistantSettings"];
@@ -20,6 +22,14 @@ export function SectionHead({ title, desc, tokens }: { title: string; desc?: str
       {desc ? <Text style={[s.sectionDesc, { color: tokens.textMuted }]}>{desc}</Text> : null}
     </View>
   );
+}
+
+/** One block of the settings: closed until its title is pressed, like the web. */
+export function SettingsSection({ icon, title, description, initiallyOpen = false, onOpen, tokens, children }: {
+  icon: TiName; title: string; description?: string; initiallyOpen?: boolean; onOpen?: () => void; tokens: ThemeTokens; children: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(initiallyOpen);
+  return <Section icon={<Ti name={icon} size={18} color={tokens.textMuted} />} title={title} subtitle={description} open={open} onToggle={() => { if (!open) onOpen?.(); setOpen(!open); }}>{children}</Section>;
 }
 
 /** Estado de carga / error / vacío centrado. Reusa el patrón de las pantallas

@@ -5,7 +5,7 @@ import type { ThemeTokens } from "../../theme/colors";
 import type { Messages } from "../../i18n/messages";
 import { Select } from "../ui/Select";
 import { s } from "./styles";
-import { SectionHead, ToggleRow } from "./parts";
+import { SettingsSection, ToggleRow } from "./parts";
 import type { AssistantConfig } from "./types";
 
 type T = Messages["assistantSettings"];
@@ -67,8 +67,7 @@ export function AutoRoutingSettings({
   const enabled = routing?.enabled ?? true;
 
   return (
-    <View style={[s.card, { backgroundColor: tokens.bgInput, borderColor: tokens.border }]}>
-      <SectionHead title={tx.autoRoutingTitle} desc={tx.autoRoutingDesc} tokens={tokens} />
+    <SettingsSection icon="wand" title={tx.autoRoutingTitle} description={tx.autoRoutingDesc} tokens={tokens}>
       <ToggleRow
         label={tx.autoRoutingEnable}
         value={enabled}
@@ -84,7 +83,7 @@ export function AutoRoutingSettings({
           onChange={(v) => void patch({ maxTier: v as Tier })}
         />
       </View>
-    </View>
+    </SettingsSection>
   );
 }
 

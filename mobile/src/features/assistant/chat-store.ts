@@ -137,7 +137,7 @@ const composerSlice = createSlice<ComposerState>(EMPTY_COMPOSER, (a, b) =>
   a.input === b.input && sameArray(a.attachmentNames, b.attachmentNames) && sameAttachments(a.attachments, b.attachments) &&
   a.busy === b.busy && a.blocked === b.blocked && a.blockedReason === b.blockedReason &&
   a.started === b.started && a.mcpExpired === b.mcpExpired && sameArray(a.queued, b.queued) &&
-  a.approvalMode === b.approvalMode &&
+  a.approvalMode === b.approvalMode && a.speed === b.speed &&
   a.realtimeEnabled === b.realtimeEnabled && a.voiceAvailable === b.voiceAvailable && a.terminalAvailable === b.terminalAvailable &&
   sameArray(a.attachmentTypes, b.attachmentTypes),
 );

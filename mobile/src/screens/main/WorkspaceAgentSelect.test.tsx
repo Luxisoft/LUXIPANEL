@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(), newConversation: vi.fn(), patchSession: vi.fn(),
 }));
 vi.mock("react-native", () => ({ View: "View" }));
-vi.mock("lucide-react-native", () => ({ Users: "Icon" }));
+vi.mock("../../features/app/Ti", () => ({ Ti: "Ti" }));
 vi.mock("../../api/client", () => ({ luxAssistantProxy: mocks.read }));
 vi.mock("../../components/ui/Select", () => ({ Select: "Select" }));
 vi.mock("../../features/assistant/chat-controller", () => ({ chatController: { newConversation: mocks.newConversation } }));
@@ -27,11 +27,11 @@ const props = { panelId: "server", token: "session", language: "es", colors: lig
 const render = async () => act(async () => { tree = create(<WorkspaceAgentSelect {...props}/>); });
 
 it("lists the project team with its leader first and starts a chat with the chosen agent", async () => {
-  mocks.read.mockResolvedValue({ agents: [member("a", "Ana"), member("z", "Zoe"), member("x", "Otro", "p2"), member("n", "Sin permiso", "p1", "direct", false), member("e", "Externo", "p1", "none")] });
+  mocks.read.mockImplementation(async (...args: any[]) => args[3].endsWith("agent-roles") ? { roles: [] } : { agents: [member("a", "Ana"), member("z", "Zoe"), member("x", "Otro", "p2"), member("n", "Sin permiso", "p1", "direct", false), member("e", "Externo", "p1", "none")] });
   await render();
   expect(mocks.read).toHaveBeenCalledWith("server", "session", "GET", "/api/ai/agents?contextProjectId=p1");
   const select = tree!.root.findByType("Select" as any);
-  expect(select.props.options.map((option: any) => option.label)).toEqual(["Todos los agentes", "Zoe", "Ana"]);
+  expect(select.props.options.map((option: any) => option.label)).toEqual(["Todos los agentes", "[Líder] Zoe", "[Agente] Ana", "Sin permiso · Histórico: no disponible para nuevos chats"]);
   await act(async () => select.props.onChange(""));
   expect(mocks.newConversation).not.toHaveBeenCalled();
   await act(async () => select.props.onChange("a"));

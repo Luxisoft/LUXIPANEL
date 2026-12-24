@@ -18,28 +18,7 @@ import {
 import { PanGestureHandler, State, type PanGestureHandlerStateChangeEvent } from "react-native-gesture-handler";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  ArrowLeft,
-  Bell,
-  Bot,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Folder,
-  FolderPlus,
-  Github,
-  Image as ImageIcon,
-  LayoutGrid,
-  LogOut,
-  Menu,
-  MessageCircle,
-  Plus,
-  QrCode,
-  Search,
-  Server,
-  Terminal,
-  X,
-} from "lucide-react-native";
+import { Defs, RadialGradient, Rect, Stop, Svg } from "react-native-svg";
 import { callServerApi, unwrap } from "../../api/serverApi";
 import { userRequest } from "../../api/serverUserApi";
 import { luxAssistantProxy } from "../../api/client";
@@ -52,7 +31,7 @@ import {
 import { ChatScreen } from "../ChatScreen";
 import { chatController } from "../../features/assistant/chat-controller";
 import { chatStore } from "../../features/assistant/chat-store";
-import { projectLocation, rootProjectId } from "../../features/assistant/project-scope";
+import { projectLocation, projectScopeIds, rootProjectId } from "../../features/assistant/project-scope";
 import type { Project } from "../../features/assistant/types";
 import { useAssistantChat, useAssistantSession } from "../../features/assistant/hooks";
 import { ConversationsDrawer } from "../../components/assistant/drawer/ConversationsDrawer";
@@ -62,7 +41,9 @@ import { QrLoginScanner } from "../../components/QrLoginScanner";
 import { ModuleSettingsDrawer } from "../../components/ui/ModuleSettingsDrawer";
 import { AssistantSettingsTab } from "../../components/assistant-settings/AssistantSettingsTab";
 import { TOOL_MODULES, LUX_MODULES, CORE_MODULES } from "../../features/app/luxipanel-modules";
-import { getThemeTokens } from "../../theme/colors";
+import { Ti, type TiName } from "../../features/app/Ti";
+import { branchColor, pendingUpdates, type PanelReleaseStatus } from "../../features/app/panel-releases";
+import { getThemeTokens, withAlpha } from "../../theme/colors";
 import { getMessages, isRtlLocale } from "../../i18n";
 import { workspaceLabels, WORKSPACE_LOCALES } from "../../i18n/workspace";
 import { ThemeTransitionScope } from "../../theme/ThemeTransitionProvider";
@@ -84,7 +65,11 @@ import { WorkspaceServers, type WorkspaceTarget } from "./WorkspaceServers";
 import type { PanelRow } from "../../features/app/viewModels";
 import type { NativeModuleSession } from "./shell-types";
 import { WorkspaceAgentSelect } from "./WorkspaceAgentSelect";
-import { WorkspaceNotifications, WorkspaceSearch, WorkspaceVersions, type WorkspaceNotification, type WorkspaceSearchItem } from "./WorkspaceTopPanels";
+import { WorkspaceNotifications, type WorkspaceNotification } from "./WorkspaceNotifications";
+import { WorkspaceVersions } from "./WorkspaceVersions";
+import { WorkspaceSearch, type WorkspaceSearchItem } from "./WorkspaceSearch";
+import { sessionClaims } from "../../lib/session-claims";
+import { tabIcon } from "../../components/server/module-icons";
 
 type Props = {
   account: string;
@@ -122,6 +107,7 @@ const lightRail = {
   textSecondary: "#cbd5e1",
   textMuted: "#94a3b8",
   border: "#334155",
+  brand: "#63e6ae",
 };
 
 /** The authenticated landing page is the persistent Chatbox, like /panel on mobile. */
@@ -302,7 +288,7 @@ export function NativePanelWorkspace(p: Props) {
             LUXIPANEL
           </Text>
           <Pressable onPress={() => setDrawer("servers")} style={styles.row}>
-            <Server color={colors.brand} size={20} />
+            <Ti name="server" color={colors.brand} size={20} />
             <Text style={{ color: colors.textPrimary }}>
               {es ? nativeText("Seleccionar servidor", undefined, p.language) : nativeText("Select server", undefined, p.language)}
             </Text>
@@ -419,7 +405,9 @@ export function WorkspaceSurface({
   const [projects, setProjects] = useState<"new" | "list" | "picker" | null>(null);
   const [media, setMedia] = useState(false);
   const [topPanel, setTopPanel] = useState<"notifications" | "versions" | "search" | null>(null);
-  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [releases, setReleases] = useState<PanelReleaseStatus | null>(null);
+  const isAdmin = sessionClaims(connection.id).admin;
+  const updates = pendingUpdates(releases);
   const [notificationCount, setNotificationCount] = useState(0);
   const [messageCount, setMessageCount] = useState(0);
   const [settings, setSettings] = useState(false);
@@ -467,8 +455,8 @@ export function WorkspaceSurface({
   useEffect(() => {
     if (!active) return;
     let current = true;
-    void userRequest<{ updateAvailable?: boolean }>(connection.id, "GET", "/api/ui/releases")
-      .then(data => { if (current) setUpdateAvailable(data.updateAvailable === true); }).catch(() => {});
+    void userRequest<PanelReleaseStatus>(connection.id, "GET", "/api/ui/releases")
+      .then(data => { if (current) setReleases(data); }).catch(() => {});
     return () => { current = false; };
   }, [active, connection.id]);
   const [historySearch, setHistorySearch] = useState(false);
@@ -495,6 +483,10 @@ export function WorkspaceSurface({
   const selectedProjectLabel = session.projectId
     ? selectedRoot?.name ?? selectedRoot?.title ?? chat.activeProject?.title ?? at.projectsSection
     : at.looseChats ?? nativeText("Chats sueltos", undefined, language);
+  const searchScope = {
+    label: chat.activeProject?.title ?? (session.projectId ? projectLocation(session.projectId, projectCatalog).at(-1) : undefined) ?? at.looseChats ?? nativeText("Chats sueltos", undefined, language),
+    projectIds: selectedRootId ? projectScopeIds(selectedRootId, projectCatalog) : ["none"],
+  };
   // Zonas físicas de borde: el ScrollView del chat se queda los gestos del
   // contenedor, por lo que el PanResponder anterior nunca recibía el swipe del
   // borde derecho en Android. Estas zonas solo miden 36 px y no bloquean el chat.
@@ -537,7 +529,7 @@ export function WorkspaceSurface({
         if (seq === accessGeneration.current) {
           setAccess(value.ids);
           setSidebarModules(value.sidebar);
-          setMenuModule(current => current && workspaceMenuIds(value.sidebar, value.ids).includes(current) ? current : null);
+          setMenuModule(current => current && value.ids.has(current) ? current : null);
           setAccessError("");
         }
       })
@@ -569,14 +561,15 @@ export function WorkspaceSurface({
     setModule({ panelId: connection.id, moduleId, selectedView, viewRevision: Date.now() });
   };
   const newChat = (projectId?: string) => {
-    chatStore.patchSession(connection.id, { agentId: null, agentName: null });
+    // The same project keeps the agent whose history is on screen, like the web.
+    const agent = projectId === undefined && session.projectId ? { agentId: session.agentId, agentName: session.agentName } : null;
     chatController.newConversation(connection.id, {
       projectId: projectId ?? session.projectId ?? "",
     });
+    if (agent?.agentId) chatStore.patchSession(connection.id, agent);
     setModule(null);
     setDrawer(null);
   };
-  const openHistory = useCallback(() => setDrawer("history"), [setDrawer]);
   const [qrLogin, setQrLogin] = useState(false);
   const openSettings = useCallback(() => { setSettingsVisited(true); setSettings(true); }, []);
   useEffect(() => {
@@ -634,14 +627,14 @@ export function WorkspaceSurface({
     () => ({ key: connection.id, visible: active, insideWorkspace: true, openModule: open, canAsk: access.has("assistant") }),
     [connection.id, active, access],
   );
-  const button = (label: string, icon: React.ReactNode, action: () => void) => (
+  const button = (label: string, icon: TiName | React.ReactElement, action: () => void) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={action}
       style={styles.icon}
     >
-      {icon}
+      {typeof icon === "string" ? <Ti name={icon as TiName} size={20} color={colors.textMuted} /> : icon}
     </Pressable>
   );
   return (
@@ -661,24 +654,27 @@ export function WorkspaceSurface({
                 language={language}
                 projectPath={chatProjectPath}
                 layoutManaged
-                topBar={<View onLayout={(event) => setTopChromeHeight(event.nativeEvent.layout.height)} style={[styles.navbar,styles.topNavbar,{backgroundColor:colors.bgPrimary,borderColor:colors.border}]}>
-                  {button(es?nativeText("Notificaciones", undefined, language):nativeText("Notifications", undefined, language),<><Bell size={19} color={colors.textSecondary}/>{badge(notificationCount)}</>,()=>setTopPanel("notifications"))}
-                  {button(labels.actions.chat,<><MessageCircle size={19} color={colors.textSecondary}/>{badge(messageCount)}</>,()=>{setTopPanel(null);open("chat");})}
-                  {button(nativeText("Comunidad y versiones", undefined, language),<><Github size={19} color={colors.textSecondary}/>{updateAvailable&&<View testID="workspace-update-dot" style={[styles.dot,{backgroundColor:colors.brand}]}/>}</>,()=>setTopPanel("versions"))}
-                  <Pressable accessibilityLabel={es?nativeText("Seleccionar servidor", undefined, language):nativeText("Select server", undefined, language)} onPress={onServers} style={[styles.project,styles.serverPicker,{flex:1,maxWidth:undefined,backgroundColor:colors.bgInput}]}><Server size={17} color={colors.textSecondary}/><Text numberOfLines={1} style={{flex:1,color:colors.textSecondary,fontSize:12}}>{connection.name}</Text><ChevronDown size={13} color={colors.textMuted}/></Pressable>
-                  {button(es?nativeText("Buscar en LUXIPANEL", undefined, language):nativeText("Search LUXIPANEL", undefined, language),<Search size={19} color={colors.textSecondary}/>,()=>setTopPanel("search"))}
+                topBar={<View onLayout={(event) => setTopChromeHeight(event.nativeEvent.layout.height)} style={[styles.navbar, styles.topNavbar, { backgroundColor: colors.bgPrimary, borderColor: colors.border }]}>
+                  {connection.targetId !== "local" && onReturnLocal
+                    ? <Pressable testID="workspace-top-return-local" accessibilityRole="button" accessibilityLabel={labels.serverSwitcher.returnTitle} onPress={onReturnLocal} style={[styles.serverPicker, { backgroundColor: withAlpha(colors.textPrimary, 0.05) }]}><Ti name="arrow-back-up" size={18} color={colors.textMuted} /><Text numberOfLines={1} style={{ flex: 1, color: colors.textPrimary, fontSize: 12 }}>{labels.serverSwitcher.returnButton}</Text></Pressable>
+                    : <Pressable accessibilityRole="button" accessibilityLabel={nativeText("Seleccionar servidor", undefined, language)} onPress={onServers} style={[styles.serverPicker, { backgroundColor: withAlpha(colors.textPrimary, 0.05) }]}><Ti name="server" size={18} color={colors.textMuted} /><Text numberOfLines={1} style={{ flex: 1, color: colors.textPrimary, fontSize: 12 }}>{connection.name}</Text><Ti name="chevron-down" size={13} color={colors.textMuted} /></Pressable>}
+                  {button(nativeText("Comunidad y versiones", undefined, language), <><Ti name="brand-github" size={20} color={colors.textMuted} />{updates.length ? <View testID="workspace-update-dot" style={[styles.dot, { backgroundColor: branchColor(updates[0]!) }]} /> : null}</>, () => setTopPanel("versions"))}
+                  {button(labels.actions.chat, <><Ti name="messages" size={20} color={colors.textMuted} />{badge(messageCount)}</>, () => { setTopPanel(null); open("chat"); })}
+                  {button(nativeText("Notificaciones", undefined, language), <><Ti name="bell" size={20} color={colors.textMuted} />{badge(notificationCount)}</>, () => setTopPanel("notifications"))}
+                  {button(nativeText("Buscar en LUXIPANEL", undefined, language), "search", () => setTopPanel("search"))}
                 </View>}
-                bottomNavigation={<View style={[styles.navbar,{backgroundColor:colors.bgPrimary,borderColor:colors.border}]}>
-                  {button(labels.actions.openHistory,<Menu size={20} color={colors.textSecondary}/>,()=>{setHistorySearch(false);setDrawer("history");})}
+                bottomNavigation={<View style={[styles.navbar, { backgroundColor: colors.bgPrimary, borderColor: colors.border }]}>
+                  {button(labels.actions.openHistory, "menu-2", () => { setHistorySearch(false); setDrawer("history"); })}
+                  {button(nativeText("Ajustes del asistente", undefined, language), "settings", openSettings)}
                   <WorkspaceAgentSelect panelId={connection.id} token={token} language={language} colors={colors} leaderId={selectedRoot?.leaderAgentId} revision={historyVersion}/>
-                  {access.has("terminal")&&button(es?nativeText("Nueva terminal", undefined, language):nativeText("New terminal", undefined, language),<Terminal size={19} color={colors.textSecondary}/>,()=>open("terminal","new"))}
-                  {button(es?"Multimedia":nativeText("Media", undefined, language),<ImageIcon size={19} color={colors.textSecondary}/>,()=>setMedia(true))}
-                  {button(labels.nav.modules,<LayoutGrid size={19} color={colors.textSecondary}/>,()=>{setMenuModule(null);setDrawer("modules");})}
+                  {access.has("terminal") && button(nativeText("Nueva terminal", undefined, language), "terminal-2", () => open("terminal", "new"))}
+                  {button(es ? "Multimedia" : nativeText("Media", undefined, language), "photo", () => setMedia(true))}
+                  {button(labels.nav.modules, "layout-grid", () => { setMenuModule(null); setDrawer("modules"); })}
                 </View>}
                 keyboardShift={shift}
                 onBottomChromeLayout={measureBottomChrome}
-                onBack={openHistory}
-                onOpenSettings={openSettings}
+                projects={projectCatalog}
+                leaderAgentId={selectedRoot?.leaderAgentId}
                 onNewTerminal={access.has("terminal") ? () => open("terminal", "new") : undefined}
               />
             ) : (
@@ -719,8 +715,8 @@ export function WorkspaceSurface({
           onClose={closeModule}
         />
         {topPanel === "notifications" && <WorkspaceNotifications panelId={connection.id} token={token} language={language} colors={colors} onClose={() => setTopPanel(null)} onCount={setNotificationCount} onOpen={openNotification}/>}
-        {topPanel === "versions" && <WorkspaceVersions panelId={connection.id} token={token} colors={colors} onClose={() => setTopPanel(null)} onUpdateAvailable={setUpdateAvailable}/>}
-        {topPanel === "search" && <WorkspaceSearch panelId={connection.id} token={token} language={language} colors={colors} modules={searchItems} onClose={() => setTopPanel(null)} onModule={(id, view) => { setTopPanel(null); open(id, view); }} onConversation={(id) => { setTopPanel(null); setModule(null); void chatController.openConversation(connection.id, id); }}/>}
+        {topPanel === "versions" && <WorkspaceVersions panelId={connection.id} language={language} colors={colors} onClose={() => setTopPanel(null)} onStatus={setReleases}/>}
+        {topPanel === "search" && <WorkspaceSearch panelId={connection.id} token={token} language={language} colors={colors} modules={searchItems} scope={searchScope} onClose={() => setTopPanel(null)} onModule={(id, view) => { setTopPanel(null); open(id, view); }} onConversation={(id) => { setTopPanel(null); setModule(null); void chatController.openConversation(connection.id, id); }}/>}
         {settingsVisited && (
           <NativeModuleContext.Provider value={{ ...context, visible: active }}>
             <ModuleSettingsDrawer visible={settings} onClose={() => setSettings(false)} title={es ? nativeText("Ajustes del asistente", undefined, language) : nativeText("Assistant settings", undefined, language)} language={language}>
@@ -754,6 +750,7 @@ export function WorkspaceSurface({
             pointerEvents={drawer === "history" ? "auto" : "none"}
             accessibilityElementsHidden={drawer !== "history"}
           >
+            {isDark ? null : <View pointerEvents="none" style={styles.railGlow}><Svg width={224} height={224}><Defs><RadialGradient id="rail-glow" cx="100%" cy="0%" r="72%"><Stop offset="0" stopColor="#63e6ae" stopOpacity={0.14} /><Stop offset="1" stopColor="#63e6ae" stopOpacity={0} /></RadialGradient></Defs><Rect width={224} height={224} fill="url(#rail-glow)" /></Svg></View>}
             <View style={[styles.header, { borderColor: darkRail.border }]}>
               <Pressable onPress={() => open("preferences")} accessibilityLabel={messages.account.tabProfile}>
                 <PanelLogo />
@@ -771,6 +768,10 @@ export function WorkspaceSurface({
                   {clock.toLocaleTimeString(language)}
                 </Text>
               </View>
+              <Pressable testID="workspace-logout" accessibilityRole="button" onPress={onLogout} style={styles.logout}>
+                <Ti name="logout" size={18} color={darkRail.textSecondary} />
+                <Text numberOfLines={1} style={{ color: darkRail.textSecondary, fontSize: 12, fontWeight: "500", flexShrink: 1 }}>{labels.actions.closeSession}</Text>
+              </Pressable>
             </View>
             <NativeModuleContext.Provider
               value={{ ...context, visible: active && drawer === "history" }}
@@ -821,37 +822,33 @@ export function WorkspaceSurface({
                 borderColor: darkRail.border,
               }}
             >
-              <Pressable onPress={() => newChat("")} style={styles.create}>
-                <Plus size={18} color={darkRail.brand} />
+              <Pressable onPress={() => newChat()} style={styles.create}>
+                <Ti name="message-plus" size={18} color={darkRail.brand} />
                 <Text style={{ color: darkRail.textPrimary, fontSize: 14 }}>
                   {labels.chatPanel.newConversation}
                 </Text>
               </Pressable>
               {session.projectId && selectedRootId && session.projectId !== selectedRootId && selectedRoot ? (
                 <Pressable onPress={() => newChat(selectedRootId)} style={styles.create}>
-                  <FolderPlus size={18} color={darkRail.brand} />
+                  <Ti name="folder-plus" size={18} color={darkRail.brand} />
                   <Text style={{ color: darkRail.textPrimary, fontSize: 14 }}>
                     {(at.newProjectConversationTitle ?? nativeText("Nueva conversación en {project}", undefined, language)).replace("{project}", selectedRoot.name ?? selectedRoot.title ?? selectedRoot.id)}
                   </Text>
                 </Pressable>
               ) : null}
               <Pressable onPress={() => setProjects("new")} style={styles.create}>
-                <FolderPlus size={18} color={darkRail.brand} />
+                <Ti name="folder-plus" size={18} color={darkRail.brand} />
                 <Text style={{ color: darkRail.textPrimary, fontSize: 14 }}>{at.newProject}</Text>
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel={at.projectsSection} onPress={() => setProjects("picker")}
                 style={[styles.project, styles.projectPicker, { height: 40, borderColor: darkRail.border, backgroundColor: darkRail.bgInput }]}>
-                <Folder size={16} color={darkRail.textMuted} />
+                <Ti name="folder" size={16} color={darkRail.textMuted} />
                 <Text numberOfLines={1} ellipsizeMode="head" style={{ color: darkRail.textSecondary, fontSize: 13, flex: 1 }}>{chatProjectPath ?? selectedProjectLabel}</Text>
-                <ChevronDown size={14} color={darkRail.textMuted} />
+                <Ti name="chevron-down" size={14} color={darkRail.textMuted} />
               </Pressable>
               <Pressable testID="workspace-qr-login" accessibilityRole="button" onPress={() => { setDrawer(null); setQrLogin(true); }} style={[styles.create, { height: 44, borderTopWidth: 1, borderColor: darkRail.border, marginTop: 4 }]}>
-                <QrCode size={18} color={darkRail.brand} />
+                <Ti name="qrcode" size={18} color={darkRail.brand} />
                 <Text style={{ color: darkRail.textPrimary, fontSize: 14, flexShrink: 1 }}>{nativeText("Escanear QR para entrar en PC", undefined, language)}</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={onLogout} style={[styles.create, { height: 44 }]}>
-                <LogOut size={18} color={darkRail.textMuted} />
-                <Text style={{ color: darkRail.textPrimary, fontSize: 14 }}>{labels.actions.closeSession}</Text>
               </Pressable>
             </View>
           </View>
@@ -877,13 +874,13 @@ export function WorkspaceSurface({
               {onToggleTheme ? <ThemeIconButton theme={isDark ? "dark" : "light"} label={connectionMessages(language).theme} onToggle={onToggleTheme} /> : null}
               {onLanguageChange ? (
                 <Pressable onPress={() => setLanguagePicker(true)} style={styles.icon}>
-                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    {language.toUpperCase()}
+                  <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12 }}>
+                    {WORKSPACE_LOCALES.find((locale) => locale.code === language.slice(0, 2))?.label ?? language.toUpperCase()}
                   </Text>
                 </Pressable>
               ) : null}
               <Pressable accessibilityLabel={messages.account.tabProfile} onPress={()=>open("preferences")}><Avatar displayName={account.split(":").at(-1) || nativeText("LUXIPANEL", undefined, language)}/></Pressable>
-              {button(messages.common.close, <X size={20} color={colors.textMuted} />, () =>
+              {button(messages.common.close, "x", () =>
                 setDrawer(null),
               )}
             </View>
@@ -895,12 +892,12 @@ export function WorkspaceSurface({
               ) : null}
               {menuModule && (
                 <Pressable accessibilityLabel={labels.nav.modules} onPress={() => setMenuModule(null)} style={styles.moduleRow}>
-                  <ChevronLeft size={19} color={colors.textMuted} />
+                  <Ti name="chevron-left" size={19} color={colors.textMuted} />
                   <Text style={{ color: colors.textPrimary }}>{labels.nav.modules}</Text>
                 </Pressable>
               )}
               {menuModule
-                ? (workspaceModuleViews[menuModule] ?? []).map((view) => (
+                ? (workspaceModuleViews[menuModule] ?? []).filter((view) => view.id !== "logs" || isAdmin).map((view) => (
                     <Pressable
                       key={view.id}
                       style={styles.moduleRow}
@@ -908,12 +905,12 @@ export function WorkspaceSurface({
                         open(view.id === "project-map" ? "project-map" : menuModule, view.id)
                       }
                     >
+                      <Ti name={view.id === "logs" ? "report-analytics" : tabIcon(menuModule, view.id)} size={20} color={colors.textSecondary} />
                       <Text style={{ color: colors.textPrimary, flex: 1 }}>
                         {(labels.workspaceViews as Record<string, Record<string, string>>)[
                           menuModule
                         ]?.[view.id] ?? view.en}
                       </Text>
-                      <ChevronRight size={17} color={colors.textMuted} />
                     </Pressable>
                   ))
                 : menuModules
@@ -923,9 +920,7 @@ export function WorkspaceSurface({
                         <Pressable
                           key={m.id}
                           testID={`workspace-menu-module:${m.id}`}
-                          onPress={() =>
-                            (workspaceModuleViews[m.id]?.length ?? 0) > 1 ? setMenuModule(m.id) : open(m.id)
-                          }
+                          onPress={() => open(m.id)}
                           style={[
                             styles.moduleRow,
                             {
@@ -940,31 +935,25 @@ export function WorkspaceSurface({
                               (messages.modules.labels as Record<string, string>)[m.labelKey] ??
                               m.id}
                           </Text>
-                          {(workspaceModuleViews[m.id]?.length ?? 0) > 1 ? (
-                            <ChevronRight size={17} color={colors.textMuted} />
-                          ) : null}
                         </Pressable>
                       );
                     })}
             </ScrollView>
-            {(fixedMenuModules.length > 0 || access.has("assistant")) && <View testID="workspace-modules-tools" style={{flexShrink:0,borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.bgCardSolid,padding:8,gap:4}}>
+            {fixedMenuModules.length > 0 && <View testID="workspace-modules-tools" style={{flexShrink:0,borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.bgCardSolid,padding:8,gap:4}}>
               <Text style={{color:colors.textMuted,fontSize:10,fontWeight:"700",letterSpacing:1,paddingHorizontal:12,textTransform:"uppercase"}}>{labels.groups.tools}</Text>
               {fixedMenuModules.map(entry => {
                 const Icon = entry.icon;
-                return <Pressable key={entry.id} testID={`workspace-menu-tool:${entry.id}`} accessibilityRole="button" onPress={()=>open(entry.id)} style={styles.moduleRow}>
+                return <Pressable key={entry.id} testID={`workspace-menu-tool:${entry.id}`} accessibilityRole="button" onPress={() => entry.id === "module-dev" ? setMenuModule(entry.id) : open(entry.id)} style={styles.moduleRow}>
                   <Icon size={21} color={colors.textSecondary}/>
-                  <Text style={{color:colors.textPrimary,fontSize:14}}>{(labels.nav as Record<string,string>)[entry.labelKey] ?? entry.id}</Text>
+                  <Text style={{color:colors.textPrimary,fontSize:14,flex:1}}>{(labels.nav as Record<string,string>)[entry.labelKey] ?? entry.id}</Text>
+                  {entry.id === "module-dev" ? <Ti name="chevron-right" size={17} color={colors.textMuted} /> : null}
                 </Pressable>;
               })}
-              {access.has("assistant") && <Pressable testID="workspace-menu-assistant-settings" accessibilityRole="button" onPress={() => { setDrawer(null); openSettings(); }} style={styles.moduleRow}>
-                <Bot size={21} color={colors.textSecondary}/>
-                <Text style={{color:colors.textPrimary,fontSize:14}}>{nativeText("Ajustes del asistente", undefined, language)}</Text>
-              </Pressable>}
             </View>}
             {connection.targetId !== "local" && onReturnLocal && (
               <View style={{flexShrink:0,borderTopWidth:1,borderColor:colors.border,padding:8}}>
                 <Pressable testID="workspace-menu-return-local" accessibilityRole="button" accessibilityLabel={labels.serverSwitcher.returnTitle} onPress={onReturnLocal} style={styles.moduleRow}>
-                  <ArrowLeft size={21} color={colors.textSecondary}/>
+                  <Ti name="arrow-back-up" size={21} color={colors.textSecondary}/>
                   <Text style={{color:colors.textPrimary,fontSize:14}}>{labels.serverSwitcher.returnButton}</Text>
                 </Pressable>
               </View>
@@ -987,7 +976,7 @@ export function WorkspaceSurface({
               <Text style={{ color: colors.textPrimary, flex: 1 }}>
                 {es ? nativeText("Idioma", undefined, language) : nativeText("Language", undefined, language)}
               </Text>
-              {button(messages.common.close, <X size={20} color={colors.textMuted} />, () =>
+              {button(messages.common.close, "x", () =>
                 setLanguagePicker(false),
               )}
             </View>
@@ -1037,17 +1026,19 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     borderTopWidth: 1,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    minHeight: 50,
-    gap: 6,
+    paddingVertical: 6,
+    minHeight: 48,
+    gap: 4,
   },
-  topNavbar: { borderTopWidth: 0, borderBottomWidth: 1 },
-  icon: { height: 32, minWidth: 32, alignItems: "center", justifyContent: "center", borderRadius: 8 },
-  badge: { position: "absolute", top: -5, right: -7, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, alignItems: "center", justifyContent: "center", backgroundColor: "#e24b5b" },
-  dot: { position: "absolute", top: -2, right: -2, width: 9, height: 9, borderRadius: 5 },
+  topNavbar: { borderTopWidth: 0, borderBottomWidth: 1, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+  icon: { height: 36, minWidth: 36, alignItems: "center", justifyContent: "center", borderRadius: 8 },
+  badge: { position: "absolute", top: 0, right: -1, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, alignItems: "center", justifyContent: "center", backgroundColor: "#e24b5b" },
+  dot: { position: "absolute", top: 4, right: 4, width: 10, height: 10, borderRadius: 5 },
   badgeText: { color: "#fff", fontSize: 9, fontWeight: "800" },
   project: { flexDirection: "row", alignItems: "center", gap: 4, height: 32, flexShrink: 1 },
-  serverPicker: { paddingHorizontal: 8, borderRadius: 8 },
+  serverPicker: { flex: 1, minWidth: 0, height: 36, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, borderRadius: 9 },
+  logout: { flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingHorizontal: 8, maxWidth: 176, flexShrink: 1 },
+  railGlow: { position: "absolute", top: 0, right: 0 },
   projectPicker: { paddingHorizontal: 8, borderWidth: 1, borderRadius: 8 },
   overlay: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 85 },
   backdrop: {

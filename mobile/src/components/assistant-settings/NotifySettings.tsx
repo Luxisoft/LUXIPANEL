@@ -4,7 +4,7 @@ import { luxAssistantProxy } from "../../api/client";
 import type { ThemeTokens } from "../../theme/colors";
 import type { Messages } from "../../i18n/messages";
 import { s } from "./styles";
-import { SectionHead, ToggleRow } from "./parts";
+import { SettingsSection, ToggleRow } from "./parts";
 
 type T = Messages["assistantSettings"];
 
@@ -55,8 +55,7 @@ export function NotifySettings({
 
   const tx = t.providersExtra;
   return (
-    <View style={[s.card, { backgroundColor: tokens.bgInput, borderColor: tokens.border }]}>
-      <SectionHead title={tx.notifyTitle} desc={tx.notifyDesc} tokens={tokens} />
+    <SettingsSection icon="bell" title={tx.notifyTitle} description={tx.notifyDesc} tokens={tokens}>
       <ToggleRow
         label={tx.notifyEnable}
         value={enabled ?? true}
@@ -64,7 +63,7 @@ export function NotifySettings({
         onChange={(v) => void toggle(v)}
         tokens={tokens}
       />
-    </View>
+    </SettingsSection>
   );
 }
 

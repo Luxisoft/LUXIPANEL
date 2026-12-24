@@ -29,16 +29,15 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { RefreshCw, ServerOff, ShieldCheck, Sparkles } from "lucide-react-native";
+import { RefreshCw, ServerOff, ShieldCheck } from "lucide-react-native";
 import { luxAssistantProxy } from "../api/client";
 import type { ServerMetricsState } from "../features/app/viewModels";
 import { useTheme } from "../hooks/useTheme";
-import { getThemeTokens, withAlpha } from "../theme/colors";
+import { getThemeTokens } from "../theme/colors";
 import { chatController } from "../features/assistant/chat-controller";
 import {
   useAssistantChat,
   useAssistantComposer,
-  useAssistantHeader,
   useAssistantSession,
 } from "../features/assistant/hooks";
 import { usePanelAvailability } from "../features/assistant/use-availability";
@@ -50,7 +49,10 @@ import { chatNoticeText } from "../components/assistant/notice-text";
 import { strings } from "../components/assistant/strings";
 import { messageKeys, setAssistantLocale, turnRevision } from "../components/assistant/format";
 import { listBottomPad, paneSurface, styles } from "../components/assistant/chat-pane.styles";
-import { AGENT_VIOLET, ChatHeaderPills } from "../components/assistant/ChatHeaderPills";
+import { ChatInfoRow } from "../components/assistant/ChatInfoRow";
+import { ProjectAgentShortcuts } from "../components/assistant/ProjectAgentShortcuts";
+import { useProjectTeam } from "../features/assistant/project-team";
+import type { Project } from "../features/assistant/types";
 import { CliUsageBarsLive } from "../components/assistant/CliUsageBarsLive";
 import { StartTiles } from "../components/assistant/StartTiles";
 import { getDirect } from "../api/serverApi";
@@ -61,12 +63,17 @@ import { AssistantSendGate } from "../components/assistant/TurnQuickReplies";
 import { ChatComposer } from "../components/assistant/ChatComposer";
 import { NativePromptToolbar } from "../components/assistant/NativePromptToolbar";
 
-export function ChatScreen({ panelId, token, language, projectPath, metricsState, onMetricsRefresh, onNewTerminal, onBack, onOpenSettings, keyboardShift, layoutManaged = false, topBar, bottomNavigation, onBottomChromeLayout }: {
+const NO_PROJECTS: Project[] = [];
+
+export function ChatScreen({ panelId, token, language, projectPath, projects, leaderAgentId, metricsState, onMetricsRefresh, onNewTerminal, keyboardShift, layoutManaged = false, topBar, bottomNavigation, onBottomChromeLayout }: {
   panelId: string;
   token: string;
   language?: string;
   /** Ruta del proyecto activo cuando el workspace conoce su jerarquía. */
   projectPath?: string | null;
+  /** Proyectos del servidor y líder de la raíz: tarjetas de agentes al entrar en un proyecto. */
+  projects?: (Project & { teamId?: string | null })[];
+  leaderAgentId?: string | null;
   /** Métricas en vivo del panel (el contenedor sondea el slide visible, que es
    *  este mismo panel: el chat se abre desde su portada). */
   metricsState?: ServerMetricsState;
@@ -74,9 +81,6 @@ export function ChatScreen({ panelId, token, language, projectPath, metricsState
   onMetricsRefresh?: (panelId: string) => Promise<void> | void;
   /** Abre una consola nueva del terminal nativo (chip "Terminal" del composer). */
   onNewTerminal?: () => void;
-  /** Vuelve a la portada del servidor (pop de esta pantalla). */
-  onBack: () => void;
-  onOpenSettings?: () => void;
   /** Desplazamiento del teclado (lo publica MainScreen): el composer sube con
    *  él, igual que hacía el navbar inferior. */
   keyboardShift: Animated.Value;
@@ -101,7 +105,6 @@ export function ChatScreen({ panelId, token, language, projectPath, metricsState
   // y chat (mensajes/adjuntos/meta). La pantalla no posee nada de esto.
   const session = useAssistantSession(panelId);
   const composer = useAssistantComposer(panelId);
-  const header = useAssistantHeader(panelId);
   const chat = useAssistantChat(panelId);
   const provider = session.provider;
   const conversationId = session.conversationId;
@@ -225,7 +228,7 @@ export function ChatScreen({ panelId, token, language, projectPath, metricsState
   // ── PERF del stream ────────────────────────────────────────────────────────
   // Esta pantalla re-renderiza en CADA delta (el array de mensajes cambia de
   // identidad por token). Todo lo que baja a los hijos memoizados (`TurnView`,
-  // `ChatComposer`, `ChatHeaderPills`, `CliUsageBarsLive`) tiene que tener
+  // `ChatComposer`, `ChatInfoRow`, `CliUsageBarsLive`) tiene que tener
   // identidad ESTABLE o el memo no ahorra nada.
   //
   // `rev`: firma del contenido MUTABLE de cada turno. El reducer del stream muta
@@ -258,16 +261,15 @@ export function ChatScreen({ panelId, token, language, projectPath, metricsState
   const onRetry = useCallback(() => chatController.retryLast(panelId), [panelId]);
   const onNewChat = useCallback(() => chatController.newConversation(panelId), [panelId]);
   const onEdit = useCallback((text: string) => chatController.editMessage(panelId, text), [panelId]);
-  const onCompact = useCallback(() => { void chatController.compactNow(panelId); }, [panelId]);
-  const leaderConversationId = chat.leaderConv?.conversationId ?? null;
-  const onBackToLeader = useCallback(() => {
-    if (leaderConversationId) chatController.openConversation(panelId, leaderConversationId);
-  }, [panelId, leaderConversationId]);
-  // El padre (MainScreen) declara `onBack` como arrow inline: se lee por ref para
-  // que el composer memoizado no se re-renderice por él en cada delta.
-  const backRef = useRef(onBack);
-  backRef.current = onBack;
-  const goBack = useCallback(() => backRef.current(), []);
+  // Elegir un agente del proyecto conserva lo que ya estaba escrito y adjunto.
+  const selectAgent = useCallback((next: { id: string; name: string }) => {
+    chatStore.patchSession(panelId, { agentId: next.id, agentName: next.name });
+  }, [panelId]);
+  const team = useProjectTeam(panelId, token, session.agentId ? session.projectId : null);
+  const agentName = session.agentName ?? team.agents.find((row) => row.id === session.agentId)?.name;
+  const agent = session.agentId && agentName ? { id: session.agentId, name: agentName, avatarConfig: team.agents.find((row) => row.id === session.agentId)?.avatarConfig } : null;
+  const project = projects?.find((row) => row.id === session.projectId);
+  const projectTitle = project?.name ?? project?.title ?? chat.activeProject?.title ?? null;
   // GET por el proxy SSO para la barra "USO CLI" (la red vive fuera del
   // componente presentacional, regla A3). Memoizado: es prop de un hijo memoizado.
   const proxyGet = useCallback(
@@ -406,32 +408,19 @@ export function ChatScreen({ panelId, token, language, projectPath, metricsState
             // web (`ChatPane.tsx`): chat de AGENTE → tarjeta simple centrada; chat
             // suelto/proyecto → "puntos de partida". Al enviar el primer mensaje
             // desaparecen (messages.length pasa a > 0).
-            session.agentName ? (
-              <View style={styles.emptyAgentState}>
-                <View style={[styles.emptyIcon, { backgroundColor: withAlpha(AGENT_VIOLET, 0.12) }]}>
-                  <Sparkles size={28} color={AGENT_VIOLET} />
-                </View>
-                <Text style={[styles.emptyAgentTitle, { color: tokens.textPrimary }]}>
-                  {(t.chatWith ?? "Chat con {name}").replace("{name}", session.agentName)}
-                </Text>
-                <Text style={[styles.emptyAgentHint, { color: tokens.textMuted }]}>
-                  {t.typeMessageHint ?? "Escribe tu mensaje abajo."}
-                </Text>
-              </View>
-            ) : (
-              // Tarjetas de inicio: si el envío no procede (run vivo / sin token),
-              // se atenúan y no responden al toque (el propio `StartTiles` no
-              // tiene estado `disabled`; se envuelve para no duplicarlo dentro).
-              <View style={{ opacity: canSend ? 1 : 0.5 }} pointerEvents={canSend ? "auto" : "none"}>
-                <StartTiles
-                  quickReplies={quickReplies}
-                  projectTitle={chat.activeProject?.title ?? null}
-                  t={t}
-                  tokens={tokens}
-                  onPick={(text) => chatController.sendQuick(panelId, text)}
-                />
-              </View>
-            )
+            <StartTiles
+              quickReplies={quickReplies}
+              projectTitle={projectTitle}
+              agent={agent}
+              language={language}
+              t={t}
+              tokens={tokens}
+              disabled={!canSend}
+              onPick={(text) => chatController.sendQuick(panelId, text)}
+            >
+              {session.projectId && !session.agentId && !conversationId ? <ProjectAgentShortcuts panelId={panelId} token={token} language={language} tokens={tokens}
+                projectId={session.projectId} projects={projects ?? NO_PROJECTS} leaderId={leaderAgentId} onSelect={selectAgent} /> : null}
+            </StartTiles>
           ) : null}
           {/* La identidad del agente IA custom vive en la pill de la cabecera fija
               (ChatHeaderPills), como la top bar del panel. */}
@@ -472,29 +461,10 @@ export function ChatScreen({ panelId, token, language, projectPath, metricsState
       {/* Orden del prompt: estado, Historial/Proyecto, selectores y entrada.
           Todo el chrome inferior sube junto con el teclado. */}
       <Animated.View onLayout={(event) => onBottomChromeLayout?.(event.nativeEvent.layout.height)} style={{ transform: [{ translateY: Animated.multiply(keyboardShift, -1) }] }}>
-        {!blocked && (messages.length > 0 || !!session.agentName || !!leaderConversationId || !!header.ctx?.warn || !!projectPath) ? (
-          <ChatHeaderPills
-            agentName={session.agentName}
-            projectTitle={projectPath ?? chat.activeProject?.title ?? null}
-            leaderConversationId={leaderConversationId}
-            conversationId={conversationId}
-            tokensTotal={header.tokensTotal}
-            assistantTurns={header.assistantTurns}
-            tokensEstimated={header.tokensEstimated}
-            language={language}
-            onBackToLeader={onBackToLeader}
-            streaming={busy}
-            streamStartedAt={header.streamStartedAt}
-            ctx={header.ctx}
-            compacting={header.compacting}
-            onCompact={onCompact}
-            t={t}
-            tokens={tokens}
-          />
-        ) : null}
         {bottomNavigation}
+        {!blocked ? <ChatInfoRow panelId={panelId} language={language} t={t} tokens={tokens} /> : null}
         <NativePromptToolbar panelId={panelId} language={language} showTerminal={!layoutManaged} />
-        <ChatComposer panelId={panelId} language={language} onBack={goBack} onOpenSettings={onOpenSettings} bottomInsetManaged={layoutManaged} />
+        <ChatComposer panelId={panelId} language={language} bottomInsetManaged={layoutManaged} />
       </Animated.View>
     </View>
   );

@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Image, Pressable, View } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { CloudUpload, Download, FileText, Paperclip, Server, Upload } from "lucide-react-native";
+import { ClipboardPaste, CloudUpload, Download, FileText, Paperclip, Server, Upload } from "lucide-react-native";
 import { callServerApi, downloadServerFile, getDirect, unwrap } from "../../api/serverApi";
 import { MAX_ATTACHMENT_BASE64 } from "../../features/assistant/attachment-limits";
 import { chatController } from "../../features/assistant/chat-controller";
@@ -14,7 +14,7 @@ import { useAssistantComposer, useAssistantSession } from "../../features/assist
 import { attachmentFormats } from "../../features/assistant/providers";
 import type { ChatAttachment } from "../../features/assistant/types";
 import { useTheme } from "../../hooks/useTheme";
-import { formatMessage } from "../../i18n";
+import { formatMessage, getMessages } from "../../i18n";
 import { nativeChatControls } from "../../i18n/native-chat-controls";
 import { blobToBase64 } from "../../lib/blob-base64";
 import { localizeServerError } from "../../lib/server-error-localization";
@@ -31,7 +31,7 @@ import { ServerFilePicker } from "./ServerFilePicker";
 const PAGE_SIZE = 100;
 const COLUMNS = 3;
 /** The last row can be scrolled clear of the round buttons. */
-const FABS_CLEARANCE = 148;
+const FABS_CLEARANCE = 208;
 type Tab = "all" | "images" | "docs";
 type Row = { key: string; heading?: string; images?: Media[]; file?: Media };
 const isImage = (item: Media) => item.mimeType.startsWith("image/");
@@ -39,7 +39,7 @@ const isImage = (item: Media) => item.mimeType.startsWith("image/");
 /** Everything attached in the chat, plus one-step upload from the phone or the server. */
 export function NativeConversationMedia({ panelId, token, language, visible, onClose }: { panelId: string; token: string; language: string; visible: boolean; onClose: () => void }) {
   const { conversationId } = useAssistantSession(panelId), { attachmentTypes: types, attachments } = useAssistantComposer(panelId);
-  const tokens = getThemeTokens(useTheme().theme === "dark"), labels = nativeChatControls(language), t = labels.media;
+  const tokens = getThemeTokens(useTheme().theme === "dark"), labels = nativeChatControls(language), t = labels.media, pasteLabel = getMessages(language).assistantComposer.pasteImage;
   const [items, setItems] = useState<Media[]>([]), [error, setError] = useState(""), [busy, setBusy] = useState(false), [hasMore, setHasMore] = useState(false), [reading, setReading] = useState(false);
   const [tab, setTab] = useState<Tab>("all"), [preview, setPreview] = useState<Media | null>(null), [picking, setPicking] = useState(false);
   const sequence = useRef(0), offset = useRef(0), loading = useRef(false);
@@ -88,6 +88,14 @@ export function NativeConversationMedia({ panelId, token, language, visible, onC
     // Cancelling leaves Multimedia as it was.
     const notice = chatStore.getChat(panelId).notice;
     if (notice && notice !== before) setError(chatNoticeText(notice, language));
+  };
+  const paste = async () => {
+    const before = chatStore.getChat(panelId).notice;
+    setError("");
+    await chatController.pasteImage(panelId);
+    const { notice, attachments: now } = chatStore.getChat(panelId);
+    if (notice && notice !== before) setError(chatNoticeText(notice, language));
+    else if (now.length > attachments.length) onClose();
   };
   const useFile = async (item: Media, attach = false) => {
     const target = getDirect(panelId), stamp = sequence.current;
@@ -160,6 +168,7 @@ export function NativeConversationMedia({ panelId, token, language, visible, onC
         {!isEmpty ? <View style={{ flex: 1, minHeight: 0 }}>
           <FlatList key={tab} data={rows} keyExtractor={row => row.key} renderItem={renderRow} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: types.length ? FABS_CLEARANCE : 14 }} ListFooterComponent={older} />
           {types.length ? <View pointerEvents="box-none" style={{ position: "absolute", end: 16, bottom: 16, gap: 12, alignItems: "center" }}>
+            <IconButton shape="round" size={48} disabled={busy} icon={<ClipboardPaste size={20} />} accessibilityLabel={pasteLabel} onPress={() => void paste()} />
             <IconButton shape="round" size={48} disabled={busy} icon={<Server size={20} />} accessibilityLabel={t.fromServerTitle} onPress={() => { setError(""); setPicking(true); }} />
             <IconButton variant="primary" shape="round" size={56} disabled={busy} icon={<Upload size={22} />} accessibilityLabel={t.fromDevice} onPress={() => void upload()} />
           </View> : null}
@@ -174,6 +183,7 @@ export function NativeConversationMedia({ panelId, token, language, visible, onC
             <View style={{ width: "100%", maxWidth: 300, gap: 8 }}>
               <Button label={t.fromDevice} icon={<Upload size={16} color="#ffffff" />} loading={busy} onPress={() => void upload()} />
               <Button label={t.fromServerTitle} variant="secondary" icon={<Server size={16} color={tokens.textSecondary} />} disabled={busy} onPress={() => { setError(""); setPicking(true); }} />
+              <Button label={pasteLabel} variant="secondary" icon={<ClipboardPaste size={16} color={tokens.textSecondary} />} disabled={busy} onPress={() => void paste()} />
             </View>
             <View style={{ gap: 4 }}>
               <Text style={{ color: tokens.textMuted, fontSize: 12, textAlign: "center" }}>{formatMessage(t.allowedFormats, { formats: attachmentFormats(types) })}</Text>

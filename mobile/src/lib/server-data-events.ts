@@ -1,20 +1,23 @@
 import { callServerApi, getDirect, subscribeDirectSessions, invalidateServerData, unwrap } from "../api/serverApi";
 import { reportFreshness } from "./native-live-read";
-type Listener = {resources: string[]; reload: () => void};
-type Hub = {listeners: Set<Listener>; sessionEpoch: number; close: () => void; update: () => void};
+export type ServerChannelStatus = "connecting" | "open" | "retrying" | "disconnected";
+type Watcher = {event?: (type: string) => void; status?: (value: ServerChannelStatus) => void};
+type Listener = {resources: string[]; reload: () => void; watcher?: Watcher};
+type Hub = {status: ServerChannelStatus; listeners: Set<Listener>; sessionEpoch: number; close: () => void; update: () => void};
 const hubs = new Map<string, Hub>();
 const sessionIdentity = (serverId: string) => {
   const direct = getDirect(serverId);
   return JSON.stringify([direct?.baseUrl, direct?.jwt, direct?.bridgeSessionId]);
 };
 /** A single authenticated UI channel per active direct server session. */
-export function listenServerData(serverId: string, resources: string[], reload: () => void): () => void {
+export function listenServerData(serverId: string, resources: string[], reload: () => void, watcher?: Watcher): () => void {
   let hub = hubs.get(serverId);
   if (!hub) {
     const listeners = new Set<Listener>();
     let socket: WebSocket | undefined, disposed = false, generation = 0, cursor: string | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined, debounce: ReturnType<typeof setTimeout> | undefined;
     let subscribeTimer: ReturnType<typeof setTimeout> | undefined;
+    const report = (value: ServerChannelStatus) => {if (hub) hub.status = value; for (const row of listeners) row.watcher?.status?.(value);};
     const identity = () => sessionIdentity(serverId);
     let currentIdentity = identity(), connecting: number | undefined, unauthorized = false;
     let attempts = 0, lastFrame = Date.now(), allowed = new Set<string>();
@@ -48,7 +51,8 @@ export function listenServerData(serverId: string, resources: string[], reload: 
       const current = () => !disposed && epoch === generation && identity() === session;
       try {
         const caps = unwrap<{events?: boolean; resources?: string[]}>(await callServerApi(serverId, "", "GET", "/api/ui/data/capabilities"));
-        if (!current() || !caps?.events) return;
+        if (!current()) return;
+        if (!caps?.events) {report("disconnected"); return;}
         allowed = new Set(caps.resources ?? []);
         const auth = unwrap<{token?: string}>(await callServerApi(serverId, "", "GET", "/api/auth/ws-token"));
         if (!current() || !auth?.token) return;
@@ -56,12 +60,13 @@ export function listenServerData(serverId: string, resources: string[], reload: 
         url.searchParams.set("token", auth.token);
         if (direct.bridgeSessionId) url.searchParams.set("bridge", direct.bridgeSessionId);
         const ws = socket = new WebSocket(url.toString()); lastFrame = Date.now();
-        ws.onopen = () => {if (current()) {attempts = 0; update(); notify(keys());}};
+        ws.onopen = () => {if (current()) {attempts = 0; report("open"); update(); notify(keys());}};
         ws.onmessage = event => {
           if (!current()) return;
           lastFrame = Date.now();
           try {
             const frame = JSON.parse(String(event.data));
+            for (const row of listeners) row.watcher?.event?.(String(frame.type));
             if (frame.type !== "data:invalidate" && frame.type !== "data:resync") return;
             if (typeof frame.cursor === "string") cursor = frame.cursor;
             if (Array.isArray(frame.resources)) notify(frame.resources.filter((key: unknown): key is string => typeof key === "string" && allowed.has(key)));
@@ -71,11 +76,12 @@ export function listenServerData(serverId: string, resources: string[], reload: 
           if (!current()) return;
           socket = undefined;
           for (const key of keys()) reportFreshness(serverId, key, {state:"offline"});
-          if ([4001,4003].includes(event.code)) {unauthorized = true; return;}
+          if ([4001,4003].includes(event.code)) {unauthorized = true; report("disconnected"); return;}
+          report("retrying");
           reconnect(Math.min(30_000, 1000 * 2 ** Math.min(attempts++, 5)));
         };
         ws.onerror = () => { /* close drives retry */ };
-      } catch { if (current()) reconnect(30_000); }
+      } catch { if (current()) {report("retrying"); reconnect(30_000);} }
       finally { if (connecting === epoch) connecting = undefined; }
     };
     const timer = setInterval(() => {
@@ -94,13 +100,14 @@ export function listenServerData(serverId: string, resources: string[], reload: 
       clearTimeout(debounce); debounce = undefined; changed.clear(); allowed.clear();
       invalidateServerData(serverId); notify(keys()); void connect();
     });
-    hub = {listeners, sessionEpoch: 0, update, close() {
+    hub = {status: "connecting", listeners, sessionEpoch: 0, update, close() {
       disposed = true; generation++; clearTimeout(retry); clearTimeout(debounce); clearTimeout(subscribeTimer);
       clearInterval(timer); unlisten(); socket?.close();
     }};
     hubs.set(serverId, hub); void connect();
   }
-  const listener = {resources, reload}; hub.listeners.add(listener); hub.update();
+  const listener = {resources, reload, watcher}; hub.listeners.add(listener); hub.update();
+  watcher?.status?.(hub.status);
   let released = false;
   return () => {
     if (released) return;

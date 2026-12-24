@@ -39,6 +39,7 @@ import {
 } from "./ai-selection";
 import { deleteLocalFile, pickDocuments, readClipboardImage, type LocalFileAttachment } from "./attachments";
 import type { AssistantContextWindow, ChatMsg, Project } from "./types";
+import { unsentQuestion } from "./unsent-question";
 
 // ─── Runtime por panel (no reactivo: cerrojos, abort, secuencias) ────────────
 
@@ -48,7 +49,7 @@ type UiHandlers = {
 };
 
 /** What still belongs to each chat. The AI is one shared selection. */
-type ChatOptions = { approvalMode?: "manual" | "auto" | "plan" };
+type ChatOptions = { approvalMode?: "manual" | "auto" | "plan"; speed?: "normal" | "fast" };
 type PanelRuntime = {
   stopMcpRecovery?: () => void;
   loadingOptions?: boolean;
@@ -263,7 +264,7 @@ async function setOptions(panelId: string, patch: ChatOptions): Promise<boolean>
   const r = rt(panelId), session = chatStore.getSession(panelId);
   if (r.loadingOptions) return false;
   const id = session.conversationId, token = r.token;
-  if (patch.approvalMode) chatStore.patchComposer(panelId, { approvalMode: patch.approvalMode });
+  chatStore.patchComposer(panelId, patch);
   if (!id) return true;
   const writes = r.optionWritesByConversation ??= new Map();
   const write = (writes.get(id) ?? Promise.resolve(true)).then(async () => {
@@ -353,7 +354,7 @@ function openConversation(panelId: string, id: string): void {
   // Abrir un hilo existente desliga el agente "recién elegido" (su banner solo
   // aplica a un chat nuevo ligado a ese agente) y el proyecto pendiente.
   chatStore.patchSession(panelId, { agentId: null, agentName: null, projectId: null });
-  chatStore.patchComposer(panelId, { approvalMode: "manual" });
+  chatStore.patchComposer(panelId, { approvalMode: "manual", speed: "normal" });
   setConversationId(panelId, id);
   // Un error del hilo anterior pertenece a ese hilo. Sin limpiar el aviso,
   // aparecía "Error" al abrir cualquier otra conversación incluso si cargaba.
@@ -367,7 +368,7 @@ function openConversation(panelId: string, id: string): void {
     if (openSeq !== r.openSeq || runtimes.get(panelId) !== r) return;
     const [stored, metaRes] = await Promise.all([
       fetchStoredMessages(panelId, id),
-      luxAssistantProxy<{ conversation?: ChatOptions & { projectId?: string | null; agentId?: string | null } }>(panelId, r.token, "GET", `/api/ai/conversations/${encodeURIComponent(id)}`).catch(() => null),
+      luxAssistantProxy<{ conversation?: ChatOptions & { projectId?: string | null; agentId?: string | null; preview?: string } }>(panelId, r.token, "GET", `/api/ai/conversations/${encodeURIComponent(id)}`).catch(() => null),
     ]);
     // El usuario cambió de hilo mientras cargábamos → no clobbees el nuevo.
     if (openSeq !== r.openSeq || chatStore.getSession(panelId).conversationId !== id) return;
@@ -384,7 +385,7 @@ function openConversation(panelId: string, id: string): void {
     chatStore.patchSession(panelId, {
       projectId: meta.projectId ?? null, agentId: meta.agentId ?? null,
     });
-    chatStore.patchComposer(panelId, { approvalMode: meta.approvalMode ?? "manual" });
+    chatStore.patchComposer(panelId, { approvalMode: meta.approvalMode ?? "manual", speed: meta.speed === "fast" ? "fast" : "normal" });
     r.loadingOptions = false;
     persist(panelId);
     void refreshProviderConfig(panelId);
@@ -397,7 +398,15 @@ function openConversation(panelId: string, id: string): void {
       panelId, r.token, "GET", "/api/ai/agent/active",
     );
     const runs = Array.isArray(act?.runs) ? act.runs : [];
-    if (!runs.some((x) => x?.id === id)) return;
+    if (!runs.some((x) => x?.id === id)) {
+      // Un chat cuya pregunta nunca llegó parecería nuevo: se ofrece otra vez.
+      const question = act && !mapped.length ? unsentQuestion(meta.preview) : "";
+      if (question && openSeq === r.openSeq && chatStore.getSession(panelId).conversationId === id && !chatStore.getChat(panelId).messages.length) {
+        if (!chatStore.getComposer(panelId).input) chatStore.patchComposer(panelId, { input: question });
+        chatStore.patchChat(panelId, { notice: { kind: "unsentQuestion" } });
+      }
+      return;
+    }
     if (openSeq !== r.openSeq || chatStore.getSession(panelId).conversationId !== id) return;
     chatStore.setMessages(panelId, [...mapped, { role: "assistant", content: "", interrupted: true, tools: [], createdAt: Date.now() }]);
     void recoverInterruptedTurn(panelId, id);
@@ -484,7 +493,7 @@ function newConversation(panelId: string, opts?: { projectId?: string }): void {
   r.sending = false;
   chatStore.setBusy(panelId, false, null);
   chatStore.patchSession(panelId, { projectId: opts?.projectId ?? null, agentId: null, agentName: null });
-  chatStore.patchComposer(panelId, { approvalMode: "manual" });
+  chatStore.patchComposer(panelId, { approvalMode: "manual", speed: "normal" });
   setConversationId(panelId, null);
   chatStore.setMessages(panelId, []);
   chatStore.patchChat(panelId, { notice: null, activeProject: null });
@@ -607,7 +616,7 @@ async function send(panelId: string, opts?: { text?: string; keepAttachments?: b
       {
         provider: session.provider || "claude",
         model: session.model ?? "", effort: session.effort ?? "",
-        approvalMode: chatStore.getComposer(panelId).approvalMode,
+        approvalMode: chatStore.getComposer(panelId).approvalMode, speed: chatStore.getComposer(panelId).speed,
         firstMessage: (text || attLabel).slice(0, 2000) || undefined,
         agentId: session.agentId ?? undefined,
         // Chat nacido del "+" de una carpeta de proyecto: nace ya ligado a ella.

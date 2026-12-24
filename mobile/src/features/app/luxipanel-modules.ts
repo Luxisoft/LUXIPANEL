@@ -1,4 +1,5 @@
-import type { ComponentType } from "react";
+import { createElement, type ComponentType } from "react";
+import { Ti, type TiName } from "./Ti";
 // Iconos Tabler inline (mismos `ti-*` que el sidebar de LUXIPANEL), vía
 // react-native-svg — ver `tabler-icons.tsx` (sin depender de
 // @tabler/icons-react-native: Metro no resolvía sus subpaths y el barrel metía
@@ -10,8 +11,6 @@ import {
   TablerBuilding,
   TablerClock,
   TablerDatabase,
-  TablerBrain,
-  TablerLayoutDashboard,
   TablerFolder,
   TablerMail,
   TablerPackages,
@@ -45,6 +44,8 @@ import {
  */
 export type ModuleIcon = ComponentType<{ size?: number; color?: string }>;
 
+const tabler = (name: TiName): ModuleIcon => ({ size, color }) => createElement(Ti, { name, size, color });
+
 export type LuxModule = {
   /** Código de módulo (coincide con el `id` que devuelve /api/me/modules). */
   id: string;
@@ -72,8 +73,8 @@ export const LUX_MODULES: LuxModule[] = [
   { id: "repository-store", route: "repository-store", icon: TablerBrandGithub, labelKey: "repositoryStore" }, // ti-brand-github
   { id: "webhooks", route: "webhooks", icon: TablerWebhook, labelKey: "webhooks" },              // ti-webhook
   { id: "hosting", route: "hosting", icon: TablerBuilding, labelKey: "hosting" },
-  { id: "project-map", route: "project-map", icon: TablerLayoutDashboard, labelKey: "projectMap" },
-  { id: "codebase-graph", route: "codebase-graph", icon: TablerBrain, labelKey: "codebaseGraph" },                // ti-building
+  { id: "project-map", route: "project-map", icon: tabler("sitemap"), labelKey: "projectMap" },
+  { id: "codebase-graph", route: "codebase-graph", icon: tabler("binary-tree"), labelKey: "codebaseGraph" },                // ti-building
 ];
 
 /**
@@ -84,8 +85,8 @@ export const LUX_MODULES: LuxModule[] = [
  * fino (p. ej. `panel.module-dev`) lo aplica LUXIPANEL al navegar a la página.
  */
 export const CORE_MODULES: LuxModule[] = [
-  {id:"chat",route:"chat",icon:TablerMail,labelKey:"chat"},
-  {id:"preferences",route:"preferences",icon:TablerSettings,labelKey:"preferences"},
+  {id:"chat",route:"chat",icon:tabler("messages"),labelKey:"chat"},
+  {id:"preferences",route:"preferences",icon:tabler("user-circle"),labelKey:"preferences"},
   { id: "server-alerts", route: "server-alerts", icon: TablerBellRinging, labelKey: "serverAlerts" }, // ti-bell-ringing
   { id: "modules", route: "modules", icon: TablerPuzzle, labelKey: "modules" },                       // ti-puzzle
   { id: "module-dev", route: "module-dev", icon: TablerPackages, labelKey: "moduleDev" },             // ti-packages (Mis módulos)

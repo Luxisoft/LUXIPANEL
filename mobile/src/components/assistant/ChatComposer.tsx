@@ -15,9 +15,11 @@ import { useRealtimeComposer } from "./use-realtime-composer";
 import { setVoiceInputLock } from "../../features/assistant/input-lock";
 import React, { useEffect, useState } from "react";
 import { PanelText as Text } from "../ui/PanelText";
-import { BackHandler, Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeft, ArrowUp, ClipboardPaste, ListPlus, Mic, Paperclip, Plus, Settings2, Square, X } from "lucide-react-native";
+import { ArrowUp, Mic, MicOff, Square } from "lucide-react-native";
+import { Ti } from "../../features/app/Ti";
+import { nativeText } from "../../i18n/native-text";
 import { getLocaleDirection, getLocaleRowDirection, getLocaleTextAlign, getMessages } from "../../i18n";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
@@ -27,7 +29,6 @@ import { useAssistantComposer } from "../../features/assistant/hooks";
 import { createVoiceRecorder } from "../../lib/voice-recorder";
 import { strings } from "./strings";
 import {
-  AttachmentLightbox,
   ComposerAlerts,
   SlashCommandPopover,
   VoiceComposerButton,
@@ -40,14 +41,10 @@ import { styles } from "./ChatComposer.styles";
  *  del stream (la lista de mensajes cambia de identidad por token). El composer
  *  no depende de los mensajes —lee su propio slice del store— así que sin memo
  *  se re-renderizaba entero (input, chips, adjuntos, conectores) cientos de veces
- *  por respuesta para pintar exactamente lo mismo. Requiere que `onBack` llegue
- *  con identidad estable (ver el `useCallback` de `ChatScreen`). */
-export const ChatComposer = React.memo(function ChatComposer({ panelId, language, onBack, onOpenSettings, bottomInsetManaged = false }: {
+ *  por respuesta para pintar exactamente lo mismo. */
+export const ChatComposer = React.memo(function ChatComposer({ panelId, language, bottomInsetManaged = false }: {
   panelId: string;
   language?: string;
-  /** Regresa a la portada del servidor (pop de la pantalla del chat). */
-  onBack: () => void;
-  onOpenSettings?: () => void;
   bottomInsetManaged?: boolean;
 }) {
   const t = getMessages(language);
@@ -55,7 +52,6 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
   const at = strings(language);
   const { theme } = useTheme();
   const tokens = getThemeTokens(theme === "dark");
-  const controlBg = theme === "dark" ? "#27272a" : "#f8fafc";
   const controlText = theme === "dark" ? "#f5f5f5" : "#171d2c";
   const controlMuted = theme === "dark" ? "#a0a0a0" : "#64748b";
   const controlBorder = theme === "dark" ? "#3f3f46" : "#e2e8f0";
@@ -73,7 +69,6 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
     && (input.trim().length > 0 || composer.attachmentNames.length > 0);
   const realtime = useRealtimeComposer(panelId, composer.realtimeEnabled);
 
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   // Hay grabación / clip / transcripción en curso dentro de VoiceComposerButton:
   // mientras dure, el slot de acción NO puede cambiar a Enviar (lo desmontaría).
   const [voiceActive, setVoiceActive] = useState(false);
@@ -81,33 +76,9 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
   const canQueue = input.trim().length > 0 && !audioActive;
   const onVoicePhase = (value: boolean) => { setVoiceInputLock(panelId, "note", value); setVoiceActive(value); };
   useEffect(() => () => setVoiceInputLock(panelId, "note", false), [panelId]);
-  // Popover del botón "+" del pill (Regresar · Adjuntar · Pegar imagen).
-  const [plusOpen, setPlusOpen] = useState(false);
-  // Atrás de Android con el popover abierto: ciérralo en vez de hacer pop de
-  // toda la pantalla del chat (el handler global de MainScreen no lo conoce).
-  useEffect(() => {
-    if (!plusOpen) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      setPlusOpen(false);
-      return true;
-    });
-    return () => sub.remove();
-  }, [plusOpen]);
   // Altura auto-grow del textarea del pill (crece hasta 120).
   const [inputHeight, setInputHeight] = useState(20);
   const slashMatches = slashMatchesFor(input);
-  const sourceToken = /(^|\s)@([\w-]*)$/.exec(input);
-  const sourceQuery = sourceToken?.[2]?.toLocaleLowerCase() ?? "";
-  const sourceOptions = [
-    ...(onOpenSettings ? [
-      { key: "audio", name: language?.startsWith("es") ? "Opciones de audio" : "Audio settings", description: language?.startsWith("es") ? "Voz y transcripción" : "Voice and transcription", action: onOpenSettings },
-      { key: "settings", name: language?.startsWith("es") ? "Configuración avanzada" : "Advanced settings", description: "", action: onOpenSettings },
-    ] : []),
-  ];
-  const sourceMatches = sourceToken && !composer.busy
-    ? sourceOptions.filter((item) => item.name.toLocaleLowerCase().includes(sourceQuery))
-    : [];
-  const imageAttachments = composer.attachments.filter((a) => a.mime.startsWith("image/") && a.previewUri);
   // Grabador de voz concreto (envoltura de `expo-audio`): pide permiso de
   // micrófono, graba a `.m4a` y devuelve el clip en base64 para transcribirlo
   // por el túnel. `null` en web/SSR (sin captura); la visibilidad del botón la
@@ -142,21 +113,6 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
           tokens={tokens}
           onPick={(c) => setInput(`${c.cmd} `)}
         />
-        {sourceMatches.length > 0 ? <View style={[styles.sourceMenu, { backgroundColor: tokens.bgCardSolid, borderColor: tokens.border }]}>
-          <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: 210 }}>
-            {sourceMatches.map((item) => <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.name}
-              onPress={() => {
-                const head = sourceToken ? input.slice(0, sourceToken.index + sourceToken[1].length) : input;
-                setInput(head);
-                item.action();
-              }}
-              style={[styles.sourceRow, { borderBottomColor: tokens.border }]}>
-              {item.key === "audio" ? <Mic size={16} color={tokens.textMuted} /> : item.key === "settings" ? <Settings2 size={16} color={tokens.textMuted} /> : null}
-              <Text style={{ color: tokens.textPrimary, fontSize: 13, fontWeight: "600", flexShrink: 1 }}>{item.name}</Text>
-              {item.description ? <Text numberOfLines={1} style={{ color: tokens.textMuted, fontSize: 11, flex: 1, textAlign: "right" }}>{item.description}</Text> : null}
-            </Pressable>)}
-          </ScrollView>
-        </View> : null}
         {/* Alerta MCP expirada + mensajes "En cola (N)" (chips numerados). */}
         <ComposerAlerts
           mcpExpired={composer.mcpExpired}
@@ -167,56 +123,11 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
           onRemoveQueued={(i) => chatController.removeQueued(panelId, i)}
         />
         {/* Los selectores viven en la franja superior, antes de Historial/Proyecto. */}
-        <View style={[styles.pill, { borderColor: controlBorder, backgroundColor: controlBg }]}>
           <View style={[styles.inputRow, { flexDirection: getLocaleRowDirection(language), borderColor: controlBorder, backgroundColor: tokens.bgPrimary }]}>
-          {/* Botón "+" con popover: Regresar · Adjuntar archivo · Pegar imagen. */}
-          <View>
-            {plusOpen ? (
-              <View style={[styles.plusMenu, { borderColor: controlBorder, backgroundColor: theme === "dark" ? "#323236" : "#ffffff", left: 0 }]}>
-                <Pressable
-                  onPress={() => { setPlusOpen(false); onBack(); }}
-                  style={[styles.plusMenuItem, { flexDirection: getLocaleRowDirection(language) }]}
-                >
-                  <ArrowLeft size={16} color={tokens.textSecondary} />
-                  <Text style={[styles.plusMenuItemText, { color: tokens.textPrimary, textAlign: getLocaleTextAlign(language) }]}>{t.titleBar.goToServers}</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => { setPlusOpen(false); void chatController.pickFile(panelId); }}
-                  disabled={composer.busy}
-                  style={[styles.plusMenuItem, { flexDirection: getLocaleRowDirection(language), opacity: composer.busy ? 0.5 : 1 }]}
-                >
-                  <Paperclip size={16} color={tokens.textSecondary} />
-                  <Text style={[styles.plusMenuItemText, { color: tokens.textPrimary, textAlign: getLocaleTextAlign(language) }]}>{ct.attach}</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => { setPlusOpen(false); void chatController.pasteImage(panelId); }}
-                  disabled={composer.busy}
-                  style={[styles.plusMenuItem, { flexDirection: getLocaleRowDirection(language), opacity: composer.busy ? 0.5 : 1 }]}
-                >
-                  <ClipboardPaste size={16} color={tokens.textSecondary} />
-                  <Text style={[styles.plusMenuItemText, { color: tokens.textPrimary, textAlign: getLocaleTextAlign(language) }]}>{ct.pasteImage}</Text>
-                </Pressable>
-                {onOpenSettings ? <Pressable onPress={() => { setPlusOpen(false); onOpenSettings(); }} style={[styles.plusMenuItem, { flexDirection: getLocaleRowDirection(language) }]}><Settings2 size={16} color={tokens.textSecondary}/><Text style={[styles.plusMenuItemText, { color: tokens.textPrimary }]}>{language?.startsWith("es") ? "Configuración avanzada" : "Advanced settings"}</Text></Pressable> : null}
-                {realtime.active ? <Pressable accessibilityRole="button" onPress={() => { setPlusOpen(false); realtime.toggleMuted(); }} style={styles.plusMenuItem}>
-                  <Mic size={16} color={tokens.textSecondary}/><Text style={[styles.plusMenuItemText, {color: tokens.textPrimary}]}>{realtime.muted ? "Activar micrófono" : "Silenciar micrófono"}</Text>
-                </Pressable> : null}
-                {onOpenSettings ? <Pressable onPress={() => { setPlusOpen(false); onOpenSettings(); }} style={[styles.plusMenuItem, { flexDirection: getLocaleRowDirection(language) }]}><Mic size={16} color={tokens.textSecondary}/><Text style={[styles.plusMenuItemText, { color: tokens.textPrimary }]}>{language?.startsWith("es") ? "Opciones de audio" : "Audio settings"}</Text></Pressable> : null}
-              </View>
-            ) : null}
-            <Pressable
-              onPress={() => setPlusOpen((v) => !v)}
-              disabled={composer.busy}
-              accessibilityLabel={ct.attach}
-              style={[styles.pillBtn, { opacity: composer.busy ? 0.4 : 1 }]}
-            >
-              <Plus size={20} color={tokens.textMuted} />
-            </Pressable>
-          </View>
           <TextInput
             value={input}
             onChangeText={setInput}
-            onFocus={() => setPlusOpen(false)}
-            placeholder={realtime.active ? (realtime.phase === "connecting" ? "Conectando voz…" : realtime.muted ? "Micrófono silenciado" : "Habla con el agente…") : composer.blocked ? (composer.blockedReason ?? at.unavailable) : (composer.attachmentTypes.length ? ct.inputPlaceholder : ct.inputPlaceholderPlain)}
+            placeholder={realtime.active ? (realtime.phase === "connecting" ? "Conectando voz…" : realtime.muted ? "Micrófono silenciado" : "Habla con el agente…") : composer.blocked ? (composer.blockedReason ?? at.unavailable) : ct.inputPlaceholderPlain}
             placeholderTextColor={controlMuted}
             multiline
             onContentSizeChange={(e) => setInputHeight(Math.min(120, Math.max(20, e.nativeEvent.contentSize.height)))}
@@ -234,6 +145,9 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
               El 2º botón "Encolar" es paridad ChatPane.tsx:4116-4132: mete el
               texto actual en la cola (chips "En cola (N)"). */}
           <View style={{ flexDirection: getLocaleRowDirection(language), alignItems: "center", gap: 6 }}>
+            {realtime.active ? <Pressable accessibilityRole="button" accessibilityLabel={nativeText(realtime.muted ? "Activar micrófono" : "Silenciar micrófono", undefined, language)} onPress={realtime.toggleMuted} style={styles.pillBtn}>
+              {realtime.muted ? <MicOff size={18} color={tokens.textMuted} /> : <Mic size={18} color={tokens.textMuted} />}
+            </Pressable> : null}
             {showRealtime ? <Pressable accessibilityRole="button" accessibilityLabel={realtime.active ? "Terminar voz en tiempo real" : "Iniciar voz en tiempo real"}
               accessibilityHint={realtime.phase === "connecting" ? "Conectando voz" : realtime.muted ? "Micrófono silenciado" : realtime.active ? "Micrófono activo" : undefined}
               onPress={() => void realtime.toggle()} style={[styles.pillBtn, { backgroundColor: armedBackground }]}>
@@ -263,17 +177,16 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
                 <Square size={15} color={armedInk} fill={armedInk} />
               </Pressable>
             ) : null}
-            {composer.busy ? (
+            {composer.busy && canQueue ? (
               // Solo texto: `queueCurrent` encola texto (los adjuntos no viajan en
               // la cola). Contar adjuntos aquí pintaba el botón habilitado para un
               // no-op silencioso.
               <Pressable
                 onPress={() => chatController.queueCurrent(panelId)}
-                disabled={!canQueue}
                 accessibilityLabel={ct.queueMessage}
-                style={[styles.pillBtn, { borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid, opacity: canQueue ? 1 : 0.5 }]}
+                style={[styles.pillBtn, { borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid }]}
               >
-                <ListPlus size={16} color={tokens.textSecondary} />
+                <Ti name="clock-plus" size={18} color={tokens.textSecondary} />
               </Pressable>
             ) : null}
             {showSend ? (
@@ -296,45 +209,8 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
             ) : null}
           </View>
           </View>
-        </View>
         {realtime.error ? <Text accessibilityRole="alert" style={{color: tokens.warning, fontSize: 12}}>{realtime.error}</Text> : null}
         {realtime.previousId ? <Pressable accessibilityRole="button" onPress={() => void realtime.closePrevious()}><Text style={{color: tokens.textPrimary, fontSize: 12}}>Finalizar sesión anterior</Text></Pressable> : null}
-        {/* Adjuntos: 1 por fila DEBAJO del input + botones. Las imágenes muestran
-            miniatura y abren el lightbox al tocarse. */}
-        {composer.attachments.map((att, index) => {
-          const isImg = att.mime.startsWith("image/") && !!att.previewUri;
-          const imgIdx = imageAttachments.findIndex((a) => a === att);
-          return (
-            <View
-              key={`${att.name}-${index}`}
-              style={[styles.attachRow, { borderColor: tokens.border, backgroundColor: controlBg, flexDirection: getLocaleRowDirection(language) }]}
-            >
-              {isImg ? (
-                <Pressable onPress={() => setLightboxIndex(imgIdx >= 0 ? imgIdx : 0)} accessibilityLabel={ct.viewPreview}>
-                  <Image source={{ uri: att.previewUri }} style={{ width: 26, height: 26, borderRadius: 5 }} />
-                </Pressable>
-              ) : (
-                <Paperclip size={13} color={controlMuted} />
-              )}
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, fontWeight: "600", color: controlText, textAlign: getLocaleTextAlign(language) }}>{att.name}</Text>
-              <Pressable onPress={() => chatController.clearAttachment(panelId, index)} hitSlop={8} accessibilityLabel={ct.removeAttachment}>
-                <X size={14} color={controlMuted} />
-              </Pressable>
-            </View>
-          );
-        })}
-        {/* Modal: lightbox. */}
-        {lightboxIndex !== null ? (
-          <AttachmentLightbox
-            images={imageAttachments}
-            index={lightboxIndex}
-            t={ct}
-            language={language}
-            tokens={tokens}
-            onClose={() => setLightboxIndex(null)}
-            onIndex={(i) => setLightboxIndex(i)}
-          />
-        ) : null}
       </View>
     </View>
   );

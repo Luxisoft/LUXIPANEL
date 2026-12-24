@@ -2,13 +2,13 @@ import React from 'react';
 import { act, create, type ReactTestRenderer, type ReactTestRendererJSON } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), download: vi.fn(), pick: vi.fn(), add: vi.fn(), share: vi.fn(), notice: null as unknown, types: [] as string[], conversationId: 'chat-1' as string | null }));
+const mocks = vi.hoisted(() => ({ request: vi.fn(), download: vi.fn(), pick: vi.fn(), add: vi.fn(), paste: vi.fn(), attachments: [] as unknown[], share: vi.fn(), notice: null as unknown, types: [] as string[], conversationId: 'chat-1' as string | null }));
 vi.mock('react-native', () => ({
   View: 'View', Text: 'Text', Pressable: 'Pressable', Image: 'Image', ActivityIndicator: 'Spinner',
   FlatList: ({ data, renderItem, ListFooterComponent }: any) =>
     React.createElement('View', {}, data.map((item: any) => <React.Fragment key={item.key}>{renderItem({ item })}</React.Fragment>), ListFooterComponent),
 }));
-vi.mock('lucide-react-native', () => ({ CloudUpload: 'Icon', Download: 'Icon', FileText: 'Icon', Paperclip: 'Icon', Server: 'Icon', Upload: 'Icon' }));
+vi.mock('lucide-react-native', () => ({ ClipboardPaste: 'Icon', CloudUpload: 'Icon', Download: 'Icon', FileText: 'Icon', Paperclip: 'Icon', Server: 'Icon', Upload: 'Icon' }));
 vi.mock('../ui/FormSheet', () => ({ FormSheet: ({ visible, children, title, onClose }: any) => visible ? React.createElement('Sheet', { title, onClose }, children) : null }));
 vi.mock('../ui/Button', () => ({ Button: 'Button' }));
 vi.mock('../ui/IconButton', () => ({ IconButton: 'Button' }));
@@ -19,8 +19,8 @@ vi.mock('../../api/serverApi', () => ({
   getDirect: () => ({ baseUrl: 'https://panel.test', jwt: 'test-session' }),
 }));
 vi.mock('../../features/assistant/hooks', () => ({ useAssistantSession: () => ({ conversationId: mocks.conversationId }), useAssistantComposer: () => ({ attachmentTypes: mocks.types, attachments: [] }) }));
-vi.mock('../../features/assistant/chat-controller', () => ({ chatController: { pickFile: mocks.pick, addAttachments: mocks.add } }));
-vi.mock('../../features/assistant/chat-store', () => ({ chatStore: { getChat: () => ({ notice: mocks.notice }) } }));
+vi.mock('../../features/assistant/chat-controller', () => ({ chatController: { pickFile: mocks.pick, addAttachments: mocks.add, pasteImage: mocks.paste } }));
+vi.mock('../../features/assistant/chat-store', () => ({ chatStore: { getChat: () => ({ notice: mocks.notice, attachments: mocks.attachments }) } }));
 vi.mock('../../lib/blob-base64', () => ({ blobToBase64: async () => 'QUJD' }));
 vi.mock('expo-file-system/legacy', () => ({ cacheDirectory: '/cache/', EncodingType: { Base64: 'base64' }, writeAsStringAsync: async () => {}, deleteAsync: async () => {} }));
 vi.mock('expo-sharing', () => ({ shareAsync: mocks.share }));
@@ -32,7 +32,7 @@ import { nativeChatControls } from '../../i18n/native-chat-controls';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let tree: ReactTestRenderer | undefined;
-beforeEach(() => { mocks.conversationId = 'chat-1'; mocks.notice = null; mocks.types = ['image/png', 'application/pdf']; mocks.add.mockReturnValue(1); mocks.download.mockResolvedValue({ size: 3 }); mocks.request.mockResolvedValue({ ok: true, data: { items: [] } }); });
+beforeEach(() => { mocks.conversationId = 'chat-1'; mocks.notice = null; mocks.attachments = []; mocks.types = ['image/png', 'application/pdf']; mocks.add.mockReturnValue(1); mocks.download.mockResolvedValue({ size: 3 }); mocks.request.mockResolvedValue({ ok: true, data: { items: [] } }); });
 afterEach(async () => { if (tree) await act(async () => tree!.unmount()); tree = undefined; vi.clearAllMocks(); });
 
 const t = nativeChatControls('es').media;
@@ -142,4 +142,14 @@ it('offers no upload when the AI only reads text', async () => {
   expect(find(t.fromDevice)).toBeUndefined();
   await press(`${t.attachToChat}: photo.png`);
   expect(alert()).toBe(t.unsupported); expect(mocks.download).not.toHaveBeenCalled();
+});
+
+it('pastes the copied image and stays open when there is none', async () => {
+  await open();
+  await press('Pegar imagen');
+  expect(mocks.paste).toHaveBeenCalledWith('panel');
+  expect(close).not.toHaveBeenCalled();
+  mocks.paste.mockImplementationOnce(async () => { mocks.attachments = [{}]; });
+  await press('Pegar imagen');
+  expect(close).toHaveBeenCalledTimes(1);
 });

@@ -91,6 +91,8 @@ export type ChatNotice =
   | { kind: "attachUnsupported" }
   // No se guardó la IA elegida: la selección volvió a la del servidor.
   | { kind: "aiSelection" }
+  // La pregunta de este chat nunca llegó al servidor: vuelve al cuadro.
+  | { kind: "unsentQuestion" }
   | { kind: "text"; text: string };
 
 // ─── Conversaciones / proyectos / agentes del drawer ─────────────────────────
@@ -178,6 +180,8 @@ export type ComposerState = {
   queued: string[];
   /** Modo de aprobación seleccionado para el agente. */
   approvalMode: ApprovalMode;
+  /** Codex speed of this chat; Fast uses more quota. */
+  speed?: "normal" | "fast";
   /** La grabación de voz está disponible (grabador nativo + STT del servidor). */
   voiceAvailable: boolean;
   realtimeEnabled?: boolean;

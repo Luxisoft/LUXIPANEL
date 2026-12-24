@@ -10,5 +10,6 @@ export function chatNoticeText(notice: ChatNotice, language?: string): string {
   if (notice.kind === "text") return notice.text;
   if (notice.kind === "attachUnsupported") return nativeChatControls(language).media.unsupported;
   if (notice.kind === "aiSelection") return nativeText("No se pudo guardar la IA elegida. Inténtalo de nuevo.", undefined, language);
+  if (notice.kind === "unsentQuestion") return nativeText("Esta pregunta no llegó a enviarse. Revísala y envíala de nuevo.", undefined, language);
   return strings(language)[notice.kind];
 }
