@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ api: {} as Record<string, any>, user: vi.fn(),
 vi.mock("react-native", () => ({ View: "View", Text: "Text", TextInput: "TextInput", ScrollView: "ScrollView", Image: "Image", Pressable: "Pressable", ActivityIndicator: "Spinner" }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock("lucide-react-native", () => ({ ArrowLeft: "Icon", ChevronDown: "Icon", ChevronLeft: "Icon", ChevronRight: "Icon", Download: "Icon", FileText: "Icon", Images: "Icon", MessageCircle: "Icon", MessageCircleOff: "Icon", MessageCirclePlus: "Icon", MessagesSquare: "Icon", Paperclip: "Icon", Pencil: "Icon", Phone: "Icon", PhoneCall: "Icon", PhoneOff: "Icon", SendHorizontal: "Icon", Trash2: "Icon", User: "Icon", UsersRound: "Icon", X: "Icon" }));
-vi.mock("expo-notifications", () => ({}));
+vi.mock("../../lib/notifications", () => ({ loadNotifications: () => null }));
 vi.mock("expo-document-picker", () => ({ getDocumentAsync: mocks.pick }));
 vi.mock("expo-file-system", () => ({ Paths: { cache: "/cache" }, File: class { uri: string; size = 3; constructor(...parts: string[]) { this.uri = parts.join("/"); } async base64() { return "QUJD"; } write() {} } }));
 vi.mock("expo-sharing", () => ({ isAvailableAsync: async () => true, shareAsync: mocks.share }));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, TextInput, View, type TextInputInstance } from "react-native";
 import { ConfirmDialog } from "../../../components/server/Form";
 import { Button } from "../../../components/ui/Button";
 import { FormDrawer } from "../../../components/ui/FormDrawer";
@@ -43,7 +43,7 @@ export function FilesEditor({ panelId, token, open, visible, canWrite, onClose, 
   const [closing, setClosing] = useState<OpenFile | null>(null), [leaving, setLeaving] = useState(false), [diff, setDiff] = useState<DiffRequest | null>(null);
   const [problem, setProblem] = useState<{ file: OpenFile; validator: string; errors: Problem[] } | null>(null), [saves, setSaves] = useState(0);
   const [find, setFind] = useState(""), [options, setOptions] = useState({ matchCase: false, wholeWord: false, regex: false }), [current, setCurrent] = useState(-1);
-  const [forced, setForced] = useState<Match | undefined>(), selection = useRef<Match>({ start: 0, end: 0 }), field = useRef<TextInput>(null);
+  const [forced, setForced] = useState<Match | undefined>(), selection = useRef<Match>({ start: 0, end: 0 }), field = useRef<TextInputInstance>(null);
   const content = file?.content ?? "";
   const { matches, invalid } = useMemo(() => findMatches(content, find, options), [content, find, options]);
   const dirty = open.files.filter(isDirty);

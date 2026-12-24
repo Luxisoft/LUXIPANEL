@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, View, type TextInput } from "react-native";
+import { Pressable, View, type TextInput, type TextInputInstance } from "react-native";
 import { callServerApi, serverObsidianApi } from "../../../api/serverApi";
 import { MarkdownView } from "../../../components/MarkdownView";
 import { Button } from "../../../components/ui/Button";
@@ -27,7 +27,7 @@ export function NoteEditor({ panelId, token, vaultId, note, mode, fontSize, onMo
   const tokens = useTokens();
   const [content, setContent] = useState(note.content), [saved, setSaved] = useState(note.content), [isNew, setNew] = useState(!!note.isNew);
   const [saving, setSaving] = useState(false), [showLinks, setShowLinks] = useState(false);
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const dirty = content !== saved, markdown = /\.md$/i.test(note.path);
   // A search result opens on its line, which only the text shows.
   const [jumping, setJumping] = useState(!!note.line);

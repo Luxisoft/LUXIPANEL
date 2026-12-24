@@ -5,7 +5,7 @@
  * viven en `SettingsPanels` y llegan por props.
  */
 import React from "react";
-import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { Check, Save } from "lucide-react-native";
 import { styles } from "../DataTableSettingsModal.styles";
 import { FormSheet } from "../ui/FormSheet";
@@ -43,7 +43,7 @@ export function CredentialsSheet({
   credValues: Record<string, string>;
   credInvalidKeys: string[];
   onChangeField: (key: string, v: string) => void;
-  credFieldRefs: React.MutableRefObject<Record<string, TextInput | null>>;
+  credFieldRefs: React.MutableRefObject<Record<string, TextInputInstance | null>>;
   onClose: () => void;
   onSave: () => void;
   t: Messages;

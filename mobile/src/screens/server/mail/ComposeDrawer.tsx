@@ -3,7 +3,7 @@
 /** New message, reply, forward or draft. The original of a reply is kept as it came, below the text. */
 import * as DocumentPicker from "expo-document-picker";
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, View, type TextInput } from "react-native";
+import { Pressable, View, type TextInput, type TextInputInstance } from "react-native";
 import { Checkbox, Field } from "../../../components/server/Form";
 import { Button } from "../../../components/ui/Button";
 import { FormDrawer } from "../../../components/ui/FormDrawer";
@@ -45,7 +45,7 @@ export function ComposeDrawer({ mail, accounts, seed, onClose, onSaved }: { mail
   const [selection, setSelection] = useState<Selection>({ start: 0, end: 0 });
   const [forced, setForced] = useState<Selection | undefined>();
   const [sending, setSending] = useState<"draft" | "send" | null>(null);
-  const editor = useRef<TextInput>(null);
+  const editor = useRef<TextInputInstance>(null);
   const action = useAction();
   const patch = (next: Partial<Letter>) => { latest.current = { ...latest.current, ...next }; setLetter(latest.current); };
 

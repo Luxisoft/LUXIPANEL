@@ -1,5 +1,6 @@
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
+import { requireInstalledApp } from "../lib/expo-go";
 import { normalizeBaseUrl, xhrRequest, extractCookie, type DirectSession } from "./directAuth";
 export const NATIVE_CALLBACK = "luxipanel://auth/callback";
 const b64url = (bytes: Uint8Array) => btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -10,6 +11,7 @@ export function verifyNativeCallback(callback: string, expectedState: string): s
   return code;
 }
 export async function loginInSystemBrowser(baseUrl: string, language: string, current = () => true): Promise<DirectSession | null> {
+  requireInstalledApp();
   const base = normalizeBaseUrl(baseUrl);
   const state = b64url(await Crypto.getRandomBytesAsync(32));
   const verifier = b64url(await Crypto.getRandomBytesAsync(32));

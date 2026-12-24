@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import React, { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, View, type TextInput } from "react-native";
+import { Linking, Pressable, View, type TextInput, type TextInputInstance } from "react-native";
 import { InfoBox } from "../../../components/server/Form";
 import { ModuleLoading } from "../../../components/server/ModuleLoading";
 import { sendToServer, type ServerActions } from "../../../components/server/use-server-actions";
@@ -25,7 +25,7 @@ type CardProps = Look & { state: CredentialState; focus?: number };
 
 const field = { autoCapitalize: "none", autoCorrect: false, autoComplete: "off" } as const;
 function useAskedFocus(focus?: number) {
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   useEffect(() => { if (focus) input.current?.focus(); }, [focus]);
   return input;
 }

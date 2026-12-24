@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 export const styles = StyleSheet.create({
   tabs: { flexWrap: "wrap", borderBottomWidth: 1, paddingBottom: 10, marginBottom: 10 },
   drawerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: "row",
     justifyContent: "flex-end",
   },

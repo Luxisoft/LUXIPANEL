@@ -58,3 +58,9 @@ Los textos propios se traducen con `nativeText` y se muestran tal cual; `localiz
 - Las pantallas grandes se dividen por sección en su carpeta (`screens/server/{mail,files,settings,firewall,nginx,backups,databases,hosting,monitor,cron,expo,webhooks,alerts,…}`). Piezas comunes: `module-kit.tsx`, `service-bits.tsx`, `components/server/{use-server-actions,InstallDrawer,ModuleDeps,FolderPicker,ScheduleBuilder}`.
 - Un módulo abre otro con `openModule(id, vista)`; Ajustes acepta `credentials:<id>` y enfoca esa tarjeta.
 - Los agentes se gestionan en el drawer de proyecto (`components/assistant/project`) y los proveedores de IA en Ajustes → Credenciales; los ajustes del asistente solo tienen General, Módulos, Estadísticas y Accesos.
+
+### Expo SDK 58 y Expo Go (2026-12-24)
+
+- SDK 58 / React Native 0.88. Una app de desarrollo compilada con el SDK 54 ya no puede abrir este código.
+- `lib/expo-go.ts` indica si corre en Expo Go. Sin módulo nativo ahí: notificaciones (`loadNotifications()` devuelve `null`), audio de llamadas y voz en tiempo real; el acceso por navegador tampoco puede volver por `luxipanel://`. Esas acciones llaman a `requireInstalledApp()`.
+- No importar al arrancar `expo-notifications` ni un módulo nativo que Expo Go no incluya. Las versiones de Skia, Reanimated y Worklets deben ser las que fija el SDK.

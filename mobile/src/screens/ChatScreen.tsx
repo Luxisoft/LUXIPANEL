@@ -28,6 +28,7 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewInstance,
 } from "react-native";
 import { RefreshCw, ServerOff, ShieldCheck } from "lucide-react-native";
 import { luxAssistantProxy } from "../api/client";
@@ -169,7 +170,7 @@ export function ChatScreen({ panelId, token, language, projectPath, projects, le
     return () => { show.remove(); hide.remove(); };
   }, []);
 
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
   // Auto-scroll solo si el usuario está "pegado" al fondo (no scrolleó arriba).
   const stickToBottomRef = useRef(true);
   // Al abrir un hilo, el skeleton se sustituye por el historial tras una lectura

@@ -1,4 +1,3 @@
-import { InteractionManager } from "react-native";
 import { testPanelSshConnection } from "../../api/client";
 import type { Panel } from "../../types/models";
 import type { ServerPingStatus } from "../../features/app/viewModels";
@@ -24,7 +23,7 @@ export async function runPanelStatusChecksHelper({ token, list, cache, setPanelS
   // pantalla queda interactiva primero y los botones abren al instante en vez
   // de "quedarse pensando" mientras se sondea por debajo.
   await new Promise<void>((resolve) => {
-    InteractionManager.runAfterInteractions(() => resolve());
+    requestIdleCallback(() => resolve());
   });
   const now = Date.now();
   const targets = list.filter((panel) =>

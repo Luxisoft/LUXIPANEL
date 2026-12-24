@@ -23,3 +23,5 @@ vi.mock("@react-native-async-storage/async-storage", () => {
     },
   };
 });
+
+vi.mock("expo-constants", () => ({ default: { executionEnvironment: "standalone", expoConfig: {} }, ExecutionEnvironment: { StoreClient: "storeClient" } }));

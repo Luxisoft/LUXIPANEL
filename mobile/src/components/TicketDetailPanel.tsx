@@ -1,6 +1,6 @@
 import { useConfirmation } from "./ui/useConfirmation";
 import * as React from "react";
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { Paperclip, X, Send, Trash2, CheckCircle2 } from "lucide-react-native";
 import {
@@ -53,7 +53,7 @@ export default function TicketDetailPanel({
   const [reply, setReply] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [acting, setActing] = React.useState(false);
-  const scrollRef = React.useRef<ScrollView>(null);
+  const scrollRef = React.useRef<ScrollViewInstance>(null);
 
   const load = React.useCallback(async () => {
     setError("");

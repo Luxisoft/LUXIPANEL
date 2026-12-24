@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Image, Linking, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Image, Linking, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from "react-native";
 import { Check, Eye, EyeOff, Fingerprint, Globe2, KeyRound, LockKeyhole, Settings, ShieldCheck, TriangleAlert, UserRound, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PanelText as Text } from "../ui/PanelText";
@@ -44,7 +44,7 @@ function LoginLogo({ layout, baseUrl }: { layout: Record<string, string>; baseUr
 export function DirectLoginScreen(p: DirectLoginProps) {
   const dark = p.theme === "dark", colors = getThemeTokens(dark), insets = useSafeAreaInsets();
   const t = panelLoginMessages(p.language), c = connectionMessages(p.language), rtl = p.language.startsWith("ar");
-  const second = useRef<TextInput>(null);
+  const second = useRef<TextInputInstance>(null);
   const row = rtl ? "row-reverse" : "row";
   const iconColor = colors.textMuted;
   const submitLabel = p.partial ? t.text.verify : p.method === "passkey" ? t.text.usePasskey : p.method === "recovery" ? t.text.verifyCode : t.text.signIn;

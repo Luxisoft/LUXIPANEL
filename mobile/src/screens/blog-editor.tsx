@@ -5,7 +5,7 @@
  * de categorías y etiquetas.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { styles } from "./BlogScreen.styles";
 import * as DocumentPicker from "expo-document-picker";
 import { Sparkles, Upload, X as XIcon } from "lucide-react-native";
@@ -97,8 +97,8 @@ export function BlogEditorModal({
   const [minChars, setMinChars] = useState("");
   const [imageCount, setImageCount] = useState("");
 
-  const titleRef = useRef<TextInput>(null);
-  const contentRef = useRef<TextInput>(null);
+  const titleRef = useRef<TextInputInstance>(null);
+  const contentRef = useRef<TextInputInstance>(null);
 
   // Inicializa el form cada vez que se abre.
   useEffect(() => {

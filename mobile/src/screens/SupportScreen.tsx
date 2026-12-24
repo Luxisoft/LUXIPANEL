@@ -389,7 +389,7 @@ export function SupportScreen({
                     >
                       <Image
                         source={centerCtaSourceDark}
-                        style={{ width: centerCtaAssetDark.width, height: centerCtaAssetDark.height, borderRadius: 999 }}
+                        style={{ width: centerCtaAssetDark?.width, height: centerCtaAssetDark?.height, borderRadius: 999 }}
                         resizeMode="cover"
                         fadeDuration={0}
                       />
@@ -404,7 +404,7 @@ export function SupportScreen({
                     >
                       <Image
                         source={centerCtaSourceLight}
-                        style={{ width: centerCtaAssetLight.width, height: centerCtaAssetLight.height, borderRadius: 999 }}
+                        style={{ width: centerCtaAssetLight?.width, height: centerCtaAssetLight?.height, borderRadius: 999 }}
                         resizeMode="cover"
                         fadeDuration={0}
                       />

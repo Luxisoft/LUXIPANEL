@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { ServerModuleScreen } from "../../../components/server/ServerModuleScreen";
 import { Button } from "../../../components/ui/Button";
 import { moduleSection } from "../../../components/ui/ModuleUi";
@@ -18,7 +18,7 @@ type Anchor = "preparation" | "authentication" | "operations" | "example" | "acc
 /** Static guide of the providers API, opened from Hosting. */
 export function HostingApiDocs({ onBack }: { onBack: () => void }) {
   const { t, tokens } = useModuleText();
-  const scroll = useRef<ScrollView>(null), tops = useRef<Partial<Record<Anchor, number>>>({});
+  const scroll = useRef<ScrollViewInstance>(null), tops = useRef<Partial<Record<Anchor, number>>>({});
   const endpoints: [string, string, string, string][] = [
     ["GET", "/capabilities", t("Cualquier proveedor"), t("Consulta versión, operaciones, módulos y servidor asignado.")],
     ["PUT", "/accounts/{accountId}", "accounts.write", t("Crea o recupera una cuenta con displayName y email opcionales.")],

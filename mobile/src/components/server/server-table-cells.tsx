@@ -5,7 +5,7 @@
  * memoizados con props estables (ver nota de rendimiento en ServerDataTable).
  */
 import React, { useCallback, useMemo, useRef } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, TextInput, View, type ViewInstance } from "react-native";
 import { PanelText as Text } from "../ui/PanelText";
 import { PanelFontsReady } from "../ui/PanelText";
 import { useTheme } from "../../hooks/useTheme";
@@ -190,7 +190,7 @@ type ActionCellProps<Row> = {
   onAnchor?: (row: Row, anchor: TableMenuAnchor) => void;
 };
 function ActionCellInner<Row>({ row, onPress, isLast, tokens, compact, height = ROW_H, label, empty, onAnchor }: ActionCellProps<Row>) {
-  const trigger = useRef<View>(null);
+  const trigger = useRef<ViewInstance>(null);
   const press = useCallback(() => {
     if (onAnchor && trigger.current) trigger.current.measureInWindow((x, y, width, measuredHeight) => onAnchor(row, { x, y, width, height: measuredHeight }));
     else onPress(row);

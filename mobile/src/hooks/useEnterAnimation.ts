@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Animated, Easing, type ViewStyle } from "react-native";
+import { Animated, Easing } from "react-native";
 
 export type EnterAnimationStep = {
   duration?: number;
@@ -12,7 +12,7 @@ export type EnterAnimationResult = {
   opacity: Animated.Value;
   translateY: Animated.Value;
   /** Convenience helper to spread on Animated.View style. */
-  style: Animated.WithAnimatedObject<ViewStyle>;
+  style: React.ComponentProps<typeof Animated.View>["style"];
 };
 
 /**
@@ -45,6 +45,6 @@ export function useEnterAnimation(step: EnterAnimationStep = {}): EnterAnimation
   return {
     opacity,
     translateY,
-    style: { opacity, transform: [{ translateY }] } as Animated.WithAnimatedObject<ViewStyle>,
+    style: { opacity, transform: [{ translateY }] } as React.ComponentProps<typeof Animated.View>["style"],
   };
 }

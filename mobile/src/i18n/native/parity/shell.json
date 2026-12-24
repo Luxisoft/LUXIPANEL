@@ -2559,5 +2559,18 @@
   "ja": "プロジェクト階層",
   "hi": "प्रोजेक्ट पदानुक्रम",
   "ar": "التسلسل الهرمي للمشاريع"
+ },
+ "Esta función necesita la app instalada de LUXIPANEL; no está disponible en Expo Go.": {
+  "es": "Esta función necesita la app instalada de LUXIPANEL; no está disponible en Expo Go.",
+  "en": "This feature needs the installed LUXIPANEL app; it is not available in Expo Go.",
+  "fr": "Cette fonction nécessite l’application LUXIPANEL installée ; elle n’est pas disponible dans Expo Go.",
+  "pt": "Esta função precisa do app LUXIPANEL instalado; não está disponível no Expo Go.",
+  "it": "Questa funzione richiede l’app LUXIPANEL installata; non è disponibile in Expo Go.",
+  "ru": "Для этой функции нужно установленное приложение LUXIPANEL; в Expo Go она недоступна.",
+  "zh": "此功能需要安装 LUXIPANEL 应用；在 Expo Go 中不可用。",
+  "ko": "이 기능은 설치된 LUXIPANEL 앱이 필요하며 Expo Go에서는 사용할 수 없습니다.",
+  "ja": "この機能にはインストール済みの LUXIPANEL アプリが必要です。Expo Go では利用できません。",
+  "hi": "इस सुविधा के लिए इंस्टॉल किया गया LUXIPANEL ऐप चाहिए; यह Expo Go में उपलब्ध नहीं है।",
+  "ar": "تتطلب هذه الميزة تطبيق LUXIPANEL المثبّت؛ وهي غير متاحة في Expo Go."
  }
 }

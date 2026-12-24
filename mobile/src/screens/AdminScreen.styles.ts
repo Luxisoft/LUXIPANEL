@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 export const styles = StyleSheet.create({
   root: { flex: 1 },
   drawerOverlay: { flex: 1, flexDirection: "row", justifyContent: "flex-end" },
-  drawerBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(15, 23, 42, 0.42)" },
+  drawerBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15, 23, 42, 0.42)" },
   drawerPanel: { height: "100%", borderLeftWidth: 1, elevation: 18, shadowColor: "#0f172a", shadowOpacity: 0.22, shadowRadius: 24 },
   header: {
     flexDirection: "row",

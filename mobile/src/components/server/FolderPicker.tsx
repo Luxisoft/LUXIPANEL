@@ -44,7 +44,7 @@ export function FolderPicker({ visible, onClose, onPick, panelId, token, initial
       <Text numberOfLines={1} ellipsizeMode="head" style={{ flex: 1, color: tokens.textSecondary, fontSize: 13, writingDirection: "ltr" }}>{folder}</Text>
     </Pressable>
     {error ? <Text accessibilityRole="alert" style={{ color: tokens.danger, padding: 16 }}>{error}</Text> : null}
-    <FlatList data={entries ?? []} keyExtractor={entry => entry.path} style={{ flex: 1 }} ListEmptyComponent={entries ? error ? null : <Text style={{ color: tokens.textMuted, padding: 24, textAlign: "center" }}>{t("Carpeta vacía")}</Text> : <ActivityIndicator style={{ padding: 24 }} color={tokens.brand} />}
+    <FlatList data={entries ?? []} keyExtractor={entry => entry.path} style={{ flex: 1 }} ListEmptyComponent={entries ? error ? undefined : <Text style={{ color: tokens.textMuted, padding: 24, textAlign: "center" }}>{t("Carpeta vacía")}</Text> : <ActivityIndicator style={{ padding: 24 }} color={tokens.brand} />}
       renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel={item.name} accessibilityState={{ selected: item.path === file }} onPress={() => isFolder(item) ? setFolder(item.path) : setFile(item.path)}
         style={[row, item.path === file && { backgroundColor: tokens.brandDim }]}>
         <Ti name={isFolder(item) ? "folder" : "file"} color={isFolder(item) ? tokens.brand : tokens.textMuted} />

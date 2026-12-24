@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScopedNativeModal } from "../../screens/main/native-module-context";
 import { getMessages } from "../../i18n";
@@ -17,7 +17,7 @@ export function TableRowMenu({ anchor, actions, heading, tokens, language, onSel
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const overlay = useRef<View>(null);
+  const overlay = useRef<ViewInstance>(null);
   const [viewport, setViewport] = useState<TableMenuAnchor | null>(null);
   // Scoped overlays can start below the workspace header: convert window
   // coordinates to the owning overlay instead of adding that offset twice.

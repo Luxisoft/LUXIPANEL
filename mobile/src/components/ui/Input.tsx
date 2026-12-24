@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { Pressable, TextInput, View, type TextInputProps } from "react-native";
+import { Pressable, TextInput, View, type TextInputProps, type TextInputInstance } from "react-native";
 import { PanelText as Text, PanelFontsReady } from "./PanelText";
 import { useModuleUi } from "./ModuleUi";
 import { Eye, EyeOff } from "lucide-react-native";
@@ -10,7 +10,7 @@ import { loadSessionState } from "../../lib/session-state";
 import { useDraftField } from "../../lib/unsaved-changes";
 import { styles } from "./Input.styles";
 
-export const Input = React.forwardRef<TextInput, TextInputProps & { label?: string; hint?: string; error?: string; multiline?: boolean; secureToggle?: boolean; /** False for searches and filters, which are never saved. */ draft?: boolean }>(function Input({
+export const Input = React.forwardRef<TextInputInstance, TextInputProps & { label?: string; hint?: string; error?: string; multiline?: boolean; secureToggle?: boolean; /** False for searches and filters, which are never saved. */ draft?: boolean }>(function Input({
   label,
   hint,
   error,

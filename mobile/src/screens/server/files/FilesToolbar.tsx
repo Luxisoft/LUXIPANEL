@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View, type ScrollViewInstance, type ViewInstance } from "react-native";
 import { TableRowMenu, type TableMenuAnchor } from "../../../components/server/TableRowMenu";
 import { PanelText as Text } from "../../../components/ui/PanelText";
 import { Ti } from "../../../features/app/Ti";
@@ -41,7 +41,7 @@ export function FolderTabs({ tabs, active, openFiles, can, onSelect, onClose, on
 /** Path in steps; a tap on the free part turns it into a field with suggestions. */
 export function PathBar({ panelId, token, path, root, canBack, can, onOpen, onBack, onCopy }: Panel & { path: string; root: string; canBack: boolean; can: Can; onOpen: (path: string) => void; onBack: () => void; onCopy: () => void }) {
   const { t, tokens } = useModuleText();
-  const [draft, setDraft] = useState<string | null>(null), [hints, setHints] = useState<string[]>([]), scroll = useRef<ScrollView>(null);
+  const [draft, setDraft] = useState<string | null>(null), [hints, setHints] = useState<string[]>([]), scroll = useRef<ScrollViewInstance>(null);
   useEffect(() => { setDraft(null); }, [path]);
   useEffect(() => {
     if (draft === null || !draft.startsWith("/")) { setHints([]); return; }
@@ -73,7 +73,7 @@ export function PathBar({ panelId, token, path, root, canBack, can, onOpen, onBa
 
 export function ViewBar({ layout, hidden, loading, can, tools, onLayout, onRefresh, onHidden, onTool }: { layout: Layout; hidden: boolean; loading: boolean; can: Can; tools: ReturnType<typeof toolMenu>; onLayout: (layout: Layout) => void; onRefresh: () => void; onHidden: () => void; onTool: (action: ToolAction) => void }) {
   const { t, tokens, language } = useModuleText();
-  const [anchor, setAnchor] = useState<TableMenuAnchor | null>(null), button = useRef<View>(null);
+  const [anchor, setAnchor] = useState<TableMenuAnchor | null>(null), button = useRef<ViewInstance>(null);
   const toggle = (on: boolean, glyph: React.ComponentProps<typeof Ti>["name"], label: string, press: () => void) => <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={press} style={{ width: 38, height: 38, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: on ? withAlpha(tokens.brand, 0.14) : "transparent" }}><Ti name={glyph} size={18} color={on ? tokens.brand : tokens.textMuted} /></Pressable>;
   return <View style={{ flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8, paddingVertical: 4, borderBottomWidth: 1, borderColor: tokens.border }}>
     {toggle(layout === "list", "list", t("Vista lista"), () => onLayout("list"))}

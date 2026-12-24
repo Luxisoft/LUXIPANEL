@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
 } from "react-native";
 import { styles } from "./DataTableSettingsModal.styles";
 import { usePullRefresh } from "../hooks/usePullRefresh";
@@ -191,14 +192,14 @@ export function SettingsPanels({
   const [invalidField, setInvalidField] = useState<
     "newCategory" | "newTag" | "selectedCategory" | "sshUser" | "sshKey" | "editLinuxUsername" | null
   >(null);
-  const newCategoryRef = React.useRef<TextInput>(null);
-  const newTagRef = React.useRef<TextInput>(null);
-  const sshUserRef = React.useRef<TextInput>(null);
-  const sshKeyRef = React.useRef<TextInput>(null);
-  const editLinuxUsernameRef = React.useRef<TextInput>(null);
+  const newCategoryRef = React.useRef<TextInputInstance>(null);
+  const newTagRef = React.useRef<TextInputInstance>(null);
+  const sshUserRef = React.useRef<TextInputInstance>(null);
+  const sshKeyRef = React.useRef<TextInputInstance>(null);
+  const editLinuxUsernameRef = React.useRef<TextInputInstance>(null);
   // Campos obligatorios faltantes del modal de credenciales del proveedor.
   const [credInvalidKeys, setCredInvalidKeys] = useState<string[]>([]);
-  const credFieldRefs = React.useRef<Record<string, TextInput | null>>({});
+  const credFieldRefs = React.useRef<Record<string, TextInputInstance | null>>({});
 
   // Limpia las marcas de inválido al cambiar de pestaña, abrir/cerrar el
   // formulario o cerrar el contenedor.

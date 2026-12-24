@@ -32,7 +32,7 @@ import { TableSettingsContent } from "./TableSettingsContent";
  * el nº de filas montadas.
  */
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View, type ViewInstance } from "react-native";
 import { PanelText as Text } from "../ui/PanelText";
 import { TableColumnDialog } from "./TableColumnDialog";
 import { TableRowMenu, type TableMenuAnchor } from "./TableRowMenu";
@@ -353,7 +353,7 @@ export function ServerDataTable<Row>({
   const ownsActions = useSyncExternalStore(moduleActions?.subscribe ?? noSubscription, () => moduleActions?.owner()) === owner;
   const mainActions = ownsActions ? moduleActions!.actions() : [];
   const [tableMenu, setTableMenu] = useState<TableMenuAnchor | null>(null);
-  const menuTrigger = useRef<View>(null);
+  const menuTrigger = useRef<ViewInstance>(null);
   const [bulk, setBulk] = useState<{ action: ServerBulkAction<Row>; rows: Row[] } | null>(null);
   const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
   const alive = useRef(true);

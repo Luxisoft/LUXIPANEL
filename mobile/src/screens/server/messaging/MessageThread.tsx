@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import React, { useEffect, useRef } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, FileText, Images, Paperclip, Pencil, Phone, PhoneOff, SendHorizontal, Trash2, X } from "lucide-react-native";
 import type { Attachment, CallView, Conversation, Message } from "../../../api/serverUserApi";
@@ -26,7 +26,7 @@ export function MessageThread({ serverId, conversation, messages, me, loading, b
   onTranscript: (message: Message) => void; onOpenFile: (file: Attachment) => void; tokens: ThemeTokens; language: string;
 }) {
   const t = serverUserText(language), insets = useSafeAreaInsets();
-  const scroll = useRef<ScrollView>(null), stick = useRef(true);
+  const scroll = useRef<ScrollViewInstance>(null), stick = useRef(true);
   const last = messages.at(-1)?.id;
   // A new message brings the end into view; older pages keep the reading position.
   useEffect(() => { stick.current = true; }, [conversation.id, last]);

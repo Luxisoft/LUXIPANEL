@@ -19,6 +19,7 @@ import {
   pcm16ToFloat,
   CLIENT_VERSION,
 } from "@tolqia/client";
+import { requireInstalledApp } from "./expo-go";
 import { PcmFramer } from "./pcm-framer";
 export async function createAudioCall(
   session: CallSession,
@@ -26,6 +27,7 @@ export async function createAudioCall(
   onEvent: (event: AudioEvent) => void,
   settings: { muted: boolean; lang: string; translate: boolean },
 ): Promise<AudioCall> {
+  requireInstalledApp();
   // Load the native microphone module only when the user joins a call.
   const {
     AudioManager,

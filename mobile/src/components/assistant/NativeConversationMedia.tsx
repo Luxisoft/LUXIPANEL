@@ -166,7 +166,7 @@ export function NativeConversationMedia({ panelId, token, language, visible, onC
         </View>
         {failure}
         {!isEmpty ? <View style={{ flex: 1, minHeight: 0 }}>
-          <FlatList key={tab} data={rows} keyExtractor={row => row.key} renderItem={renderRow} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: types.length ? FABS_CLEARANCE : 14 }} ListFooterComponent={older} />
+          <FlatList key={tab} data={rows} keyExtractor={row => row.key} renderItem={renderRow} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: types.length ? FABS_CLEARANCE : 14 }} ListFooterComponent={older ?? undefined} />
           {types.length ? <View pointerEvents="box-none" style={{ position: "absolute", end: 16, bottom: 16, gap: 12, alignItems: "center" }}>
             <IconButton shape="round" size={48} disabled={busy} icon={<ClipboardPaste size={20} />} accessibilityLabel={pasteLabel} onPress={() => void paste()} />
             <IconButton shape="round" size={48} disabled={busy} icon={<Server size={20} />} accessibilityLabel={t.fromServerTitle} onPress={() => { setError(""); setPicking(true); }} />

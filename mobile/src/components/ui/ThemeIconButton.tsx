@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import { Moon, Sun } from "lucide-react-native";
 import { getThemeTokens } from "../../theme/colors";
 import type { ThemeMode } from "../../features/app/types";
@@ -8,7 +8,7 @@ import type { ThemeOrigin } from "../../theme/theme-transition";
 export function ThemeIconButton({ theme, label, onToggle }: {
   theme: ThemeMode; label: string; onToggle: (origin?: ThemeOrigin) => void;
 }) {
-  const ref = useRef<View>(null), colors = getThemeTokens(theme === "dark");
+  const ref = useRef<ViewInstance>(null), colors = getThemeTokens(theme === "dark");
   return <Pressable ref={ref} accessibilityRole="switch" accessibilityLabel={label}
     accessibilityState={{ checked: theme === "dark" }}
     onPress={() => {

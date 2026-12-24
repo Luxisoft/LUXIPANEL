@@ -6,7 +6,7 @@ export const styles = StyleSheet.create({
   // Capa del host: cubre el área del cuerpo (bajo el navbar superior, sobre el
   // contenido de pestañas). No captura toques por sí misma (box-none).
   host: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 35,
     elevation: 35,
   },
@@ -27,7 +27,7 @@ export const styles = StyleSheet.create({
   // tamaño completo con opacity 0 —NO display:none, que no cargaría— para
   // cargar/seguir viva en segundo plano (mismo truco de pre-warm previo).
   hiddenGhost: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     opacity: 0,
     zIndex: 0,
   },

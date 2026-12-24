@@ -1,4 +1,4 @@
-import * as Notifications from "expo-notifications";
+import { loadNotifications } from "./notifications";
 import { useCallback, useEffect, useState } from "react";
 import { publishChatPreferences } from "./chat-activity";
 import { userRequest } from "../api/serverUserApi";
@@ -199,7 +199,8 @@ export function useServerPreferences(serverId: string, visible: boolean) {
   const saveUi = () => perform(() => request("PUT", "/api/preferences/ui", ui));
   const saveChat = () =>
     perform(async () => {
-      if (chat.general?.desktopNotifications) {
+      const Notifications = loadNotifications();
+      if (Notifications && chat.general?.desktopNotifications) {
         const permission = await Notifications.getPermissionsAsync();
         if (permission.status !== "granted") await Notifications.requestPermissionsAsync();
       }

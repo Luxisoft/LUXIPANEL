@@ -15,7 +15,7 @@ import type { ChatPreferences } from "./use-server-preferences";
 import { serverUserText } from "../i18n/server-user-messages";
 import { loadSessionState } from "./session-state";
 import { createAudioPlayer } from "expo-audio";
-import * as Notifications from "expo-notifications";
+import { loadNotifications } from "./notifications";
 import { AppState } from "react-native";
 export function initializeChatNotifications(): () => void {
   const subscriptions = new Map<
@@ -94,7 +94,9 @@ async function notify(message: Message, settings: ChatPreferences) {
     player.play();
     setTimeout(() => player.remove(), 1000);
   }
+  const Notifications = loadNotifications();
   if (
+    Notifications &&
     settings.general.desktopNotifications &&
     AppState.currentState !== "active" &&
     (await Notifications.getPermissionsAsync()).granted

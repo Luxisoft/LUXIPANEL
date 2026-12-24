@@ -2,7 +2,7 @@
 // Copyright (C) 2026 LUXISOFT
 /** Mailbox of one account. On a phone its three panes (folders, messages, reader) take turns, like on the web. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type ViewInstance } from "react-native";
 import { InfoBox } from "../../../components/server/Form";
 import { ServerModuleScreen } from "../../../components/server/ServerModuleScreen";
 import { TableRowMenu } from "../../../components/server/TableRowMenu";
@@ -232,7 +232,7 @@ export function InboxScreen({ mail, accounts, account, onAccount, onBack, dialog
 
 function MessageRow({ message, onOpen, onMenu }: { message: MailMessage; onOpen: () => void; onMenu: (anchor: { x: number; y: number; width: number; height: number }) => void }) {
   const tokens = useTokens();
-  const button = useRef<View>(null);
+  const button = useRef<ViewInstance>(null);
   const unread = isUnread(message), weight = unread ? "700" as const : "400" as const;
   return <View style={{ flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: tokens.border }}>
     <Pressable accessibilityRole="button" accessibilityLabel={message.subject || tx("Sin asunto")} onPress={onOpen} style={{ flex: 1, minWidth: 0, paddingVertical: 10, gap: 3 }}>

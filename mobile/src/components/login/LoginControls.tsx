@@ -1,12 +1,12 @@
 import React, { forwardRef, useContext, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputProps, type TextInputInstance } from "react-native";
 import { AlertCircle, CheckCircle2 } from "lucide-react-native";
 import { PanelText as Text, PanelFontsReady } from "../ui/PanelText";
 import { getThemeTokens, withAlpha } from "../../theme/colors";
 export type LoginNoticeTone = "error" | "success";
 type Colors = ReturnType<typeof getThemeTokens>;
 
-export const LoginField = forwardRef<TextInput, TextInputProps & { label: string; colors: Colors; icon?: React.ReactNode; suffix?: React.ReactNode; rtl?: boolean }>(
+export const LoginField = forwardRef<TextInputInstance, TextInputProps & { label: string; colors: Colors; icon?: React.ReactNode; suffix?: React.ReactNode; rtl?: boolean }>(
   function LoginField({ label, colors, icon, suffix, rtl, style, ...props }, ref) {
     const [focused, setFocused] = useState(false);
     const fontsReady = useContext(PanelFontsReady);

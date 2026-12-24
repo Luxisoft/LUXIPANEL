@@ -10,7 +10,7 @@ import { nativeText } from "../../i18n/native-text";
 import React, { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { NativeModuleContext } from "../../screens/main/native-module-visibility";
 import { PanelText as Text } from "../ui/PanelText";
-import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from "react-native";
+import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
@@ -121,7 +121,7 @@ export function ServerModuleScreen({
     settings={openSettings ? { label: nativeText("Configuración", undefined, language), onPress: openSettings } : undefined} /> : null;
   const actionsStore = useMemo(createModuleActionsStore, []);
   const tableOwnsActions = !!useSyncExternalStore(actionsStore.subscribe, actionsStore.owner);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [activeTab, selectedView]);
 
   const guardMessage = guardCode

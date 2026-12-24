@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type ViewInstance } from "react-native";
 import { Image } from "expo-image";
 import { Checkbox } from "../../../components/server/Form";
 import { ModuleActionsContext } from "../../../components/server/module-actions";
@@ -30,7 +30,7 @@ export function FilesGrid({ panelId, rows, actions, bulkActions, onOpen, onActio
   const selected = useMemo(() => rows.filter(entry => marked.has(entry.path)), [rows, marked]), latest = useRef(selected);
   latest.current = selected;
   useEffect(() => store?.claim(owner, () => latest.current), [store, owner]);
-  const pages = usePages(rows, 60), views = useRef(new Map<string, View | null>());
+  const pages = usePages(rows, 60), views = useRef(new Map<string, ViewInstance | null>());
   const toggle = (path: string) => setMarked(old => { const next = new Set(old); if (!next.delete(path)) next.add(path); return next; });
   const openMenu = (key: string, entry: Entry | null) => views.current.get(key)?.measureInWindow((x, y, width, height) => setMenu({ anchor: { x, y, width, height }, entry }));
   if (!rows.length) return <EmptyState icon="folder" text={t("Carpeta vacía")} />;
