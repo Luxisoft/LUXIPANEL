@@ -58,6 +58,28 @@ export const flows = {
     await page.locator('#bk-folders').scrollIntoViewIfNeeded(); await step('con-carpeta');
     await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
   },
+  /** Without a token the notice leads to its field, whether Settings was open before or not. */
+  async cloudflare(page, { step, faults }) {
+    const open = url => page.evaluate(target => window.__lxpInternalModules.open(target), url);
+    const field = page.locator('#cred-card-cloudflare .cred-input').first();
+    for (const visit of ['primera', 'segunda']) {
+      await page.locator('#cf-go-config').click(); await field.waitFor({ timeout: 6000 }).catch(() => {}); await page.waitForTimeout(700);
+      const where = await page.evaluate(() => location.pathname + location.hash);
+      if (where !== '/panel/settings#cred-cloudflare') faults.push(`${visit}: el aviso lleva a ${where}`);
+      if (!await field.isVisible()) faults.push(`${visit}: no se ve el campo del token`);
+      else if (!await field.evaluate(node => node === document.activeElement)) faults.push(`${visit}: el campo no tiene el foco`);
+      await step('aviso-' + visit);
+      // Leave Settings on another tab, so the second visit has to come back to the card.
+      await page.evaluate(() => document.getElementById('tab-general')?.click()); await page.waitForTimeout(200);
+      await open('/panel/cloudflare'); await page.waitForTimeout(500);
+    }
+    // The token saved in Settings removes the notice on the way back.
+    await open('/panel/settings'); await page.waitForTimeout(300);
+    await page.route('**/api/cloudflare/config', route => route.fulfill({ json: { ok: true, data: { tokenSet: true, tokenPreview: '…1234' } } }));
+    await open('/panel/cloudflare'); await page.waitForTimeout(700);
+    if (await page.locator('#cf-no-token').isVisible()) faults.push('el aviso sigue con el token guardado');
+    await step('con-token');
+  },
   async obsidian(page, { step, faults }) {
     if (await page.locator('#obs-editor-pane').isVisible() !== !await page.locator('#obs-mobile-tree').isVisible()) faults.push('paneles mal al empezar');
     const seen = id => page.locator('#' + id).isVisible(), narrow = await page.locator('#obs-mobile-tree').isVisible();

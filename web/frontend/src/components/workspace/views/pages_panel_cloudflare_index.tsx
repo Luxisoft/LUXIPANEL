@@ -198,13 +198,14 @@ export default function pages_panel_cloudflare_index(props: any) {
             <i className="ti ti-alert-triangle text-base"></i>
             <span>{t.cloudflare.common.noToken}</span>
           </p>
-          <button
+          <a
             id="cf-go-config"
+            href="/panel/settings#cred-cloudflare"
             className="shrink-0 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
           >
             <i className="ti ti-settings text-sm"></i>{" "}
             {t.cloudflare.tabs.config}
-          </button>
+          </a>
         </div>
 
         {/** Zone selector + status/plan badges */}

@@ -28,15 +28,6 @@ export function bindOnce() {
     const btn = el.closest<HTMLButtonElement>("button[id]");
     if (!btn) return;
     switch (btn.id) {
-      case "cf-go-config":
-        if (!document.getElementById("cf-pane-config")) {
-          const url = new URL(location.href);
-          url.searchParams.set("workspaceView", "config");
-          location.assign(url.pathname + url.search);
-          break;
-        }
-        setTab("config");
-        break;
       // Config (token)
       case "cf-token-save":
         void saveToken();

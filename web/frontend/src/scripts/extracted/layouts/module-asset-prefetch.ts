@@ -5,7 +5,7 @@
 const page = (name: string, version: string) => `/scripts/extracted/pages/panel/${name}/index-script1.js?v=${version}`;
 const ASSETS: Record<string, readonly string[]> = {
   backups: [page("backups", "20261222-table-menu")],
-  cloudflare: [page("cloudflare", "20261222-table-menu")],
+  cloudflare: [page("cloudflare", "20261224-credential-links")],
   "codebase-graph": [page("codebase-graph", "20260928-focused-views-b")],
   cron: [page("cron", "20261222-subtle-refresh")],
   databases: [page("databases", "20261222-table-menu")],
@@ -27,7 +27,7 @@ const ASSETS: Record<string, readonly string[]> = {
   preferences: [page("preferences", "20260928-focused-views-b")],
   "repository-store": [page("repository-store", "20260927github1")],
   "server-alerts": [page("server-alerts", "20261222-table-menu")],
-  settings: [page("settings", "20261222-table-menu")],
+  settings: [page("settings", "20261224-credential-links")],
   terminal: [
     "/scripts/extracted/components/floating-terminal/floating-terminal.js?v=20261015-tmux-scroll",
     "/scripts/extracted/components/floating-terminal/floating-terminal.css?v=20261014-header-scroll",
