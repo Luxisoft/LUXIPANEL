@@ -20,7 +20,7 @@ import { IconDeviceMobile, IconPlayerStop } from "./expo-icons";
 import type { DevClientKind, DevClientSession, ExpoProject } from "./expo-types";
 import { clientLabel, isLive, preferredClient, rememberClient, sessionClient, startError } from "./live-session";
 
-function Qr({ value, label }: { value: string; label: string }) {
+export function Qr({ value, label }: { value: string; label: string }) {
   const code = useMemo(() => { try { return qrPath(value); } catch { return null; } }, [value]);
   if (!code) return <InfoBox tone="danger">{nativeText("No se pudo generar el QR.")}</InfoBox>;
   return <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ alignSelf: "center", width: "100%", maxWidth: 260, aspectRatio: 1, borderRadius: 10, overflow: "hidden", backgroundColor: "#ffffff" }}>

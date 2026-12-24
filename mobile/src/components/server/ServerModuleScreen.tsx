@@ -9,7 +9,6 @@ import { nativeText } from "../../i18n/native-text";
  */
 import React, { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { NativeModuleContext } from "../../screens/main/native-module-visibility";
-import { NativeModuleExtras } from "../../screens/server/native-extras/NativeModuleExtras";
 import { PanelText as Text } from "../ui/PanelText";
 import { RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -51,7 +50,6 @@ export function ServerModuleScreen({
   headerActions,
   settingsPages = [],
   contentContainerStyle,
-  showExtras = true,
   aiBar,
   children,
 }: {
@@ -76,7 +74,6 @@ export function ServerModuleScreen({
   headerActions?: ModuleAction[];
   settingsPages?: ModuleSettingsPage[];
   contentContainerStyle?: StyleProp<ViewStyle>;
-  showExtras?: boolean;
   /** Question to the assistant at the foot of the module; the marked rows travel with it. */
   aiBar?: ModuleAiBarOptions | null;
   children: React.ReactNode;
@@ -154,7 +151,6 @@ export function ServerModuleScreen({
       ) : null}
 
       {children}
-      {showExtras && moduleContext?.panelId && moduleContext.moduleId && <NativeModuleExtras panelId={moduleContext.panelId} token={moduleContext.token ?? ""} moduleId={moduleContext.moduleId} onSaved={onRefresh} />}
     </>
   );
 

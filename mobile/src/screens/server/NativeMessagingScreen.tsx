@@ -106,13 +106,13 @@ export function NativeMessagingScreen({ panelId, onBack }: { panelId: string; to
     // The floating menu would cover the composer: inside a chat, the arrow and Back return to the list.
     tabs={selected ? [] : [{ key: "people", label: t("chat.newChat.tabDirect"), icon: <User size={16} />, count: unread("people") }, { key: "groups", label: t("chat.sections.groups"), icon: <UsersRound size={16} />, count: unread("groups") }]}
     activeTab={view} onTabChange={key => setView(key as MessagingView)}
-    titleAction={{ label: t("chat.newConversation"), icon: <MessageCirclePlus />, onPress: () => setNewChat(true) }}
+    titleAction={{ label: nativeText("Nuevo", undefined, language), showLabel: true, icon: <MessageCirclePlus />, onPress: () => setNewChat(true) }}
     settingsPages={[{ key: "chat", label: t("chat.settings.title"), icon: <MessagesSquare size={20} />, content: <MessagingSettings panelId={panelId} /> }]}>
     <View style={selected ? { display: "none" } : { flex: 1, minHeight: 0 }}>
       <MessagingList key={view} view={view} conversations={chat.conversations} directory={chat.directory} me={chat.me} loading={!chat.listLoaded} pageSize={Number(chat.preferences.groups.latestPageSize) || 5}
-        groupsCollapsed={!!chat.preferences.groups.collapsedByDefault} onSelect={id => void chat.select(id)} onOpenPerson={openPerson} onOpenGroup={openGroup} tokens={tokens} language={language} />
+        calls={chat.liveCalls} groupsCollapsed={!!chat.preferences.groups.collapsedByDefault} onSelect={id => void chat.select(id)} onOpenPerson={openPerson} onOpenGroup={openGroup} tokens={tokens} language={language} />
     </View>
-    {selected ? <MessageThread key={selected.id} serverId={panelId} conversation={selected} messages={chat.messages} me={chat.me} loading={chat.loading} busy={chat.busy} hasOlder={chat.hasOlder}
+    {selected ? <MessageThread key={selected.id} serverId={panelId} conversation={selected} messages={chat.messages} me={chat.me} loading={chat.loading} busy={chat.busy} hasOlder={chat.hasOlder} call={chat.calls[selected.id]}
       fontSize={FONT_SIZES[String(chat.preferences.appearance.fontSize)] ?? 14} draft={chat.draft} pending={pending} onDraft={chat.setDraft} onSend={send} onAttach={() => void attach()}
       onRemovePending={index => setAttachments(previous => ({ ...previous, [selected.id]: pending.filter((_, i) => i !== index) }))} onOlder={() => void chat.older()} onBack={chat.clearSelection}
       onCall={() => void safely(() => startServerCall(panelId, selected.id))} onFiles={() => setFiles(true)} onEdit={message => { setEditing(message); setEditBody(message.body); }} onDelete={setDeleting}

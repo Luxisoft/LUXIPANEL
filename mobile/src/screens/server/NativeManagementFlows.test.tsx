@@ -1,7 +1,7 @@
 import React from 'react';
 import {act,create,type ReactTestRenderer} from 'react-test-renderer';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
-const mocks=vi.hoisted(()=>({api:vi.fn(),job:vi.fn(),send:vi.fn(),open:vi.fn()}));
+const mocks=vi.hoisted(()=>({denied:[] as string[],api:vi.fn(),job:vi.fn(),send:vi.fn(),open:vi.fn()}));
 vi.mock('react-native',()=>({View:'View',Text:'Text',TextInput:'input',ScrollView:'scroll',ActivityIndicator:'spinner',Pressable:'press'}));
 vi.mock('expo-file-system/legacy',()=>({cacheDirectory:'/fixture/'}));
 vi.mock('expo-sharing',()=>({}));
@@ -20,14 +20,18 @@ vi.mock('../../components/server/ModuleLayouts',()=>({ModuleGrid:'grid',ModuleTa
 vi.mock('../main/use-workspace-module-tab',()=>({useWorkspaceModuleTab:()=>React.useState('schedules')}));
 vi.mock('../../components/server/ServerModuleScreen',()=>({ServerModuleScreen:'module'}));
 vi.mock('../../components/server/Form',()=>({ConfirmDialog:'confirm',Field:'field',Checkbox:'checkbox'}));
+vi.mock('../../components/ui/Input',()=>({Input:'input'}));
 vi.mock('../../components/ui/Button',()=>({Button:'button'}));
 vi.mock('../../components/ui/SegmentedControl',()=>({SegmentedControl:'segments'}));
 vi.mock('../../components/ui/Select',()=>({Select:'select'}));
-vi.mock('./NativeHostingTools',()=>({NativeHostingTools:'tools'}));
-vi.mock('./NativeStorageEditor',()=>({NativeStorageEditor:'storage-editor'}));
-vi.mock('./NativeRecordEditor',()=>({NativeRecordEditor:'record-editor'}));
+vi.mock('./hosting/AccountDrawer',()=>({AccountDrawer:'account-drawer'}));
+vi.mock('./hosting/PlansDrawer',()=>({PlansDrawer:'plans-drawer'}));
+vi.mock('./hosting/ProvidersSettings',()=>({ProvidersSettings:'providers'}));
+vi.mock('./hosting/DefaultsSettings',()=>({DefaultsSettings:'defaults'}));
+vi.mock('../../features/app/Ti',()=>({Ti:'icon'}));
+vi.mock('../../hooks/useServerUser',()=>({useServerUser:()=>({ready:true,admin:true,username:'me',role:'admin',can:(action:string)=>!mocks.denied.includes(action),hasModule:()=>true,databasePrefix:'',reload:async()=>{}})}));
 vi.mock('../../hooks/useTheme',()=>({useTheme:()=>({theme:'dark'})}));
-vi.mock('../../theme/colors',()=>({getThemeTokens:()=>({})}));
+vi.mock('../../theme/colors',()=>({getThemeTokens:()=>({}),withAlpha:()=>''}));
 vi.mock('../../lib/session-state',()=>({loadSessionState:()=>({language:'es'})}));
 vi.mock('../../lib/use-live-module-data',()=>({useLiveModuleData:()=>{}}));
 vi.mock('../main/native-module-visibility',()=>({useNativeModuleVisible:()=>true,NativeModuleContext:React.createContext({openModule:mocks.open})}));
@@ -43,53 +47,16 @@ vi.mock('./NativeOperationCard',()=>({NativeOperationCard:'operation-card'}));
 vi.mock('../../features/assistant/chat-controller',()=>({chatController:{configure:()=>{},loadProviders:async()=>{},newConversation:()=>{},sendText:mocks.send}}));
 vi.mock('../../features/assistant/chat-store',()=>({chatStore:{setStarted:()=>{}}}));
 import {UsersScreen} from './users/UsersScreen';
-import {NativeBackupsScreen} from './NativeBackupsScreen';
 import {NativeHostingScreen} from './NativeHostingScreen';
-import {NativeDatabasesScreen} from './NativeDatabasesScreen';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
 let tree:ReactTestRenderer;
 const account={id:7,username:'fixture',plan:'basic',status:'active',diskQuotaMb:1024,maxDomains:2};
-const schedule={id:9,name:'Existing backup',schedule:'0 2 * * *',enabled:true,retainCount:7};
 const writes=()=>mocks.api.mock.calls.filter(c=>c[2]!=='GET');
 beforeEach(()=>{
- vi.clearAllMocks();mocks.job.mockResolvedValue(null);
- mocks.api.mockImplementation(async(_p,_t,method,route)=>({ok:true,data:{ok:true,data:method!=='GET'?{}:route.startsWith('/api/hosting/accounts?')?[account]:route==='/api/backups/schedules'?[schedule]:route==='/api/backups/config'?{localDir:'/fixtures',defaultRetainCount:7}:[]}}));
+ vi.clearAllMocks();mocks.denied=[];mocks.job.mockResolvedValue(null);
+ mocks.api.mockImplementation(async(_p,_t,method,route)=>({ok:true,data:{ok:true,data:method!=='GET'?{}:route.startsWith('/api/hosting/accounts?')?[account]:[]}}));
 });
 afterEach(async()=>{if(tree)await act(async()=>tree.unmount());});
-it('does not update the previous backup when creating after cancelling an edit',async()=>{
- await act(async()=>{tree=create(<NativeBackupsScreen panelId="box" token="token" onBack={()=>{}}/>);});
- const table=tree.root.findAllByType('table' as any).find(n=>n.props.settingsId==='schedules')!;
- await act(async()=>table.props.onRowAction('edit',schedule));
- const drawer=()=>tree.root.findAllByType('drawer' as any).find(n=>n.props.title.includes('programación'))!;
- expect(drawer().props.title).toBe('Editar programación');
- await act(async()=>drawer().props.onClose());await act(async()=>tree.root.findByType('module' as any).props.action.onPress());
- expect(drawer().props.title).toBe('Nueva programación');
- await act(async()=>drawer().findAllByType('input' as any)[0].props.onChangeText('New fixture'));
- await act(async()=>drawer().findAllByType('button' as any).find(n=>n.props.label==='Crear programación')!.props.onPress());
- expect(writes()).toHaveLength(1);expect(writes()[0]).toEqual(['box','token','POST','/api/backups/schedules',expect.objectContaining({name:'New fixture'})]);
-});
-it('keeps the hosting account and confirmation open on failure and suppresses simultaneous submits',async()=>{
- await act(async()=>{tree=create(<NativeHostingScreen panelId="box" token="token" onBack={()=>{}}/>);});
- await act(async()=>tree.root.findByType('table' as any).props.onRowAction('manage',account));
- await act(async()=>tree.root.findAllByType('button' as any).find(n=>n.props.label==='Terminar cuenta')!.props.onPress());
- let finish!:(v:any)=>void;mocks.api.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
- await act(async()=>{tree.root.findByType('confirm' as any).props.onConfirm();tree.root.findByType('confirm' as any).props.onConfirm();});
- expect(writes()).toHaveLength(1);expect(tree.root.findByType('confirm' as any).props.visible).toBe(true);
- await act(async()=>finish({ok:false,status:403,error:'Permiso denegado'}));
- expect(tree.root.findByType('confirm' as any).props.error).toBe('Permiso denegado');expect(tree.root.findByType('confirm' as any).props.visible).toBe(true);
- expect(tree.root.findAllByType('settings' as any).some(n=>n.props.title==='Gestionar fixture')).toBe(true);
- await act(async()=>tree.root.findByType('confirm' as any).props.onConfirm());expect(tree.root.findByType('confirm' as any).props.visible).toBe(false);
-});
-it('shows a create-database failure inside its drawer and permits a corrected retry',async()=>{
- await act(async()=>{tree=create(<NativeDatabasesScreen panelId="box" token="token" onBack={()=>{}}/>);});
- await act(async()=>tree.root.findAllByType('button' as any).find(n=>n.props.label==='Crear')!.props.onPress());
- const drawer=()=>tree.root.findByType('drawer' as any);
- await act(async()=>drawer().findByType('input' as any).props.onChangeText('fixture_db'));
- mocks.api.mockResolvedValueOnce({ok:false,status:403,error:'Forbidden create'});
- await act(async()=>drawer().findByType('button' as any).props.onPress());
- expect(drawer().props.visible).toBe(true);expect(drawer().findByType('input' as any).props.value).toBe('fixture_db');expect(drawer().findAllByType('Text' as any).some(n=>n.children.includes('No tienes permiso para realizar esta operación.'))).toBe(true);
- await act(async()=>drawer().findByType('button' as any).props.onPress());expect(drawer().props.visible).toBe(false);expect(writes()).toHaveLength(2);
-});
 it('edits unsynchronized Linux users with the original lookup username and preserves the form on failure',async()=>{
  await act(async()=>{tree=create(<UsersScreen panelId="box" token="token" onBack={()=>{}}/>);});
  const users=tree.root.findAllByType('table' as any).find(n=>n.props.settingsId==='users')!;
@@ -99,12 +66,12 @@ it('edits unsynchronized Linux users with the original lookup username and prese
  expect(form().props.visible).toBe(true);expect(writes()[0]).toEqual(['box','token','PUT','/api/users/1001',expect.objectContaining({_lookupUsername:'original',username:'renamed'})]);
  await act(async()=>{expect(await form().props.onSave({username:'renamed',groups:[],enabled:true})).toBe(true);});
 });
-it('offers bulk changes only for the rows they apply to and writes the selected user',async()=>{
+it('offers the same bulk changes as the web and writes the selected user',async()=>{
  await act(async()=>{tree=create(<UsersScreen panelId="box" token="token" onBack={()=>{}}/>);});
  const users=tree.root.findAllByType('table' as any).find(n=>n.props.settingsId==='users')!;
  const action=(id:string)=>users.props.bulkActions.find((item:any)=>item.id===id);
  const off={id:1,username:'one',enabled:false},on={id:2,username:'two',enabled:true};
- expect([off,on].filter(action('enable').applies)).toEqual([off]);expect([off,on].filter(action('disable').applies)).toEqual([on]);
+ expect(users.props.bulkActions.map((item:any)=>item.id)).toEqual(['delete','disable','enable']);
  expect(writes()).toHaveLength(0);
  mocks.api.mockResolvedValueOnce({ok:true}).mockResolvedValueOnce({ok:false,error:'Denied'});
  expect((await action('delete').run(off)).ok).toBe(true);

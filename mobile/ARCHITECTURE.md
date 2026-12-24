@@ -50,3 +50,11 @@ El historial y el reductor SSE conservan displaySummary como dato opcional, sepa
 **Cambios sin guardar.** `lib/unsaved-changes.ts` registra los campos editados (`Input`; los buscadores usan `draft={false}`) y `runServerMutation` los da por guardados. Cambiar de servidor no desmonta los módulos; `DirectPanelApp` pide confirmación antes de salir del workspace, que sí los cierra.
 
 Los textos propios se traducen con `nativeText` y se muestran tal cual; `localizeServerError` se aplica solo al error recibido del servidor, porque convierte cualquier texto desconocido en un mensaje genérico. Gestos, teclado, cámara y notificaciones requieren comprobación en un teléfono físico.
+
+### Paridad con el panel web (2026-12-24)
+
+- La referencia es la web a ≤1024 px. `UI_PARITY.md` lista cada diferencia revisada y las que se mantienen a propósito.
+- Cada módulo es un `ServerModuleScreen`: título con el icono de la vista, una acción con texto, menú flotante con la configuración al final y, donde la web la tiene, `ModuleAiBar` al pie. Las tarjetas genéricas de operaciones (`native-extras`) ya no existen: cada operación está en su pantalla.
+- Las pantallas grandes se dividen por sección en su carpeta (`screens/server/{mail,files,settings,firewall,nginx,backups,databases,hosting,monitor,cron,expo,webhooks,alerts,…}`). Piezas comunes: `module-kit.tsx`, `service-bits.tsx`, `components/server/{use-server-actions,InstallDrawer,ModuleDeps,FolderPicker,ScheduleBuilder}`.
+- Un módulo abre otro con `openModule(id, vista)`; Ajustes acepta `credentials:<id>` y enfoca esa tarjeta.
+- Los agentes se gestionan en el drawer de proyecto (`components/assistant/project`) y los proveedores de IA en Ajustes → Credenciales; los ajustes del asistente solo tienen General, Módulos, Estadísticas y Accesos.

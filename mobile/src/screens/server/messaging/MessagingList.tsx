@@ -14,8 +14,8 @@ import type { ThemeTokens } from "../../../theme/colors";
 import { PersonRow } from "./PersonRow";
 
 /** Direct chats and people, or group chats and Linux groups with their members. */
-export function MessagingList({ view, conversations, directory, me, loading, pageSize, groupsCollapsed, onSelect, onOpenPerson, onOpenGroup, tokens, language }: {
-  view: MessagingView; conversations: Conversation[]; directory: Directory; me: string; loading: boolean; pageSize: number; groupsCollapsed: boolean;
+export function MessagingList({ view, conversations, directory, me, loading, pageSize, groupsCollapsed, calls, onSelect, onOpenPerson, onOpenGroup, tokens, language }: {
+  view: MessagingView; conversations: Conversation[]; directory: Directory; me: string; loading: boolean; pageSize: number; groupsCollapsed: boolean; calls: ReadonlySet<string>;
   onSelect: (id: string) => void; onOpenPerson: (user: DirectoryUser) => void; onOpenGroup: (name: string) => void; tokens: ThemeTokens; language: string;
 }) {
   const t = serverUserText(language);
@@ -55,10 +55,10 @@ export function MessagingList({ view, conversations, directory, me, loading, pag
     </View>
     <ScrollView testID="messaging-list" keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: DRAWER_NAV_CLEARANCE }}>
       {empty ? <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 32 }}>
-        {loading ? <ActivityIndicator color={tokens.brand} /> : <EmptyIcon size={34} color={tokens.textMuted} />}
+        {loading ? <ActivityIndicator color={tokens.brand} /> : <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: tokens.bgSecondary }}><EmptyIcon size={30} color={tokens.textMuted} /></View>}
         <Text style={{ color: tokens.textMuted, fontSize: 14, textAlign: "center" }}>{t(loading ? "chat.loading" : q ? "chat.noResults" : view === "people" ? "chat.emptyConversations" : "chat.newChat.noGroups")}</Text>
       </View> : null}
-      {shown.length ? <>{heading(t("chat.sections.latest"))}{shown.map(row => <PersonRow key={row.id} name={row.displayTitle} group={row.kind !== "dm"} online={row.online} unread={row.unread}
+      {shown.length ? <>{heading(t("chat.sections.latest"))}{shown.map(row => <PersonRow key={row.id} name={row.displayTitle} group={row.kind !== "dm"} online={row.online} unread={row.unread} call={calls.has(row.id)} callLabel={t("chat.call.rowActive")}
         detail={preview(row)} trailing={messageStamp(row.lastMessageAt, language)} onPress={() => onSelect(row.id)} tokens={tokens} />)}</> : null}
       {!q && pages > 1 ? <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
         {pager(t("chat.pager.prev"), -1, ChevronLeft)}<Text style={{ color: tokens.textMuted, fontSize: 12 }}>{`${current + 1}/${pages}`}</Text>{pager(t("chat.pager.next"), 1, ChevronRight)}

@@ -78,3 +78,14 @@ it('positions the dock above the keyboard/accessory bar, lays it out horizontall
  await press('Consolas');await press('Reconectar terminal');expect(reconnect).toHaveBeenCalledOnce();
  expect(sessions()).toHaveLength(1);expect(mocks.kill).not.toHaveBeenCalled();
 });
+
+it('switches between history, snippets and consoles from the tabs of the panel',async()=>{
+ await act(async()=>{tree=create(render());});
+ await press('Historial');
+ const tabs=()=>tree.root.findAllByType('Pressable' as any).filter(node=>node.props.accessibilityRole==='tab');
+ expect(tabs().map(node=>[node.props.accessibilityLabel,node.props.accessibilityState.selected])).toEqual([['Historial',true],['Fragmentos',false],['Consolas',false]]);
+ const same=tools();
+ await act(async()=>tabs()[1].props.onPress());expect(tools()).toBe(same);expect(tools().props.tab).toBe('snippets');
+ await act(async()=>tabs()[2].props.onPress());expect(tabs()[2].props.accessibilityState.selected).toBe(true);
+ await press('Volver al chat');
+});

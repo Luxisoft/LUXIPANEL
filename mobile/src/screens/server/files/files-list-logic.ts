@@ -8,12 +8,11 @@ export type SortableEntry = { name: string; isDir: boolean };
 
 /**
  * Orden del listado de un directorio: carpetas primero, luego por nombre
- * (`localeCompare`). Es el criterio que ya usaba la pantalla; se extrae para
- * poder memoizarlo y testearlo.
+ * con los números en orden natural (`v2` antes de `v10`), como la web.
  */
 export function compareEntries(a: SortableEntry, b: SortableEntry): number {
   if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-  return a.name.localeCompare(b.name);
+  return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
 }
 
 /** Copia ordenada del listado (no muta la entrada). */

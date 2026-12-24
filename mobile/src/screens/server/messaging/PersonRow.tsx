@@ -2,7 +2,7 @@
 // Copyright (C) 2026 LUXISOFT
 import React from "react";
 import { Pressable, View } from "react-native";
-import { UsersRound } from "lucide-react-native";
+import { PhoneCall, UsersRound } from "lucide-react-native";
 import { getInitials } from "../../../components/ui/Avatar";
 import { PanelText as Text } from "../../../components/ui/PanelText";
 import type { ThemeTokens } from "../../../theme/colors";
@@ -15,10 +15,10 @@ export function PersonBadge({ name, group = false, online = false, size = 36, to
   </View>;
 }
 
-export function PersonRow({ name, detail, trailing, unread = false, group, online, onPress, tokens, inset = false }: {
-  name: string; detail?: string; trailing?: string; unread?: boolean; group?: boolean; online?: boolean; onPress: () => void; tokens: ThemeTokens; inset?: boolean;
+export function PersonRow({ name, detail, trailing, unread = false, call = false, callLabel, group, online, onPress, tokens, inset = false }: {
+  name: string; detail?: string; trailing?: string; unread?: boolean; /** A live call outranks the unread dot. */ call?: boolean; callLabel?: string; group?: boolean; online?: boolean; onPress: () => void; tokens: ThemeTokens; inset?: boolean;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={[name, detail].filter(Boolean).join(", ")} accessibilityState={{ selected: unread }} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={[name, detail, call ? callLabel : ""].filter(Boolean).join(", ")} accessibilityState={{ selected: unread }} onPress={onPress}
     style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 8, paddingEnd: 14, paddingStart: inset ? 34 : 14, backgroundColor: pressed || unread ? tokens.brandDim : "transparent" })}>
     <PersonBadge name={name} group={group} online={online} size={inset ? 30 : 36} tokens={tokens} />
     <View style={{ flex: 1, minWidth: 0 }}>
@@ -28,6 +28,6 @@ export function PersonRow({ name, detail, trailing, unread = false, group, onlin
       </View>
       {detail ? <Text numberOfLines={1} style={{ color: tokens.textMuted, fontSize: 12 }}>{detail}</Text> : null}
     </View>
-    {unread ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.brand }} /> : null}
+    {call ? <PhoneCall size={16} color="#10b981" /> : unread ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.brand }} /> : null}
   </Pressable>;
 }

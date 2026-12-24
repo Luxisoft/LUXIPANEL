@@ -41,6 +41,10 @@ import {
 import { serverUsersApi, callServerApi, unwrap } from "../../../api/serverApi";
 import { runServerMutation } from "../../../hooks/useServerApi";
 import type { GatewayGuardCode } from "../../../api/serverApi";
+import { NativeOperationCard } from "../NativeOperationCard";
+import { useServerUser } from "../../../hooks/useServerUser";
+import { askAssistant } from "../../../features/assistant/ask-assistant";
+import { activityQuestion, mayChangePasswords } from "./user-prompts";
 import type { ServerUser, ServerRole, UserFormPayload, RoleFormPayload } from "./types";
 import { UserDialog } from "./UserDialog";
 import { RoleDialog } from "./RoleDialog";
@@ -83,7 +87,6 @@ function fmtDate(iso: string | null | undefined): string {
 
 export function UsersScreen({ panelId, token, onBack }: { panelId: string; token: string; onBack: () => void }) {
   const moduleContext = useContext(NativeModuleContext);
-  const activityPending = useRef(false);
   const confirmPending = useRef(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const moduleVisible = useNativeModuleVisible();
@@ -99,6 +102,9 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
   const [users, setUsers] = useState<ServerUser[]>([]);
   const [roles, setRoles] = useState<ServerRole[]>([]);
   const [online, setOnline] = useState<Record<string, number>>({});
+  const access = useServerUser(panelId, token);
+  const me = users.find(user => user.username === access.username);
+  const canAsk = moduleContext?.canAsk ?? !!moduleContext?.openModule;
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [guardCode, setGuardCode] = useState<GatewayGuardCode | null>(null);
@@ -218,22 +224,14 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
     finally { confirmPending.current = false; setConfirmBusy(false); }
   }, [confirm, t.toasts.saveFailed]);
 
-  const reviewActivity = async (row: ServerUser) => {
-    if (activityPending.current) return;
+  const askAboutUser = (question: string) => {
     if (!moduleContext?.openModule) { showToast(nativeText("Abre el asistente desde el espacio del servidor."), true); return; }
-    activityPending.current = true;
-    try {
-      const {chatController} = await import("../../../features/assistant/chat-controller");
-      const {chatStore} = await import("../../../features/assistant/chat-store");
-      chatController.configure(panelId, {token});
-      await chatController.loadProviders(panelId);
-      chatController.newConversation(panelId);
-      chatStore.setStarted(panelId, true);
-      moduleContext.openModule("assistant");
-      const prompt = `Investiga la actividad del usuario Linux ${JSON.stringify(row.username)} durante los últimos 30 días en este servidor. Revisa accesos SSH/locales, fallos de autenticación, uso de sudo y archivos modificados. Usa datos reales y explica qué registros no están disponibles. No modifiques el servidor.\nDatos del módulo Usuarios: ${JSON.stringify({username:row.username,uid:row.systemUid ?? row.uid,groups:row.groups,homeDir:row.homeDir,lastLogin:row.lastLogin})}`;
-      await chatController.sendText(panelId, prompt);
-    } catch (cause) { showToast(cause instanceof Error ? cause.message : t.toasts.saveFailed, true); }
-    finally { activityPending.current = false; }
+    moduleContext.openModule("assistant");
+    void askAssistant(panelId, token, question).catch(cause => showToast(cause instanceof Error ? cause.message : t.toasts.saveFailed, true));
+  };
+  const openPassword = (row: ServerUser) => {
+    if (mayChangePasswords(me)) setChangePwUser(row);
+    else showToast(nativeText("Solo los usuarios del grupo sudo pueden cambiar contraseñas"), true);
   };
 
   // ── Acciones de fila (Usuarios) ─────────────────────────────────────────────
@@ -250,10 +248,10 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
           setGenKeyUser(row);
           break;
         case "change-password":
-          setChangePwUser(row);
+          openPassword(row);
           break;
         case "review-activity":
-          void reviewActivity(row);
+          askAboutUser(activityQuestion(row, online[row.username] ?? 0, fmtDate(row.lastLogin)));
           break;
         case "toggle-block": {
           const block = row.enabled !== false;
@@ -289,7 +287,8 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
           break;
       }
     },
-    [panelId, token, showToast, load, t, moduleContext],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [panelId, token, showToast, load, t, moduleContext, online, me],
   );
 
   // ── Acciones de fila (Grupos) ───────────────────────────────────────────────
@@ -339,24 +338,23 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
   const userColumns: ServerColumn<ServerUser>[] = useMemo(
     () => [
       { id: "username", header: t.table.columns.username, cell: (u) => u.username, sortable: true, sortValue: (u) => u.username, width: 150 },
-      { id: "displayName", header: t.table.columns.displayName, cell: (u) => u.displayName ?? "—", sortable: true, sortValue: u => u.displayName ?? "", width: 150, defaultHidden: true },
-      { id: "status", header: t.table.columns.status, cell: (u) => <StatusCell user={u} />, width: 120, defaultHidden: true },
-      { id: "connections", header: t.table.columns.connections, cell: (u) => String(online[u.username] ?? 0), sortable: true, sortValue: u => online[u.username] ?? 0, width: 100, defaultHidden: true },
-      { id: "uidGid", header: t.table.columns.uidGid, cell: (u) => `${u.systemUid ?? u.uid ?? "—"}/${u.systemGid ?? u.gid ?? "—"}`, sortable: true, sortValue: u => u.systemUid ?? u.uid ?? 0, width: 110, defaultHidden: true },
-      { id: "homeDir", header: t.table.columns.homeDir, cell: (u) => u.homeDir ?? "—", sortable: true, sortValue: u => u.homeDir ?? "", width: 170, defaultHidden: true },
-      { id: "groups", header: t.table.columns.groups, cell: (u) => (u.groups ?? []).join(", ") || "—", width: 160, defaultHidden: true },
-      { id: "modules", header: t.table.columns.modules, cell: (u) => (u.modules ?? []).join(", ") || "—", width: 160, defaultHidden: true },
+      { id: "displayName", header: t.table.columns.displayName, cell: (u) => u.displayName ?? "—", sortable: true, sortValue: u => u.displayName ?? "", width: 150 },
+      { id: "status", header: t.table.columns.status, cell: (u) => <StatusCell user={u} />, width: 120 },
+      { id: "connections", header: t.table.columns.connections, cell: (u) => String(online[u.username] ?? 0), sortable: true, sortValue: u => online[u.username] ?? 0, width: 100 },
+      { id: "uidGid", header: t.table.columns.uidGid, cell: (u) => `${u.systemUid ?? u.uid ?? "—"}/${u.systemGid ?? u.gid ?? "—"}`, sortable: true, sortValue: u => u.systemUid ?? u.uid ?? 0, width: 110 },
+      { id: "homeDir", header: t.table.columns.homeDir, cell: (u) => u.homeDir ?? "—", sortable: true, sortValue: u => u.homeDir ?? "", width: 170 },
+      { id: "groups", header: t.table.columns.groups, cell: (u) => (u.groups ?? []).join(", ") || "—", width: 160 },
+      { id: "modules", header: t.table.columns.modules, cell: (u) => (u.modules ?? []).join(", ") || "—", width: 160 },
       {
         id: "linuxPasswordState",
         header: t.table.columns.linuxPasswordState,
         sortable: true, sortValue: u => u.enabled !== false ? t.labels.statusAvailable : t.labels.statusLocked,
         cell: (u) => <Pill label={u.enabled !== false ? t.labels.statusAvailable : t.labels.statusLocked} kind={u.enabled !== false ? "ok" : "danger"} />,
         width: 170,
-        defaultHidden: true,
       },
-      { id: "lastLogin", header: t.table.columns.lastLogin, cell: (u) => fmtDate(u.lastLogin), sortable: true, sortValue: (u) => u.lastLogin ?? "", width: 150, defaultHidden: true },
-      { id: "createdAt", header: t.table.columns.createdAt, cell: (u) => fmtDate(u.createdAt), sortable: true, sortValue: (u) => u.createdAt ?? "", width: 150, defaultHidden: true },
-      { id: "updatedAt", header: t.table.columns.updatedAt, cell: (u) => fmtDate(u.updatedAt), sortable: true, sortValue: u => u.updatedAt ?? "", width: 150, defaultHidden: true },
+      { id: "lastLogin", header: t.table.columns.lastLogin, cell: (u) => fmtDate(u.lastLogin), sortable: true, sortValue: (u) => u.lastLogin ?? "", width: 150 },
+      { id: "createdAt", header: t.table.columns.createdAt, cell: (u) => fmtDate(u.createdAt), sortable: true, sortValue: (u) => u.createdAt ?? "", width: 150 },
+      { id: "updatedAt", header: t.table.columns.updatedAt, cell: (u) => fmtDate(u.updatedAt), sortable: true, sortValue: u => u.updatedAt ?? "", width: 150 },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, online, tokens],
@@ -379,36 +377,36 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
     [t],
   );
 
-  const userRowActions: ServerRowAction[] = useMemo(
-    () => [
-      { id: "edit", label: t.table.rowActions.edit, icon: <TablerEdit size={18} /> },
-      { id: "ssh-keys", label: t.table.rowActions.sshKeys, icon: <TablerTerminal2 size={18} /> },
-      { id: "gen-key", label: t.table.rowActions.genKey, icon: <TablerKey size={18} /> },
-      { id: "change-password", label: t.table.rowActions.changePassword, icon: <TablerLockPassword size={18} /> },
-      { id: "review-activity", label: t.table.rowActions.reviewActivity, icon: <TablerActivity size={18} /> },
-      { id: "toggle-block", label: t.table.rowActions.toggleBlock, icon: <TablerLock size={18} /> },
-      { id: "delete", label: t.table.rowActions.delete, icon: <TablerTrash size={18} />, danger: true },
-    ],
-    [t],
-  );
+  const canEdit = access.can("users.edit"), canDelete = access.can("users.delete");
+  const userRowActions: ServerRowAction[] = [
+    { id: "edit", label: t.table.rowActions.edit, icon: <TablerEdit size={18} />, applies: () => canEdit },
+    { id: "ssh-keys", label: t.table.rowActions.sshKeys, icon: <TablerTerminal2 size={18} />, applies: () => canEdit },
+    { id: "gen-key", label: t.table.rowActions.genKey, icon: <TablerKey size={18} />, applies: () => canEdit },
+    { id: "change-password", label: t.table.rowActions.changePassword, icon: <TablerLockPassword size={18} /> },
+    { id: "review-activity", label: t.table.rowActions.reviewActivity, icon: <TablerActivity size={18} />, applies: () => canAsk && access.can("users.view") },
+    { id: "toggle-block", label: t.table.rowActions.toggleBlock, icon: <TablerLock size={18} />, applies: () => canEdit },
+    { id: "delete", label: t.table.rowActions.delete, icon: <TablerTrash size={18} />, danger: true, applies: () => canDelete },
+  ];
   const userBulkActions: ServerBulkAction<ServerUser>[] = useMemo(() => {
     const setEnabled = (enabled: boolean) => (r: ServerUser) =>
       runServerMutation(panelId, token, () => serverUsersApi.update(panelId, token, String(r.id), { enabled, _lookupUsername: r.username }));
     return [
-      { id: "enable", label: nativeText("Activar"), icon: <TablerLockOpen size={16} />, applies: r => r.enabled === false, run: setEnabled(true) },
-      { id: "disable", label: nativeText("Desactivar"), icon: <TablerLock size={16} />, applies: r => r.enabled !== false, run: setEnabled(false) },
-      { id: "delete", label: nativeText("Eliminar"), icon: <TablerTrash size={16} />, danger: true,
-        run: r => runServerMutation(panelId, token, () => callServerApi(panelId, token, "DELETE", `/api/users/${encodeURIComponent(String(r.id))}?username=${encodeURIComponent(r.username)}`)) },
+      ...(canDelete ? [{ id: "delete", label: nativeText("Eliminar seleccionados"), icon: <TablerTrash size={16} />, danger: true,
+        run: (r: ServerUser) => runServerMutation(panelId, token, () => callServerApi(panelId, token, "DELETE", `/api/users/${encodeURIComponent(String(r.id))}?username=${encodeURIComponent(r.username)}`)) }] : []),
+      ...(canEdit ? [
+        { id: "disable", label: nativeText("Bloquear clave"), icon: <TablerLock size={16} />, run: setEnabled(false) },
+        { id: "enable", label: nativeText("Habilitar clave"), icon: <TablerLockOpen size={16} />, run: setEnabled(true) },
+      ] : []),
     ];
-  }, [panelId, token]);
+  }, [panelId, token, canDelete, canEdit]);
 
   const roleColumns: ServerColumn<ServerRole>[] = useMemo(
     () => [
-      { id: "name", header: t.table.roleColumns.name, cell: (r) => r.name, sortable: true, sortValue: (r) => r.name, width: 78 },
-      { id: "kind", header: t.table.roleColumns.kind, cell: (r) => <Pill label={r.kind === "system" ? t.labels.kindSystem : t.labels.kindUser} kind={r.kind === "system" ? "amber" : "sky"} />, sortable: true, sortValue: (r) => r.kind === "system" ? t.labels.kindSystem : t.labels.kindUser, width: 78 },
-      { id: "members", header: t.table.roleColumns.members, cell: (r) => String((r.members ?? []).length), sortable: true, sortValue: (r) => (r.members ?? []).length, width: 38 },
-      { id: "modules", header: t.table.roleColumns.modules, cell: (r) => (r.modules ?? []).join(", ") || "—", width: 170, defaultHidden: true },
-      { id: "description", header: t.table.roleColumns.description, cell: (r) => r.description ?? "—", width: 200, defaultHidden: true },
+      { id: "name", header: t.table.roleColumns.name, cell: (r) => r.name, sortable: true, sortValue: (r) => r.name, width: 140 },
+      { id: "kind", header: t.table.roleColumns.kind, cell: (r) => <Pill label={r.kind === "system" ? t.labels.kindSystem : t.labels.kindUser} kind={r.kind === "system" ? "amber" : "sky"} />, sortable: true, sortValue: (r) => r.kind === "system" ? t.labels.kindSystem : t.labels.kindUser, width: 110 },
+      { id: "members", header: t.table.roleColumns.members, cell: (r) => String((r.members ?? []).length), sortable: true, sortValue: (r) => (r.members ?? []).length, width: 90 },
+      { id: "modules", header: t.table.roleColumns.modules, cell: (r) => (r.modules ?? []).join(", ") || "—", width: 170 },
+      { id: "description", header: t.table.roleColumns.description, cell: (r) => r.description ?? "—", width: 200 },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, tokens],
@@ -429,13 +427,11 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
     ],
     [t],
   );
-  const roleRowActions: ServerRowAction[] = useMemo(
-    () => [
-      { id: "edit", label: t.table.roleRowActions.editPermissions, icon: <TablerEdit size={18} /> },
-      { id: "delete", label: t.table.roleRowActions.delete, icon: <TablerTrash size={18} />, danger: true },
-    ],
-    [t],
-  );
+  const canDeleteRoles = access.can("roles.delete");
+  const roleRowActions: ServerRowAction[] = [
+    { id: "edit", label: t.table.roleRowActions.editPermissions, icon: <TablerEdit size={18} />, applies: () => access.can("roles.edit") },
+    { id: "delete", label: t.table.roleRowActions.delete, icon: <TablerTrash size={18} />, danger: true, applies: () => canDeleteRoles },
+  ];
 
   const accessPager = usePager(users.filter((user) => !!online[user.username] || user.lastLogin).sort((a, b) => (b.lastLogin ?? "").localeCompare(a.lastLogin ?? "")), null, 10);
   const tabs = [
@@ -443,8 +439,8 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
     { key: "groups", label: t.tabs.groups, count: roles.length },
   ];
 
-  const action =
-    tab === "users"
+  const action = !access.can(tab === "users" ? "users.create" : "roles.create") ? undefined
+    : tab === "users"
       ? { label: t.buttons.newUser, icon: <TablerUserPlus size={16} />, onPress: () => setUserDialog({ mode: "create" }) }
       : { label: t.buttons.newGroup, icon: <TablerPlus size={16} />, onPress: () => setRoleDialog({ mode: "create" }) };
 
@@ -454,9 +450,9 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
         title={t.pageTitle}
         subtitle={t.subtitle}
         onBack={onBack}
-        showExtras={false}
+       
         settingsPages={[
-          {key:"summary",get label() { return nativeText("Resumen"); },icon:<BarChart3 size={20} color={tokens.textMuted}/>,content:<View style={{gap:16}}><ModuleGrid columns={2}>{[["Usuarios",users.length],["Bloqueados",users.filter(user=>user.enabled===false).length],["Conexiones",users.reduce((sum,user)=>sum+(online[user.username]??0),0)],["Roles",roles.length]].map(([label,value])=><View key={String(label)} style={{padding:14,borderWidth:1,borderColor:tokens.border,borderRadius:8,gap:8}}><Text style={{color:tokens.textMuted}}>{label}</Text><Text style={{color:tokens.textPrimary,fontSize:24}}>{value}</Text></View>)}</ModuleGrid><View style={{gap:8}}><Button label={nativeText("Actualizar resumen")} variant="secondary" loading={refreshing} onPress={()=>void onRefresh()}/><Button label={nativeText("Exportar usuarios")} variant="secondary" onPress={()=>void exportSummary("users")}/><Button label={nativeText("Exportar grupos")} variant="secondary" onPress={()=>void exportSummary("roles")}/></View></View>},
+          {key:"summary",get label() { return nativeText("Resumen"); },icon:<BarChart3 size={20} color={tokens.textMuted}/>,content:<View style={{gap:16}}><ModuleGrid columns={2}>{[["Usuarios",users.length],["Bloqueados",users.filter(user=>user.enabled===false).length],["Conexiones",users.reduce((sum,user)=>sum+(online[user.username]??0),0)],["Roles",roles.length]].map(([label,value])=><View key={String(label)} style={{padding:14,borderWidth:1,borderColor:tokens.border,borderRadius:8,gap:8}}><Text style={{color:tokens.textMuted}}>{label}</Text><Text style={{color:tokens.textPrimary,fontSize:24}}>{value}</Text></View>)}</ModuleGrid><View style={{gap:8}}><Button label={nativeText("Actualizar resumen")} variant="secondary" loading={refreshing} onPress={()=>void onRefresh()}/><Button label={nativeText("Exportar usuarios")} variant="secondary" onPress={()=>void exportSummary("users")}/><Button label={nativeText("Exportar grupos")} variant="secondary" onPress={()=>void exportSummary("roles")}/></View><NativeOperationCard embedded panelId={panelId} token={token} title={nativeText("Capacidades disponibles para planes")} readPath="/api/roles/templates/capabilities" /></View>},
           {key:"access",get label() { return nativeText("Accesos"); },icon:<LogIn size={20} color={tokens.textMuted}/>,content:<View style={{gap:12}}>{accessPager.visible.map(user=><View key={user.id} style={{gap:4,paddingVertical:10,borderBottomWidth:1,borderColor:tokens.border}}><Text style={{color:tokens.textPrimary}}>{user.username}</Text><Text style={{color:tokens.textMuted}}>{online[user.username]??0} {nativeText("conexiones ·")}{" "}{user.lastLogin?new Date(user.lastLogin).toLocaleString(language):"—"}</Text></View>)}{accessPager.hasPager?<ProjectsPagerRN page={accessPager.page} pageCount={accessPager.pageCount} tokens={tokens} onPrev={accessPager.prev} onNext={accessPager.next}/>:null}<Button label={nativeText("Actualizar")} onPress={onRefresh}/></View>}
         ]}
         tabs={tabs}
@@ -493,7 +489,8 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
             rowKey={(r) => r.name}
             filters={roleFilters}
             rowActions={roleRowActions}
-            bulkActions={[{ id: "delete", label: nativeText("Eliminar"), icon: <TablerTrash size={16} />, danger: true, run: r => runServerMutation(panelId, token, () => callServerApi(panelId, token, "DELETE", `/api/roles/${encodeURIComponent(r.name)}`)) }]}
+            rowName={(r) => r.name}
+            bulkActions={!canDeleteRoles ? undefined : [{ id: "delete", label: nativeText("Eliminar seleccionados"), icon: <TablerTrash size={16} />, danger: true, applies: r => r.kind !== "system", run: r => runServerMutation(panelId, token, () => callServerApi(panelId, token, "DELETE", `/api/roles/${encodeURIComponent(r.name)}`)) }]}
             onBulkDone={load}
             loading={loading}
             onRowAction={onRoleAction}
@@ -503,7 +500,8 @@ export function UsersScreen({ panelId, token, onBack }: { panelId: string; token
 
       {/* Modales */}
       {userDialog ? (
-        <UserDialog visible mode={userDialog.mode} initial={userDialog.initial} roles={roles} onClose={() => setUserDialog(null)} onSave={saveUser} />
+        <UserDialog visible mode={userDialog.mode} initial={userDialog.initial} roles={roles} onClose={() => setUserDialog(null)} onSave={saveUser}
+          onAskAssistant={canAsk ? askAboutUser : undefined} onChangePassword={userDialog.initial && mayChangePasswords(me) ? () => setChangePwUser(userDialog.initial!) : undefined} />
       ) : null}
       {roleDialog ? (
         <RoleDialog visible mode={roleDialog.mode} initial={roleDialog.initial} panelId={panelId} token={token} onClose={() => setRoleDialog(null)} onSave={saveRole} />

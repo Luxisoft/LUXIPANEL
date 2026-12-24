@@ -1,118 +1,190 @@
-import { nativeText } from '../../i18n/native-text';
-import { localizeServerError } from '../../lib/server-error-localization';
-import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
-import { NativeOperationCard } from "./NativeOperationCard";
-import { serviceExtras } from "./native-extras/services";
-import { Select } from "../../components/ui/Select";
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 LUXISOFT
+import React, { useContext, useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { callServerApi } from "../../api/serverApi";
+import { ConfirmDialog, DialogFooter, Field } from "../../components/server/Form";
 import { ModuleGrid } from "../../components/server/ModuleLayouts";
-import { NativeModuleContext } from "../main/native-module-visibility";
-import { loadSessionState } from "../../lib/session-state";
-import React, { useContext, useEffect, useRef, useState } from "react";
-import { PanelText as Text } from "../../components/ui/PanelText";
-import { ActivityIndicator, Linking, TextInput, View } from "react-native";
-import { callServerApi, type HttpMethod } from "../../api/serverApi";
 import { ServerModuleScreen } from "../../components/server/ServerModuleScreen";
-import { ConfirmDialog, Field } from "../../components/server/Form";
 import { Button } from "../../components/ui/Button";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { FormDrawer } from "../../components/ui/FormDrawer";
+import { Input } from "../../components/ui/Input";
+import { PanelText as Text } from "../../components/ui/PanelText";
+import { Select } from "../../components/ui/Select";
+import { StatusBadge } from "../../components/ui/StatusBadge";
+import { Ti } from "../../features/app/Ti";
 import { runServerMutation, useServerResource } from "../../hooks/useServerApi";
-import { useTheme } from "../../hooks/useTheme";
-import { getThemeTokens } from "../../theme/colors";
+import { nativeText } from "../../i18n/native-text";
+import { loadSessionState } from "../../lib/session-state";
+import { clearSavedChanges } from "../../lib/unsaved-changes";
+import { NativeModuleContext } from "../main/native-module-visibility";
+import { CloneButtons, RepoDetail, repoStatus, type CloneAction } from "./repository-store/RepoDetail";
+import { Connection, LinkExisting, RepoPreferences, TransportSelect, type GitTools, type TokenState } from "./repository-store/RepoSettings";
+import { DEFAULTS, hasUpdate, sameRepo, searchPath, SORTS, STACKS, VALID_NAME, type Clone, type Preferences, type Rate, type Repo, type StoreState } from "./repository-store/repo-query";
+import { Card, errorOf, listOf, useGet, useKept, useNotice, useTokens } from "./service-bits";
 
-type Repo = { id: number; full_name: string; description?: string | null; html_url: string; stargazers_count: number; updated_at: string };
-type Clone = { id: string; fullName: string; path: string; branch: string; dirty?: boolean; behind?: number; statusError?: string };
-type State = { saved: string[]; clones: Clone[] };
-type SearchResult = { items?: Repo[]; total_count?: number };
-type ConfirmAction = { title: string; message: string; method: HttpMethod; path: string; body?: unknown };
+const TABS = ["all", "saved", "cloned", "update"];
+type Found = { items: Repo[]; total: number; rate?: Rate };
 
-/** Native public repository catalog and connected-server clone controls. */
+/** Public GitHub catalogue, bookmarks and the copies cloned on this server. */
 export function NativeRepositoryStoreScreen({ panelId, token, onBack }: { panelId: string; token: string; onBack: () => void }) {
-  const { theme } = useTheme();
-  const colors = getThemeTokens(theme === "dark");
+  const tokens = useTokens();
   const language = loadSessionState().language;
   const context = useContext(NativeModuleContext);
-  const [tab, setTab] = useState("all");
-  useEffect(() => { if (["all", "saved", "cloned", "update"].includes(context?.selectedView ?? "")) setTab(context!.selectedView!); }, [context?.selectedView, context?.viewRevision]);
-  const [cloneOpen, setCloneOpen] = useState(false);
-  const [sort, setSort] = useState("relevance");
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState("luxipanel");
-  const [searchQuery, setSearchQuery] = useState("luxipanel");
-  const [cloneRepo, setCloneRepo] = useState("");
-  const [cloneDest, setCloneDest] = useState("");
-  const [transport, setTransport] = useState<"https" | "ssh">("https");
-  const mutationPending = useRef(false);
+  const { notify, notice } = useNotice();
+  const [chosenTab, setTab] = useState("");
+  const [chosenSort, setSort] = useState("");
+  const [stack, setStack] = useState("all"), [category, setCategory] = useState("all");
+  const [query, setQuery] = useState(""), [text, setText] = useState(""), [page, setPage] = useState(1);
+  const [detail, setDetail] = useState(""), [cloning, setCloning] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
-  const state = useServerResource<State>(() => callServerApi(panelId, token, "GET", "/api/repository-store/state"), [panelId, token]);
-  const search = useServerResource<SearchResult>(() => callServerApi(panelId, token, "GET", `/api/repository-store/search?q=${encodeURIComponent(searchQuery)}&per_page=36&page=${page}${sort === "relevance" ? "" : `&sort=${sort === "updated" ? "updated" : "stars"}&order=${sort === "stars_asc" ? "asc" : "desc"}`}`), [panelId, token, searchQuery, sort, page]);
-  const repos = Array.isArray(search.data?.items) ? search.data.items : [];
-  const clones = Array.isArray(state.data?.clones) ? state.data.clones : [];
-  const saved = Array.isArray(state.data?.saved) ? state.data.saved : [];
-  const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const cardStyle = moduleSection(colors, 9);
-  const mutate = async (method: HttpMethod, path: string, body?: unknown) => {
-    if (busy || mutationPending.current) return false;
-    mutationPending.current = true;
+  const [confirm, setConfirm] = useState<{ action: "update" | "unlink"; clone: Clone } | null>(null);
+  useEffect(() => { if (TABS.includes(context?.selectedView ?? "")) { setTab(context!.selectedView!); setDetail(""); } }, [context?.selectedView, context?.viewRevision]);
+  const state = useGet<StoreState>(panelId, token, "/api/repository-store/state");
+  const config = useGet<TokenState & { rateLimit?: Rate }>(panelId, token, "/api/repository-store/config");
+  const tools = useGet<GitTools>(panelId, token, "/api/files/git/detect");
+  const preferences: Preferences = { ...DEFAULTS, ...state.data?.preferences };
+  const tab = chosenTab || preferences.defaultTab;
+  const sort = chosenSort || (SORTS.some(([id]) => id === preferences.sort) ? preferences.sort : "relevance");
+  const saved = listOf(state.data?.saved), clones = listOf(state.data?.clones);
+  const canGit = !!tools.data?.git?.installed;
+  const path = searchPath(text, stack, category, preferences, sort, page);
+  const search = useServerResource<Found>(async () => {
+    const response = await callServerApi(panelId, token, "GET", path);
+    const body = response.data as { data?: { items?: Repo[]; total_count?: number }; rateLimit?: Rate } | undefined;
+    return response.ok ? { ...response, data: { items: listOf(body?.data?.items).filter(repo => VALID_NAME.test(repo.full_name)), total: Math.min(Number(body?.data?.total_count ?? 0), 1000), rate: body?.rateLimit } } : response;
+  }, [panelId, token, path], { enabled: tab === "all" && !detail && (!!state.data || !!state.error) });
+  const found = useKept(search.data, panelId);
+  useEffect(() => {
+    if (query.trim() === text) return;
+    const timer = setTimeout(() => { setPage(1); setText(query.trim()); }, 350);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const reload = async () => { await Promise.all([state.reload(), config.reload(), tools.reload(), tab === "all" && !detail ? search.reload() : null]); };
+
+  const send = async (method: "POST" | "DELETE", url: string, body: unknown, done?: string) => {
     setBusy(true);
-    try { setError(null); setNotice(null);
-    const outcome = await runServerMutation(panelId, token, () => callServerApi(panelId, token, method, path, body));
-    if (!outcome.ok) { setError(outcome.error ?? nativeText("No se pudo completar la operación.")); return false; }
-    setNotice(nativeText("Cambio aplicado."));
-    await state.reload();
-    return true;
-    } catch (cause) { setError(cause instanceof Error ? cause.message : nativeText("No se pudo completar la operación.")); return false; }
-    finally { mutationPending.current = false; setBusy(false); }
+    const result = await runServerMutation(panelId, token, () => callServerApi(panelId, token, method, url, body));
+    setBusy(false);
+    if (result.ok) { if (done) notify(nativeText(done)); await state.reload(); }
+    return result;
   };
-  const clone = async () => {
-    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cloneRepo.trim()) || !cloneDest.trim().startsWith("/")) { setError(nativeText("Indica propietario/repositorio y una ruta absoluta de destino.")); return; }
-    if (await mutate("POST", "/api/repository-store/clones", { fullName: cloneRepo.trim(), dest: cloneDest.trim(), transport })) { setCloneRepo(""); setCloneDest(""); setCloneOpen(false); }
+  const save = async (name: string, on: boolean) => {
+    const result = await send("POST", "/api/repository-store/saved", { fullNames: [name], saved: on }, on ? "Repositorio guardado" : "Guardado retirado");
+    if (!result.ok) notify(result.error || nativeText("No se pudo guardar el cambio."), true);
   };
-  const repoOps = serviceExtras["repository-store"][0].operations;
-  const preferenceOp = repoOps.find(op=>op.title === "Preferencias del catálogo")!;
-  const preferencesPage = (keys:string[]) => <NativeOperationCard embedded {...preferenceOp} fields={preferenceOp.fields?.filter(field=>keys.includes(field.key))} toBody={values=>Object.fromEntries(keys.map(key=>[key,key==="pageSize"?Number(values[key]):values[key]]))} panelId={panelId} token={token} onSaved={()=>void state.reload()}/>;
+  const cloneAction = async (action: CloneAction, clone: Clone) => {
+    if (action !== "check") { setConfirm({ action, clone }); return; }
+    const result = await send("POST", `/api/repository-store/clones/${encodeURIComponent(clone.id)}/check`, {});
+    if (!result.ok) notify(result.error || nativeText("La operación Git falló."), true);
+  };
+
+  const isSaved = (name: string) => saved.some(item => sameRepo(item, name));
+  const copiesOf = (name: string) => clones.filter(clone => sameRepo(clone.fullName, name));
+  const updates = clones.filter(hasUpdate);
+  const term = query.trim().toLowerCase();
+  const shownSaved = saved.filter(name => name.toLowerCase().includes(term));
+  const shownClones = (tab === "update" ? updates : clones).filter(clone => clone.fullName.toLowerCase().includes(term));
+  const amount = tab === "all" ? found?.total ?? 0 : tab === "saved" ? shownSaved.length : shownClones.length;
+  const loading = tab === "all" ? search.loading || (state.loading && !state.data) : state.loading && !state.data;
+  const pages = Math.max(1, Math.ceil((found?.total ?? 0) / preferences.pageSize));
+  const rate = found?.rate ?? config.data?.rateLimit;
+  const muted = { color: tokens.textMuted, fontSize: 12 } as const;
+  const name = (fullName: string) => <Pressable accessibilityRole="link" onPress={() => setDetail(fullName)}><Text style={{ color: tokens.textPrimary, fontSize: 14, fontWeight: "600" }}>{fullName}</Text></Pressable>;
+  const cloneState = (clone: Clone) => `${nativeText(clone.statusError ? "Comprobación fallida" : hasUpdate(clone) ? "Actualización disponible" : clone.checkedAt ? "Sin actualización pendiente" : "Sin comprobar")}${clone.checkedAt ? ` · ${new Date(clone.checkedAt).toLocaleString(language)}` : ""}`;
+  const categories = STACKS.find(item => item.id === stack)?.categories ?? [];
+  const stat = (label: string, value: number) => <Text style={muted}>{`${nativeText(label)} `}<Text style={{ color: tokens.textPrimary, fontWeight: "600" }}>{value}</Text></Text>;
+
   const settingsPages = [
-    {key:"catalog",get label() { return nativeText("Catálogo"); },content:preferencesPage(["defaultTab","sort","pageSize","showArchived"])},
-    {key:"cloning",get label() { return nativeText("Clonación"); },content:<View style={{gap:20}}>{preferencesPage(["cloneParent","transport"])}<NativeOperationCard embedded {...repoOps.find(op=>op.title === "Vincular repositorio ya clonado")!} panelId={panelId} token={token} onSaved={()=>void state.reload()}/></View>},
-    {key:"connection",get label() { return nativeText("Conexión"); },content:<View style={{gap:20}}>{repoOps.filter(op=>["Configuración de GitHub","Autenticación Git detectada"].includes(op.title)).map(op=><NativeOperationCard key={op.title} embedded {...op} panelId={panelId} token={token}/>)}{context?.openModule?<Button label={nativeText("Configurar credenciales")} variant="secondary" onPress={()=>context.openModule?.("settings","credentials")}/>:null}</View>},
+    { key: "catalog", label: nativeText("Catálogo"), content: <RepoPreferences part="catalog" panelId={panelId} token={token} preferences={preferences} onSaved={async () => { setPage(1); setSort(""); await state.reload(); }} /> },
+    { key: "cloning", label: nativeText("Clonación"), content: <View style={{ gap: 24 }}><RepoPreferences part="cloning" panelId={panelId} token={token} preferences={preferences} onSaved={state.reload} /><LinkExisting panelId={panelId} token={token} onLinked={state.reload} /></View> },
+    { key: "connection", label: nativeText("Conexión"), content: <Connection panelId={panelId} token={token} onManage={context?.openModule ? () => context.openModule?.("settings", "credentials") : undefined} /> },
   ];
-  return <ServerModuleScreen settingsPages={settingsPages} title={nativeText("Tienda de repositorios")} tabs={[{key:"all",get label() { return nativeText("Todos"); }},{key:"saved",get label() { return nativeText("Guardados"); }},{key:"cloned",get label() { return nativeText("Clonados"); }},{key:"update",get label() { return nativeText("Actualizaciones"); }}]} activeTab={tab} onTabChange={setTab} action={{get label() { return nativeText("Clonar repositorio"); },onPress:()=>setCloneOpen(true)}} subtitle={nativeText("GitHub y clones del servidor")} onBack={onBack} error={error ?? state.error ?? search.error} guardCode={state.guardCode ?? search.guardCode} onRetry={() => { void state.reload(); void search.reload(); }} onRefresh={() => { void state.reload(); void search.reload(); }} refreshing={state.loading || search.loading}>
-    {notice ? <Text accessibilityRole="alert" style={{ color: colors.brand }}>{notice}</Text> : null}
-    <View style={{ flexDirection: "row", gap: 8 }}><TextInput value={query} onChangeText={setQuery} onSubmitEditing={() => { setPage(1); setSearchQuery(query.trim() || "luxipanel"); }} placeholder={nativeText("Buscar repositorios públicos")} placeholderTextColor={colors.textMuted} autoCapitalize="none" style={[inputStyle, { flex: 1 }]} /><Button label={nativeText("Buscar")} onPress={() => { setPage(1); setSearchQuery(query.trim() || "luxipanel"); }} disabled={!query.trim()} /></View>
-    {search.loading && !search.data ? <ActivityIndicator color={colors.brand} /> : null}
-    {tab === "all" ? <Select value={sort} onChange={value => {setSort(value); setPage(1);}} options={[{value:"relevance",get label() { return nativeText("Relevancia"); }},{value:"stars_desc",get label() { return nativeText("Más estrellas"); }},{value:"stars_asc",get label() { return nativeText("Menos estrellas"); }},{value:"updated",get label() { return nativeText("Actualizados recientemente"); }}]} /> : null}
-    <FormDrawer visible={cloneOpen} onClose={()=>setCloneOpen(false)} title={nativeText("Clonar repositorio")} language={language}>
-      {error ? <Text accessibilityRole="alert" style={{color:colors.danger}}>{localizeServerError(error)}</Text> : null}
-    <View style={cardStyle}>
-      <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>{nativeText("Clonar repositorio")}</Text>
-      <Field label={nativeText("Propietario/repositorio")}><TextInput value={cloneRepo} onChangeText={setCloneRepo} placeholder="owner/repo" placeholderTextColor={colors.textMuted} autoCapitalize="none" style={inputStyle} /></Field>
-      <Field label={nativeText("Ruta de destino en el servidor")}><TextInput value={cloneDest} onChangeText={setCloneDest} placeholder="/home/usuario/proyecto" placeholderTextColor={colors.textMuted} autoCapitalize="none" style={inputStyle} /></Field>
-      <SegmentedControl items={[{ key: "https", label: "HTTPS" }, { key: "ssh", get label() { return nativeText("SSH"); } }]} value={transport} onChange={(value) => setTransport(value as typeof transport)} />
-      <Button label={nativeText("Clonar")} onPress={() => void clone()} disabled={busy || !cloneRepo.trim() || !cloneDest.trim()} />
-    </View>
-    </FormDrawer>
-    {tab === "cloned" || tab === "update" ? <ModuleGrid columns={3}>    {false ? <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>{nativeText("Clones del servidor")}</Text> : null}
-    {clones.filter(clone => (tab !== "update" || !!clone.behind) && clone.fullName.toLowerCase().includes(query.toLowerCase())).map((clone) => <View key={clone.id} style={cardStyle}>
-      <Text style={{ color: colors.textPrimary, fontWeight: "700" }}>{clone.fullName}</Text>
-      <Text selectable style={{ color: colors.textSecondary, fontSize: 12 }}>{clone.path} · {clone.branch}</Text>
-      {clone.statusError || clone.dirty || clone.behind ? <Text style={{ color: clone.statusError ? colors.danger : colors.warning, fontSize: 12 }}>{clone.statusError ?? (clone.dirty ? nativeText("Cambios locales") : nativeText("{p0} commits pendientes", {p0: String(clone.behind)}))}</Text> : null}
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}><Button label={nativeText("Comprobar")} variant="ghost" onPress={() => void mutate("POST", `/api/repository-store/clones/${encodeURIComponent(clone.id)}/check`, {})} disabled={busy} />{clone.behind && !clone.dirty && !clone.statusError ? <Button label={nativeText("Actualizar")} onPress={() => setConfirm({ get title() { return nativeText("Actualizar clone"); }, message: nativeText("Se actualizará {p0} desde GitHub.", {p0: String(clone.fullName)}), method: "POST", path: `/api/repository-store/clones/${encodeURIComponent(clone.id)}/update`, body: {} })} disabled={busy} /> : null}<Button label={nativeText("Desvincular")} variant="danger" onPress={() => setConfirm({ get title() { return nativeText("Desvincular clone"); }, message: nativeText("Se quitará {p0} del catálogo. Los archivos seguirán en el servidor.", {p0: String(clone.fullName)}), method: "DELETE", path: `/api/repository-store/clones/${encodeURIComponent(clone.id)}` })} disabled={busy} /></View>
-    </View>)}
-</ModuleGrid> : null}
-    {tab === "saved" ? <ModuleGrid columns={3}>{saved.filter(name=>name.toLowerCase().includes(query.toLowerCase())).map(name=><View key={name} style={cardStyle}><Text style={{color:colors.textPrimary,fontWeight:"700"}}>{name}</Text><Button label={nativeText("Clonar")} onPress={()=>{setCloneRepo(name);setCloneOpen(true);}}/><Button label={nativeText("Quitar de guardados")} variant="ghost" onPress={()=>void mutate("POST","/api/repository-store/saved",{fullNames:[name],saved:false})}/><Button label={nativeText("GitHub ↗")} variant="ghost" onPress={()=>void Linking.openURL(`https://github.com/${name}`)}/></View>)}</ModuleGrid> : null}
-    {tab === "all" ? <ModuleGrid columns={3}>
-    {repos.map((repo) => { const bookmarked = saved.some((item) => item.toLowerCase() === repo.full_name.toLowerCase()); return <View key={repo.id} style={cardStyle}>
-      <Text style={{ color: colors.textPrimary, fontWeight: "700" }}>{repo.full_name}</Text>
-      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{repo.description || nativeText("Sin descripción")}</Text>
-      <Text style={{ color: colors.textMuted, fontSize: 12 }}>★ {repo.stargazers_count} · {repo.updated_at ? new Date(repo.updated_at).toLocaleDateString() : "—"}</Text>
-      <View style={{ flexDirection: "row", gap: 8 }}><Button label={bookmarked ? nativeText("Quitar favorito") : nativeText("Guardar favorito")} variant="ghost" onPress={() => void mutate("POST", "/api/repository-store/saved", { fullNames: [repo.full_name], saved: !bookmarked })} disabled={busy} /><Button label={nativeText("Clonar")} onPress={() => {setCloneRepo(repo.full_name);setCloneOpen(true);}} /><Button label={nativeText("GitHub ↗")} variant="ghost" onPress={() => { void Linking.openURL(repo.html_url); }} /></View>
-    </View>; })}
-    </ModuleGrid> : null}
-    {tab === "all" ? <View style={{flexDirection:"row",gap:8,alignItems:"center"}}><Button label={nativeText("Anterior")} variant="ghost" disabled={page === 1 || search.loading} onPress={()=>setPage(page-1)}/><Text style={{color:colors.textMuted}}>{nativeText("Página")}{" "}{page}</Text><Button label={nativeText("Siguiente")} variant="ghost" disabled={page*36 >= Math.min(search.data?.total_count ?? 0,1000) || search.loading} onPress={()=>setPage(page+1)}/></View> : null}
-    {tab === "all" && !repos.length && !search.loading ? <Text style={{ color: colors.textMuted }}>{nativeText("No hay resultados.")}</Text> : null}
-    <ConfirmDialog visible={!!confirm} title={confirm?.title ?? nativeText("Confirmar")} message={confirm?.message ?? ""} confirmLabel={nativeText("Continuar")} cancelLabel={nativeText("Cancelar")} submitting={busy} error={error ?? undefined} onCancel={() => { if (!mutationPending.current) setConfirm(null); }} onConfirm={() => { if (!confirm) return; const pending = confirm; void mutate(pending.method, pending.path, pending.body).then(ok => { if (ok) setConfirm(null); }); }} />
-  </ServerModuleScreen>;
+  return <>
+    <ServerModuleScreen title={detail ? nativeText("Repositorio: {name}", { name: detail }) : "GitHub"} onBack={detail ? () => setDetail("") : onBack} settingsPages={settingsPages} activeTab={tab} onTabChange={next => { setTab(next); setDetail(""); }}
+      tabs={[{ key: "all", label: nativeText("Catálogo"), count: found?.total }, { key: "saved", label: nativeText("Guardados"), count: state.data ? saved.length : undefined }, { key: "cloned", label: nativeText("Clonados"), count: state.data ? clones.length : undefined }, { key: "update", label: nativeText("Actualizaciones"), count: state.data ? updates.length : undefined }]}
+      error={state.error ?? (tab === "all" && !detail ? search.error : null)} guardCode={state.guardCode} onRetry={() => void reload()} onRefresh={() => void reload()} refreshing={state.loading}>
+      {detail ? <RepoDetail key={detail} panelId={panelId} token={token} name={detail} saved={isSaved(detail)} clones={copiesOf(detail)} canGit={canGit} busy={busy} onBack={() => setDetail("")} onSave={on => void save(detail, on)} onClone={() => setCloning(detail)} onAction={(action, clone) => void cloneAction(action, clone)} /> : <>
+        {tab === "all" ? <Select accessibilityLabel={nativeText("Tecnologías")} value={stack} onChange={next => { setStack(next); setCategory("all"); setPage(1); }} options={STACKS.map(item => ({ value: item.id, label: nativeText(item.label) }))} /> : null}
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Select style={{ flex: 1 }} accessibilityLabel={nativeText("Orden inicial")} value={sort} onChange={next => { setSort(next); setPage(1); }} options={SORTS.map(([value, label]) => ({ value, label: nativeText(label) }))} />
+          <Button size="sm" variant="secondary" icon={<Ti name="refresh" />} label={nativeText("Refrescar")} loading={search.loading && !!found} onPress={() => void reload()} />
+        </View>
+        <Card>
+          <Text style={{ color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{nativeText("Catálogo público de GitHub")}</Text>
+          <Text style={muted}>{nativeText("El límite de búsquedas se consulta directamente a GitHub y se actualiza con cada respuesta.")}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+            <StatusBadge tone={config.data?.tokenValid === false ? "danger" : config.data?.tokenConfigured ? "success" : "neutral"} label={nativeText(config.data?.tokenValid === false ? "Token inválido" : config.data?.tokenConfigured ? "Token configurado" : "Sin token")} />
+            <Text style={[muted, { flexShrink: 1 }]}>{rate && Number.isFinite(rate.remaining) && Number.isFinite(rate.limit) ? `${nativeText("{remaining}/{limit} búsquedas restantes", { remaining: rate.remaining!, limit: rate.limit! })}${rate.resetAt ? ` · ${nativeText("Se restablece a las {time}", { time: new Date(rate.resetAt).toLocaleTimeString(language) })}` : ""}` : nativeText("Límite de búsqueda no disponible")}</Text>
+          </View>
+          {context?.openModule ? <Button size="sm" variant="secondary" style={{ alignSelf: "flex-start" }} icon={<Ti name="key" />} label={nativeText("Credenciales")} onPress={() => context.openModule?.("settings", "credentials")} /> : null}
+        </Card>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{stat("Resultados:", amount)}{stat("Clonados:", clones.length)}{stat("Con actualización verificada:", updates.length)}</View>
+        <Input draft={false} value={query} onChangeText={setQuery} placeholder={nativeText("owner/repo, @owner o texto")} accessibilityLabel={nativeText("owner/repo, @owner o texto")} autoCapitalize="none" autoCorrect={false} />
+        {tab === "all" && categories.length ? <Select accessibilityLabel={nativeText("Categoría")} value={category} onChange={next => { setCategory(next); setPage(1); }} options={[{ value: "all", label: nativeText("Todas las categorías") }, ...categories.map(([value, label]) => ({ value, label: nativeText(label) }))]} /> : null}
+        {loading && !amount ? <ActivityIndicator color={tokens.brand} /> : null}
+        <ModuleGrid columns={3}>
+          {tab === "all" ? (found?.items ?? []).map(repo => <Card key={repo.id}>
+            {name(repo.full_name)}
+            <Text style={muted}>{repoStatus(copiesOf(repo.full_name).length, isSaved(repo.full_name))}</Text>
+            <Text numberOfLines={3} style={{ color: tokens.textSecondary, fontSize: 12 }}>{repo.description || nativeText("Sin descripción")}</Text>
+            <Text style={muted}>{[`★ ${Number(repo.stargazers_count ?? 0).toLocaleString(language)}`, `⑂ ${Number(repo.forks_count ?? 0).toLocaleString(language)}`, repo.language].filter(Boolean).join("   ")}</Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Button size="sm" variant="secondary" disabled={busy} label={nativeText(isSaved(repo.full_name) ? "Quitar guardado" : "Guardar")} onPress={() => void save(repo.full_name, !isSaved(repo.full_name))} />
+              <Button size="sm" disabled={!canGit} label={nativeText("Clonar")} onPress={() => setCloning(repo.full_name)} />
+            </View>
+          </Card>) : tab === "saved" ? shownSaved.map(item => <Card key={item}>
+            {name(item)}
+            <Text style={muted}>{nativeText("Marcador sincronizado en este servidor")}</Text>
+            <Text style={muted}>{nativeText("Guardado")}</Text>
+            <Button size="sm" variant="secondary" style={{ alignSelf: "flex-start" }} disabled={busy} label={nativeText("Quitar guardado")} onPress={() => void save(item, false)} />
+          </Card>) : shownClones.map(clone => <Card key={clone.id}>
+            {name(clone.fullName)}
+            <Text selectable style={[muted, { fontFamily: "monospace" }]}>{clone.path}</Text>
+            <Text style={[muted, hasUpdate(clone) ? { color: tokens.warning } : null]}>{cloneState(clone)}</Text>
+            <CloneButtons clone={clone} busy={busy} onAction={(action, item) => void cloneAction(action, item)} />
+          </Card>)}
+        </ModuleGrid>
+        {!loading && !amount ? <View style={{ alignItems: "center", gap: 6, paddingVertical: 28 }}>
+          <Ti name="brand-github" size={28} color={tokens.textMuted} />
+          <Text style={{ color: tokens.textPrimary, fontWeight: "600" }}>{nativeText("No hay repositorios para este filtro")}</Text>
+          <Text style={muted}>{nativeText("Prueba otra búsqueda, stack o categoría.")}</Text>
+        </View> : null}
+        {tab === "all" && pages > 1 ? <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <Button size="sm" variant="secondary" label={nativeText("Anterior")} disabled={page <= 1 || search.loading} onPress={() => setPage(page - 1)} />
+          <Text style={[muted, { flexShrink: 1 }]}>{`${nativeText("Página {page} de {total}", { page, total: pages })}${found?.total === 1000 ? nativeText(" (límite GitHub)") : ""}`}</Text>
+          <Button size="sm" variant="secondary" label={nativeText("Siguiente")} disabled={page >= pages || search.loading} onPress={() => setPage(page + 1)} />
+        </View> : null}
+      </>}
+      {cloning ? <CloneDrawer panelId={panelId} token={token} name={cloning} preferences={preferences} onClose={() => setCloning("")} onCloned={() => { const cloned = cloning; setCloning(""); void save(cloned, true); }} /> : null}
+      <ConfirmDialog visible={!!confirm} danger={confirm?.action === "unlink"} title={nativeText(confirm?.action === "update" ? "Actualizar" : "Desvincular")}
+        message={confirm ? nativeText(confirm.action === "update" ? "¿Actualizar {path} mediante avance rápido de la rama actual?" : "¿Desvincular {path}? La carpeta y sus archivos quedarán intactos.", { path: confirm.clone.path }) : ""}
+        confirmLabel={nativeText(confirm?.action === "update" ? "Actualizar" : "Desvincular")} cancelLabel={nativeText("Cancelar")} onCancel={() => setConfirm(null)}
+        onConfirm={async () => {
+          const { action, clone } = confirm!, url = `/api/repository-store/clones/${encodeURIComponent(clone.id)}`;
+          const result = action === "update" ? await send("POST", `${url}/update`, {}) : await send("DELETE", url, undefined);
+          if (!result.ok) throw errorOf(result.error, "La operación Git falló.");
+          setConfirm(null);
+        }} />
+    </ServerModuleScreen>
+    {notice}
+  </>;
+}
+
+function CloneDrawer({ panelId, token, name, preferences, onClose, onCloned }: { panelId: string; token: string; name: string; preferences: Preferences; onClose: () => void; onCloned: () => void }) {
+  const tokens = useTokens();
+  const [dest, setDest] = useState(`${preferences.cloneParent.replace(/\/$/, "")}/${name.split("/")[1]}`);
+  const [transport, setTransport] = useState(preferences.transport);
+  const clone = async () => {
+    const response = await callServerApi(panelId, token, "POST", "/api/repository-store/clones", { fullName: name, dest: dest.trim(), transport }, { timeoutMs: 5 * 60_000 });
+    if (!response.ok) throw errorOf(response.error, "No se pudo clonar.");
+    clearSavedChanges(panelId);
+    onCloned();
+  };
+  return <FormDrawer visible onClose={onClose} title={nativeText("Clonar repositorio")} footer={<DialogFooter onCancel={onClose} cancelLabel={nativeText("Cancelar")} submitLabel={nativeText("Clonar")} disabled={!dest.trim()} onSubmit={clone} />}>
+    <Text style={{ color: tokens.textPrimary, fontFamily: "monospace", marginBottom: 14 }}>{name}</Text>
+    <Field label={nativeText("Nueva carpeta de destino")}><Input value={dest} onChangeText={setDest} autoCapitalize="none" autoCorrect={false} /></Field>
+    <Field label={nativeText("Método")}><TransportSelect value={transport} onChange={setTransport} /></Field>
+    <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{nativeText("Se creará una copia en el servidor conectado. No se cambiarán ramas de otros repositorios.")}</Text>
+  </FormDrawer>;
 }

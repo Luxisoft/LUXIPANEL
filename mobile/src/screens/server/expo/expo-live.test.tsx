@@ -18,7 +18,7 @@ vi.mock("../../../theme/colors", () => ({ getThemeTokens: () => ({}) }));
 vi.mock("../../../lib/session-state", () => ({ loadSessionState: () => ({ language: "es" }) }));
 vi.mock("../../../lib/server-error-localization", () => ({ localizeServerError: (error: unknown) => `localized:${error}` }));
 vi.mock("./expo-icons", () => ({ IconDeviceMobile: "Icon", IconPlayerStop: "Icon" }));
-import { ExpoProjectCards, useLiveSessions } from "./ExpoProjectCards";
+import { ExpoProjectCards, useInstaller, useLiveSessions } from "./ExpoProjectCards";
 import { LiveQrDrawer } from "./LiveQrDrawer";
 import { NativeModuleContext } from "../../main/native-module-visibility";
 import { qrPath } from "../../../lib/qr-matrix";
@@ -73,7 +73,8 @@ it("marks live projects and installs what is missing before offering the QR", as
   const onInstalled = vi.fn(), onOpenQr = vi.fn();
   const missing = { path: "/p/two", name: "Two", runtime: { expoInstalled: false } };
   mocks.call.mockImplementation(async (_p, _t, _m, path) => ({ ok: true, data: path.endsWith("/install") ? { done: false } : { done: true, ok: true } }));
-  await mount(<ExpoProjectCards panelId="srv" token="t" projects={[project, missing]} sessions={{ "/p/app": go }} onOpenQr={onOpenQr} onInstalled={onInstalled} />);
+  const Cards = () => <ExpoProjectCards projects={[project, missing]} sessions={{ "/p/app": go }} onOpenQr={onOpenQr} installer={useInstaller("srv", "t", onInstalled)} />;
+  await mount(<Cards />);
   expect(tree.root.findAllByType("Text" as any).map((node) => node.children.join(""))).toContain("En vivo · Expo Go");
   const qr = tree.root.findAllByType("Button" as any).filter((node) => node.props.label === "Abrir QR de pruebas");
   expect(qr.map((node) => node.props.disabled)).toEqual([false, true]);

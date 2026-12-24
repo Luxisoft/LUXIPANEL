@@ -1,0 +1,140 @@
+import React from 'react';
+import {act,create,type ReactTestRenderer} from 'react-test-renderer';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+const mocks=vi.hoisted(()=>({api:vi.fn(),ask:vi.fn(),claims:{username:'root',kind:'admin',admin:true}}));
+vi.mock('react-native',()=>({View:'View',Text:'Text',TextInput:'input',ScrollView:'scroll',ActivityIndicator:'spinner',Pressable:'press',KeyboardAvoidingView:'View',Platform:{OS:'android'},StyleSheet:{create:(v:unknown)=>v,absoluteFill:{}}}));
+vi.mock('react-native-svg',()=>({default:'svg',Svg:'svg',Path:'path',Circle:'circle',Line:'line',G:'g',Rect:'rect',Polyline:'polyline',Text:'svg-text'}));
+vi.mock('lucide-react-native',()=>({ShieldCheck:'icon',Trash2:'icon',X:'icon'}));
+vi.mock('expo-clipboard',()=>({setStringAsync:async()=>{}}));
+vi.mock('expo-file-system/legacy',()=>({}));
+vi.mock('expo-sharing',()=>({}));
+vi.mock('@react-native-async-storage/async-storage',()=>({default:{getItem:async()=>null,setItem:async()=>{}}}));
+vi.mock('../../../features/app/Ti',()=>({Ti:'icon'}));
+vi.mock('../../../features/app/tabler-icons',()=>({TablerCheck:'icon'}));
+vi.mock('../../../features/assistant/ask-assistant',()=>({askAssistant:mocks.ask}));
+vi.mock('../../../components/ui/PanelText',()=>({PanelText:'Text'}));
+vi.mock('../../../components/ui/ModuleUi',()=>({moduleInputMetrics:{},moduleSection:()=>({})}));
+vi.mock('../../../components/ui/FormDrawer',()=>({FormDrawer:({children,footer,...p}:any)=>React.createElement('drawer',p,children,footer)}));
+vi.mock('../../../components/ui/Collapsible',()=>({Collapsible:({children}:any)=>children}));
+vi.mock('../../../components/ui/Input',()=>({Input:'input'}));
+vi.mock('../../../components/ui/Button',()=>({Button:'button'}));
+vi.mock('../../../components/ui/Select',()=>({Select:'select'}));
+vi.mock('../../../components/ui/DateTimeField',()=>({DateTimeField:'date'}));
+vi.mock('../../../components/ui/SegmentedControl',()=>({SegmentedControl:'segments'}));
+vi.mock('../../../components/ui/StatusBadge',()=>({StatusBadge:'badge'}));
+vi.mock('../../../components/ui/Toast',()=>({Toast:'toast'}));
+vi.mock('../../../components/server/ServerDataTable',()=>({ServerDataTable:'table'}));
+vi.mock('../../../components/server/ScheduleBuilder',()=>({ScheduleBuilder:'schedule'}));
+vi.mock('../../../components/server/FolderPicker',()=>({FolderPicker:'folders'}));
+vi.mock('../../../components/server/RelatedModuleSettings',()=>({RelatedModuleSettings:'related'}));
+vi.mock('../../../components/server/ModuleLayouts',()=>({ModuleTabPanel:({active,children}:any)=>active?children:null}));
+vi.mock('../../../components/server/module-settings-pages',()=>({useRegisterModuleSettingsPage:(page:any)=>{pages[page.key]=page.content;}}));
+vi.mock('../../../components/server/ServerModuleScreen',()=>({ServerModuleScreen:({children,...p}:any)=>React.createElement('module',p,children)}));
+vi.mock('../../../hooks/useTheme',()=>({useTheme:()=>({theme:'dark'})}));
+vi.mock('../../../theme/colors',()=>({getThemeTokens:()=>({}),withAlpha:()=>''}));
+vi.mock('../../../lib/session-state',()=>({loadSessionState:()=>({language:'es'})}));
+vi.mock('../../../lib/session-claims',()=>({sessionClaims:()=>mocks.claims}));
+vi.mock('../../../lib/use-live-module-data',()=>({useLiveModuleData:()=>{},useDataAppActive:()=>true}));
+vi.mock('../../main/native-module-visibility',()=>({useNativeModuleVisible:()=>true,NativeModuleContext:React.createContext({openModule:()=>{}})}));
+vi.mock('../../main/native-module-context',()=>({ScopedNativeModal:'modal'}));
+vi.mock('../../main/use-workspace-module-tab',()=>({useWorkspaceModuleTab:(first:string)=>React.useState(first)}));
+vi.mock('../../../api/serverApi',()=>({callServerApi:mocks.api,getDirect:()=>null,unwrap:(r:any)=>r.data?.data??r.data,withFreshGateway:(run:any)=>run(),withJob:async()=>null}));
+const pages:Record<string,any>={};
+import {MonitorAlertsSettings} from './MonitorAlertsSettings';
+import {MonitorScreen} from './MonitorScreen';
+import {ProcessesPane} from './ProcessesPane';
+import {ServicesPane} from './ServicesPane';
+import {useWatchdog,WatchdogCard} from './Watchdog';
+import {appendSample,canKill,coverageOf,healthOf,historyGaps,readPrefs,watchdogBody,watchdogForm} from './monitor-types';
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
+let tree:ReactTestRenderer,answers:Record<string,unknown>;
+const all=(type:string)=>tree.root.findAllByType(type as any);
+const button=(label:string)=>all('button').find(n=>n.props.label===label)!;
+const input=(label:string)=>all('input').find(n=>n.props.accessibilityLabel===label)!;
+const press=(label:string)=>act(async()=>{await button(label).props.onPress();});
+const type=(label:string,value:string)=>act(async()=>input(label).props.onChangeText(value));
+const mount=(element:React.ReactElement)=>act(async()=>{tree=create(element);});
+const writes=()=>mocks.api.mock.calls.filter(c=>c[2]!=='GET').map(c=>c.slice(2));
+const texts=()=>all('Text').flatMap(n=>n.children.filter(c=>typeof c==='string')).join(' ');
+const props={panelId:'box',token:'token'};
+beforeEach(()=>{
+ vi.clearAllMocks();mocks.claims={username:'root',kind:'admin',admin:true};
+ mocks.api.mockImplementation(async(_p,_t,method,route)=>({ok:true,data:{ok:true,...(method==='GET'?answers[Object.keys(answers).find(key=>route.startsWith(key))??'']??{data:[]}:{data:{}}) as object}}));
+});
+afterEach(async()=>{vi.useRealTimers();if(tree)await act(async()=>tree.unmount());});
+const config={enabled:false,cpuPercent:95,memPercent:null,sustainedSeconds:300,intervalSeconds:15,bootGraceMinutes:10,cooldownMinutes:60};
+const bucket=(index:number)=>({index,fromTs:index*60_000,toTs:(index+1)*60_000,sampleCount:1,average:{cpu:1,ram:1,disk:1,rx:1,tx:1},maximum:{cpu:1,ram:1,disk:1,rx:1,tx:1}});
+const row={pid:900,name:'php',user:'ana',cpuPercent:5,memPercent:1,memRss:2048};
+function Card({admin}:{admin:boolean}){const watchdog=useWatchdog('box','token',admin);return <><WatchdogCard watchdog={watchdog}/>{watchdog.overlays}</>;}
+beforeEach(()=>{answers={'/api/monitor/watchdog':{data:{config,status:{active:true}}},'/api/monitor/processes':{data:{processes:[row]}},'/api/monitor/services':{data:[{name:'nginx',active:false,installed:true},{name:'redis',active:false,installed:false,installable:true}]}};});
+it('classifies health, keeps gaps visible and measures the coverage',()=>{
+ expect(healthOf({cpu:{usagePercent:88}})).toBe('crit');expect(healthOf({disk:{usagePercent:80}})).toBe('warn');expect(healthOf(null)).toBe('ok');
+ const one=appendSample([],{ts:1000,cpu:{usagePercent:1}});expect(appendSample(one,{ts:1000})).toBe(one);
+ expect(appendSample(one,{ts:60_000}).map(s=>s.cpu)).toEqual([1,null,null]);
+ const gaps=historyGaps([bucket(0),bucket(10)],0,11*60_000);expect(gaps).toHaveLength(1);expect(gaps[0]).toMatchObject({fromTs:60_000,toTs:600_000});
+ expect(coverageOf({fromTs:0,toTs:600_000,bucketMs:60_000,buckets:[bucket(0),bucket(1)]} as any,10).percent).toBe(20);
+ expect(readPrefs({range:'bad',historyRefreshSeconds:0})).toMatchObject({range:'1h',historyRefreshSeconds:0});
+});
+it('lets each account end only what the web allows',()=>{
+ const admin={admin:true,username:'root'},ana={admin:false,username:'ana'};
+ expect(canKill(row,admin)).toBe(true);expect(canKill(row,ana)).toBe(true);expect(canKill({...row,user:'eva'},ana)).toBe(false);
+ for(const blocked of [{pid:1},{name:'sshd'},{name:'nginx:'},{command:'[kworker/0]'},{sampleTs:5}])expect(canKill({...row,...blocked},admin)).toBe(false);
+});
+it('asks before ending a process and changes the columns with recorded samples',async()=>{
+ const notify=vi.fn();
+ await mount(<ProcessesPane {...props} session={mocks.claims} refreshSeconds={0} current={null} previous={null} target={null} onRead={()=>{}} onExplain={()=>{}} notify={notify}/>);
+ const table=()=>all('table')[0].props,ids=()=>table().columns.map((c:any)=>c.id);
+ expect(ids()).toEqual(['explain','pid','name','user','cpuLabel','memRssLabel','memLabel']);
+ await act(async()=>table().onRowAction('kill',table().rows[0]));expect(writes()).toHaveLength(0);
+ await press('Terminar');expect(writes()).toEqual([['POST','/api/monitor/processes/900/kill',{}]]);
+ await act(async()=>tree.update(<ProcessesPane {...props} session={mocks.claims} refreshSeconds={0} current={null} previous={null} target={{id:1,at:{ts:5000,topProcesses:{cpu:[{pid:7,name:'old',cpu:9,mem:1}]}}}} onRead={()=>{}} onExplain={()=>{}} notify={notify}/>));
+ expect(ids()).toEqual(['explain','pid','name','cpuLabel','memLabel']);expect(table().rowActions).toEqual([]);expect(table().rows[0].name).toBe('old');
+});
+it('starts services at once but confirms an installation, and hides both from other accounts',async()=>{
+ await mount(<ServicesPane {...props} admin/>);
+ await press('Activar');expect(writes()[0].slice(0,2)).toEqual(['POST','/api/monitor/services/nginx/start']);
+ const install=all('button').find(n=>/^Instalar/.test(n.props.label))!;await act(async()=>install.props.onPress());expect(writes()).toHaveLength(1);
+ expect(tree.root.findAll(n=>n.props.testID==='confirmation-card').length).toBeGreaterThan(0);
+ await act(async()=>tree.unmount());await mount(<ServicesPane {...props} admin={false}/>);
+ expect(all('button').filter(n=>/^(Activar|Instalar)/.test(n.props.label))).toHaveLength(0);
+});
+it('validates the watchdog and sends its complete configuration',()=>{
+ const form=watchdogForm(config);
+ expect(watchdogBody(form,config)).toEqual(config);
+ expect(watchdogBody({...form,cpu:'49'},config)).toBe('threshold');expect(watchdogBody({...form,enabled:true,cpu:'0'},config)).toBe('threshold');expect(watchdogBody({...form,interval:'4'},config)).toBe('limits');
+});
+it('never enables the automatic restart without the explicit confirmation',async()=>{
+ await mount(<Card admin/>);
+ const box=()=>tree.root.findAll(n=>n.props.label==='Activar reinicio automático'&&n.props.onChange)[0];
+ await act(async()=>box().props.onChange(true));await press('Guardar');
+ expect(writes()).toHaveLength(0);expect(texts()).toContain('El servidor se reiniciará automáticamente');
+ await press('Activar');expect(writes()).toEqual([['PUT','/api/monitor/watchdog',{...config,enabled:true}]]);
+});
+it('leaves the watchdog read-only for other accounts',async()=>{
+ await mount(<Card admin={false}/>);expect(button('Guardar')).toBeUndefined();expect(input('Umbral de CPU (%)').props.editable).toBe(false);
+});
+it('creates, pauses and deletes alert rules with the bodies of the web',async()=>{
+ answers['/api/monitor/alerts/rules']={data:[{id:4,name:'RAM',metric:'memory_usage_percent',operator:'gt',threshold:90,sustainedSamples:3,enabled:true}]};
+ await mount(<MonitorAlertsSettings {...props}/>);
+ await press('Crear regla');expect(writes()).toHaveLength(0);
+ await type('Nombre','CPU alta');await type('Umbral','85,5');await press('Crear regla');
+ expect(writes()[0]).toEqual(['POST','/api/monitor/alerts/rules',{name:'CPU alta',metric:'cpu_usage_percent',operator:'gt',threshold:85.5,sustainedSamples:3}]);
+ await press('Pausar');expect(writes()[1]).toEqual(['PUT','/api/monitor/alerts/rules/4',{enabled:false}]);
+ await press('Eliminar');expect(writes()).toHaveLength(2);
+ await act(async()=>all('button').filter(n=>n.props.label==='Eliminar').at(-1)!.props.onPress());expect(writes()[2].slice(0,2)).toEqual(['DELETE','/api/monitor/alerts/rules/4']);
+});
+it('draws the four sections and their settings pages without writing anything',async()=>{
+ const point={average:{cpu:10,ram:20,disk:30,rx:1,tx:1},maximum:{cpu:20,ram:30,disk:30,rx:2,tx:2}},now=Date.now();
+ answers={...answers,'/api/monitor/snapshot':{data:{ts:now,uptime:90061,cpu:{usagePercent:91,loadAvg1m:1.5,loadAvg5m:1,loadAvg15m:1},memory:{usagePercent:40,usedBytes:4e9,totalBytes:8e9},disk:{usagePercent:50,usedBytes:5e9,totalBytes:1e10,mount:'/'},network:{rxBytesPerSec:100,txBytesPerSec:50},topProcesses:{cpu:[{pid:900,name:'php',cpu:5,mem:1}],mem:[]}}},
+  '/api/monitor/history':{data:{fromTs:now-3600e3,toTs:now,bucketMs:60_000,totalSamples:2,firstTs:now-120e3,lastTs:now,latestSnapshot:null,summary:Object.fromEntries(['cpu','ram','disk','rx','tx'].map(k=>[k,{latest:1,average:1,maximum:2}])),buckets:[{index:0,fromTs:now-3600e3,toTs:now-3540e3,sampleCount:1,...point},{index:58,fromTs:now-120e3,toTs:now-60e3,sampleCount:1,...point}],peaks:{cpu:[],ram:[],disk:[],rx:[],tx:[]}}}};
+ await mount(<MonitorScreen {...props} onBack={()=>{}}/>);
+ const module=()=>all('module')[0].props,open=(key:string)=>act(async()=>module().onTabChange(key));
+ expect(module().tabs.map((tab:any)=>tab.key)).toEqual(['overview','history','processes','services']);
+ expect(all('badge').some(n=>n.props.label==='Estado crítico')).toBe(true);expect(texts()).toContain('Actividad del servidor');expect(texts()).toContain('php');
+ await open('history');expect(texts()).toContain('Cobertura del historial');
+ await open('processes');expect(all('table')[0].props.rows).toHaveLength(1);
+ await open('services');expect(texts()).toContain('Reinicio automático por recursos');
+ expect(module().settingsPages.map((page:any)=>page.key)).toEqual(['view','history','alerts','watchdog','diagnostics']);
+ for(const page of module().settingsPages){let drawn!:ReactTestRenderer;await act(async()=>{drawn=create(page.content);});expect(drawn.toJSON()).not.toBeNull();await act(async()=>drawn.unmount());}
+ expect(writes()).toHaveLength(0);
+});

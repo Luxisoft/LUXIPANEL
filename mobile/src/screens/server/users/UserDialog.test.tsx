@@ -4,6 +4,8 @@ import {afterEach,expect,it,vi} from 'vitest';
 vi.mock('react-native',()=>({View:'View',Text:'Text',Pressable:'Pressable',ScrollView:'ScrollView'}));
 vi.mock('../../../components/ui/FormDrawer',()=>({FormDrawer:({children,footer,...props}:any)=>React.createElement('drawer',props,children,footer)}));
 vi.mock('../../../components/server/Form',()=>({Field:({children,...p}:any)=>React.createElement('field',p,children),Checkbox:'checkbox',DialogFooter:'footer'}));
+vi.mock('../../../components/ui/Button',()=>({Button:'button'}));
+vi.mock('../../../features/app/Ti',()=>({Ti:'ti'}));
 vi.mock('../../../components/ui/Input',()=>({Input:'input'}));
 vi.mock('../../../theme/colors',()=>({getThemeTokens:()=>({}),withAlpha:()=>''}));
 vi.mock('../../../hooks/useTheme',()=>({useTheme:()=>({theme:'dark'})}));

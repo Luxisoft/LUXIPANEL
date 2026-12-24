@@ -15,9 +15,9 @@ type Entry = { name: string; path: string; isDir?: boolean; type?: string };
 const isFolder = (entry: Entry) => !!entry.isDir || entry.type === "dir";
 const parentOf = (path: string) => path.replace(/\/+$/, "").replace(/\/[^/]*$/, "") || "/";
 
-/** Browse the server and choose the open folder, or a file with `files`. */
-export function FolderPicker({ visible, onClose, onPick, panelId, token, initialPath = "/", files = false, title }: {
-  visible: boolean; onClose: () => void; onPick: (path: string) => void; panelId: string; token: string; initialPath?: string; files?: boolean; title?: string;
+/** Browse the server and choose the open folder, or a file with `files`; `orFolder` accepts the open folder too. */
+export function FolderPicker({ visible, onClose, onPick, panelId, token, initialPath = "/", files = false, orFolder = false, title }: {
+  visible: boolean; onClose: () => void; onPick: (path: string, folder: boolean) => void; panelId: string; token: string; initialPath?: string; files?: boolean; orFolder?: boolean; title?: string;
 }) {
   const language = loadSessionState().language;
   const t = (text: string) => nativeText(text, undefined, language);
@@ -38,7 +38,7 @@ export function FolderPicker({ visible, onClose, onPick, panelId, token, initial
   }, [visible, panelId, token, folder, files]);
   const row = { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: tokens.border } as const;
   return <FormDrawer visible={visible} onClose={onClose} title={title ?? t(files ? "Elegir archivo" : "Elegir carpeta")} language={language} scrollable={false}
-    footer={<DialogFooter onCancel={onClose} cancelLabel={t("Cancelar")} submitLabel={t("Elegir")} disabled={files ? !file : !!error || !entries} onSubmit={() => { onPick(files ? file : folder); onClose(); }} />}>
+    footer={<DialogFooter onCancel={onClose} cancelLabel={t("Cancelar")} submitLabel={orFolder && !file ? t("Usar esta carpeta") : t("Elegir")} disabled={files && !orFolder ? !file : !file && (!!error || !entries)} onSubmit={() => { onPick(file || folder, !file); onClose(); }} />}>
     <Pressable accessibilityRole="button" accessibilityLabel={t("Carpeta superior")} accessibilityState={{ disabled: folder === "/" }} disabled={folder === "/"} onPress={() => setFolder(parentOf(folder))} style={row}>
       <Ti name="arrow-up" color={folder === "/" ? tokens.border : tokens.textMuted} />
       <Text numberOfLines={1} ellipsizeMode="head" style={{ flex: 1, color: tokens.textSecondary, fontSize: 13, writingDirection: "ltr" }}>{folder}</Text>

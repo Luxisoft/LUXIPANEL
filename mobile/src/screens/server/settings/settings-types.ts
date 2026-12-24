@@ -3,33 +3,10 @@
  * React ni RN), extraídos de SettingsViewScreen para compartirlos con sus
  * subcomponentes (diálogos/conectores) sin duplicarlos.
  */
-import type { ReactNode } from "react";
-import { getMessages } from "../../../i18n";
-import type { PillKind } from "../../../components/server/badges";
-
-export const GUARDS = ["NO_CREDENTIALS", "FINGERPRINT_PENDING", "PANEL_UNAVAILABLE", "DIRECT_AUTH_REQUIRED"];
-
-export type TokenConnector = {
-  id: string;
-  label: string;
-  icon: ReactNode;
-  base: string;
-  del: string;
-  test?: string;
-  putKey: string;
-  setField: string;
-  previewField?: string;
-  /** módulo que habilita la tarjeta; undefined = siempre (admin). */
-  gate?: string;
-};
 export const RESTART_SERVICES = ["postfix", "dovecot", "opendkim", "redis-server", "postgresql"];
 
 export type KV = { key: string; value: string };
-export type ConnState = { configured: boolean; preview?: string };
 export type StorageCred = { provider: string; configured?: boolean; accountId?: string; endpoint?: string; region?: string; accessKeyId?: string; hasSecret?: boolean };
-export type Ticket = { id: string; title?: string; status?: string; createdAt?: string; lastResponderRole?: string };
-export type TicketMessage = { content?: string; createdAt?: string; isAdmin?: boolean };
-export type TicketDetail = { id: string; title?: string; status?: string; createdAt?: string; messages?: TicketMessage[] };
 export type SysInfo = {
   hostname?: string;
   platform?: string;
@@ -103,40 +80,3 @@ export function fmtUptime(sec?: number): string {
   if (m || parts.length === 0) parts.push(`${m}m`);
   return parts.join(" ");
 }
-export function fmtDate(s?: string): string {
-  if (!s) return "";
-  try {
-    return new Date(s).toLocaleString();
-  } catch {
-    return s;
-  }
-}
-
-type Tt = ReturnType<typeof getMessages>["serverSettings"];
-export function statusLabel(t: Tt, s?: string): string {
-  switch (s) {
-    case "open":
-      return t.report.statusOpen;
-    case "in_progress":
-      return t.report.statusInProgress;
-    case "resolved":
-      return t.report.statusResolved;
-    case "closed":
-      return t.report.statusClosed;
-    default:
-      return s ?? "—";
-  }
-}
-export function statusKind(s?: string): PillKind {
-  switch (s) {
-    case "open":
-      return "sky";
-    case "in_progress":
-      return "amber";
-    case "resolved":
-      return "ok";
-    default:
-      return "neutral";
-  }
-}
-

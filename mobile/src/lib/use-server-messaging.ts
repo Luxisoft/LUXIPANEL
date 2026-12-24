@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   messagingApi,
   userRequest,
+  type CallView,
   type Conversation,
   type Directory,
   type Message,
@@ -65,6 +66,28 @@ export function useServerMessaging(serverId: string, visible: boolean) {
     () => trackChatActivity(serverId, { convId: active, visible }),
     [serverId, active, visible],
   );
+  // Live calls by conversation: the row and the thread header read the same source.
+  const [calls, setCalls] = useState<Record<string, CallView>>({});
+  const liveCalls = useMemo(() => new Set(Object.keys(calls)), [calls]);
+  const showCall = useCallback((convId: string, call: CallView | null) =>
+    setCalls((previous) => {
+      const next = { ...previous };
+      delete next[convId];
+      if (call && call.state !== "ended") next[convId] = call;
+      return next;
+    }), []);
+  useEffect(() => setCalls({}), [serverId]);
+  // A call already running when the chat opens sent its event before we listened.
+  useEffect(() => {
+    if (!visible || !active) return;
+    let alive = true;
+    void api.activeCall(active).then((call) => {
+      if (alive) showCall(active, call);
+    }).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [api, visible, active, showCall]);
   const refresh = useCallback(async () => {
     try {
       const [rows, people] = await Promise.all([
@@ -118,6 +141,10 @@ export function useServerMessaging(serverId: string, visible: boolean) {
   useEffect(
     () =>
       subscribeServerChat(serverId, (event) => {
+        if (event.type.startsWith("chat:call:")) {
+          const { call } = event.data as { call?: CallView };
+          if (call) showCall(call.convId, event.type === "chat:call:end" ? null : call);
+        }
         if (event.type === "chat:message") {
           const payload = event.data as { message?: Message };
           const message = payload.message ?? (event.data as Message);
@@ -141,7 +168,7 @@ export function useServerMessaging(serverId: string, visible: boolean) {
             .then(setConversations)
             .catch(() => {});
       }),
-    [serverId, api],
+    [serverId, api, showCall],
   );
   useEffect(() => {
     if (visible && active) void api.read(active).catch(() => {});
@@ -220,6 +247,8 @@ export function useServerMessaging(serverId: string, visible: boolean) {
   };
   return {
     api,
+    calls,
+    liveCalls,
     me,
     preferences,
     listLoaded,

@@ -14,7 +14,6 @@ vi.mock("../../features/app/Ti", () => ({ Ti: "Icon" }));
 vi.mock("./ModuleAiBar", () => ({ ModuleAiBar: "AiBar" }));
 vi.mock("../ui/Button", () => ({ Button: "Button" }));
 vi.mock("./LiveDataStatus", () => ({ LiveDataStatus: "LiveDataStatus" }));
-vi.mock("../../screens/server/native-extras/NativeModuleExtras", () => ({ NativeModuleExtras: () => null }));
 import { ServerModuleScreen } from "./ServerModuleScreen";
 import { ModuleActionsContext } from "./module-actions";
 import { NativeModuleContext, ScopedNativeModal, dismissNativeModuleDialog } from "../../screens/main/native-module-context";

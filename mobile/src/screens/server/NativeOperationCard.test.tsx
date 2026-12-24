@@ -19,7 +19,7 @@ vi.mock("../../components/ui/Select",()=>({Select:"select"}));
 vi.mock("../../components/ui/SegmentedControl",()=>({SegmentedControl:"choice"}));
 import { NativeOperationCard, NativeResult } from "./NativeOperationCard";
 import { NativeModuleContext } from "../main/native-module-context";
-import { query } from "./native-extras/operations";
+const query = (path: string, values: Record<string, unknown>) => `${path}?${new URLSearchParams(Object.entries(values).filter(([, value]) => value !== undefined && value !== "").map(([key, value]) => [key, String(value)]))}`;
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
 let tree:ReactTestRenderer|undefined;
 beforeEach(()=>{mocks.language="es";mocks.data=null;mocks.reload.mockReset();mocks.api.mockReset().mockResolvedValue({ok:true,data:{ok:true,data:{saved:true}}});mocks.mutation.mockReset().mockImplementation(async(_p,_t,fn)=>fn());});

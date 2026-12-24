@@ -84,6 +84,7 @@ export function ConversationsDrawer({
   onOpen,
   onNew,
   onNewInProject,
+  onEditProject,
   onDeleted,
   onPickAgent,
   fill,
@@ -105,6 +106,8 @@ export function ConversationsDrawer({
   /** Clic en el botón "+" de una carpeta de proyecto: inicia un chat LIGADO a
    *  ese proyecto (sin él, el chat nacía suelto y no aparecía en la carpeta). */
   onNewInProject?: (projectId: string) => void;
+  /** Opens the drawer of a project from its row. */
+  onEditProject?: (projectId: string) => void;
   onDeleted: (id: string) => void;
   /** Clic en el botón "+" de un agente del árbol "Agentes IA": inicia un chat
    *  ligado a él. Consume el contrato RICO (`AssistantAgent`). */
@@ -738,7 +741,7 @@ export function ConversationsDrawer({
   const workspaceChats = workspaceEntries.filter((entry): entry is Extract<ProjectTreeEntry<Conversation>, { kind: "chat" }> => entry.kind === "chat");
   const workspaceTreeProps = {
     projectTitleById, agentById, expanded: expandedConvProjects, activeId, liveIds,
-    onToggle: toggleConvProject, onNewLoose: newLooseChat, onNewProjectChat: newProjectChat,
+    onToggle: toggleConvProject, onNewLoose: newLooseChat, onNewProjectChat: newProjectChat, onEditProject,
     onOpen: openConv, onDelete: remove, onRename: rename, onTogglePin: togglePin, t, tokens,
   };
   const projectLabelFor = (c: Conversation) =>
@@ -807,6 +810,7 @@ export function ConversationsDrawer({
               liveIds={liveIds}
               onToggle={() => toggleConvProject(id)}
               onNewChat={() => newProjectChat(id)}
+              onEdit={onEditProject ? () => onEditProject(id) : undefined}
               t={t} tokens={tokens}
             />;
           })}

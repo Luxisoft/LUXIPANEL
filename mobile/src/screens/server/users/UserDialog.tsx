@@ -8,7 +8,11 @@ import { getThemeTokens, withAlpha } from "../../../theme/colors";
 import { getMessages } from "../../../i18n";
 import { loadSessionState } from "../../../lib/session-state";
 import { Input } from "../../../components/ui/Input";
+import { Button } from "../../../components/ui/Button";
 import { Field, Checkbox, DialogFooter } from "../../../components/server/Form";
+import { Ti } from "../../../features/app/Ti";
+import { nativeText } from "../../../i18n/native-text";
+import { userFormQuestion } from "./user-prompts";
 import type { ServerRole, ServerUser, UserFormPayload } from "./types";
 
 export function UserDialog({
@@ -18,7 +22,13 @@ export function UserDialog({
   roles,
   onClose,
   onSave,
+  onAskAssistant,
+  onChangePassword,
 }: {
+  /** Sends the form, without the password, to the assistant. */
+  onAskAssistant?: (question: string) => void;
+  /** Only for those who may change passwords; it needs the second factor. */
+  onChangePassword?: () => void;
   visible: boolean;
   mode: "create" | "edit";
   initial?: ServerUser | null;
@@ -103,6 +113,8 @@ export function UserDialog({
           onSubmit={submit}
           submitLabel={t.userDialog.btnSave}
           submitting={submitting}
+          leading={onAskAssistant ? <Button label={nativeText("Ayuda IA")} variant="secondary" icon={<Ti name="sparkles" size={16} />} disabled={submitting}
+            onPress={() => { onClose(); onAskAssistant(userFormQuestion(mode === "edit", { username, displayName, email, groups, enabled })); }} /> : undefined}
         />
       }
     >
@@ -136,8 +148,11 @@ export function UserDialog({
           <Input value={password} onChangeText={setPassword} secureTextEntry secureToggle autoCapitalize="none" />
         </Field>
       ) : (
-        <Field label={t.userDialog.labelPassword} hint={t.labels.passwordHintEdit}>
-          <Input value="" editable={false} placeholder="••••••••" />
+        <Field label={t.userDialog.labelPassword} hint={onChangePassword ? undefined : t.labels.passwordHintEdit}>
+          <Input value="" editable={false} placeholder={onChangePassword ? nativeText("Usa el botón → requiere 2FA") : nativeText("No editable desde panel")} />
+          {onChangePassword ? <Pressable accessibilityRole="link" onPress={() => { onClose(); onChangePassword(); }}>
+            <Text style={{ color: tokens.textMuted, fontSize: 12, textDecorationLine: "underline" }}>{nativeText("Cambiar contraseña (requiere 2FA)")}</Text>
+          </Pressable> : null}
         </Field>
       )}
 

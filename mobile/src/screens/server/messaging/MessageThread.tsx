@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, FileText, Images, Paperclip, Pencil, Phone, PhoneOff, SendHorizontal, Trash2, X } from "lucide-react-native";
-import type { Attachment, Conversation, Message } from "../../../api/serverUserApi";
+import type { Attachment, CallView, Conversation, Message } from "../../../api/serverUserApi";
 import { MarkdownView } from "../../../components/MarkdownView";
 import { Button } from "../../../components/ui/Button";
 import { IconButton } from "../../../components/ui/IconButton";
@@ -19,8 +19,8 @@ import { PersonBadge } from "./PersonRow";
 export const attachmentPath = (id: string) => `/api/chat/attachments/${encodeURIComponent(id)}`;
 const NEAR_BOTTOM = 80;
 
-export function MessageThread({ serverId, conversation, messages, me, loading, busy, hasOlder, fontSize, draft, pending, onDraft, onSend, onAttach, onRemovePending, onOlder, onBack, onCall, onFiles, onEdit, onDelete, onTranscript, onOpenFile, tokens, language }: {
-  serverId: string; conversation: Conversation; messages: Message[]; me: string; loading: boolean; busy: boolean; hasOlder: boolean; fontSize: number;
+export function MessageThread({ serverId, conversation, messages, me, loading, busy, call: liveCall, hasOlder, fontSize, draft, pending, onDraft, onSend, onAttach, onRemovePending, onOlder, onBack, onCall, onFiles, onEdit, onDelete, onTranscript, onOpenFile, tokens, language }: {
+  serverId: string; conversation: Conversation; messages: Message[]; me: string; loading: boolean; busy: boolean; call?: CallView; hasOlder: boolean; fontSize: number;
   draft: string; pending: Array<{ name: string }>; onDraft: (value: string) => void; onSend: () => void; onAttach: () => void; onRemovePending: (index: number) => void;
   onOlder: () => void; onBack: () => void; onCall: () => void; onFiles: () => void; onEdit: (message: Message) => void; onDelete: (message: Message) => void;
   onTranscript: (message: Message) => void; onOpenFile: (file: Attachment) => void; tokens: ThemeTokens; language: string;
@@ -53,7 +53,8 @@ export function MessageThread({ serverId, conversation, messages, me, loading, b
         <Text numberOfLines={1} style={{ color: tokens.textPrimary, fontSize: 14, fontWeight: "600" }}>{conversation.displayTitle}</Text>
         <Text numberOfLines={1} style={{ color: tokens.textMuted, fontSize: 12 }}>{direct ? t(conversation.online ? "chat.online" : "chat.offline") : formatMessage(t("chat.membersCount"), { count: conversation.members.length })}</Text>
       </View>
-      <IconButton variant="ghost" icon={<Phone size={18} color={tokens.textSecondary} />} accessibilityLabel={t("chat.call.action")} onPress={onCall} />
+      <IconButton variant="ghost" icon={<Phone size={18} color={liveCall ? "#10b981" : tokens.textSecondary} />} style={liveCall ? { borderWidth: 1, borderColor: "#10b98166", backgroundColor: "#10b9811a" } : undefined}
+        accessibilityLabel={liveCall ? formatMessage(t("chat.call.inProgress"), { count: liveCall.participants.filter(person => person.state === "joined").length }) : t("chat.call.action")} onPress={onCall} />
       <IconButton variant="ghost" icon={<Images size={18} color={tokens.textSecondary} />} accessibilityLabel={t("chat.header.media")} onPress={onFiles} />
     </View>
     <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
@@ -85,7 +86,7 @@ export function MessageThread({ serverId, conversation, messages, me, loading, b
     <View testID="message-composer" style={{ gap: 8, padding: 10, paddingBottom: Math.max(10, insets.bottom), borderTopWidth: 1, borderTopColor: tokens.border, backgroundColor: tokens.bgPrimary }}>
       {pending.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>{pending.map((file, index) => <Pressable key={index} accessibilityRole="button" accessibilityLabel={`${t("chat.delete")}: ${file.name}`} onPress={() => onRemovePending(index)} style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 36, maxWidth: 220, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: tokens.border }}><Text numberOfLines={1} style={{ flexShrink: 1, color: tokens.textSecondary, fontSize: 12 }}>{file.name}</Text><X size={14} color={tokens.textMuted} /></Pressable>)}</ScrollView> : null}
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-        <IconButton variant="ghost" size={44} icon={<Paperclip size={20} color={tokens.textSecondary} />} accessibilityLabel={t("chat.attach")} onPress={onAttach} />
+        <IconButton variant="ghost" size={42} style={{ borderWidth: 1, borderColor: tokens.border }} icon={<Paperclip size={20} color={tokens.textSecondary} />} accessibilityLabel={t("chat.attach")} onPress={onAttach} />
         <TextInput accessibilityLabel={t("chat.composerPlaceholder")} placeholder={t("chat.composerPlaceholder")} placeholderTextColor={tokens.textMuted} multiline value={draft} onChangeText={onDraft}
           style={{ flex: 1, minHeight: 44, maxHeight: 132, borderWidth: 1, borderColor: tokens.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: tokens.textPrimary, backgroundColor: tokens.bgInput, fontSize: 15 }} />
         <IconButton variant="primary" size={44} disabled={!canSend} loading={busy} icon={<SendHorizontal size={20} />} accessibilityLabel={t("chat.send")} onPress={onSend} />

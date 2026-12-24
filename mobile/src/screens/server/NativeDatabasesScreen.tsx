@@ -1,203 +1,124 @@
-import { bulkDelete, bulkRequest } from "../../components/server/bulk-presets";
-import { nativeText } from '../../i18n/native-text';
-import { localizeServerError } from '../../lib/server-error-localization';
-import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics, moduleSection } from "../../components/ui/ModuleUi";
-import { RelatedModuleSettings } from "../../components/server/RelatedModuleSettings";
-import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
-import { NativeRecordEditor } from "./NativeRecordEditor";
-import React, { useEffect, useRef, useState } from "react";
-import { PanelText as Text } from "../../components/ui/PanelText";
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
-import { callServerApi, unwrap } from "../../api/serverApi";
-import { ServerDataTable } from "../../components/server/ServerDataTable";
-import { ModuleSplitLayout } from "../../components/server/ModuleLayouts";
-import { FormSheet } from "../../components/ui/FormSheet";
-import { Select } from "../../components/ui/Select";
-import { Columns3, TerminalSquare } from "lucide-react-native";
-import { loadSessionState } from "../../lib/session-state";
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 LUXISOFT
+import React, { useEffect, useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
+import { callServerApi } from "../../api/serverApi";
+import { Checkbox } from "../../components/server/Form";
+import { InstallDrawer, type InstallRequest } from "../../components/server/InstallDrawer";
+import { ModuleDeps } from "../../components/server/ModuleDeps";
+import { ModuleSplitLayout, ModuleTabPanel } from "../../components/server/ModuleLayouts";
+import { ModuleLinks } from "../../components/server/ModuleLinks";
 import { ServerModuleScreen } from "../../components/server/ServerModuleScreen";
-import { Checkbox, ConfirmDialog, Field } from "../../components/server/Form";
+import type { ServerSort } from "../../components/server/server-table-logic";
+import { TableSettingsContent } from "../../components/server/TableSettingsContent";
+import { useServerActions } from "../../components/server/use-server-actions";
 import { Button } from "../../components/ui/Button";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
-import { runServerMutation, useServerResource } from "../../hooks/useServerApi";
+import { PanelText as Text } from "../../components/ui/PanelText";
+import { Ti, type TiName } from "../../features/app/Ti";
+import { useServerResource } from "../../hooks/useServerApi";
+import { useServerUser } from "../../hooks/useServerUser";
+import { useStoredPreference } from "../../hooks/useStoredPreference";
 import { useTheme } from "../../hooks/useTheme";
+import { nativeText as t } from "../../i18n/native-text";
 import { getThemeTokens } from "../../theme/colors";
+import { CreateDatabaseDrawer, ExportDrawer } from "./databases/DatabaseDrawers";
+import { formatBytes, INSTALLABLE, PAGE_SIZES, queryOf, type ColumnInfo, type DatabaseInfo, type Engine, type EngineInfo, type TableInfo } from "./databases/database-logic";
+import { RowsTable, StructureTable } from "./databases/RowsTable";
+import { SqlConsole } from "./databases/SqlConsole";
+import { useTableRows } from "./databases/use-table-rows";
 
-type Engine = "mysql" | "postgresql";
-type EngineInfo = { type: Engine; label: string; installed: boolean; running: boolean; version: string | null };
-type DatabaseInfo = { name: string; tables?: number | null; sizeBytes?: number | null };
-type TableInfo = { name: string; rows: number | null; sizeBytes: number | null };
-type ColumnInfo = { name: string; dataType: string; nullable: boolean; isPrimaryKey?: boolean };
-type QueryResult = { columns: string[]; rows: string[][]; rowCount: number; kind: "read" | "write"; affectedRows?: number | null; durationMs: number; truncated?: boolean };
-const emptyList = Promise.resolve({ ok: true, data: { ok: true, data: [] } });
+const icon = (name: TiName) => <Ti name={name} size={16} />;
+const listOf = <Row,>(value: Row[] | null) => Array.isArray(value) ? value : [];
 
-/** Engine, schema and row browser with a native SQL console. */
+/** Engine, databases and tables of the server, with rows, structure and an SQL console. */
 export function NativeDatabasesScreen({ panelId, token, onBack }: { panelId: string; token: string; onBack: () => void }) {
-  const { theme } = useTheme();
-  const colors = getThemeTokens(theme === "dark");
+  const tokens = getThemeTokens(useTheme().theme === "dark");
+  const actions = useServerActions(panelId, token), user = useServerUser(panelId, token);
   const [view, setView] = useState("rows");
-  const [createOpen, setCreateOpen] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
-  const [allowWrite, setAllowWrite] = useState(false);
-  const language = loadSessionState().language;
-  const [engine, setEngine] = useState<Engine>("mysql");
-  const [database, setDatabase] = useState<string | null>(null);
-  const [table, setTable] = useState<string | null>(null);
-  const [pageSize,setPageSize] = useState("50");
-  const [offset, setOffset] = useState(0);
-  const [sql, setSql] = useState("");
-  const [newDatabase, setNewDatabase] = useState("");
-  const [result, setResult] = useState<QueryResult | null>(null);
-  const pending = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [record, setRecord] = useState<{ original: string[] | null; values: Record<string, string | null> } | null>(null);
-  const [deleteRow, setDeleteRow] = useState<string[] | null>(null);
-  const [installConfirm, setInstallConfirm] = useState(false);
-  const [includeExportData, setIncludeExportData] = useState(true);
-  const [confirmWrite, setConfirmWrite] = useState(false);
-  const engines = useServerResource<EngineInfo[]>(() => callServerApi(panelId, token, "GET", "/api/databases/engines"), [panelId, token]);
-  const databases = useServerResource<DatabaseInfo[]>(() => callServerApi(panelId, token, "GET", `/api/databases/list?engine=${engine}`), [panelId, token, engine]);
-  const tables = useServerResource<TableInfo[]>(() => database ? callServerApi(panelId, token, "GET", `/api/databases/tables?engine=${engine}&database=${encodeURIComponent(database)}`) : emptyList, [panelId, token, engine, database]);
-  const columns = useServerResource<ColumnInfo[]>(() => database && table ? callServerApi(panelId, token, "GET", `/api/databases/columns?engine=${engine}&database=${encodeURIComponent(database)}&table=${encodeURIComponent(table)}`) : emptyList, [panelId, token, engine, database, table]);
-  const rows = useServerResource<QueryResult>(() => database && table ? callServerApi(panelId, token, "GET", `/api/databases/rows?engine=${engine}&database=${encodeURIComponent(database)}&table=${encodeURIComponent(table)}&limit=${pageSize}&offset=${offset}`) : Promise.resolve({ ok: true, data: { ok: true, data: null } }), [panelId, token, engine, database, table, offset, pageSize]);
+  const [engine, setEngine] = useState<Engine | null>(null), [database, setDatabase] = useState<string | null>(null), [table, setTable] = useState<string | null>(null);
+  const [sort, setSort] = useState<ServerSort>(null), [savedSize, saveSize] = useStoredPreference("databases-page-size", "10");
+  const [savedWrite, saveWrite] = useStoredPreference("databases-allow-write", "no");
+  const pageSize = Number(savedSize) || 10, setPageSize = (size: number) => saveSize(String(size)), writeByDefault = savedWrite === "yes";
+  const [creating, setCreating] = useState(false), [exporting, setExporting] = useState(false), [inserting, setInserting] = useState(false), [install, setInstall] = useState<InstallRequest | null>(null);
+  const get = <T,>(path: string, query?: Record<string, string>) => () => callServerApi<T>(panelId, token, "GET", `/api/databases/${path}${query ? `?${queryOf(query)}` : ""}`);
+  const engines = useServerResource<EngineInfo[]>(get("engines"), [panelId, token]);
+  const databases = useServerResource<DatabaseInfo[]>(get("list", { engine: engine ?? "" }), [panelId, token, engine], { enabled: !!engine });
+  const tables = useServerResource<TableInfo[]>(get("tables", { engine: engine ?? "", database: database ?? "" }), [panelId, token, engine, database], { enabled: !!engine && !!database });
+  const columns = useServerResource<ColumnInfo[]>(get("columns", { engine: engine ?? "", database: database ?? "", table: table ?? "" }), [panelId, token, engine, database, table], { enabled: !!engine && !!table });
+  const target = engine && database && table ? { engine, database, table } : null;
+  const rows = useTableRows(panelId, token, target, pageSize, sort, view === "rows");
+
+  const openTable = (name: string | null) => { setTable(name); setSort(null); setInserting(false); if (name) setView("rows"); };
+  const openDatabase = (name: string | null) => { setDatabase(name); openTable(null); };
+  const openEngine = (type: Engine | null) => { setEngine(type); openDatabase(null); };
+  useEffect(() => { openEngine(null); }, [panelId]);
+  const found = listOf(engines.data), running = found.filter(item => item.running);
   useEffect(() => {
-    const info = engines.data;
-    if (!Array.isArray(info) || info.length === 0) return;
-    if (!info.some((entry) => entry.type === engine && entry.running)) {
-      const first = info.find((entry) => entry.running);
-      if (first) setEngine(first.type);
-    }
+    if (engines.data && !running.some(item => item.type === engine) && (running[0]?.type ?? null) !== engine) openEngine(running[0]?.type ?? null);
   }, [engines.data, engine]);
-  const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const cardStyle = moduleSection(colors, 8);
-  const reload = async () => { await Promise.all([engines.reload(), databases.reload(), tables.reload(), columns.reload(), rows.reload()]); };
-  const createDatabase = async () => {
-    const name = newDatabase.trim();
-    if (!/^[A-Za-z0-9_$][A-Za-z0-9_$. -]{0,127}$/.test(name)) { setError(nativeText("Nombre de base de datos inválido.")); return; }
-    if (pending.current) return;
-    pending.current = true;
-    try {
-    setBusy(true); setError(null);
-    const outcome = await runServerMutation(panelId, token, () => callServerApi(panelId, token, "POST", "/api/databases/databases", { engine, name }));
-    if (!outcome.ok) { setError(outcome.error ?? nativeText("No se pudo crear la base de datos.")); return; }
-    setNewDatabase(""); setCreateOpen(false);
-    await databases.reload();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : nativeText("No se pudo completar la operación.")); }
-    finally { pending.current = false; setBusy(false); }
-  };
-  const runQuery = async (allowWrite: boolean) => {
-    if (!sql.trim()) return;
-    if (pending.current) return;
-    pending.current = true;
-    try {
-    setBusy(true); setError(null); setResult(null);
-    const response = await callServerApi(panelId, token, "POST", "/api/databases/query", { engine, ...(database ? { database } : {}), sql: sql.trim(), limit: Number(pageSize), allowWrite });
-    if (!response.ok) { setError(response.error ?? nativeText("No se pudo ejecutar la consulta.")); return; }
-    setConfirmWrite(false);
-    setResult(unwrap<QueryResult>(response) ?? null);
-    if (allowWrite) await Promise.all([databases.reload(), tables.reload(), columns.reload(), rows.reload()]);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : nativeText("No se pudo completar la operación.")); }
-    finally { pending.current = false; setBusy(false); }
-  };
-  const info = Array.isArray(engines.data) ? engines.data : [];
-  const dbList = Array.isArray(databases.data) ? databases.data : [];
-  const tableList = Array.isArray(tables.data) ? tables.data : [];
-  const columnList = Array.isArray(columns.data) ? columns.data : [];
-  const currentRows = rows.data;
-  const primaryKeys = columnList.filter(column => column.isPrimaryKey).map(column => column.name);
-  const identify = (row: string[]) => Object.fromEntries(primaryKeys.map(key => [key, row[currentRows?.columns.indexOf(key) ?? -1] ?? null]));
- // The primary key keeps the selection on the same record after a refresh.
-  const recordKey = (row: string[], index: number) => primaryKeys.length ? JSON.stringify(identify(row)) : String(index);
-  const saveRecord = async (values: Record<string, string | null>) => {
-    if (!record || !database || !table || busy) return;
-    if (pending.current) return;
-    pending.current = true;
-    try {
-    setBusy(true); setError(null);
-    const response = await runServerMutation(panelId, token, () => callServerApi(panelId, token, record.original ? "PATCH" : "POST", "/api/databases/records", { engine, database, table, values, ...(record.original ? { where: identify(record.original) } : {}) }));
-    if (!response.ok) { setError(response.error ?? nativeText("No se pudo guardar el registro.")); return; }
-    setRecord(null); await rows.reload();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : nativeText("No se pudo completar la operación.")); }
-    finally { pending.current = false; setBusy(false); }
-  };
-  const removeRecord = async () => {
-    if (!deleteRow || !primaryKeys.length || busy) return;
-    if (pending.current) return;
-    pending.current = true;
-    try {
-    setBusy(true); setError(null);
-    const response = await runServerMutation(panelId, token, () => callServerApi(panelId, token, "DELETE", "/api/databases/records", { engine, database, table, where: identify(deleteRow) }));
-    if (!response.ok) setError(response.error ?? nativeText("No se pudo eliminar el registro.")); else { setDeleteRow(null); await rows.reload(); }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : nativeText("No se pudo completar la operación.")); }
-    finally { pending.current = false; setBusy(false); }
-  };
-  const installEngine = async () => {
-    if (pending.current) return;
-    pending.current = true;
-    try {
-    setBusy(true); setError(null);
-    const response = await runServerMutation(panelId, token, () => callServerApi(panelId, token, "POST", "/api/databases/install", { engine: engine === "mysql" ? "mariadb" : "postgresql" }));
-    if (!response.ok) setError(response.error ?? nativeText("No se pudo instalar el motor.")); else { setInstallConfirm(false); await reload(); }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : nativeText("No se pudo completar la operación.")); }
-    finally { pending.current = false; setBusy(false); }
-  };
-  const exportDatabase = async () => {
-    if (!database || !FileSystem.cacheDirectory) return;
-    setBusy(true); setError(null);
-    try {
-      const response = await callServerApi<string>(panelId, token, "POST", "/api/databases/export", { engine, database, tables: table ? [table] : [], includeData: includeExportData });
-      if (!response.ok || typeof response.data !== "string") throw new Error(response.error ?? nativeText("No se pudo exportar la base de datos."));
-      const uri = `${FileSystem.cacheDirectory}${database.replace(/[^A-Za-z0-9_.-]/g, "_")}.sql`;
-      await FileSystem.writeAsStringAsync(uri, response.data);
-      if (!await Sharing.isAvailableAsync()) throw new Error(nativeText("No se puede compartir el archivo en este dispositivo."));
-      await Sharing.shareAsync(uri, { mimeType: "application/sql" });
-    } catch (cause) { setError(cause instanceof Error ? cause.message : nativeText("Error de exportación.")); }
-    finally { setBusy(false); }
-  };
-  const showRows = (data: QueryResult | null) => data ? <View style={{ gap: 12 }}>
-    <Text style={{ color: colors.textMuted, fontSize: 12 }}>{data.rowCount} {nativeText("filas ·")}{" "}{data.durationMs} ms{data.truncated ? nativeText(" · resultado limitado") : ""}{data.affectedRows != null ? nativeText(" · {p0} afectadas", {p0: String(data.affectedRows)}) : ""}</Text>
-    <ServerDataTable title={data === currentRows ? nativeText("Filas") : nativeText("Resultado SQL")} rows={(data.rows ?? []).map((values, index) => ({ values, index }))} rowKey={row => data === currentRows ? recordKey(row.values, row.index) : String(row.index)} rowName={row => data === currentRows && primaryKeys.length ? Object.values(identify(row.values)).join(" · ") : `#${row.index + 1}`}
-      bulkActions={data === currentRows && primaryKeys.length ? [bulkDelete<{ values: string[] }>(row => bulkRequest(panelId, token, "DELETE", "/api/databases/records", { engine, database, table, where: identify(row.values) }))] : []} onBulkDone={() => void rows.reload()} pageSizeOptions={[Number(pageSize)]} pageSizeOverride={Number(pageSize)}
-      columns={(data.columns ?? []).map((name, index) => ({ id: `${index}:${name}`, header: name, width: 160, cell: (row: { values: string[] }) => <Text selectable style={{ color: colors.textSecondary, fontSize: 12 }}>{row.values[index] ?? "NULL"}</Text> }))}
-      rowActions={data === currentRows && primaryKeys.length ? [{ id: "edit", get label() { return nativeText("Editar"); } }, { id: "delete", get label() { return nativeText("Eliminar"); }, danger: true }] : []}
-      onRowAction={(action, row) => { if (busy) return; if (action === "edit") setRecord({ original: row.values, values: Object.fromEntries(data.columns.map((key, index) => [key, row.values[index] ?? null])) }); else setDeleteRow(row.values); }} />
-  </View> : null;
-  return <ServerModuleScreen title={nativeText("Bases de datos")} subtitle={table ? `${database} / ${table}` : database ?? "MySQL · PostgreSQL"} onBack={onBack}
-    tabs={[{ key: "rows", get label() { return nativeText("Filas"); } }, { key: "structure", get label() { return nativeText("Estructura"); } }, { key: "console", get label() { return nativeText("Consola SQL"); } }]} activeTab={view} onTabChange={setView}
-    settingsPages={[{key:"table",get label() { return nativeText("Tabla"); },content:<View style={{gap:20}}><Field label={nativeText("Filas por página")}><Select value={pageSize} onChange={v=>{setPageSize(v);setOffset(0);}} options={[25,50,100,200].map(n=>({value:String(n),label:String(n)}))}/></Field><RelatedModuleSettings modules={["hosting","backups","files"]}/></View>},{ key: "console", get label() { return nativeText("Consola"); }, icon: <TerminalSquare size={20} color={colors.textMuted} />, content: <View style={{ gap: 12 }}><Text style={{ color: colors.textSecondary }}>{nativeText("Permisos de la consola SQL")}</Text><Checkbox value={allowWrite} onChange={setAllowWrite} label={nativeText("Permitir consultas de escritura")} /></View> }]}
-    error={error ?? engines.error ?? databases.error ?? tables.error ?? columns.error ?? rows.error} guardCode={engines.guardCode ?? databases.guardCode ?? tables.guardCode ?? columns.guardCode ?? rows.guardCode} onRetry={() => void reload()} onRefresh={() => void reload()} refreshing={engines.loading || databases.loading || tables.loading || rows.loading}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-      <View style={{ minWidth: 180, flex: 1 }}><Select value={engine} options={[{ value: "mysql", label: "MySQL / MariaDB" }, { value: "postgresql", label: nativeText("PostgreSQL") }]} onChange={value => { setEngine(value as Engine); setDatabase(null); setTable(null); setOffset(0); setResult(null); }} /></View>
-      <Text style={{ color: colors.textMuted }}>{info.find(item => item.type === engine)?.running ? nativeText("En ejecución") : info.find(item => item.type === engine)?.installed ? nativeText("Detenido") : nativeText("No instalado")} · {info.find(item => item.type === engine)?.version ?? "—"}</Text>
-      {!info.find(item => item.type === engine)?.installed ? <Button label={nativeText("Instalar motor")} disabled={busy || engines.loading} onPress={() => setInstallConfirm(true)} /> : null}
+  // The console and the installers belong to administrators; the server refuses them to hosting accounts.
+  const owner = user.ready && !user.hosting, shown = view === "console" && user.hosting ? "rows" : view;
+  const columnList = table ? listOf(columns.data) : [], databaseList = engine ? listOf(databases.data) : [], tableList = database ? listOf(tables.data) : [];
+  const reload = () => Promise.all([engines.reload(), ...(engine ? [databases.reload()] : []), ...(database ? [tables.reload()] : []), ...(table ? [columns.reload(), rows.reload()] : [])]);
+  const installEngine = (type: Engine) => { const { id, label } = INSTALLABLE[type]; setInstall({
+    title: t("Instalar motor de base de datos"), description: t("Instala MariaDB o PostgreSQL en el servidor conectado para empezar a gestionar bases de datos."), endpoint: "/api/databases/install", body: { engine: id },
+    running: t("Instalando {label}… puede tardar unos minutos.", { label }), success: t("{label} instalado. Detectando el motor…", { label }) }); };
+
+  const muted = { color: tokens.textMuted, fontSize: 12 } as const, card = { borderWidth: 1, borderColor: tokens.border, borderRadius: 10, overflow: "hidden" } as const;
+  const heading = { flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 12, gap: 8, borderBottomWidth: 1, borderColor: tokens.border } as const;
+  const title = { flex: 1, color: tokens.textPrimary, fontSize: 14, fontWeight: "600" } as const;
+  const list = (items: { name: string; detail: string }[], selected: string | null, open: (name: string) => void, note: string, height: number) => <ScrollView style={{ maxHeight: height }} nestedScrollEnabled contentContainerStyle={{ padding: 6 }}>
+    {items.map(item => <Pressable key={item.name} accessibilityRole="button" accessibilityLabel={item.name} accessibilityState={{ selected: item.name === selected }} onPress={() => open(item.name)}
+      style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 10, borderRadius: 6, backgroundColor: item.name === selected ? tokens.brandDim : "transparent" }}>
+      <Text numberOfLines={1} style={{ flex: 1, color: item.name === selected ? tokens.brand : tokens.textPrimary, fontSize: 13 }}>{item.name}</Text><Text style={{ ...muted, fontSize: 11 }}>{item.detail}</Text>
+    </Pressable>)}
+    {items.length ? null : <Text style={{ ...muted, padding: 10 }}>{note}</Text>}
+  </ScrollView>;
+
+  return <ServerModuleScreen title={t("Bases de datos")} onBack={onBack} activeTab={shown} onTabChange={setView}
+    tabs={[{ key: "rows", label: t("Filas") }, { key: "structure", label: t("Estructura") }, ...(user.hosting ? [] : [{ key: "console", label: t("Consola SQL") }])]}
+    error={engines.error ?? databases.error ?? tables.error ?? columns.error} guardCode={engines.guardCode ?? databases.guardCode} onRetry={() => void reload()} onRefresh={() => void reload()} refreshing={!!engines.data && (engines.loading || databases.loading || tables.loading || rows.loading)}
+    settingsPages={[
+      { key: "table", label: t("Tabla"), icon: icon("table"), content: <View style={{ gap: 20 }}>
+        <TableSettingsContent pageSize={pageSize} pageSizes={PAGE_SIZES} onPageSize={setPageSize} />
+        <Text style={{ color: tokens.textPrimary, fontWeight: "600" }}>{t("Módulos relacionados")}</Text>
+        <ModuleLinks links={[...(owner ? [{ label: t("Copias de bases de datos"), icon: "database-export" as const, module: "backups" }] : []), { label: t("Archivos SQL"), icon: "folder", module: "files" }]} />
+      </View> },
+      ...(owner ? [{ key: "console", label: t("Consola SQL"), icon: icon("terminal-2"), content: <View style={{ gap: 8 }}>
+        <Checkbox label={t("Permitir escritura por defecto al abrir la consola")} value={writeByDefault} onChange={value => saveWrite(value ? "yes" : "no")} />
+        <Text style={muted}>{t("Se aplica al cargar el módulo; puedes cambiarlo en la consola cuando quieras.")}</Text>
+      </View> }] : []),
+    ]}>
+    <ModuleDeps panelId={panelId} token={token} module="databases" showOptional={false} onInstalled={reload} />
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+      {running.map(item => <Pressable key={item.type} accessibilityRole="button" accessibilityLabel={item.flavor ?? item.label} accessibilityState={{ selected: item.type === engine }} onPress={() => { if (item.type !== engine) openEngine(item.type); }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 12, borderWidth: 1, borderRadius: 8, borderColor: item.type === engine ? tokens.brand : tokens.border, backgroundColor: item.type === engine ? tokens.brandDim : "transparent" }}>
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.success }} /><Text style={{ color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{item.flavor ?? item.label}</Text><Text style={muted}>{item.version ?? t("Activo")}</Text>
+      </Pressable>)}
+      {engines.data && !running.length ? <Text style={muted}>{t("No hay ningún motor de base de datos activo en el servidor. Instala uno para empezar.")}</Text> : !engines.data && !engines.error ? <Text style={muted}>{t("Cargando…")}</Text> : null}
+      {owner ? found.filter(item => !item.running).map(item => <Button key={item.type} size="sm" variant="ghost" icon={icon("download")} label={t("Instalar {label}", { label: INSTALLABLE[item.type]?.label ?? item.label })} onPress={() => installEngine(item.type)} />) : null}
     </View>
     <ModuleSplitLayout sidebar={<>
-      <View style={cardStyle}><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Text style={{ color: colors.textPrimary, fontWeight: "600" }}>{nativeText("Bases de datos")}</Text><Button label={nativeText("Crear")} size="sm" variant="secondary" onPress={() => setCreateOpen(true)} /></View>
-        <ScrollView style={{ maxHeight: 256 }} nestedScrollEnabled>{dbList.map(item => <Pressable key={item.name} accessibilityRole="button" accessibilityState={{ selected: item.name === database }} onPress={() => { setDatabase(item.name); setTable(null); setOffset(0); }} style={{ padding: 12, backgroundColor: item.name === database ? colors.brandDim : "transparent" }}><Text style={{ color: colors.textPrimary }}>{item.name}</Text></Pressable>)}{!dbList.length && !databases.loading ? <Text style={{ color: colors.textMuted }}>{nativeText("No hay bases de datos visibles.")}</Text> : null}</ScrollView>
-      </View>
-      <View style={cardStyle}><Text style={{ color: colors.textPrimary, fontWeight: "600" }}>{nativeText("Tablas")}</Text><ScrollView style={{ maxHeight: 352 }} nestedScrollEnabled>{tableList.map(item => <Pressable key={item.name} accessibilityRole="button" accessibilityState={{ selected: item.name === table }} onPress={() => { setTable(item.name); setOffset(0); setView("rows"); }} style={{ padding: 12, backgroundColor: item.name === table ? colors.brandDim : "transparent" }}><Text style={{ color: colors.textPrimary }}>{item.name}</Text><Text style={{ color: colors.textMuted, fontSize: 11 }}>{item.rows ?? "—"} {nativeText("filas")}</Text></Pressable>)}{!database ? <Text style={{ color: colors.textMuted }}>{nativeText("Selecciona una base de datos.")}</Text> : null}</ScrollView></View>
+      <View style={card}><View style={heading}><Text style={title}>{t("Bases de datos")}</Text><Button size="sm" variant="secondary" icon={icon("plus")} label={t("Crear")} disabled={!engine} onPress={() => setCreating(true)} /></View>
+        {list(databaseList.map(item => ({ name: item.name, detail: item.tables != null ? `${item.tables} tbl` : "" })), database, openDatabase, !engine ? t("Selecciona un motor.") : databases.data ? t("Sin bases de datos.") : t("Cargando…"), 256)}</View>
+      <View style={card}><View style={heading}><Text style={title}>{t("Tablas")}</Text></View>
+        {list(tableList.map(item => ({ name: item.name, detail: `${item.rows ?? ""} · ${formatBytes(item.sizeBytes)}` })), table, openTable, !database ? t("Selecciona una base de datos.") : tables.data ? t("Sin tablas.") : t("Cargando…"), 352)}</View>
     </>}>
-      <View style={cardStyle}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}><Text style={{ color: colors.textSecondary, flex: 1 }}>{table ? `${database} / ${table}` : database ?? nativeText("Selecciona una tabla")}</Text>{database ? <Button label={nativeText("Exportar")} size="sm" variant="secondary" onPress={() => setExportOpen(true)} /> : null}{view === "rows" && table ? <Button label={nativeText("Insertar registro")} size="sm" disabled={busy || !columnList.length} onPress={() => setRecord({ original: null, values: {} })} /> : null}</View>
-        {view !== "console" && !table ? <Text style={{ color: colors.textMuted, paddingVertical: 36, textAlign: "center" }}>{nativeText("Selecciona una tabla para explorar su contenido.")}</Text> : null}
-        {view === "rows" && table ? <>{showRows(currentRows)}<View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}><Button label={nativeText("Anterior")} variant="ghost" onPress={() => setOffset(Math.max(0, offset - Number(pageSize)))} disabled={offset === 0 || rows.loading} /><Button label={nativeText("Siguiente")} variant="ghost" onPress={() => setOffset(offset + Number(pageSize))} disabled={rows.loading || !currentRows?.truncated} /></View></> : null}
-        {view === "structure" && table ? <ServerDataTable title={nativeText("Estructura")} rows={columnList} rowKey={column => column.name} columns={[
-          { id: "name", get header() { return nativeText("Columna"); }, cell: column => <Text style={{ color: colors.textPrimary }}>{column.name}</Text> },
-          { id: "type", get header() { return nativeText("Tipo"); }, cell: column => <Text style={{ color: colors.textSecondary }}>{column.dataType}</Text> },
-          { id: "null", header: "NULL", cell: column => <Text style={{ color: colors.textSecondary }}>{column.nullable ? nativeText("Sí") : nativeText("No")}</Text> },
-          { id: "key", get header() { return nativeText("Clave"); }, cell: column => <Text style={{ color: colors.textSecondary }}>{column.isPrimaryKey ? "PK" : "—"}</Text> },
-        ]} /> : null}
-        {view === "console" ? <><TextInput value={sql} onChangeText={setSql} multiline autoCapitalize="none" autoCorrect={false} placeholder="SELECT …" placeholderTextColor={colors.textMuted} style={[inputStyle, { minHeight: 180, textAlignVertical: "top", paddingVertical: 10, fontFamily: "monospace" }]} /><Checkbox value={allowWrite} onChange={setAllowWrite} label={nativeText("Permitir escritura")} /><Button label={nativeText("Ejecutar consulta")} onPress={() => allowWrite ? setConfirmWrite(true) : void runQuery(false)} disabled={busy || !sql.trim()} />{showRows(result)}</> : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <Text numberOfLines={1} style={{ flexGrow: 1, flexShrink: 1, color: tokens.textMuted, fontSize: 13, fontWeight: "600" }}>{table ? `${database} › ${table}` : database ?? t("Selecciona una tabla.")}</Text>
+        {database ? <Button size="sm" variant="secondary" icon={icon("download")} label={t("Exportar")} onPress={() => setExporting(true)} /> : null}
+        {target && shown === "rows" && columnList.length ? <Button size="sm" icon={icon("plus")} label={t("Insertar registro")} onPress={() => setInserting(true)} /> : null}
       </View>
+      {shown !== "console" && !target ? <Text style={{ ...muted, paddingVertical: 36, textAlign: "center" }}>{t("Selecciona una tabla.")}</Text> : null}
+      {target ? <>
+        <ModuleTabPanel active={shown === "rows"}><RowsTable key={`${engine}:${database}:${table}`} target={target} columns={columnList} rows={rows} onSort={setSort} pageSize={pageSize} onPageSize={setPageSize} inserting={inserting} onInsertClose={() => setInserting(false)} actions={actions} /></ModuleTabPanel>
+        <ModuleTabPanel active={shown === "structure"}><StructureTable columns={columnList} loading={columns.loading && !columns.data} /></ModuleTabPanel>
+      </> : null}
+      {owner ? <ModuleTabPanel active={shown === "console"}><SqlConsole engine={engine} database={database} writeByDefault={writeByDefault} actions={actions} onWritten={reload} /></ModuleTabPanel> : null}
     </ModuleSplitLayout>
-    <FormDrawer visible={createOpen} onClose={() => { if (!pending.current) setCreateOpen(false); }} title={nativeText("Crear base de datos")} language={language}><View style={{ gap: 12 }}><Field label={nativeText("Nombre")}><TextInput value={newDatabase} onChangeText={setNewDatabase} autoCapitalize="none" style={inputStyle} /></Field><Button label={nativeText("Crear")} onPress={() => void createDatabase()} disabled={busy || !newDatabase.trim()} />{error ? <Text style={{ color: colors.danger }}>{localizeServerError(error)}</Text> : null}</View></FormDrawer>
-    <FormSheet visible={exportOpen} onClose={() => setExportOpen(false)} title={nativeText("Exportar {p0}", {p0: String(table ?? database ?? "")})} language={language}><View style={{ gap: 12 }}><Checkbox value={includeExportData} onChange={setIncludeExportData} label={nativeText("Incluir datos")} /><Button label={nativeText("Descargar SQL")} onPress={() => void exportDatabase()} disabled={busy} /></View></FormSheet>
-    {record ? <NativeRecordEditor columns={columnList} initial={record.values} busy={busy} error={error} onClose={() => { if (!pending.current) setRecord(null); }} onSave={values => void saveRecord(values)} /> : null}
-    <ConfirmDialog visible={deleteRow !== null} title={nativeText("Eliminar registro")} message={nativeText("Se eliminará la fila seleccionada mediante su clave primaria.")} confirmLabel={nativeText("Eliminar")} cancelLabel={nativeText("Cancelar")} submitting={busy} error={error ?? undefined} onCancel={() => setDeleteRow(null)} onConfirm={() => void removeRecord()} />
-    <ConfirmDialog visible={installConfirm} title={nativeText("Instalar motor")} message={nativeText("Se instalará el motor de base de datos en este servidor.")} confirmLabel={nativeText("Instalar")} cancelLabel={nativeText("Cancelar")} submitting={busy} error={error ?? undefined} onCancel={() => setInstallConfirm(false)} onConfirm={() => void installEngine()} />
-    <ConfirmDialog visible={confirmWrite} title={nativeText("Ejecutar escritura SQL")} message={nativeText("Esta consulta puede modificar o eliminar datos del servidor. Revisa el SQL antes de continuar.")} confirmLabel={nativeText("Ejecutar")} cancelLabel={nativeText("Cancelar")} submitting={busy} error={error ?? undefined} onCancel={() => setConfirmWrite(false)} onConfirm={() => { void runQuery(true); }} />
+    {engine ? <CreateDatabaseDrawer visible={creating} onClose={() => setCreating(false)} engine={engine} prefix={user.hosting ? user.databasePrefix : ""} actions={actions} onCreated={databases.reload} /> : null}
+    {engine && database ? <ExportDrawer visible={exporting} onClose={() => setExporting(false)} engine={engine} database={database} actions={actions} /> : null}
+    <InstallDrawer panelId={panelId} token={token} request={install} onClose={() => setInstall(null)} onDone={reload} />
+    {actions.node}
   </ServerModuleScreen>;
 }

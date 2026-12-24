@@ -48,9 +48,9 @@ function duration(ms?: number): string {
 }
 
 /** How often the panel refreshes its copy of each module's data. `refreshKey` reloads it in place. */
-export function CacheModulesTab({ panelId, token, tokens, refreshKey, onSaved, onError }: {
+export function CacheModulesTab({ panelId, token, tokens, refreshKey, onSaved, onError, onOpenModules }: {
   panelId: string; token: string; tokens: ThemeTokens; refreshKey: number;
-  onSaved: (message: string) => void; onError: (message?: string) => void;
+  onSaved: (message: string) => void; onError: (message?: string) => void; onOpenModules?: () => void;
 }) {
   const [rows, setRows] = useState<CacheRow[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -86,10 +86,11 @@ export function CacheModulesTab({ panelId, token, tokens, refreshKey, onSaved, o
   const groups = new Map<string, CacheRow[]>();
   for (const row of rows ?? []) groups.set(row.module, [...(groups.get(row.module) ?? []), row]);
 
+  const intro = nativeText("El panel guarda una copia de los datos de cada módulo para abrirlo más rápido. Aquí eliges cada cuántos segundos se actualiza esa copia. Los módulos se activan o desactivan en {link}.", { link: "\n" }).split("\n");
   return (
     <View style={{ gap: 12 }}>
       <Text style={{ color: tokens.textMuted, fontSize: 12 }}>
-        {nativeText("El panel guarda una copia de los datos de cada módulo para abrirlo más rápido. Aquí eliges cada cuántos segundos se actualiza esa copia. Los módulos se activan o desactivan en {link}.", { link: nativeText("Módulos") })}
+        {intro[0]}<Text accessibilityRole="link" onPress={onOpenModules} style={{ color: tokens.brand }}>{nativeText("Módulos")}</Text>{intro[1]}
       </Text>
       {failed ? <InfoBox tone="danger">{nativeText("No se pudo completar la operación")}</InfoBox> : null}
       {!rows && !failed ? <ModuleLoading /> : null}

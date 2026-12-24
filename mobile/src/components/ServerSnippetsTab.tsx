@@ -247,6 +247,14 @@ export default function ServerSnippetsTab({ panelId, token, language, injectInto
                 style={[styles.searchInput, { color: tokens.textPrimary }]}
               />
             </View>
+            <View style={{ width: 128 }}>
+              <Select
+                value={filterCategoryId ? String(filterCategoryId) : ""}
+                placeholder={t.allCategories}
+                onChange={(v) => { setFilterCategoryId(v ? Number(v) : null); setFilterTagIds([]); }}
+                options={[{ value: "", label: t.allCategories }, ...categories.map((c) => ({ value: String(c.id), label: c.name }))]}
+              />
+            </View>
             {!hideTabs && <IconButton
               icon={<Plus size={18} />}
               variant="primary"
@@ -256,13 +264,7 @@ export default function ServerSnippetsTab({ panelId, token, language, injectInto
             />}
           </View>
 
-          {/* Filtro por categoría + tags */}
-          <Select
-            value={filterCategoryId ? String(filterCategoryId) : ""}
-            placeholder={t.allCategories}
-            onChange={(v) => { setFilterCategoryId(v ? Number(v) : null); setFilterTagIds([]); }}
-            options={[{ value: "", label: t.allCategories }, ...categories.map((c) => ({ value: String(c.id), label: c.name }))]}
-          />
+          {/* Tags de la categoría elegida */}
           {filterCategoryId ? (
             tagsForCategory(filterCategoryId).length > 0 ? (
               <View style={styles.tagWrap}>

@@ -54,6 +54,10 @@ export type ServerBulkAction<Row> = {
   /** Rows the action makes sense for; the others are left out. */
   applies?: (row: Row) => boolean;
   run: (row: Row) => Promise<BulkResult>;
+  /** Takes the rows to a form of its own (a value to apply), instead of the common confirmation. */
+  open?: (rows: Row[]) => void;
+  /** Extra line of the confirmation, for what the marked rows imply. */
+  warning?: (rows: Row[]) => string | undefined;
 };
 
 export type ServerSort = { id: string; dir: "asc" | "desc" } | null;

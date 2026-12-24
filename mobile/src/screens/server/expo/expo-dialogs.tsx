@@ -1,8 +1,8 @@
+import { nativeText } from "../../../i18n/native-text";
 import { FormDrawer } from "../../../components/ui/FormDrawer";
 /**
- * expo-dialogs — diálogos del módulo Expo extraídos de ExpoScreen sin cambio de
- * comportamiento: lanzar build, variables de entorno, submit a tienda, OTA,
- * dev-client, credenciales Google/Apple, webhook y registro de dispositivo.
+ * Drawers of the Expo module: build, environment variables, store submit, OTA,
+ * webhook and device registration.
  */
 import React, { useCallback, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
@@ -30,21 +30,25 @@ export function BuildDialog({
   panelId,
   token,
   path,
+  name,
+  profile: chosen,
   onClose,
   onLaunched,
-  onError,
 }: {
   panelId: string;
   token: string;
   path: string;
+  name: string;
+  /** Set by the button of the project; without it the dialog asks for it. */
+  profile?: "development" | "production";
   onClose: () => void;
   onLaunched: () => void;
-  onError: () => void;
 }) {
   const language = loadSessionState().language;
   const t = getMessages(language).serverExpo;
+  const tokens = getThemeTokens(useTheme().theme === "dark");
   const [platform, setPlatform] = useState("android");
-  const [profile, setProfile] = useState("production");
+  const [profile, setProfile] = useState<string>(chosen ?? "production");
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
@@ -59,10 +63,11 @@ export function BuildDialog({
     <FormDrawer
       visible
       onClose={onClose}
-      title={t.buildDialog.title}
+      title={chosen ? nativeText(chosen === "production" ? "Build prod" : "Build dev") : t.buildDialog.title}
       language={language}
       footer={<DialogFooter onCancel={onClose} cancelLabel={t.buildDialog.cancel} onSubmit={submit} submitLabel={t.buildDialog.launch} submitting={busy} />}
     >
+      <Text style={{ color: tokens.textPrimary, fontSize: 14, fontWeight: "600", marginBottom: 14 }}>{name}</Text>
       <Field label={t.buildDialog.platform}>
         <Select
           value={platform}
@@ -74,7 +79,7 @@ export function BuildDialog({
           ]}
         />
       </Field>
-      <Field label={t.buildDialog.profile}>
+      {chosen ? null : <Field label={t.buildDialog.profile}>
         <Select
           value={profile}
           onChange={setProfile}
@@ -84,7 +89,7 @@ export function BuildDialog({
             { value: "production", label: t.buildDialog.profileProd },
           ]}
         />
-      </Field>
+      </Field>}
     </FormDrawer>
   );
 }
@@ -218,61 +223,22 @@ export function EnvDialog({
   );
 }
 
-/**
- * SubmitDialog — envía el último build de la plataforma elegida a su tienda
- * (`eas submit`). `submit` sólo acepta android/ios (no "all"); el perfil del
- * `eas.json` decide credenciales/método. POST /api/expo/submit.
- */
-export function SubmitDialog({
-  panelId,
-  token,
-  path,
-  onClose,
-  onSubmitted,
-  onToast,
-}: {
-  panelId: string;
-  token: string;
-  path: string;
-  onClose: () => void;
-  onSubmitted: () => void;
-  onToast: (m: string, e?: boolean) => void;
+/** Sends the last build of a platform to its store. The profile comes from `eas.json`. */
+export function SubmitDialog({ panelId, token, path, platform, onClose, onSubmitted }: {
+  panelId: string; token: string; path: string; platform: "android" | "ios"; onClose: () => void; onSubmitted: () => void;
 }) {
   const language = loadSessionState().language;
   const t = getMessages(language).serverExpo;
-  const [platform, setPlatform] = useState("android");
   const [profile, setProfile] = useState("production");
-  const [busy, setBusy] = useState(false);
-
   const submit = async () => {
-    setBusy(true);
-    const out = await runServerMutation(panelId, token, () =>
-      serverExpoApi.submit(panelId, token, { path, platform, profile: profile.trim() || "production" }),
-    );
-    setBusy(false);
-    if (out.ok) onSubmitted();
-    else throw new Error(out.error ?? t.toasts.error);
+    const out = await runServerMutation(panelId, token, () => serverExpoApi.submit(panelId, token, { path, platform, profile: profile.trim() || "production" }));
+    if (!out.ok) throw new Error(out.error ?? t.toasts.error);
+    onSubmitted();
   };
-
   return (
-    <FormDrawer
-      visible
-      onClose={onClose}
-      title={t.submitDialog.title}
-      language={language}
-      footer={<DialogFooter onCancel={onClose} cancelLabel={t.submitDialog.cancel} onSubmit={submit} submitLabel={t.submitDialog.submit} submitting={busy} />}
-    >
-      <InfoBox tone="info">{t.submitDialog.intro}</InfoBox>
-      <Field label={t.submitDialog.platform}>
-        <Select
-          value={platform}
-          onChange={setPlatform}
-          options={[
-            { value: "android", label: t.submitDialog.android },
-            { value: "ios", label: t.submitDialog.ios },
-          ]}
-        />
-      </Field>
+    <FormDrawer visible onClose={onClose} title={nativeText("Enviar a tiendas")} language={language}
+      footer={<DialogFooter onCancel={onClose} cancelLabel={t.submitDialog.cancel} onSubmit={submit} submitLabel={nativeText("Enviar")} />}>
+      <InfoBox tone="info">{nativeText(platform === "android" ? "¿Enviar el último build de Android a Google Play?" : "¿Enviar el último build de iOS a la App Store?")}</InfoBox>
       <Field label={t.submitDialog.profile} hint={t.submitDialog.profileHint}>
         <Input value={profile} onChangeText={setProfile} placeholder={t.submitDialog.profilePlaceholder} autoCapitalize="none" autoCorrect={false} />
       </Field>
@@ -334,151 +300,6 @@ export function OtaDialog({
       </Field>
       <Field label={t.ota.message}>
         <Input value={message} onChangeText={setMessage} placeholder={t.ota.messagePlaceholder} multiline style={{ minHeight: 60 }} />
-      </Field>
-    </FormDrawer>
-  );
-}
-
-/**
- * GoogleCredDialog — pega el JSON de la cuenta de servicio de Google Play. Se
- * guarda cifrado en el servidor (POST /api/expo/credentials/google) para los
- * perfiles submit de eas.json. Endpoint sin wrapper → `callServerApi` directo
- * envuelto en `runServerMutation`.
- */
-export function GoogleCredDialog({
-  panelId,
-  token,
-  path,
-  onClose,
-  onSaved,
-  onToast,
-}: {
-  panelId: string;
-  token: string;
-  path: string;
-  onClose: () => void;
-  onSaved: () => void;
-  onToast: (m: string, e?: boolean) => void;
-}) {
-  const language = loadSessionState().language;
-  const t = getMessages(language).serverExpo;
-  const [json, setJson] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async () => {
-    const value = json.trim();
-    if (!value) {
-      onToast(t.credentials.google.required, true);
-      return;
-    }
-    try {
-      JSON.parse(value);
-    } catch {
-      onToast(t.credentials.google.invalid, true);
-      return;
-    }
-    setBusy(true);
-    const out = await runServerMutation(panelId, token, () =>
-      callServerApi(panelId, token, "POST", "/api/expo/credentials/google", { path, serviceAccountJson: value }),
-    );
-    setBusy(false);
-    if (out.ok) onSaved();
-    else throw new Error(out.error ?? t.toasts.error);
-  };
-
-  return (
-    <FormDrawer
-      visible
-      onClose={onClose}
-      title={t.credentials.google.title}
-      language={language}
-      footer={<DialogFooter onCancel={onClose} cancelLabel={t.credentials.google.cancel} onSubmit={submit} submitLabel={t.credentials.google.save} submitting={busy} />}
-    >
-      <InfoBox tone="info">{t.credentials.google.intro}</InfoBox>
-      <Field label={t.credentials.google.label}>
-        <Input
-          value={json}
-          onChangeText={setJson}
-          placeholder={t.credentials.google.placeholder}
-          autoCapitalize="none"
-          autoCorrect={false}
-          multiline
-          style={{ minHeight: 120 }}
-        />
-      </Field>
-    </FormDrawer>
-  );
-}
-
-/**
- * AppleCredDialog — pega la clave .p8 de App Store Connect + Key ID / Issuer ID.
- * POST /api/expo/credentials/apple {path, issuerId, keyId, p8} (el backend usa
- * `p8`, no `keyP8`). Se guarda cifrada en el servidor.
- */
-export function AppleCredDialog({
-  panelId,
-  token,
-  path,
-  onClose,
-  onSaved,
-  onToast,
-}: {
-  panelId: string;
-  token: string;
-  path: string;
-  onClose: () => void;
-  onSaved: () => void;
-  onToast: (m: string, e?: boolean) => void;
-}) {
-  const language = loadSessionState().language;
-  const t = getMessages(language).serverExpo;
-  const [issuerId, setIssuerId] = useState("");
-  const [keyId, setKeyId] = useState("");
-  const [p8, setP8] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async () => {
-    const issuer = issuerId.trim();
-    const key = keyId.trim();
-    const p8Body = p8.trim();
-    if (!issuer) {
-      onToast(t.credentials.apple.issuerRequired, true);
-      return;
-    }
-    if (!key) {
-      onToast(t.credentials.apple.keyIdRequired, true);
-      return;
-    }
-    if (!p8Body) {
-      onToast(t.credentials.apple.p8Required, true);
-      return;
-    }
-    setBusy(true);
-    const out = await runServerMutation(panelId, token, () =>
-      callServerApi(panelId, token, "POST", "/api/expo/credentials/apple", { path, issuerId: issuer, keyId: key, p8: p8Body }),
-    );
-    setBusy(false);
-    if (out.ok) onSaved();
-    else throw new Error(out.error ?? t.toasts.error);
-  };
-
-  return (
-    <FormDrawer
-      visible
-      onClose={onClose}
-      title={t.credentials.apple.title}
-      language={language}
-      footer={<DialogFooter onCancel={onClose} cancelLabel={t.credentials.apple.cancel} onSubmit={submit} submitLabel={t.credentials.apple.save} submitting={busy} />}
-    >
-      <InfoBox tone="info">{t.credentials.apple.intro}</InfoBox>
-      <Field label={t.credentials.apple.labelIssuer}>
-        <Input value={issuerId} onChangeText={setIssuerId} placeholder={t.credentials.apple.issuerPlaceholder} autoCapitalize="none" autoCorrect={false} />
-      </Field>
-      <Field label={t.credentials.apple.labelKeyId}>
-        <Input value={keyId} onChangeText={setKeyId} placeholder={t.credentials.apple.keyIdPlaceholder} autoCapitalize="none" autoCorrect={false} />
-      </Field>
-      <Field label={t.credentials.apple.labelP8}>
-        <Input value={p8} onChangeText={setP8} placeholder={t.credentials.apple.p8Placeholder} autoCapitalize="none" autoCorrect={false} multiline style={{ minHeight: 120 }} />
       </Field>
     </FormDrawer>
   );

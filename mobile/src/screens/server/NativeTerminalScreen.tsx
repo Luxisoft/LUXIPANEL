@@ -134,6 +134,11 @@ export function NativeTerminalScreen({ panelId, token, onBack }: {
         headerIcon={<PanelIcon size={20} color={tokens.brand} />}
         headerActions={pane === "snippets" ? <Pressable style={styles.iconButton} disabled={!canCreateSnippet} accessibilityState={{ disabled: !canCreateSnippet }} accessibilityRole="button" accessibilityLabel={es ? nativeText("Nuevo snippet") : nativeText("New snippet")} onPress={() => setNewSnippetRequest((old) => old + 1)}><Plus size={20} color={canCreateSnippet ? tokens.brand : tokens.textMuted} /></Pressable> : undefined}
       >
+            {pane && pane !== "config" ? <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: tokens.border }]}>
+              {buttons.filter(({ key }) => key !== "config").map(({ key, label, Icon }) => <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: pane === key }} onPress={() => { if (pane !== key) openPane(key); }} style={[styles.tab, { borderColor: pane === key ? tokens.brand : "transparent" }]}>
+                <Icon size={16} color={pane === key ? tokens.brand : tokens.textMuted} /><Text numberOfLines={1} style={{ flexShrink: 1, color: pane === key ? tokens.textPrimary : tokens.textMuted, fontSize: 13, fontWeight: "600" }}>{label}</Text>
+              </Pressable>)}
+            </View> : null}
             {pane === "consolas" && <ConsoleList consoles={consoles} selected={selected} es={es}
               onSelect={(id) => { setSelected(id); closePane(); }} onClose={close}
               onRename={(id, name) => setConsoles((old) => old.map((row) => row.id === id ? { ...row, name: name.trim() || row.name } : row))}
@@ -195,6 +200,8 @@ const styles = StyleSheet.create({
   iconButton: { width: 36, height: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   dock: { position: "absolute", gap: 10, zIndex: 2 },
   floatingButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center", elevation: 5, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 9, shadowOffset: { width: 0, height: 4 } },
+  tabs: { flexDirection: "row", borderBottomWidth: 1 },
+  tab: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 6, borderBottomWidth: 2 },
   consoleList: { padding: 8, gap: 4 },
   consoleRow: { minHeight: 48, paddingHorizontal: 6, gap: 4, flexDirection: "row", alignItems: "center", borderLeftWidth: 3, borderRadius: 8 },
   consoleSelect: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 4 },

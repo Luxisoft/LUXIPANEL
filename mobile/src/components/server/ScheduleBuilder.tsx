@@ -21,8 +21,8 @@ const FREQUENCIES: { key: ScheduleDraft["frequency"]; text: string }[] = [
 const PRESETS = [{ value: "0 * * * *", text: "Cada hora" }, { value: "0 3 * * *", text: "3am diario" }, { value: "0 3 * * 0", text: "Dom 3am" }, { value: "*/15 * * * *", text: "Cada 15m" }];
 
 /** Friendly cron editor. `value` is the cron expression; empty means no schedule. */
-export function ScheduleBuilder({ panelId, token, value, onChange, allowNone = false }: {
-  panelId: string; token: string; value: string; onChange: (expression: string) => void; allowNone?: boolean;
+export function ScheduleBuilder({ panelId, token, value, onChange, onFrequency, allowNone = false }: {
+  panelId: string; token: string; value: string; onChange: (expression: string) => void; /** Tells "no schedule" apart from an unfinished one. */ onFrequency?: (frequency: ScheduleDraft["frequency"]) => void; allowNone?: boolean;
 }) {
   const language = loadSessionState().language;
   const t = (text: string) => nativeText(text, undefined, language);
@@ -34,6 +34,7 @@ export function ScheduleBuilder({ panelId, token, value, onChange, allowNone = f
   // Another record was opened in the same form.
   useEffect(() => { if (value !== sent.current) { sent.current = value; setDraft(read(value)); } }, [value]);
   useEffect(() => { if (expression !== sent.current) { sent.current = expression; onChange(expression); } }, [expression]);
+  useEffect(() => { onFrequency?.(draft.frequency); }, [draft.frequency]);
   const patch = (change: Partial<ScheduleDraft>) => setDraft(previous => ({ ...previous, ...change }));
   const [preview, setPreview] = useState<{ text: string; valid: boolean } | null>(null);
   useEffect(() => {

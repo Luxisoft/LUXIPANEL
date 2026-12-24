@@ -36,6 +36,7 @@ import type { Project } from "../../features/assistant/types";
 import { useAssistantChat, useAssistantSession } from "../../features/assistant/hooks";
 import { ConversationsDrawer } from "../../components/assistant/drawer/ConversationsDrawer";
 import { ProjectsModal } from "../../components/account/ProjectsModal";
+import type { ProjectTarget } from "../../components/assistant/project/ProjectDrawer";
 import { strings } from "../../components/assistant/strings";
 import { QrLoginScanner } from "../../components/QrLoginScanner";
 import { ModuleSettingsDrawer } from "../../components/ui/ModuleSettingsDrawer";
@@ -402,7 +403,7 @@ export function WorkspaceSurface({
   const [accessError, setAccessError] = useState("");
   const [menuModule, setMenuModule] = useState<string | null>(null);
   const [module, setModule] = useState<NativeModuleSession | null>(null);
-  const [projects, setProjects] = useState<"new" | "list" | "picker" | null>(null);
+  const [projects, setProjects] = useState<ProjectTarget | "list" | "picker" | null>(null);
   const [media, setMedia] = useState(false);
   const [topPanel, setTopPanel] = useState<"notifications" | "versions" | "search" | null>(null);
   const [releases, setReleases] = useState<PanelReleaseStatus | null>(null);
@@ -795,6 +796,7 @@ export function WorkspaceSurface({
                   }}
                   onNew={() => newChat("")}
                   onNewInProject={(id) => newChat(id)}
+                  onEditProject={(id) => setProjects({ id })}
                   onDeleted={(id) => {
                     if (id !== session.conversationId) return;
                     chatStore.patchSession(connection.id, { agentId: null, agentName: null });
@@ -836,7 +838,7 @@ export function WorkspaceSurface({
                   </Text>
                 </Pressable>
               ) : null}
-              <Pressable onPress={() => setProjects("new")} style={styles.create}>
+              <Pressable onPress={() => setProjects({})} style={styles.create}>
                 <Ti name="folder-plus" size={18} color={darkRail.brand} />
                 <Text style={{ color: darkRail.textPrimary, fontSize: 14 }}>{at.newProject}</Text>
               </Pressable>
@@ -998,7 +1000,7 @@ export function WorkspaceSurface({
         )}
         <ProjectsModal
           visible={projects !== null}
-          createOnOpen={projects === "new"}
+          initialTarget={typeof projects === "object" ? projects : null}
           pickerOnly={projects === "picker"}
           panelId={connection.id}
           token={token}
@@ -1010,6 +1012,10 @@ export function WorkspaceSurface({
           }}
           onPick={(id) => {
             newChat(id);
+          }}
+          onLaunchAgent={(agent, projectId) => {
+            newChat(projectId);
+            chatStore.patchSession(connection.id, { agentId: agent.id, agentName: agent.name ?? null });
           }}
         />
       </NativeOverlayHost>

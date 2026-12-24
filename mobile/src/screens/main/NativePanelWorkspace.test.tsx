@@ -110,7 +110,7 @@ it('pins creation controls outside history scroll and uses the dark rail even in
  expect(createButtons).toHaveLength(2);
  for(const button of createButtons){let parent=button.parent;while(parent){expect(parent.type).not.toBe('ScrollView');parent=parent.parent;}}
  await act(async()=>createButtons.find(node=>node.findAllByType('Text' as any).some(text=>text.children.includes('Nuevo proyecto')))!.props.onPress());
- expect(tree!.root.findByType('Projects' as any).props.createOnOpen).toBe(true);
+ expect(tree!.root.findByType('Projects' as any).props.initialTarget).toEqual({});
 });
 it('keeps history open and preserves the project after deleting the active conversation',async()=>{
  const setDrawer=vi.fn();

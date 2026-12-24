@@ -1,7 +1,7 @@
 import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ call: vi.fn(), saved: vi.fn(), failed: vi.fn() }));
+const mocks = vi.hoisted(() => ({ call: vi.fn(), saved: vi.fn(), failed: vi.fn(), modules: vi.fn() }));
 vi.mock("react-native", () => ({ View: "View", Pressable: "Pressable" }));
 vi.mock("lucide-react-native", () => ({ ChevronDown: "Icon", ChevronRight: "Icon" }));
 vi.mock("../../../api/serverApi", () => ({ callServerApi: mocks.call, unwrap: (res: any) => res?.data }));
@@ -17,7 +17,7 @@ import { cacheAge, CacheModulesTab } from "./CacheModulesTab";
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let tree: ReactTestRenderer;
 const row = (module: string, collection: string) => ({ module, collection, enabled: collection !== "off", intervalSeconds: 300, panelMetrics: { hitRatio: 0.5, observed: 4 } });
-const view = (refreshKey: number) => <CacheModulesTab panelId="srv" token="t" tokens={{} as any} refreshKey={refreshKey} onSaved={mocks.saved} onError={mocks.failed} />;
+const view = (refreshKey: number) => <CacheModulesTab panelId="srv" token="t" tokens={{} as any} refreshKey={refreshKey} onSaved={mocks.saved} onError={mocks.failed} onOpenModules={mocks.modules} />;
 const inputs = () => tree.root.findAllByType("Input" as any), buttons = () => tree.root.findAllByType("Button" as any);
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -51,4 +51,7 @@ it("keeps what was typed when saving fails or the list is refreshed", async () =
 it("tells the age of a copy", () => {
   const now = 1_000_000_000;
   expect([null, 999_990, 999_400, 990_000, 700_000].map((at) => cacheAge(at, now))).toEqual(["—", "hace 10s", "hace 10m", "hace 2h", "hace 3d"]);
+});
+it("opens the modules from its explanation", async () => {
+  await act(async () => tree.root.findByProps({ accessibilityRole: "link" }).props.onPress()); expect(mocks.modules).toHaveBeenCalledOnce();
 });

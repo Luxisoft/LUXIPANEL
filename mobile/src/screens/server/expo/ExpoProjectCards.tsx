@@ -57,16 +57,11 @@ export function useLiveSessions(panelId: string, token: string, projects: ExpoPr
   return { sessions, set };
 }
 
-/** One section per project with its state and a single action: the test QR. */
-export function ExpoProjectCards({ panelId, token, projects, sessions, onOpenQr, onInstalled }: {
-  panelId: string; token: string; projects: ExpoProject[]; sessions: LiveSessions; onOpenQr: (project: ExpoProject) => void; onInstalled: () => void;
-}) {
-  const tokens = getThemeTokens(useTheme().theme === "dark"), language = loadSessionState().language, t = getMessages(language).serverExpo;
-  const text = (value: string) => nativeText(value, undefined, language);
+/** Installation of the packages of one project; shared by every list that offers it. */
+export function useInstaller(panelId: string, token: string, onInstalled: () => void) {
   const [installing, setInstalling] = useState<string | null>(null), [failure, setFailure] = useState<{ path: string; message: string } | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-
   const install = async (project: ExpoProject) => {
     if (installing) return;
     setInstalling(project.path); setFailure(null);
@@ -81,15 +76,33 @@ export function ExpoProjectCards({ panelId, token, projects, sessions, onOpenQr,
     if (!alive.current) return;
     setInstalling(null);
     if (response.ok && status?.ok) onInstalled();
-    else setFailure({ path: project.path, message: response.ok ? [text("No se pudieron instalar las dependencias."), status?.log?.slice(-600).trim()].filter(Boolean).join("\n") : localizeServerError(response.error) });
+    else setFailure({ path: project.path, message: response.ok ? [nativeText("No se pudieron instalar las dependencias."), status?.log?.slice(-600).trim()].filter(Boolean).join("\n") : localizeServerError(response.error) });
   };
+  return { installing, failure, install };
+}
+export type Installer = ReturnType<typeof useInstaller>;
+/** What the project lacks. An older panel does not report it: let its own start answer. */
+export const missingPackages = (project: ExpoProject) => project.runtime?.expoInstalled === false ? "Faltan dependencias del proyecto (expo)" : project.runtime?.ngrokInstalled === false ? "Falta @expo/ngrok para el QR" : null;
+export function InstallNotice({ project, installer }: { project: ExpoProject; installer: Installer }) {
+  const missing = missingPackages(project), { installing, failure } = installer;
+  return <>
+    {missing ? <><InfoBox tone="warn">{nativeText(missing)}</InfoBox><Button variant="secondary" label={nativeText(installing === project.path ? "Instalando…" : "Instalar dependencias")} loading={installing === project.path} disabled={!!installing} onPress={() => void installer.install(project)} /></> : null}
+    {failure?.path === project.path ? <InfoBox tone="danger">{failure.message}</InfoBox> : null}
+  </>;
+}
+
+/** One section per project with its state and a single action: the test QR. */
+export function ExpoProjectCards({ projects, sessions, installer, onOpenQr }: {
+  projects: ExpoProject[]; sessions: LiveSessions; installer: Installer; onOpenQr: (project: ExpoProject) => void;
+}) {
+  const tokens = getThemeTokens(useTheme().theme === "dark"), language = loadSessionState().language, t = getMessages(language).serverExpo;
+  const text = (value: string) => nativeText(value, undefined, language);
   const pill = (label: string, kind: PillKind) => {
     const color = pillColors(tokens, kind);
     return <View style={{ borderRadius: 999, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: color.bg, borderColor: color.border }}><Text style={{ color: color.text, fontSize: 11, fontWeight: "500" }}>{label}</Text></View>;
   };
   return <ModuleGrid columns={3} breakpoint={720}>{projects.map(project => {
-    // An older panel does not report the dependencies: let its own start answer.
-    const missing = project.runtime?.expoInstalled === false ? "Faltan dependencias del proyecto (expo)" : project.runtime?.ngrokInstalled === false ? "Falta @expo/ngrok para el QR" : null;
+    const missing = missingPackages(project);
     const session = sessions[project.path], name = project.name ?? project.slug ?? project.path;
     return <View key={project.path} testID="expo-project" style={{ gap: 12, padding: 14, borderWidth: 1, borderColor: tokens.border, borderRadius: 12, backgroundColor: tokens.bgCardSolid }}>
       <View style={{ flexDirection: "row", gap: 12 }}>
@@ -103,8 +116,7 @@ export function ExpoProjectCards({ panelId, token, projects, sessions, onOpenQr,
           </View>
         </View>
       </View>
-      {missing ? <><InfoBox tone="warn">{text(missing)}</InfoBox><Button variant="secondary" label={text(installing === project.path ? "Instalando…" : "Instalar dependencias")} loading={installing === project.path} disabled={!!installing} onPress={() => void install(project)} /></> : null}
-      {failure?.path === project.path ? <InfoBox tone="danger">{failure.message}</InfoBox> : null}
+      <InstallNotice project={project} installer={installer} />
       <Button label={text("Abrir QR de pruebas")} disabled={!!missing} onPress={() => onOpenQr(project)} />
     </View>;
   })}</ModuleGrid>;

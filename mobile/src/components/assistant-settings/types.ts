@@ -94,6 +94,12 @@ export type AvatarConfig = {
 /** Overrides de skills por-agente/por-proyecto: skillId → {enabled, options}. */
 export type AssistantSkillsMap = Record<string, { enabled?: boolean; options?: Record<string, string> }>;
 
+/** What a project changes in an agent. An absent or null field keeps the one of its profile. */
+export type AgentAssignmentPayload = {
+  jobTitle?: string; instructions?: string; roleId?: string | null; parentAgentId?: string | null; connections?: string[] | null;
+  allowedTools?: string[] | null; serverIds?: string[] | null; graphProjectIds?: string[] | null; projectPaths?: string[] | null; canSpawnChats?: boolean | null;
+};
+
 /**
  * Agente IA personalizado (espejo redactado de `AssistantAgent` de
  * WEB/assistant-api.ts). El `credential.secret` NUNCA viaja al cliente: la API
@@ -101,7 +107,15 @@ export type AssistantSkillsMap = Record<string, { enabled?: boolean; options?: R
  */
 export type AssistantAgent = {
   assignments?: { projectId: string; revision?: number; status?: string; sourceProfile?: import("./agent-profiles/types").ProfileSource }[];
-  context?: { effectiveAssignment?: { projectId: string; revision?: number; inheritedFrom?: string | null; sourceProfile?: import("./agent-profiles/types").ProfileSource } | null } | null;
+  context?: {
+    projectId?: string;
+    membership?: "none" | "direct" | "inherited" | "removed";
+    directAssignment?: (AgentAssignmentPayload & { source?: string }) | null;
+    effectiveAssignment?: { projectId: string; revision?: number; inheritedFrom?: string | null; sourceProfile?: import("./agent-profiles/types").ProfileSource } | null;
+    effectiveConfig?: { roleId?: string | null } | null;
+  } | null;
+  /** What this person may do with the agent in the project of `context`. */
+  capabilities?: { canEditProfile?: boolean; canAssign?: boolean; canUpdateAssignment?: boolean; canRemoveAssignment?: boolean; canExecute?: boolean };
   specialty?: string;
   technologies?: string[];
   knowledge?: string;
@@ -301,6 +315,14 @@ export type AssistantProject = {
   graphIndex?: AssistantProjectGraphIndex;
   snippetCategory?: string;
   snippetTags?: string[];
+  webPreviewUrl?: string;
+  appPreviewUrl?: string;
+  /** Folder that holds the project's own documents. */
+  storagePath?: string;
+  fileProjectRef?: { path: string } | null;
+  verify?: { commands: string[]; timeoutMs?: number } | null;
+  leaderAgentId?: string | null;
+  sortOrder?: number;
 };
 
 /** Descriptor de una tool de un módulo (para el selector de herramientas). */

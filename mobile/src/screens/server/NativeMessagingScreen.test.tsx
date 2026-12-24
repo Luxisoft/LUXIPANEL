@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ api: {} as Record<string, any>, user: vi.fn(), pick: vi.fn(), call: vi.fn(), share: vi.fn(), back: null as null | (() => void) }));
 vi.mock("react-native", () => ({ View: "View", Text: "Text", TextInput: "TextInput", ScrollView: "ScrollView", Image: "Image", Pressable: "Pressable", ActivityIndicator: "Spinner" }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
-vi.mock("lucide-react-native", () => ({ ArrowLeft: "Icon", ChevronDown: "Icon", ChevronLeft: "Icon", ChevronRight: "Icon", Download: "Icon", FileText: "Icon", Images: "Icon", MessageCircle: "Icon", MessageCircleOff: "Icon", MessageCirclePlus: "Icon", MessagesSquare: "Icon", Paperclip: "Icon", Pencil: "Icon", Phone: "Icon", PhoneOff: "Icon", SendHorizontal: "Icon", Trash2: "Icon", User: "Icon", UsersRound: "Icon", X: "Icon" }));
+vi.mock("lucide-react-native", () => ({ ArrowLeft: "Icon", ChevronDown: "Icon", ChevronLeft: "Icon", ChevronRight: "Icon", Download: "Icon", FileText: "Icon", Images: "Icon", MessageCircle: "Icon", MessageCircleOff: "Icon", MessageCirclePlus: "Icon", MessagesSquare: "Icon", Paperclip: "Icon", Pencil: "Icon", Phone: "Icon", PhoneCall: "Icon", PhoneOff: "Icon", SendHorizontal: "Icon", Trash2: "Icon", User: "Icon", UsersRound: "Icon", X: "Icon" }));
 vi.mock("expo-notifications", () => ({}));
 vi.mock("expo-document-picker", () => ({ getDocumentAsync: mocks.pick }));
 vi.mock("expo-file-system", () => ({ Paths: { cache: "/cache" }, File: class { uri: string; size = 3; constructor(...parts: string[]) { this.uri = parts.join("/"); } async base64() { return "QUJD"; } write() {} } }));
@@ -61,6 +61,7 @@ beforeEach(async () => {
     remove: vi.fn(async (_id: string, id: string) => message(id, "me", "", { deletedAt: "2026-12-20T10:06:00Z" })),
     attachments: vi.fn(async () => [{ ...photo, from: "ana", createdAt: "2026-12-20T10:00:00Z" }, { id: "f2", name: "acta.pdf", mimeType: "application/pdf", from: "me", createdAt: "2026-12-20T10:00:00Z" }]),
     transcript: vi.fn(),
+    activeCall: vi.fn(async () => null),
   });
   await act(async () => { tree = create(<NativeMessagingScreen panelId="srv" token="" onBack={() => {}} />); });
 });
@@ -161,4 +162,13 @@ it("applies the preferences saved while the module is open", async () => {
   await act(async () => publishChatPreferences("srv", { ...CHAT_DEFAULTS, appearance: { ...CHAT_DEFAULTS.appearance, fontSize: "lg" } }));
   expect(size()).toBeTruthy();
   expect(tree.root.findAll(node => node.props.fontSize === 18).length).toBeGreaterThan(0);
+});
+
+it("shows a live call in the thread and in its row", async () => {
+  mocks.api.activeCall.mockResolvedValue({ id: "c1", convId: "dm1", state: "active", kind: "dm", startedBy: "ana", participants: [{ id: "ana", state: "joined" }, { id: "me", state: "ringing" }], translation: { enabled: false } });
+  await openAna();
+  await press("Llamada en curso · 1 · Unirse");
+  expect(mocks.call).toHaveBeenCalledWith("srv", "dm1");
+  await act(async () => mocks.back!());
+  expect(byLabel("Ana, hola, Llamada en curso").length).toBeGreaterThan(0);
 });

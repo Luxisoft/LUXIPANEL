@@ -1,654 +1,176 @@
-import { localizeServerError } from '../../../lib/server-error-localization';
-import { FormDrawer } from "../../../components/ui/FormDrawer";
-import { ModuleLoading } from "../../../components/server/ModuleLoading";
-/**
- * files-dialogs — diálogos del módulo Archivos extraídos de FilesScreen sin
- * cambio de comportamiento: operaciones avanzadas (copiar/chmod/chown/
- * comprimir/extraer), privacidad de directorio (.htpasswd), enlaces de
- * compartir y visor de contenido de comprimidos.
- */
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 LUXISOFT
+/** Small forms of the Files module: names, copy, owner, archives, sharing and tags. */
+import React, { useEffect, useState } from "react";
+import { FlatList, Pressable, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { useTheme } from "../../../hooks/useTheme";
-import { getThemeTokens, type ThemeTokens } from "../../../theme/colors";
-import { archiveKeyExtractor } from "./files-list-logic";
-import { getMessages, formatMessage } from "../../../i18n";
-import { loadSessionState } from "../../../lib/session-state";
-import { ConfirmDialog, Field, DialogFooter, InfoBox } from "../../../components/server/Form";
-import { pillColors } from "../../../components/server/badges";
+import { ConfirmDialog, DialogFooter, Field, InfoBox } from "../../../components/server/Form";
+import { ModuleLoading } from "../../../components/server/ModuleLoading";
+import { sendToServer } from "../../../components/server/use-server-actions";
 import { Button } from "../../../components/ui/Button";
+import { FormDrawer } from "../../../components/ui/FormDrawer";
 import { Input } from "../../../components/ui/Input";
+import { PanelText as Text } from "../../../components/ui/PanelText";
 import { Select } from "../../../components/ui/Select";
-import { Modal } from "../../../components/ui/Modal";
-import { TablerTrash, TablerFile } from "../../../features/app/tabler-icons";
-import { callServerApi, unwrap } from "../../../api/serverApi";
-import { runServerMutation } from "../../../hooks/useServerApi";
-import { CopyIcon, ShareIcon, ShieldLockIcon } from "./files-icons";
-import {
-  type Entry,
-  type OpKind,
-  type PrivacyStatus,
-  type Recommend,
-  type ShareItem,
-  type ShareRoot,
-  extForFormat,
-  parentOf,
-  stripArchiveExt,
-} from "./files-types";
+import { Ti } from "../../../features/app/Ti";
+import { withAlpha } from "../../../theme/colors";
+import { useModuleText } from "../module-kit";
+import { archiveKeyExtractor } from "./files-list-logic";
+import { FileCard, icon, Note, Pill, readServer, Row, useLoad, type Notify, type Panel } from "./files-ui";
+import { baseName, extForFormat, fmtBytes, joinPath, parentOf, query, stripArchiveExt, type Entry, type OpKind, type ShareItem, type SharePolicy, type ShareRoot } from "./files-types";
 
-// ── Diálogo de operaciones (copiar / chmod / chown / comprimir / extraer) ────
-export function OpDialog({
-  panelId,
-  token,
-  kind,
-  entry,
-  onClose,
-  onDone,
-  onError,
-}: {
-  panelId: string;
-  token: string;
-  kind: OpKind;
-  entry: Entry;
-  onClose: () => void;
-  onDone: (msg: string) => void;
-  onError: (msg: string) => void;
-}) {
-  const { theme } = useTheme();
-  const tokens = getThemeTokens(theme === "dark");
-  const language = loadSessionState().language;
-  const t = getMessages(language).serverFiles;
+const LONG = 10 * 60_000;
 
-  const [busy, setBusy] = useState(false);
-  const [dest, setDest] = useState(entry.path); // copy
-  const [mode, setMode] = useState(""); // chmod
-  const [rec, setRec] = useState<Recommend | null>(null);
-  const [recLoading, setRecLoading] = useState(kind === "chmod");
-  const [owner, setOwner] = useState(""); // chown
-  const [group, setGroup] = useState("");
-  const [format, setFormat] = useState("tar.gz"); // compress
-  const [archiveDest, setArchiveDest] = useState(entry.path + ".tar.gz");
-  const [extractDest, setExtractDest] = useState(parentOf(entry.path)); // extract
-
-  useEffect(() => {
-    if (kind !== "chmod") return;
-    let alive = true;
-    setRecLoading(true);
-    void callServerApi(panelId, token, "GET", `/api/files/permissions/recommend?path=${encodeURIComponent(entry.path)}`)
-      .then((res) => {
-        if (!alive) return;
-        const d = unwrap<Recommend>(res);
-        if (d) {
-          setRec(d);
-          setMode((cur) => cur || d.mode || "");
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (alive) setRecLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [kind, panelId, token, entry.path]);
-
-  const setFmt = (f: string) => {
-    setFormat(f);
-    setArchiveDest((cur) => stripArchiveExt(cur) + extForFormat(f));
-  };
-
-  const title =
-    kind === "copy" ? t.ops.copyTitle : kind === "chmod" ? t.ops.chmodTitle : kind === "chown" ? t.ops.chownTitle : kind === "compress" ? t.ops.compressTitle : t.ops.extractTitle;
-
+/** New file, new folder and rename. The new file opens in the editor. */
+export function NameDialog({ panelId, token, kind, dir, entry, onClose, onDone }: Panel & { kind: "file" | "folder" | "rename"; dir: string; entry?: Entry; onClose: () => void; onDone: (path: string) => void }) {
+  const { t, language } = useModuleText();
+  const [name, setName] = useState(entry?.name ?? "");
   const submit = async () => {
-    let op: Parameters<typeof runServerMutation>[2] | null = null;
-    let okMsg = "";
-    if (kind === "copy") {
-      const to = dest.trim();
-      if (!to || to === entry.path) return;
-      op = () => callServerApi(panelId, token, "POST", "/api/files/copy", { from: entry.path, to });
-      okMsg = t.ops.copied;
-    } else if (kind === "chmod") {
-      const m = mode.trim();
-      if (!/^[0-7]{3,4}$/.test(m)) {
-        throw new Error(t.ops.chmodInvalid);
-      }
-      op = () => callServerApi(panelId, token, "PUT", "/api/files/chmod", { path: entry.path, mode: m });
-      okMsg = t.ops.chmodChanged;
-    } else if (kind === "chown") {
-      const o = owner.trim();
-      if (!o) return;
-      const g = group.trim();
-      op = () => callServerApi(panelId, token, "PUT", "/api/files/chown", { path: entry.path, owner: o, ...(g ? { group: g } : {}) });
-      okMsg = t.ops.chownChanged;
-    } else if (kind === "compress") {
-      const d = archiveDest.trim();
-      if (!d) return;
-      op = () => callServerApi(panelId, token, "POST", "/api/files/compress", { sources: [entry.path], dest: d, format });
-      okMsg = t.ops.compressed;
-    } else {
-      const d = extractDest.trim();
-      if (!d) return;
-      op = () => callServerApi(panelId, token, "POST", "/api/files/extract", { archive: entry.path, destDir: d });
-      okMsg = t.ops.extracted;
+    const clean = name.trim(), path = joinPath(entry ? parentOf(entry.path) : dir, clean);
+    if (!clean || clean === "." || clean === ".." || clean.includes("/")) throw new Error(t("El nombre no puede estar vacío ni contener /."));
+    if (entry && path === entry.path) { onClose(); return; }
+    if (kind === "file") {
+      const exists = await readServer(panelId, token, `/api/files/stat?${query({ path })}`).then(() => true, () => false);
+      if (exists) throw new Error(t("Ya existe un archivo o carpeta con ese nombre"));
     }
-    if (!op) return;
-    setBusy(true);
-    const out = await runServerMutation(panelId, token, op);
-    setBusy(false);
-    if (out.ok) onDone(okMsg);
-    else throw new Error(out.error ?? t.toasts.error);
+    const reply = kind === "file" ? await sendToServer(panelId, token, "PUT", "/api/files/write", { path, content: "" })
+      : kind === "folder" ? await sendToServer(panelId, token, "POST", "/api/files/mkdir", { path })
+      : await sendToServer(panelId, token, "PUT", "/api/files/rename", { from: entry!.path, to: path });
+    if (!reply.ok) throw new Error(reply.error ?? (kind === "file" ? t("Error al crear archivo") : kind === "folder" ? t("Error al crear carpeta") : t("Error al renombrar")));
+    onDone(path);
   };
-
-  return (
-    <FormDrawer
-      visible
-      onClose={onClose}
-      title={title}
-      language={language}
-      footer={<DialogFooter onCancel={onClose} cancelLabel={t.ops.cancel} onSubmit={submit} submitLabel={t.ops.save} submitting={busy} />}
-    >
-      <Text style={{ color: tokens.textMuted, fontSize: 12, marginBottom: 12 }} numberOfLines={1}>{entry.path}</Text>
-
-      {kind === "copy" ? (
-        <Field label={t.ops.copyLabel} hint={t.ops.copyHint}>
-          <Input value={dest} onChangeText={setDest} autoCapitalize="none" autoCorrect={false} />
-        </Field>
-      ) : null}
-
-      {kind === "chmod" ? (
-        <>
-          {recLoading ? (
-            <ModuleLoading label={t.privacy.loading} />
-          ) : rec ? (
-            <InfoBox tone={rec.level === "danger" ? "danger" : rec.level === "warning" ? "warn" : "info"}>
-              <View style={{ gap: 4 }}>
-                <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>{formatMessage(t.ops.chmodCurrent, { mode: rec.mode ?? "—" })}</Text>
-                <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>{formatMessage(t.ops.chmodRecommended, { mode: rec.recommended ?? "—" })}</Text>
-                {(rec.reasons ?? []).slice(0, 3).map((r, i) => (
-                  <Text key={i} style={{ color: tokens.textMuted, fontSize: 11 }}>• {r}</Text>
-                ))}
-                {rec.recommended ? (
-                  <Pressable onPress={() => setMode(rec.recommended ?? "")} style={{ alignSelf: "flex-start", marginTop: 4 }}>
-                    <Text style={{ color: tokens.brand, fontSize: 12, fontWeight: "600" }}>{t.ops.chmodUseRecommended}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            </InfoBox>
-          ) : null}
-          <Field label={t.ops.chmodLabel}>
-            <Input value={mode} onChangeText={setMode} placeholder={t.ops.chmodPlaceholder} keyboardType="number-pad" autoCapitalize="none" />
-          </Field>
-        </>
-      ) : null}
-
-      {kind === "chown" ? (
-        <>
-          <Field label={t.ops.chownOwner}>
-            <Input value={owner} onChangeText={setOwner} placeholder="www-data" autoCapitalize="none" autoCorrect={false} />
-          </Field>
-          <Field label={t.ops.chownGroup}>
-            <Input value={group} onChangeText={setGroup} placeholder="www-data" autoCapitalize="none" autoCorrect={false} />
-          </Field>
-        </>
-      ) : null}
-
-      {kind === "compress" ? (
-        <>
-          <Field label={t.ops.compressFormat}>
-            <Select value={format} onChange={setFmt} options={[{ value: "tar.gz", label: "tar.gz" }, { value: "tar.bz2", label: "tar.bz2" }, { value: "zip", label: "zip" }]} />
-          </Field>
-          <Field label={t.ops.compressDest}>
-            <Input value={archiveDest} onChangeText={setArchiveDest} autoCapitalize="none" autoCorrect={false} />
-          </Field>
-        </>
-      ) : null}
-
-      {kind === "extract" ? (
-        <Field label={t.ops.extractDest}>
-          <Input value={extractDest} onChangeText={setExtractDest} autoCapitalize="none" autoCorrect={false} />
-        </Field>
-      ) : null}
-    </FormDrawer>
-  );
+  const title = kind === "file" ? t("Nuevo archivo") : kind === "folder" ? t("Nueva carpeta") : t("Renombrar");
+  return <FormDrawer visible onClose={onClose} title={title} language={language} footer={<DialogFooter onCancel={onClose} cancelLabel={t("Cancelar")} disabled={!name.trim()} onSubmit={submit} submitLabel={kind === "file" ? t("Crear y editar") : kind === "folder" ? t("Crear") : t("Renombrar")} />}>
+    <Note>{entry ? entry.path : dir}</Note>
+    <Input value={name} onChangeText={setName} placeholder={kind === "folder" ? t("nueva-carpeta") : t("archivo.txt")} accessibilityLabel={title} autoCapitalize="none" autoCorrect={false} />
+    {kind === "file" ? <Note>{t("Se abrirá en el editor lateral derecho cuando lo crees.")}</Note> : null}
+  </FormDrawer>;
 }
 
-// ── Privacidad de directorio (.htpasswd) ─────────────────────────────────────
-export function PrivacyDialog({ panelId, token, dir, onClose, onToast }: { panelId: string; token: string; dir: string; onClose: () => void; onToast: (m: string, e?: boolean) => void }) {
-  const { theme } = useTheme();
-  const tokens = getThemeTokens(theme === "dark");
-  const language = loadSessionState().language;
-  const t = getMessages(language).serverFiles;
-
-  const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState<PrivacyStatus | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [realm, setRealm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
-  const [mutationError, setMutationError] = useState<string | null>(null);
-  const close = () => { if (!pending.current) onClose(); };
-  const [confirm, setConfirm] = useState<{ kind: "unprotect" } | { kind: "removeUser"; name: string } | null>(null);
-  const [confirmBusy, setConfirmBusy] = useState(false);
-
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setErr(null);
-    const res = await callServerApi(panelId, token, "GET", `/api/files/privacy?path=${encodeURIComponent(dir)}`);
-    setLoading(false);
-    if (!res.ok) {
-      setErr(res.error ?? t.toasts.error);
-      setStatus(null);
-      return;
-    }
-    setStatus(unwrap<PrivacyStatus>(res) ?? null);
-  }, [panelId, token, dir, t.toasts.error]);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  const protect = async () => {
-    const u = username.trim();
-    if (!u || !password) return;
-    if (pending.current) return;
-    pending.current = true; setBusy(true); setMutationError(null);
-    const r = realm.trim();
-    const out = await runServerMutation(panelId, token, () =>
-      callServerApi(panelId, token, "POST", "/api/files/privacy/protect", { path: dir, username: u, password, ...(r ? { realm: r } : {}) }),
-    );
-    pending.current = false; setBusy(false);
-    if (out.ok) {
-      onToast(t.privacy.savedToast);
-      setUsername("");
-      setPassword("");
-      void reload();
-    } else setMutationError(out.error ?? t.toasts.error);
-  };
-
-  const doConfirm = async () => {
-    if (!confirm) return;
-    setConfirmBusy(true);
-    const op =
-      confirm.kind === "unprotect"
-        ? () => callServerApi(panelId, token, "POST", "/api/files/privacy/unprotect", { path: dir })
-        : () => callServerApi(panelId, token, "POST", "/api/files/privacy/user/remove", { path: dir, username: confirm.name });
-    const out = await runServerMutation(panelId, token, op);
-    setConfirmBusy(false);
-    if (out.ok) {
-      onToast(confirm.kind === "unprotect" ? t.privacy.unprotectedToast : t.privacy.removedUserToast);
-      void reload();
-    } else throw new Error(out.error ?? t.toasts.error);
-    setConfirm(null);
-  };
-
-  const isProt = !!status?.protected;
-  const users = status?.users ?? [];
-  const enforced = !!status?.enforcement?.enforced;
-
-  return (
-    <>
-      <FormDrawer visible onClose={close} title={t.privacy.title} language={language} fillHeight footer={<Button label={t.privacy.close} variant="ghost" disabled={busy} onPress={close} style={{ flex: 1 }} />}>
-        <Text style={{ color: tokens.textMuted, fontSize: 12, marginBottom: 4 }}>{t.privacy.subtitle}</Text>
-        <Text style={{ color: tokens.textMuted, fontSize: 11, marginBottom: 12 }} numberOfLines={1}>{dir}</Text>
-        {loading ? (
-          <ModuleLoading label={t.privacy.loading} />
-        ) : err ? (
-          <Text style={{ color: tokens.danger, fontSize: 13 }}>{err}</Text>
-        ) : (
-          <View style={{ gap: 12 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              {(() => {
-                const c = pillColors(tokens, isProt ? "ok" : "neutral");
-                return (
-                  <View style={{ borderRadius: 999, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: c.bg, borderColor: c.border }}>
-                    <Text style={{ color: c.text, fontSize: 11 }}>{isProt ? t.privacy.statusProtected : t.privacy.unprotected}</Text>
-                  </View>
-                );
-              })()}
-            </View>
-            {isProt ? (
-              <Text style={{ color: enforced ? tokens.success : tokens.warning, fontSize: 11 }}>{enforced ? t.privacy.enforcedOn : t.privacy.enforcedOff}</Text>
-            ) : null}
-
-            {isProt ? (
-              <View style={{ gap: 6 }}>
-                <Text style={{ color: tokens.textMuted, fontSize: 12, fontWeight: "600" }}>{t.privacy.usersTitle}</Text>
-                {users.length === 0 ? (
-                  <Text style={{ color: tokens.textMuted, fontSize: 13 }}>{t.privacy.noUsers}</Text>
-                ) : (
-                  <View style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 8 }}>
-                    {users.map((u, i) => (
-                      <View key={u} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: tokens.border }}>
-                        <Text numberOfLines={1} style={{ flex: 1, color: tokens.textSecondary, fontSize: 13 }}>{u}</Text>
-                        <Pressable onPress={() => setConfirm({ kind: "removeUser", name: u })} hitSlop={6}>
-                          <TablerTrash size={16} color={tokens.danger} />
-                        </Pressable>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
-            ) : null}
-
-            <View style={{ gap: 8 }}>
-              <Text style={{ color: tokens.textMuted, fontSize: 12, fontWeight: "600" }}>{t.privacy.addUserTitle}</Text>
-              <Field label={t.privacy.username}>
-                <Input value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} placeholder="user" />
-              </Field>
-              <Field label={t.privacy.password}>
-                <Input value={password} onChangeText={setPassword} secureTextEntry secureToggle autoCapitalize="none" />
-              </Field>
-              <Field label={t.privacy.realmLabel}>
-                <Input value={realm} onChangeText={setRealm} placeholder={t.privacy.realmPlaceholder} />
-              </Field>
-          {mutationError ? <InfoBox tone="danger">{localizeServerError(mutationError)}</InfoBox> : null}
-              <Button label={t.privacy.add} icon={<ShieldLockIcon size={16} />} onPress={protect} loading={busy} disabled={!username.trim() || !password} />
-            </View>
-
-            {isProt ? <Button label={t.privacy.unprotect} variant="danger" onPress={() => setConfirm({ kind: "unprotect" })} /> : null}
-          </View>
-        )}
-      </FormDrawer>
-
-      {confirm ? (
-        <ConfirmDialog
-          visible
-          title={confirm.kind === "unprotect" ? t.privacy.unprotectTitle : t.privacy.removeUserTitle}
-          message={confirm.kind === "unprotect" ? t.privacy.unprotectMessage : formatMessage(t.privacy.removeUserMessage, { name: confirm.name })}
-          confirmLabel={confirm.kind === "unprotect" ? t.privacy.confirmUnprotect : t.privacy.confirmRemove}
-          cancelLabel={t.privacy.cancel}
-          submitting={confirmBusy}
-          onConfirm={doConfirm}
-          onCancel={() => setConfirm(null)}
-        />
-      ) : null}
-    </>
-  );
-}
-
-// ── Enlaces de compartir ─────────────────────────────────────────────────────
-export function ShareDialog({ panelId, token, seedPath, onClose, onToast }: { panelId: string; token: string; seedPath: string; onClose: () => void; onToast: (m: string, e?: boolean) => void }) {
-  const { theme } = useTheme();
-  const tokens = getThemeTokens(theme === "dark");
-  const language = loadSessionState().language;
-  const t = getMessages(language).serverFiles;
-
-  const [loading, setLoading] = useState(true);
-  const [items, setItems] = useState<ShareItem[]>([]);
-  const [roots, setRoots] = useState<ShareRoot[]>([]);
-  const [err, setErr] = useState<string | null>(null);
-  const [filePath, setFilePath] = useState(seedPath);
-  const [root, setRoot] = useState("");
-  const [expires, setExpires] = useState("60");
-  const [password, setPassword] = useState("");
-  const [maxDownloads, setMaxDownloads] = useState("0");
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
-  const [mutationError, setMutationError] = useState<string | null>(null);
-  const close = () => { if (!pending.current) onClose(); };
-  const [revoke, setRevoke] = useState<ShareItem | null>(null);
-  const [revokeBusy, setRevokeBusy] = useState(false);
-
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setErr(null);
-    const [li, ro] = await Promise.all([
-      callServerApi(panelId, token, "GET", "/api/files/share"),
-      callServerApi(panelId, token, "GET", "/api/files/share/roots"),
-    ]);
-    setLoading(false);
-    if (!li.ok && !ro.ok) setErr(li.error ?? t.toasts.error);
-    const list = unwrap<ShareItem[]>(li);
-    setItems(Array.isArray(list) ? list : []);
-    const rs = unwrap<ShareRoot[]>(ro);
-    const arr = Array.isArray(rs) ? rs : [];
-    setRoots(arr);
-    setRoot((cur) => cur || arr[0]?.root || "");
-  }, [panelId, token, t.toasts.error]);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  const create = async () => {
-    const p = filePath.trim();
-    if (!p || !root) return;
-    if (pending.current) return;
-    pending.current = true; setBusy(true); setMutationError(null);
-    const body = {
-      path: p,
-      root,
-      expiresInMin: Math.max(1, Number(expires) || 60),
-      ...(password ? { password } : {}),
-      maxDownloads: Math.max(0, Number(maxDownloads) || 0),
-    };
-    const out = await runServerMutation(panelId, token, () => callServerApi(panelId, token, "POST", "/api/files/share", body));
-    pending.current = false; setBusy(false);
-    if (out.ok) {
-      onToast(t.share.created);
-      setPassword("");
-      void reload();
-    } else setMutationError(out.error ?? t.toasts.error);
-  };
-
-  const doRevoke = async () => {
-    if (!revoke) return;
-    setRevokeBusy(true);
-    const out = await runServerMutation(panelId, token, () => callServerApi(panelId, token, "POST", `/api/files/share/${encodeURIComponent(revoke.id)}/revoke`));
-    setRevokeBusy(false);
-    if (out.ok) {
-      onToast(t.share.revokedToast);
-      void reload();
-    } else throw new Error(out.error ?? t.toasts.error);
-    setRevoke(null);
-  };
-
-  const copyUrl = async (url?: string) => {
-    if (!url) return;
-    try {
-      await Clipboard.setStringAsync(url);
-      onToast(t.share.urlCopied);
-    } catch {
-      onToast(t.toasts.error, true);
-    }
-  };
-
-  const fmtWhen = (iso?: string) => {
-    if (!iso) return "—";
-    try {
-      return new Date(iso).toLocaleString();
-    } catch {
-      return iso;
-    }
-  };
-
-  return (
-    <>
-      <FormDrawer visible onClose={close} title={t.share.title} language={language} fillHeight footer={<Button label={t.share.close} variant="ghost" disabled={busy} onPress={close} style={{ flex: 1 }} />}>
-        <Text style={{ color: tokens.textMuted, fontSize: 12, marginBottom: 12 }}>{t.share.subtitle}</Text>
-
-        <View style={{ gap: 8, borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 12, marginBottom: 14 }}>
-          <Text style={{ color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{t.share.createTitle}</Text>
-          {!loading && roots.length === 0 ? <InfoBox tone="warn">{t.share.noRoots}</InfoBox> : null}
-          <Field label={t.share.labelPath}>
-            <Input value={filePath} onChangeText={setFilePath} placeholder={t.share.pathPlaceholder} autoCapitalize="none" autoCorrect={false} />
-          </Field>
-          <Field label={t.share.labelRoot}>
-            <Select value={root} onChange={setRoot} placeholder={t.share.rootPlaceholder} options={roots.map((r) => ({ value: r.root, label: r.domain }))} />
-          </Field>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Field label={t.share.labelExpires}>
-                <Input value={expires} onChangeText={setExpires} keyboardType="number-pad" />
-              </Field>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field label={t.share.labelMaxDownloads}>
-                <Input value={maxDownloads} onChangeText={setMaxDownloads} keyboardType="number-pad" />
-              </Field>
-            </View>
-          </View>
-          <Field label={t.share.labelPassword}>
-            <Input value={password} onChangeText={setPassword} secureTextEntry secureToggle autoCapitalize="none" />
-          </Field>
-          {mutationError ? <InfoBox tone="danger">{localizeServerError(mutationError)}</InfoBox> : null}
-          <Button label={t.share.create} icon={<ShareIcon size={16} />} onPress={create} loading={busy} disabled={!filePath.trim() || !root} />
-        </View>
-
-        {loading ? (
-          <ModuleLoading label={t.share.loading} />
-        ) : err ? (
-          <Text style={{ color: tokens.danger, fontSize: 13 }}>{err}</Text>
-        ) : items.length === 0 ? (
-          <Text style={{ color: tokens.textMuted, fontSize: 13 }}>{t.share.empty}</Text>
-        ) : (
-          <View style={{ gap: 10 }}>
-            {items.map((s) => {
-              const revoked = !!s.revoked;
-              const dPill = pillColors(tokens, "danger");
-              const sPill = pillColors(tokens, "sky");
-              return (
-                <View key={s.id} style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 10, padding: 10, gap: 6, opacity: revoked ? 0.6 : 1 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Text numberOfLines={1} style={{ flex: 1, color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{s.filename || s.path || s.id}</Text>
-                    {revoked ? (
-                      <View style={{ borderRadius: 999, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 1, backgroundColor: dPill.bg, borderColor: dPill.border }}>
-                        <Text style={{ color: dPill.text, fontSize: 10 }}>{t.share.statusRevoked}</Text>
-                      </View>
-                    ) : s.hasPassword ? (
-                      <View style={{ borderRadius: 999, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 1, backgroundColor: sPill.bg, borderColor: sPill.border }}>
-                        <Text style={{ color: sPill.text, fontSize: 10 }}>{t.share.statusProtected}</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  {s.url ? <Text numberOfLines={1} style={{ color: tokens.brand, fontSize: 11 }}>{s.url}</Text> : null}
-                  <Text style={{ color: tokens.textMuted, fontSize: 11 }}>{[formatMessage(t.share.downloads, { n: s.downloadCount ?? 0 }), formatMessage(t.share.expires, { when: fmtWhen(s.expiresAt) })].join(" · ")}</Text>
-                  <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
-                    {s.url && !revoked ? <Button label={t.share.copyUrl} icon={<CopyIcon size={16} />} variant="secondary" size="sm" onPress={() => copyUrl(s.url)} /> : null}
-                    {!revoked ? <Button label={t.share.revoke} icon={<TablerTrash size={16} />} variant="danger" size="sm" onPress={() => setRevoke(s)} /> : null}
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        )}
-      </FormDrawer>
-
-      {revoke ? (
-        <ConfirmDialog
-          visible
-          title={t.share.revokeTitle}
-          message={t.share.revokeMessage}
-          confirmLabel={t.share.confirmRevoke}
-          cancelLabel={t.share.cancel}
-          submitting={revokeBusy}
-          onConfirm={doRevoke}
-          onCancel={() => setRevoke(null)}
-        />
-      ) : null}
-    </>
-  );
-}
-
-// ── Visor de contenido de un comprimido (.tar/.zip…) ─────────────────────────
-export function ArchiveContentsDialog({ panelId, token, entry, onClose }: { panelId: string; token: string; entry: Entry; onClose: () => void }) {
-  const { theme } = useTheme();
-  const tokens = getThemeTokens(theme === "dark");
-  const language = loadSessionState().language;
-  const t = getMessages(language).serverFiles;
-
-  const [loading, setLoading] = useState(true);
-  const [list, setList] = useState<string[]>([]);
-
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    void callServerApi(panelId, token, "GET", `/api/files/archive-contents?path=${encodeURIComponent(entry.path)}`)
-      .then((res) => {
-        if (!alive) return;
-        const data = unwrap<string[]>(res);
-        setList(Array.isArray(data) ? data : []);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [panelId, token, entry.path]);
-
-  const renderLine = useCallback(
-    ({ item, index }: { item: string; index: number }) => (
-      <ArchiveLine line={item} isFirst={index === 0} tokens={tokens} />
-    ),
-    [tokens],
-  );
-
-  return (
-    // `scrollable={false}`: el scroll lo gestiona la FlatList (evita una lista
-    // virtualizada dentro del ScrollView del modal, que la anularía).
-    <Modal
-      visible
-      onClose={onClose}
-      title={t.archiveView.title}
-      language={language}
-      fillHeight
-      scrollable={false}
-      footer={<Button label={t.archiveView.close} variant="ghost" onPress={onClose} style={{ flex: 1 }} />}
-    >
-      {/* Con `scrollable={false}` el cuerpo del Modal es una View sin padding
-          (el padding vive en su `bodyContent`, que sólo aplica al ScrollView),
-          así que lo reponemos aquí para que se vea EXACTAMENTE igual. */}
-      <View style={{ flex: 1, paddingHorizontal: 20, paddingVertical: 16, gap: 14 }}>
-        <Text numberOfLines={1} style={{ color: tokens.textMuted, fontSize: 12, marginBottom: 10 }}>{entry.name}</Text>
-        {loading ? (
-          <ModuleLoading label={t.archiveView.loading} />
-        ) : list.length === 0 ? (
-          <Text style={{ color: tokens.textMuted, fontSize: 13 }}>{t.archiveView.empty}</Text>
-        ) : (
-          <View style={{ flex: 1, gap: 6 }}>
-            <Text style={{ color: tokens.textMuted, fontSize: 12, fontWeight: "600" }}>{formatMessage(t.archiveView.entries, { n: list.length })}</Text>
-            {/* Un .tar/.zip puede traer miles de entradas. Antes se pintaban las
-                500 primeras de golpe con `.map()` (y el contador de arriba seguía
-                anunciando el total: truncado silencioso). Virtualizado, se pintan
-                TODAS y sólo se montan las visibles. */}
-            <View style={{ flex: 1, borderWidth: 1, borderColor: tokens.border, borderRadius: 8, overflow: "hidden" }}>
-              <FlatList
-                data={list}
-                keyExtractor={archiveKeyExtractor}
-                renderItem={renderLine}
-                removeClippedSubviews
-                initialNumToRender={24}
-                maxToRenderPerBatch={24}
-                windowSize={11}
-              />
-            </View>
-          </View>
-        )}
-      </View>
-    </Modal>
-  );
-}
-
-/** Fila del visor de comprimidos (memoizada: la FlatList la recicla). */
-const ArchiveLine = React.memo(function ArchiveLine({
-  line,
-  isFirst,
-  tokens,
-}: {
-  line: string;
-  isFirst: boolean;
-  tokens: ThemeTokens;
+/** Copy with another name, owner, compress and extract. `sources` compresses several at once. */
+export function OpDialog({ panelId, token, kind, entry, sources, dir, onClose, onDone }: Panel & {
+  kind: OpKind; entry: Entry; sources?: Entry[]; dir?: string; onClose: () => void; onDone: (message: string) => void; onError?: (message: string) => void;
 }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderTopWidth: isFirst ? 0 : 1, borderTopColor: tokens.border }}>
-      <TablerFile size={14} color={tokens.textMuted} />
-      <Text numberOfLines={1} style={{ flex: 1, color: tokens.textSecondary, fontSize: 12, fontFamily: "monospace" }}>{line}</Text>
+  const { t, language } = useModuleText();
+  const items = sources ?? [entry], folder = dir ?? parentOf(entry.path);
+  const [value, setValue] = useState(kind === "copy" ? entry.path : kind === "chown" ? entry.owner ?? "" : kind === "compress" ? joinPath(folder, `${items.length > 1 ? baseName(folder) || "archivos" : entry.name}.zip`) : parentOf(entry.path));
+  const [group, setGroup] = useState(entry.group ?? ""), [format, setFormat] = useState("zip");
+  const submit = async () => {
+    const text = value.trim();
+    if (!text) throw new Error(t("Completa los campos obligatorios."));
+    if (kind === "copy" && text === entry.path) throw new Error(t("Elige una ruta distinta de la original."));
+    const reply = kind === "copy" ? await sendToServer(panelId, token, "POST", "/api/files/copy", { from: entry.path, to: text }, LONG)
+      : kind === "chown" ? await sendToServer(panelId, token, "PUT", "/api/files/chown", { path: entry.path, owner: text, ...(group.trim() ? { group: group.trim() } : {}) })
+      : kind === "compress" ? await sendToServer(panelId, token, "POST", "/api/files/compress", { sources: items.map(item => item.path), dest: text, format }, LONG)
+      : await sendToServer(panelId, token, "POST", "/api/files/extract", { archive: entry.path, destDir: text }, LONG);
+    if (!reply.ok) throw new Error(reply.error ?? (kind === "copy" ? t("Error al copiar") : kind === "compress" ? t("Error al comprimir") : kind === "extract" ? t("Error al extraer archivo") : t("No se pudo guardar")));
+    onDone(kind === "copy" ? t("Archivo copiado") : kind === "chown" ? t("Propietario cambiado") : kind === "compress" ? t("Archivo ZIP creado: {name}", { name: baseName(text) }) : t("Archivo extraído: {name}", { name: entry.name }));
+  };
+  const title = kind === "copy" ? t("Copiar") : kind === "chown" ? t("Cambiar propietario") : kind === "compress" ? t("Comprimir a ZIP") : t("Extraer en otra carpeta");
+  const path = <Input value={value} onChangeText={setValue} autoCapitalize="none" autoCorrect={false} />;
+  return <FormDrawer visible onClose={onClose} title={title} language={language} footer={<DialogFooter onCancel={onClose} cancelLabel={t("Cancelar")} onSubmit={submit} submitLabel={kind === "copy" ? t("Copiar") : kind === "compress" ? t("Comprimir") : kind === "extract" ? t("Extraer") : t("Guardar")} />}>
+    {kind === "compress" ? null : <Note>{entry.path}</Note>}
+    {kind === "copy" ? <Field label={t("Ruta de la copia")}>{path}</Field> : null}
+    {kind === "extract" ? <Field label={t("Carpeta destino")}>{path}</Field> : null}
+    {kind === "chown" ? <>
+      <Field label={t("Propietario")}><Input value={value} onChangeText={setValue} placeholder="www-data" autoCapitalize="none" autoCorrect={false} /></Field>
+      <Field label={t("Grupo")}><Input value={group} onChangeText={setGroup} placeholder="www-data" autoCapitalize="none" autoCorrect={false} /></Field>
+    </> : null}
+    {kind === "compress" ? <>
+      <Field label={t("Archivo")}>{path}</Field>
+      <Field label={t("Formato")}><Select value={format} onChange={next => { setFormat(next); setValue(old => stripArchiveExt(old) + extForFormat(next)); }} options={["zip", "tar.gz", "tar.bz2"].map(item => ({ value: item, label: item }))} /></Field>
+      <Note>{t("Se creará {archiveName} con: {items}", { archiveName: baseName(value), items: items.map(item => item.name).join(", ") })}</Note>
+    </> : null}
+  </FormDrawer>;
+}
+
+// ── Temporary links ──────────────────────────────────────────────────────────
+const EXPIRIES = [["60", "1 hora"], ["1440", "24 horas"], ["10080", "7 días"], ["43200", "30 días"]] as const;
+/** The public folder that contains the file, or the first one. */
+export const bestRoot = (roots: ShareRoot[], path: string) => [...roots].sort((a, b) => b.root.length - a.root.length).find(item => path === item.root || path.startsWith(`${item.root.replace(/\/+$/, "")}/`))?.root ?? roots[0]?.root ?? "";
+export const shareState = (item: ShareItem, now = Date.now()) => item.revoked ? "revoked" as const : item.expiresAt && Date.parse(item.expiresAt) <= now ? "expired" as const : "active" as const;
+
+export function ShareDialog({ panelId, token, seedPath, onClose, onToast }: Panel & { seedPath: string; onClose: () => void; onToast: Notify }) {
+  const { t, tokens, language } = useModuleText();
+  const policy = useLoad(() => readServer<SharePolicy>(panelId, token, "/api/files/config/effective").catch(() => ({}) as SharePolicy), []);
+  const roots = useLoad(async () => { const data = await readServer<ShareRoot[]>(panelId, token, "/api/files/share/roots"); return Array.isArray(data) ? data : []; }, []);
+  const links = useLoad(async () => { const data = await readServer<ShareItem[]>(panelId, token, "/api/files/share"); return Array.isArray(data) ? data : []; }, []);
+  const [root, setRoot] = useState(""), [expires, setExpires] = useState("1440"), [password, setPassword] = useState(""), [limit, setLimit] = useState("0"), [url, setUrl] = useState(""), [revoking, setRevoking] = useState<ShareItem | null>(null);
+  const ceiling = policy.data?.shareMaxExpiryMin || Infinity, off = policy.data?.sharingEnabled === false;
+  useEffect(() => { if (roots.data?.length) setRoot(old => old || bestRoot(roots.data!, seedPath)); }, [roots.data, seedPath]);
+  useEffect(() => { const allowed = EXPIRIES.filter(([minutes]) => Number(minutes) <= ceiling); if (Number(expires) > ceiling && allowed.length) setExpires(allowed[allowed.length - 1][0]); }, [ceiling]);
+  const create = async () => {
+    if (!root) throw new Error(t("Selecciona una raíz pública"));
+    const reply = await sendToServer<{ url?: string }>(panelId, token, "POST", "/api/files/share", { path: seedPath, root, expiresInMin: Math.min(Number(expires), ceiling), maxDownloads: Math.max(0, Math.round(Number(limit)) || 0), ...(password ? { password } : {}) });
+    if (!reply.ok) throw new Error(reply.error ?? t("No se pudo crear el enlace"));
+    setUrl(reply.data?.url ?? ""); setPassword(""); onToast(t("Enlace creado")); void links.reload();
+  };
+  const copy = (value: string) => void Clipboard.setStringAsync(value).then(() => onToast(t("Enlace copiado")), () => onToast(t("No se pudo copiar"), true));
+  const names = { active: t("activo"), expired: t("expirado"), revoked: t("revocado") };
+  return <><FormDrawer visible onClose={onClose} title={t("Compartir con enlace temporal")} language={language} footer={<DialogFooter onCancel={onClose} cancelLabel={t("Cerrar")} onSubmit={create} submitLabel={t("Crear enlace")} disabled={off || !root} />}>
+    <Note>{seedPath}</Note>
+    {off ? <InfoBox tone="warn">{t("Los enlaces compartidos están desactivados en este servidor")}</InfoBox> : null}
+    <Field label={t("Servir desde (dominio/raíz pública)")}><Select value={root} onChange={setRoot} placeholder={roots.loading ? t("Cargando…") : t("(sin raíces públicas NGINX)")} options={(roots.data ?? []).map(item => ({ value: item.root, label: `${item.domain} — ${item.root}` }))} /></Field>
+    <View style={{ flexDirection: "row", gap: 10 }}>
+      <View style={{ flex: 1 }}><Field label={t("Expira en")}><Select value={expires} onChange={setExpires} options={EXPIRIES.filter(([minutes]) => Number(minutes) <= ceiling).map(([value, label]) => ({ value, label: value === "60" ? t("1 hora") : value === "1440" ? t("24 horas") : value === "10080" ? t("7 días") : value === "43200" ? t("30 días") : label }))} /></Field></View>
+      <View style={{ flex: 1 }}><Field label={t("Máx. descargas (0 = ∞)")}><Input value={limit} onChangeText={setLimit} keyboardType="number-pad" /></Field></View>
     </View>
-  );
-});
+    <Field label={policy.data?.sharePasswordRequired ? t("Contraseña") : t("Contraseña (opcional)")}><Input value={password} onChangeText={setPassword} placeholder={t("Sin contraseña")} secureTextEntry secureToggle autoCapitalize="none" /></Field>
+    {url ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text selectable style={{ flex: 1, color: tokens.brand, fontSize: 12 }}>{url}</Text><Button size="sm" variant="secondary" label={t("Copiar")} onPress={() => copy(url)} /></View> : null}
+    <Row><Text style={{ flex: 1, color: tokens.textPrimary, fontWeight: "700" }}>{t("Enlaces activos")}</Text><Button size="sm" variant="ghost" label={t("Actualizar")} onPress={() => void links.reload()} /></Row>
+    {links.error ? <Note danger>{links.error}</Note> : !links.data ? <ModuleLoading label={t("Cargando…")} /> : !links.data.length ? <Note>{t("Sin enlaces.")}</Note> : links.data.map(item => {
+      const state = shareState(item);
+      return <FileCard key={item.id} name={item.filename || baseName(item.path ?? item.id)} path={item.url} badge={<Pill kind={state === "active" ? "ok" : state === "expired" ? "warn" : "neutral"} label={names[state]} />}
+        detail={`${item.maxDownloads ? `${item.downloadCount ?? 0}/${item.maxDownloads}` : item.downloadCount ?? 0} ${t("desc.")}${item.expiresAt ? ` · ${new Date(item.expiresAt).toLocaleString(language)}` : ""}${item.hasPassword ? " · 🔒" : ""}`}>
+        {state === "revoked" ? null : <Row end>{item.url ? <Button size="sm" variant="secondary" label={t("Copiar")} onPress={() => copy(item.url!)} /> : null}<Button size="sm" variant="danger" label={t("Revocar")} onPress={() => setRevoking(item)} /></Row>}
+      </FileCard>;
+    })}
+  </FormDrawer>
+    {revoking ? <ConfirmDialog visible title={t("Revocar enlace")} message={t("¿Revocar este enlace? Dejará de funcionar de inmediato.")} confirmLabel={t("Revocar")} cancelLabel={t("Cancelar")} submitting={false} onCancel={() => setRevoking(null)} onConfirm={async () => {
+      const reply = await sendToServer(panelId, token, "POST", `/api/files/share/${encodeURIComponent(revoking.id)}/revoke`);
+      if (!reply.ok) throw new Error(reply.error ?? t("No se pudo revocar"));
+      setRevoking(null); onToast(t("Enlace revocado")); void links.reload();
+    }} /> : null}</>;
+}
+
+// ── Archive viewer (only in the app) ─────────────────────────────────────────
+export function ArchiveContentsDialog({ panelId, token, entry, onClose, onExtract }: Panel & { entry: Entry; onClose: () => void; onExtract?: () => void }) {
+  const { t, tokens, language } = useModuleText();
+  const list = useLoad(async () => { const data = await readServer<string[]>(panelId, token, `/api/files/archive-contents?${query({ path: entry.path })}`); return Array.isArray(data) ? data : []; }, [entry.path]);
+  return <FormDrawer visible onClose={onClose} title={t("Contenido del archivo comprimido")} language={language} scrollable={false} footer={onExtract ? <Button label={t("Extraer en otra carpeta")} icon={icon("package")} variant="secondary" onPress={onExtract} style={{ flex: 1 }} /> : undefined}>
+    <FlatList data={list.data ?? []} keyExtractor={archiveKeyExtractor} initialNumToRender={24} contentContainerStyle={{ padding: 16 }}
+      ListHeaderComponent={<View style={{ gap: 6, paddingBottom: 10 }}><Note>{entry.name}</Note>{list.data ? <Note>{t("{n} elementos", { n: list.data.length })}</Note> : null}</View>}
+      ListEmptyComponent={list.error ? <Note danger>{list.error}</Note> : list.data ? <Note>{t("Carpeta vacía")}</Note> : <ModuleLoading label={t("Cargando…")} />}
+      renderItem={({ item }) => <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 34, borderTopWidth: 1, borderColor: tokens.border }}><Ti name={item.endsWith("/") ? "folder" : "file"} size={15} color={tokens.textMuted} /><Text numberOfLines={1} ellipsizeMode="middle" style={{ flex: 1, color: tokens.textSecondary, fontSize: 12 }}>{item}</Text></View>} />
+  </FormDrawer>;
+}
+
+// ── Tags and note ────────────────────────────────────────────────────────────
+export function MetaDialog({ panelId, token, entry, onClose, onDone }: Panel & { entry: Entry; onClose: () => void; onDone: (message: string) => void }) {
+  const { t, tokens, language } = useModuleText();
+  const [tags, setTags] = useState<string[]>([]), [comment, setComment] = useState(""), [custom, setCustom] = useState("");
+  const saved = useLoad(() => readServer<{ tags?: string[]; comment?: string }>(panelId, token, `/api/files/meta?${query({ path: entry.path })}`), [entry.path]);
+  const stat = useLoad(() => readServer<Partial<Entry>>(panelId, token, `/api/files/stat?${query({ path: entry.path })}`), [entry.path]);
+  useEffect(() => { if (saved.data) { setTags(Array.isArray(saved.data.tags) ? saved.data.tags : []); setComment(saved.data.comment ?? ""); } }, [saved.data]);
+  const quick = [t("Cliente"), t("Producción"), t("Copia de seguridad"), t("Importante"), t("No borrar"), t("Sensible"), t("Revisar")];
+  const toggle = (tag: string) => setTags(old => old.includes(tag) ? old.filter(item => item !== tag) : [...old, tag]);
+  const add = () => { const tag = custom.trim().slice(0, 40); if (tag && !tags.includes(tag)) setTags([...tags, tag]); setCustom(""); };
+  const chip = (tag: string, applied: boolean) => <Pressable key={tag} accessibilityRole="button" accessibilityLabel={applied ? t("Quitar {name}", { name: tag }) : tag} accessibilityState={{ selected: tags.includes(tag) }} onPress={() => toggle(tag)} style={{ flexDirection: "row", alignItems: "center", gap: 5, minHeight: 32, borderRadius: 16, borderWidth: 1, paddingHorizontal: 11, borderColor: tags.includes(tag) ? tokens.brand : tokens.border, backgroundColor: tags.includes(tag) ? withAlpha(tokens.brand, 0.12) : "transparent" }}>
+    <Text style={{ color: tags.includes(tag) ? tokens.brand : tokens.textSecondary, fontSize: 12 }}>{tag}</Text>{applied ? <Ti name="x" size={12} color={tokens.brand} /> : null}
+  </Pressable>;
+  const info = stat.data ? [entry.isDir ? "" : fmtBytes(stat.data.size ?? entry.size), [stat.data.owner, stat.data.group].filter(Boolean).join(":"), stat.data.mode, stat.data.mtime ? new Date(stat.data.mtime).toLocaleString(language) : ""].filter(Boolean).join(" · ") : "";
+  return <FormDrawer visible onClose={onClose} title={t("Etiquetas y nota")} language={language} footer={<DialogFooter onCancel={onClose} cancelLabel={t("Cancelar")} disabled={!saved.data} submitLabel={t("Guardar")} onSubmit={async () => {
+    const reply = await sendToServer(panelId, token, "PUT", "/api/files/meta", { path: entry.path, tags, comment });
+    if (!reply.ok) throw new Error(reply.error ?? t("No se pudo guardar"));
+    onDone(t("Etiquetas guardadas"));
+  }} />}>
+    <Note>{entry.path}</Note>
+    {info ? <Note>{info}</Note> : null}
+    {saved.error ? <Note danger>{saved.error}</Note> : !saved.data ? <ModuleLoading label={t("Cargando…")} /> : <>
+      <Field label={t("Etiquetas rápidas")}><Row>{quick.map(tag => chip(tag, false))}</Row></Field>
+      <Field label={t("Aplicadas")}>{tags.length ? <Row>{tags.map(tag => chip(tag, true))}</Row> : <Note>{t("Sin etiquetas")}</Note>}</Field>
+      <View style={{ flexDirection: "row", gap: 8 }}><View style={{ flex: 1 }}><Input value={custom} onChangeText={setCustom} onSubmitEditing={add} maxLength={40} placeholder={t("Etiqueta personalizada…")} /></View><Button variant="secondary" label={t("Añadir")} disabled={!custom.trim()} onPress={add} /></View>
+      <Field label={t("Comentario interno")}><Input value={comment} onChangeText={setComment} multiline placeholder={t("Nota para el equipo (no afecta al archivo)…")} /></Field>
+    </>}
+  </FormDrawer>;
+}

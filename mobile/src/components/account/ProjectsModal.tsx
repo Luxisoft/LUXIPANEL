@@ -2,14 +2,18 @@ import { useConfirmation } from "../ui/useConfirmation";
 import React, { useEffect, useMemo, useState } from "react";
 import { PanelText as Text } from "../ui/PanelText";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { Check, ChevronDown, ChevronRight, Folder, Plus, Search, Trash2, X } from "lucide-react-native";
+import { ChevronDown, ChevronRight, Folder, Pencil, Plus, Search, Trash2, X } from "lucide-react-native";
 import { luxAssistantProxy } from "../../api/client";
 import { getMessages } from "../../i18n";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
 import { FormSheet } from "../ui/FormSheet";
 import { strings } from "../assistant/strings";
-import { rootProjectId, rootProjects } from "../../features/assistant/project-scope";
+import { projectLocation, rootProjectId } from "../../features/assistant/project-scope";
+import { useChatProjectVisibility, visibleChatProjects } from "../../features/assistant/chat-project-visibility";
+import { nativeText } from "../../i18n/native-text";
+import { ProjectDrawer, type ProjectTarget } from "../assistant/project/ProjectDrawer";
+import type { AssistantAgent } from "../assistant-settings/types";
 
 type ProjectRelation = "owner" | "shared";
 type Project = {
@@ -35,11 +39,14 @@ export function ProjectsModal({
   language,
   activeProjectId,
   onPick,
-  createOnOpen = false,
+  initialTarget = null,
+  onLaunchAgent,
   pickerOnly = false,
 }: {
   visible: boolean;
-  createOnOpen?: boolean;
+  /** Opens straight on the drawer of a project, or of a new one. */
+  initialTarget?: ProjectTarget | null;
+  onLaunchAgent?: (agent: AssistantAgent, projectId: string) => void;
   /** Selector del chat: igual que la web, solo chats sueltos y proyectos raíz. */
   pickerOnly?: boolean;
   onClose: () => void;
@@ -64,9 +71,8 @@ export function ProjectsModal({
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [target, setTarget] = useState<ProjectTarget | null>(null);
+  const { hiddenIds } = useChatProjectVisibility(panelId);
   const [deletingId, setDeletingId] = useState("");
 
   const load = async () => {
@@ -83,8 +89,8 @@ export function ProjectsModal({
   };
 
   useEffect(() => {
-    if (!visible) { setCreating(false); setNewName(""); setSearch(""); setFilter("all"); return; }
-    setCreating(createOnOpen);
+    if (!visible) { setTarget(null); setSearch(""); setFilter("all"); return; }
+    setTarget(initialTarget);
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, panelId, token]);
@@ -142,21 +148,6 @@ export function ProjectsModal({
 
   // Vista por defecto = árbol anidado; al buscar/filtrar = lista plana.
   const showTree = !search.trim() && filter === "all";
-
-  const createProject = async () => {
-    const title = newName.trim();
-    if (!title || saving) return;
-    setSaving(true);
-    try {
-      const result=await luxAssistantProxy(panelId, token, "POST", "/api/ai/projects", { title });
-      if(result==null){setError(t.error);return;}setError("");
-      setNewName("");
-      setCreating(false);
-      await load();
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const remove = (p: Project) => {
     askConfirmation(t.deleteProject, label(p), [
@@ -216,9 +207,15 @@ export function ProjectsModal({
     );
   };
 
+  const drawer = <ProjectDrawer target={visible ? target : null} panelId={panelId} token={token} onLaunchAgent={onLaunchAgent && ((agent, projectId) => { setTarget(null); onLaunchAgent(agent, projectId); onClose(); })}
+    onSaved={() => void load()} onDeleted={id => { setProjects(rows => rows.filter(row => row.id !== id)); if (id === activeProjectId) onPick(""); }}
+    onClose={() => { setTarget(null); if (initialTarget) onClose(); else void load(); }} />;
+  // Always first, so the drawer keeps its place while it closes.
+  if (initialTarget) return <>{drawer}</>;
   if (pickerOnly) {
-    const selectedRoot = rootProjectId(activeProjectId, projects);
+    const selectedRoot = rootProjectId(activeProjectId, projects), root = projects.find(project => project.id === selectedRoot);
     return <>
+      {drawer}
       {confirmation}
       <FormSheet visible={visible} onClose={onClose} title={t.projectsSection} language={language} scrollable={false} fillHeight>
         <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
@@ -229,20 +226,29 @@ export function ProjectsModal({
             <View style={[styles.iconWrap, { backgroundColor: tokens.bgInput, borderColor: tokens.border }]}><Folder size={18} color={!selectedRoot ? tokens.brand : tokens.textMuted} /></View>
             <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>{t.looseChats ?? "Chats sueltos"}</Text>
           </Pressable>
-          {rootProjects(projects).map((project) => (
+          {activeProjectId && activeProjectId !== selectedRoot ? <View style={[styles.row, { backgroundColor: tokens.brandDim }]}>
+            <View style={[styles.iconWrap, { backgroundColor: tokens.bgInput, borderColor: tokens.border }]}><Folder size={18} color={tokens.brand} /></View>
+            <Text style={[styles.rowTitle, { color: tokens.textPrimary, flex: 1 }]}>{projectLocation(activeProjectId, projects).join(" / ")}</Text>
+          </View> : null}
+          {visibleChatProjects(projects, hiddenIds, selectedRoot).map((project) => (
             <Pressable key={project.id} accessibilityLabel={label(project)} onPress={() => { onPick(project.id); onClose(); }}
-              style={[styles.row, selectedRoot === project.id && { backgroundColor: tokens.brandDim }]}>
+              style={[styles.row, activeProjectId === project.id && { backgroundColor: tokens.brandDim }]}>
               <View style={[styles.iconWrap, { backgroundColor: tokens.bgInput, borderColor: tokens.border }]}><Folder size={18} color={selectedRoot === project.id ? tokens.brand : tokens.textMuted} /></View>
               <Text numberOfLines={1} style={[styles.rowTitle, { color: tokens.textPrimary, flex: 1 }]}>{label(project)}</Text>
             </Pressable>
           ))}
+          {root ? <Pressable accessibilityRole="button" onPress={() => setTarget({ id: root.id })} style={[styles.row, { borderTopWidth: 1, borderColor: tokens.border, borderRadius: 0 }]}>
+            <View style={styles.iconWrap0}><Pencil size={16} color={tokens.textMuted} /></View>
+            <Text numberOfLines={1} style={[styles.rowTitle, { color: tokens.textPrimary, flex: 1 }]}>{nativeText("Editar {title}", { title: label(root) }, language)}</Text>
+          </Pressable> : null}
         </ScrollView>
       </FormSheet>
     </>;
   }
 
   return <>
-      {confirmation}
+    {drawer}
+    {confirmation}
     <FormSheet visible={visible} onClose={onClose} title={t.projectsSection} language={language} scrollable={false} fillHeight>
       <View style={styles.root}>
         {error?<Text accessibilityRole="alert" style={{color:tokens.danger}}>{error}</Text>:null}
@@ -260,11 +266,11 @@ export function ProjectsModal({
             />
           </View>
           <Pressable
-            onPress={() => setCreating((v) => !v)}
+            onPress={() => setTarget({})}
             accessibilityLabel={t.newProject}
-            style={[styles.addBtn, { backgroundColor: creating ? tokens.brandDim : tokens.brand, borderColor: tokens.brand }]}
+            style={[styles.addBtn, { backgroundColor: tokens.brand, borderColor: tokens.brand }]}
           >
-            <Plus size={18} color={creating ? tokens.brand : "#fff"} />
+            <Plus size={18} color="#fff" />
           </Pressable>
         </View>
 
@@ -287,27 +293,6 @@ export function ProjectsModal({
             );
           })}
         </View>
-
-        {creating ? (
-          <View style={[styles.createBox, { borderColor: tokens.border, backgroundColor: tokens.bgCardSolid }]}>
-            <TextInput
-              value={newName}
-              onChangeText={setNewName}
-              placeholder={t.projectName}
-              placeholderTextColor={tokens.textMuted}
-              autoFocus
-              onSubmitEditing={() => void createProject()}
-              style={[styles.createInput, { color: tokens.textPrimary, borderColor: tokens.border, backgroundColor: tokens.bgInput }]}
-            />
-            <Pressable
-              onPress={() => void createProject()}
-              disabled={saving || !newName.trim()}
-              style={[styles.createBtn, { backgroundColor: tokens.brand, opacity: saving || !newName.trim() ? 0.6 : 1 }]}
-            >
-              {saving ? <ActivityIndicator size="small" color="#fff" /> : <Check size={16} color="#fff" />}
-            </Pressable>
-          </View>
-        ) : null}
 
         {/* Lista: árbol anidado por defecto, lista plana al buscar/filtrar. */}
         {busy && projects.length === 0 ? (
@@ -339,13 +324,11 @@ const styles = StyleSheet.create({
   chipsRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
   chipText: { fontSize: 12.5, fontWeight: "700" },
-  createBox: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 12, padding: 8 },
-  createInput: { flex: 1, height: 40, borderRadius: 10, borderWidth: 1, paddingHorizontal: 10, fontSize: 14, fontWeight: "600" },
-  createBtn: { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   list: { flex: 1 },
   listContent: { paddingBottom: 12, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 8, paddingVertical: 10, borderRadius: 12 },
+  iconWrap0: { width: 40, alignItems: "center" },
   iconWrap: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   rowMeta: { flex: 1, minWidth: 0 },
   rowTitle: { fontSize: 14.5, fontWeight: "700" },

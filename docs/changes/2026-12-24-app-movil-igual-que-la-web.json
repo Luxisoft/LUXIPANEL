@@ -6,6 +6,8 @@
     "La cámara solo se carga al escanear un código QR; si la versión instalada no la incluye, la app lo explica.",
     "La barra superior, los menús de conversaciones y módulos, y la barra del chat siguen el orden, los iconos y los nombres del panel web.",
     "Notificaciones y Versiones tienen sus pestañas, filtros y estados, y la búsqueda del chat se limita al proyecto abierto.",
-    "Los ajustes del asistente reúnen en General los proyectos visibles, la voz, los avisos, las skills y el contexto del chat con Compactar; pegar una imagen está en Multimedia."
+    "Los ajustes del asistente reúnen en General los proyectos visibles, la voz, los avisos, las skills y el contexto del chat con Compactar; pegar una imagen está en Multimedia.",
+    "Los proyectos se crean y editan en un panel con General, Contexto, Skills, Estructura y Agentes, y el inicio de sesión y los mensajes siguen el diseño de la web.",
+    "Todos los módulos, de Correo, Archivos y Firewall a Hosting, Monitor, Usuarios y Ajustes, tienen las pestañas, tablas, acciones y formularios del panel web."
   ]
 }

@@ -51,6 +51,7 @@ import { AgentTree } from "./AgentTree";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { AgentEditor, emptyDraft, toDraft, toPayload, type DraftAgent } from "./AgentEditor";
 import { RoleEditor, emptyRole, roleToDraft, roleToPayload, type DraftRole } from "./RoleEditor";
+import { ProjectAgents } from "../../assistant/project/ProjectAgents";
 import { TeamEditModal } from "./TeamEditModal";
 import { TeamAddAgentsModal } from "./TeamAddAgentsModal";
 import { TeamTemplatesModal } from "./TeamTemplatesModal";
@@ -78,6 +79,7 @@ function AgentsWorkspace({
   tokens,
   onLaunchAgent,
   initialEditAgentId,
+  projectId,
 }: {
   panelId: string;
   token: string;
@@ -88,12 +90,16 @@ function AgentsWorkspace({
   onLaunchAgent?: (agent: AssistantAgent) => void;
   /** Deep-link: abre el editor de este agente al montar (una sola vez). */
   initialEditAgentId?: string | null;
+  /** Inside a project: its own agents, without choosing a project. */
+  projectId?: string;
 }) {
+  const fixedProject = projectId;
   const str = useMemo(() => agentsStrings(language), [language]);
   const labels = profileCopy(language);
   const profileApi = useMemo(() => mobileProfilesApi(panelId, token), [panelId, token]);
-  const [profileTab, setProfileTab] = useState(initialEditAgentId ? "project" : "bazaar");
-  const [selectedProject, setSelectedProject] = useState("");
+  const [profileTab, setProfileTab] = useState(projectId || initialEditAgentId ? "project" : "bazaar");
+  const [selectedProject, setSelectedProject] = useState(projectId ?? "");
+  const [teamsView, setTeamsView] = useState(false);
   const [editContext, setEditContext] = useState<{ projectId: string; revision: number } | null>(null);
   const [chooseAgent, setChooseAgent] = useState<AssistantAgent | null>(null);
 
@@ -453,10 +459,15 @@ function AgentsWorkspace({
         )}
       </ScrollView>
     );
+  } else if (projectId && !teamsView) {
+    body = <ProjectAgents panelId={panelId} token={token} projectId={projectId} projects={projects} roles={roles} modules={modules}
+      onLaunch={onLaunchAgent} onEdit={agent => void openPrivate(agent)} onCreate={() => { setEditContext(null); setDraft({ ...emptyDraft(), projectIds: [projectId] }); }}
+      onTeams={() => setTeamsView(true)} notice={errBanner} />;
   } else {
     // ── Lista de agentes (agrupada) ──
     body = (
       <ScrollView contentContainerStyle={st.viewPad} nestedScrollEnabled>
+        {projectId ? <BackBar label={str.backToAgents} onBack={() => setTeamsView(false)} tokens={tokens} /> : null}
         <View style={st.toolbar}>
           <Text style={[st.hint, { color: tokens.textMuted, flex: 1, minWidth: 140, paddingHorizontal: 0 }]}>{str.list.description}</Text>
           <View style={st.toolbarBtns}>
@@ -577,10 +588,10 @@ function AgentsWorkspace({
     <View style={{ flex: 1 }}>
       {!draft && <SegmentedControl scroll items={[{ key: "bazaar", label: labels.bazaar }, { key: "mine", label: labels.mine }, { key: "project", label: labels.project }]} value={profileTab} onChange={setProfileTab} />}
       {profileTab === "project" ? <>
-        {!draft && <View style={{ padding: 12, gap: 8 }}><Text style={{ color: tokens.textMuted }}>{labels.privateHint}</Text><Select value={selectedProject} placeholder={labels.choose} options={[{ value: "", label: labels.choose }, ...projects.map(p => ({ value: p.id, label: p.title }))]} onChange={value => { setSelectedProject(value); setError(null); }} /></View>}
+        {!draft && !projectId && <View style={{ padding: 12, gap: 8 }}><Text style={{ color: tokens.textMuted }}>{labels.privateHint}</Text><Select value={selectedProject} placeholder={labels.choose} options={[{ value: "", label: labels.choose }, ...projects.map(p => ({ value: p.id, label: p.title }))]} onChange={value => { setSelectedProject(value); setError(null); }} /></View>}
         {body}
-      </> : <GlobalProfiles key={profileTab} panelId={panelId} token={token} locale={language} mode={profileTab === "mine" ? "mine" : "bazaar"} projects={projects} modules={modules} tokens={tokens} onImported={(id, projectId) => {
-        setSelectedProject(projectId); setProfileTab("project"); agentsEvents.emit();
+      </> : <GlobalProfiles key={profileTab} panelId={panelId} token={token} locale={language} mode={profileTab === "mine" ? "mine" : "bazaar"} projects={projectId ? [...projects].sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId)) : projects} modules={modules} tokens={tokens} onImported={(id, projectId) => {
+        if (!fixedProject) setSelectedProject(projectId); setProfileTab("project"); agentsEvents.emit();
         void profileApi.privateGet(id, projectId).then(result => {
           if (!mounted.current) return;
           setEditContext({ projectId, revision: result.assignment.revision ?? 1 }); setDraft(toDraft(result.agent));

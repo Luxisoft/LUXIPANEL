@@ -143,6 +143,7 @@ export function ServerDataTable<Row>({
   bulkActions = NO_BULK_ACTIONS as unknown as ServerBulkAction<Row>[],
   rowName,
   onBulkDone,
+  onSortChange,
   loading = false,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   onRowAction,
@@ -170,6 +171,8 @@ export function ServerDataTable<Row>({
   rowName?: (row: Row) => string;
   /** Refreshes once, after every selected row was handled. */
   onBulkDone?: () => unknown;
+  /** The server orders the rows: the table shows them as they arrive. */
+  onSortChange?: (sort: ServerSort) => void;
   loading?: boolean;
   pageSizeOptions?: number[];
   onRowAction?: (actionId: string, row: Row) => void;
@@ -198,6 +201,9 @@ export function ServerDataTable<Row>({
   const [searchValues, setSearchValues] = useState<Record<string, string>>(EMPTY_VALUES);
   const [selectValues, setSelectValues] = useState<Record<string, string>>(EMPTY_VALUES);
   const [sort, setSort] = useState<ServerSort>(null);
+  const serverSorted = !!onSortChange, localSort = serverSorted ? null : sort;
+  const sorted = useRef<ServerSort>(null), onSort = useStableFn<[ServerSort], void>(onSortChange ?? noop);
+  useEffect(() => { if (sorted.current !== sort) { sorted.current = sort; onSort(sort); } }, [sort, onSort]);
   const [page, setPage] = useState(0);
   const [localPageSize, setPageSize] = useState(pageSizeOptions[0] ?? 10);
   const pageSize = pageSizeOverride ?? localPageSize;
@@ -225,8 +231,8 @@ export function ServerDataTable<Row>({
   const visibleColumns = useMemo(() => visibleColumnsOf(orderedColumns, hidden), [orderedColumns, hidden]);
 
   const filtered = useMemo(
-    () => filterAndSortRows(rows, columns, filters, debouncedSearch, selectValues, sort),
-    [rows, columns, filters, debouncedSearch, selectValues, sort],
+    () => filterAndSortRows(rows, columns, filters, debouncedSearch, selectValues, localSort),
+    [rows, columns, filters, debouncedSearch, selectValues, localSort],
   );
 
   const total = filtered.length;
@@ -379,7 +385,8 @@ export function ServerDataTable<Row>({
     const action = bulkActions.find(item => `bulk:${item.id}` === id);
     if (!action) return;
     const applicable = selectedRows.filter(row => action.applies?.(row) ?? true);
-    if (applicable.length) setBulk({ action, rows: applicable });
+    if (applicable.length && action.open) action.open(applicable);
+    else if (applicable.length) setBulk({ action, rows: applicable });
     else setNotice({ text: nativeText("Esta acción no se aplica a las filas seleccionadas.", undefined, language), failed: true });
   };
   const confirmBulk = async () => {
@@ -590,7 +597,7 @@ export function ServerDataTable<Row>({
 
       {tableMenu ? <TableRowMenu anchor={tableMenu} heading={nativeText("Con la selección ({count})", { count: selectedCount }, language)} actions={menuItems} tokens={tokens} language={language} onSelect={chooseTableAction} onClose={() => setTableMenu(null)} /> : null}
       <ConfirmationModal visible={!!bulk} language={language} title={bulk?.action.label ?? ""} danger={!!bulk?.action.danger}
-        message={bulk ? [nativeText("Se aplicará «{action}» a {count} elemento(s): {names}.", { action: bulk.action.label, count: bulk.rows.length, names: bulkNames }, language), bulk.action.danger ? nativeText("Esta acción no se puede deshacer.", undefined, language) : ""].filter(Boolean).join(" ") : undefined}
+        message={bulk ? [nativeText("Se aplicará «{action}» a {count} elemento(s): {names}.", { action: bulk.action.label, count: bulk.rows.length, names: bulkNames }, language), bulk.action.danger ? nativeText("Esta acción no se puede deshacer.", undefined, language) : "", bulk.action.warning?.(bulk.rows)].filter(Boolean).join(" ") : undefined}
         confirmLabel={bulk?.action.label ?? ""} cancelLabel={getMessages(language).common.cancel} onCancel={() => setBulk(null)} onConfirm={confirmBulk} />
 
       {/* Menú de acción de fila */}

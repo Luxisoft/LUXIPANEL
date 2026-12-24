@@ -15,11 +15,11 @@ export function TableSettingsContent({ pageSize, pageSizes = [10,25,50,100], onP
 }) {
   const tokens=getThemeTokens(useTheme().theme==="dark"), es=loadSessionState().language.startsWith("es");
   return <View style={{gap:20}}>
-    <View style={{gap:10}}>
+    {pageSizes.length ? <View style={{gap:10}}>
       <Text style={{color:tokens.textPrimary,fontWeight:"600"}}>{es?nativeText("Paginación"):nativeText("Pagination")}</Text>
       <Text style={{color:tokens.textMuted,fontSize:12}}>{es?nativeText("Filas por página"):nativeText("Rows per page")}</Text>
       <View style={{flexDirection:"row",flexWrap:"wrap",gap:4}}>{pageSizes.map(size=><Pressable key={size} accessibilityRole="button" accessibilityLabel={String(size)} accessibilityState={{selected:size===pageSize}} onPress={()=>onPageSize(size)} style={{minHeight:40,paddingHorizontal:12,justifyContent:"center",borderWidth:1,borderRadius:6,borderColor:size===pageSize?tokens.brand:tokens.border,backgroundColor:size===pageSize?tokens.brandDim:tokens.bgInput}}><Text style={{color:size===pageSize?tokens.brand:tokens.textPrimary}}>{size}</Text></Pressable>)}</View>
-    </View>
+    </View> : null}
     {beforeActions}
     {actions.length ? <View style={{gap:10}}>
       <Text style={{color:tokens.textPrimary,fontWeight:"600"}}>{es?nativeText("Acciones a mostrar"):nativeText("Visible actions")}</Text>

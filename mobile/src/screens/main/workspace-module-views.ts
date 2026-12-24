@@ -15,19 +15,19 @@ export const workspaceModuleViews: Record<string, WorkspaceModuleView[]> = {
     v("fail2ban", "Fail2ban", "Fail2ban"),
   ],
   mail: [
-    v("emails", "Correos", "Mail", "accounts"),
-    v("spam-filters", "Antispam", "Spam filters", "settings"),
-    v("track-delivery", "Entrega", "Delivery", "settings"),
-    v("global-filters", "Filtros", "Filters", "settings"),
+    v("emails", "Correos", "Mail"),
+    v("spam-filters", "Antispam", "Spam filters"),
+    v("track-delivery", "Entrega", "Delivery"),
+    v("global-filters", "Filtros", "Filters"),
   ],
   dns: [
     v("overview", "Resumen", "Overview"),
     v("sites", "Sitios", "Sites"),
     v("proxy", "Tráfico", "Traffic"),
-    v("logs", "Registros", "Logs"),
+    v("logs", "Logs", "Logs"),
   ],
   backups: [
-    v("overview", "Estado", "Overview"),
+    v("overview", "Estado de las copias", "Backup status"),
     v("schedules", "Programaciones", "Schedules"),
     v("history", "Historial", "History"),
   ],
@@ -41,8 +41,8 @@ export const workspaceModuleViews: Record<string, WorkspaceModuleView[]> = {
   cloudflare: [
     v("dns", "DNS", "DNS"),
     v("cache", "Caché", "Cache"),
-    v("security", "Seguridad", "Security"),
-    v("access", "Acceso", "Access"),
+    v("security", "SSL / Seguridad", "SSL / Security"),
+    v("access", "Reglas de acceso", "Access rules"),
     v("config", "Configuración", "Settings"),
   ],
   "server-alerts": [
