@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { requireOptionalNativeModule } from "expo";
 import { QrCode } from "lucide-react-native";
 import { answerQrLogin, inspectQrLogin, readLoginQr, type QrLoginError, type QrLoginRequest } from "../api/qrLogin";
 import { useTheme } from "../hooks/useTheme";
@@ -9,6 +9,9 @@ import { getThemeTokens } from "../theme/colors";
 import { Button } from "./ui/Button";
 import { ModuleSettingsDrawer } from "./ui/ModuleSettingsDrawer";
 import { PanelText as Text } from "./ui/PanelText";
+
+/** Loaded when scanning: an app built before the camera was added must still start. */
+const QrCamera = lazy(() => import("./QrCamera"));
 
 type Step = { name: "scan" } | { name: "checking" } | { name: "confirm"; request: QrLoginRequest }
   | { name: "done"; approved: boolean } | { name: "error"; error: QrLoginError | "invalid" };
@@ -27,7 +30,6 @@ export function QrLoginScanner({ visible, onClose, panelId, token, language }: {
 }) {
   const colors = getThemeTokens(useTheme().theme === "dark");
   const t = (text: string) => nativeText(text, undefined, language);
-  const [permission, requestPermission] = useCameraPermissions();
   const [step, setStep] = useState<Step>({ name: "scan" });
   const [sending, setSending] = useState<"approve" | "reject" | null>(null);
   // The camera reports the same code many times a second: only the first counts.
@@ -36,7 +38,6 @@ export function QrLoginScanner({ visible, onClose, panelId, token, language }: {
 
   const restart = () => { session.current += 1; busy.current = false; setSending(null); setStep({ name: "scan" }); };
   useEffect(() => { restart(); }, [visible, panelId]);
-  useEffect(() => { if (visible && permission && !permission.granted && permission.canAskAgain) void requestPermission(); }, [visible, permission?.granted, permission?.canAskAgain]);
 
   const scanned = async (text: string) => {
     if (busy.current) return;
@@ -88,17 +89,8 @@ export function QrLoginScanner({ visible, onClose, panelId, token, language }: {
         </View>
       </>;
     }
-    if (!permission) return <ActivityIndicator color={colors.brand} />;
-    if (!permission.granted) return <>
-      <Text style={text}>{t("Permite usar la cámara para escanear el código.")}</Text>
-      <Button label={t(permission.canAskAgain ? "Permitir cámara" : "Abrir ajustes del teléfono")} onPress={() => void (permission.canAskAgain ? requestPermission() : Linking.openSettings())} />
-    </>;
-    return <>
-      <View style={[styles.camera, { borderColor: colors.border }]}>
-        <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={({ data }) => void scanned(data)} />
-      </View>
-      <Text style={text}>{t("Abre el panel en el PC, elige «Código QR» y apunta aquí.")}</Text>
-    </>;
+    if (!requireOptionalNativeModule("ExpoCamera")) return <Text accessibilityRole="alert" style={text}>{t("Esta versión de la app no puede usar la cámara. Actualízala para escanear el código.")}</Text>;
+    return <Suspense fallback={<ActivityIndicator color={colors.brand} />}><QrCamera onScanned={(data) => void scanned(data)} t={t} /></Suspense>;
   };
   return <ModuleSettingsDrawer visible={visible} onClose={onClose} title={t("Escanear QR para entrar en PC")} language={language} headerIcon={<QrCode size={20} color={colors.brand} />}>
     {visible ? <ScrollView contentContainerStyle={styles.body}>{body()}</ScrollView> : null}
@@ -107,7 +99,6 @@ export function QrLoginScanner({ visible, onClose, panelId, token, language }: {
 
 const styles = StyleSheet.create({
   body: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 20, width: "100%", maxWidth: 480, alignSelf: "center" },
-  camera: { width: "100%", maxWidth: 360, aspectRatio: 1, borderRadius: 16, borderWidth: 1, overflow: "hidden" },
   row: { flexDirection: "row", gap: 16, paddingVertical: 12, borderBottomWidth: 1 },
   actions: { flexDirection: "row", gap: 10, alignSelf: "stretch" },
   fill: { flex: 1 },

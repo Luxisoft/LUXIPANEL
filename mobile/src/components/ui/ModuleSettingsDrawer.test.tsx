@@ -14,6 +14,7 @@ vi.mock("react-native", () => ({ Easing: { in: (fn: unknown) => fn, out: (fn: un
     return { start: (done: any) => { callback = done; if (mocks.autoFinish || options.duration === 0) animation.finish(); }, stop() { animation.stopped = true; callback?.({ finished: false }); } };
   } },
 }));
+vi.mock("../../features/app/Ti", () => ({ Ti: "Icon" }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 20 }) }));
 vi.mock("lucide-react-native", () => ({ Menu: "Icon", Settings2: "Icon", X: "Icon" }));
 vi.mock("../../hooks/useTheme", () => ({ useTheme: () => ({ theme: "dark" }) }));

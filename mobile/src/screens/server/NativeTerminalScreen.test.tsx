@@ -2,6 +2,7 @@ import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({next:0,kill:vi.fn(),dismiss:vi.fn()}));
+vi.mock("../../features/app/Ti", () => ({ Ti: "Icon" }));
 vi.mock("react-native-gesture-handler", () => ({ GestureHandlerRootView: "GestureRoot", ScrollView: "ScrollView" }));
 vi.mock('react-native',()=>({ Easing: { in: (fn: unknown) => fn, out: (fn: unknown) => fn, cubic: "cubic", quad: "quad" }, AccessibilityInfo: { isReduceMotionEnabled: async () => false, addEventListener: () => ({ remove() {} }) },View:'View',Text:'Text',TextInput:'Input',Pressable:'Pressable',ScrollView:'ScrollView',KeyboardAvoidingView:'KAV',Modal:'Modal',Platform:{OS:'android'},Keyboard:{dismiss:mocks.dismiss},useWindowDimensions:()=>({width:390,height:844}),Animated:{View:'AnimatedView',Value:class{interpolate(){return 0;}},timing:()=>({start:(done:any)=>done?.({finished:true}),stop(){}})},StyleSheet:{create:(s:unknown)=>s}}));
 vi.mock('react-native-safe-area-context',()=>({useSafeAreaInsets:()=>({top:24,bottom:20,left:0,right:0})}));

@@ -1,0 +1,8 @@
+{
+  "title": "La app móvil se acerca al panel web",
+  "changes": [
+    "Cada módulo de la app muestra el icono y el título de su sección, y su configuración es la última opción del menú flotante, como en la web.",
+    "Los módulos se actualizan deslizando hacia abajo, sin un botón extra en la cabecera.",
+    "La cámara solo se carga al escanear un código QR; si la versión instalada no la incluye, la app lo explica."
+  ]
+}

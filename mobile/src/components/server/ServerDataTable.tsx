@@ -341,7 +341,9 @@ export function ServerDataTable<Row>({
   const moduleVisible = useContext(NativeModuleContext)?.visible ?? true;
   const moduleActions = useContext(ModuleActionsContext);
   const owner = useRef(Symbol("table")).current;
-  useEffect(() => moduleVisible ? moduleActions?.claim(owner) : undefined, [moduleActions, moduleVisible, owner]);
+  const selection = useRef(selectedRows);
+  selection.current = selectedRows;
+  useEffect(() => moduleVisible ? moduleActions?.claim(owner, () => selection.current) : undefined, [moduleActions, moduleVisible, owner]);
   const ownsActions = useSyncExternalStore(moduleActions?.subscribe ?? noSubscription, () => moduleActions?.owner()) === owner;
   const mainActions = ownsActions ? moduleActions!.actions() : [];
   const [tableMenu, setTableMenu] = useState<TableMenuAnchor | null>(null);

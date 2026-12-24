@@ -27,6 +27,9 @@ import { workspaceModuleViews } from "../../screens/main/workspace-module-views"
 import { ModuleSettingsDrawer, SettingsColumns, SettingsSectionBody } from "../ui/ModuleSettingsDrawer";
 import { createModuleSettingsStore, ModuleSettingsPagesContext, RegisteredModuleSettingsPage, type ModuleSettingsPage } from "./module-settings-pages";
 import { settingsSections } from "./module-settings-layout";
+import { Ti } from "../../features/app/Ti";
+import { moduleIcon, tabIcon } from "./module-icons";
+import { ModuleAiBar, type ModuleAiBarOptions } from "./ModuleAiBar";
 import type { GatewayGuardCode } from "../../api/serverApi";
 
 export function ServerModuleScreen({
@@ -49,6 +52,7 @@ export function ServerModuleScreen({
   settingsPages = [],
   contentContainerStyle,
   showExtras = true,
+  aiBar,
   children,
 }: {
   title: string;
@@ -73,6 +77,8 @@ export function ServerModuleScreen({
   settingsPages?: ModuleSettingsPage[];
   contentContainerStyle?: StyleProp<ViewStyle>;
   showExtras?: boolean;
+  /** Question to the assistant at the foot of the module; the marked rows travel with it. */
+  aiBar?: ModuleAiBarOptions | null;
   children: React.ReactNode;
 }) {
   const moduleContext = useContext(NativeModuleContext);
@@ -106,10 +112,16 @@ export function ServerModuleScreen({
   const selectedView = moduleContext?.selectedView ?? views?.[0]?.id;
   const contentContext = views && moduleContext ? { ...moduleContext, selectedView } : moduleContext;
   const activeKey = activeTab ?? selectedView;
-  const currentTab = headerTabs?.find(tab => tab.key === activeKey);
   const compactNav = useCompactDrawerNav();
-  const hasNav = (headerTabs?.length ?? 0) > 1;
-  const nav = hasNav ? <DrawerNav label={title} items={headerTabs!} value={activeKey} onChange={onTabChange ?? moduleContext?.selectView ?? (() => {})} /> : null;
+  const moduleId = moduleContext?.moduleId;
+  const navItems: SegmentItem[] = headerTabs?.length
+    ? headerTabs.map(tab => ({ ...tab, icon: tab.icon ?? <Ti name={tabIcon(moduleId, tab.key)} /> }))
+    : [{ key: "", label: title, icon: <Ti name={moduleIcon(moduleId)} /> }];
+  const currentTab = navItems.find(tab => tab.key === activeKey) ?? navItems[0];
+  const openSettings = onSettings ?? (pages.length ? () => setSettingsOpen(true) : undefined);
+  const hasNav = navItems.length + (openSettings ? 1 : 0) > 1;
+  const nav = hasNav ? <DrawerNav label={title} items={navItems} value={currentTab.key} onChange={key => { if (key) (onTabChange ?? moduleContext?.selectView)?.(key); }}
+    settings={openSettings ? { label: nativeText("Configuración", undefined, language), onPress: openSettings } : undefined} /> : null;
   const actionsStore = useMemo(createModuleActionsStore, []);
   const tableOwnsActions = !!useSyncExternalStore(actionsStore.subscribe, actionsStore.owner);
   const scroll = useRef<ScrollView>(null);
@@ -150,9 +162,9 @@ export function ServerModuleScreen({
     <ModuleUiContext.Provider value={true}>
     <ModuleSettingsPagesContext.Provider value={settingsStore}>
     <View style={{ flex: 1, minHeight: 0, backgroundColor: tokens.bgPrimary, paddingTop: moduleContext?.insideWorkspace || moduleContext?.insideModuleDrawer ? 0 : insets.top }}>
-      <NativeModuleHeader title={currentTab?.label ?? title} icon={currentTab?.icon} onClose={onBack}
+      <NativeModuleHeader title={currentTab.label} icon={currentTab.icon} onClose={onBack}
         backButton={!moduleContext?.insideModuleDrawer && !moduleContext?.insideWorkspace}
-        onSettings={onSettings ?? (pages.length ? () => setSettingsOpen(true) : undefined)} onRefresh={onRefresh} refreshing={refreshing}
+        onRefresh={fill ? onRefresh : undefined} refreshing={refreshing}
         actions={tableOwnsActions ? undefined : actions} titleAction={guardMessage ? null : titleAction}
       />
       <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
@@ -185,6 +197,7 @@ export function ServerModuleScreen({
       </ModuleSettingsDrawer> : null}
       </NativeModuleContext.Provider>
       </View>
+      {aiBar && !guardMessage ? <ModuleAiBar {...aiBar} moduleTitle={title} selection={actionsStore.selection} /> : null}
     </View>
     </ModuleSettingsPagesContext.Provider>
     </ModuleUiContext.Provider>

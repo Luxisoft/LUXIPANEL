@@ -10,6 +10,8 @@ vi.mock("../../hooks/useTheme", () => ({ useTheme: () => ({ theme: "dark" }) }))
 vi.mock("../../theme/colors", () => ({ getThemeTokens: () => ({ brand: "#1f8b67", border: "#333" }), withAlpha: (color: string) => color, readableTextOn: () => "#fff" }));
 vi.mock("../../lib/session-state", () => ({ loadSessionState: () => ({ language: "es" }) }));
 vi.mock("../../i18n", () => ({ getMessages: () => ({ common: { close: "Cerrar" }, serverTable: { retry: "Reintentar" } }) }));
+vi.mock("../../features/app/Ti", () => ({ Ti: "Icon" }));
+vi.mock("./ModuleAiBar", () => ({ ModuleAiBar: "AiBar" }));
 vi.mock("../ui/Button", () => ({ Button: "Button" }));
 vi.mock("./LiveDataStatus", () => ({ LiveDataStatus: "LiveDataStatus" }));
 vi.mock("../../screens/server/native-extras/NativeModuleExtras", () => ({ NativeModuleExtras: () => null }));
@@ -21,17 +23,20 @@ import { WorkspaceModuleSection } from "../../screens/main/WorkspaceModuleSectio
 let tree: ReactTestRenderer;
 afterEach(async () => { if (tree) await act(async () => tree.unmount()); vi.clearAllMocks(); });
 const press = async (label: string) => act(async () => tree.root.findAllByType("Pressable" as any).find(node => node.props.accessibilityLabel === label)!.props.onPress());
-const openSection = async (label: string) => { await press("Abrir menú"); await press(label); };
+// The last menu belongs to the topmost drawer.
+const openMenu = async () => act(async () => tree.root.findAllByType("Pressable" as any).filter(node => node.props.accessibilityLabel === "Abrir menú").at(-1)!.props.onPress());
+const openSection = async (label: string) => { await openMenu(); await press(label); };
 const header = () => tree.root.findByProps({ testID: "native-module-header" });
 const headerTitle = () => header().findAll(node => node.props.accessibilityRole === "header").at(-1)!.props.children;
 
-it.each(["users", "files", "cron", "mail", "monitor", "hosting", "backups", "databases", "firewall", "cloudflare", "dns", "webhooks", "expo", "obsidian", "settings", "modules", "preferences", "codebase-graph", "repository-store", "module-dev", "project-map", "server-alerts"])("omits the update strip in %s while keeping manual refresh", async (moduleId) => {
+it.each(["users", "files", "cron", "mail", "monitor", "hosting", "backups", "databases", "firewall", "cloudflare", "dns", "webhooks", "expo", "obsidian", "settings", "modules", "preferences", "codebase-graph", "repository-store", "module-dev", "project-map", "server-alerts"])("refreshes %s by pulling, without an update strip or button", async (moduleId) => {
   const refresh = vi.fn();
   await act(async () => { tree = create(<NativeModuleContext.Provider value={{ key: `box:${moduleId}`, panelId: "box", moduleId, visible: true }}>
     <ServerModuleScreen title={moduleId} onBack={() => {}} onRefresh={refresh}><React.Fragment /></ServerModuleScreen>
   </NativeModuleContext.Provider>); });
   expect(tree.root.findAllByType("LiveDataStatus" as any)).toHaveLength(0);
-  await press("Actualizar");
+  expect(header().findAllByProps({ accessibilityLabel: "Actualizar" })).toHaveLength(0);
+  await act(async () => tree.root.findByProps({ testID: "native-module-content" }).props.refreshControl.props.onRefresh());
   expect(refresh).toHaveBeenCalledOnce();
 });
 
@@ -50,8 +55,9 @@ it("names the active section in the title bar and opens the others from a floati
   await openSection("Grupos");
   expect(headerTitle()).toBe("Grupos");
   expect(tree.root.findAllByProps({ testID: "drawer-nav-menu" })).toHaveLength(0);
-  await press("Configuración"); await press("Actualizar"); await press("Cerrar");
-  expect(settings).toHaveBeenCalledOnce();expect(refresh).toHaveBeenCalledOnce();expect(close).toHaveBeenCalledOnce();
+  expect(header().findAllByProps({ accessibilityLabel: "Configuración" })).toHaveLength(0);
+  await openSection("Configuración"); await press("Cerrar");
+  expect(settings).toHaveBeenCalledOnce();expect(close).toHaveBeenCalledOnce();
   expect(mocks.dismiss).toHaveBeenCalled();
 });
 
@@ -118,11 +124,11 @@ it("switches workspace sections from the menu, keeps drafts, and disables dialog
   expect(mocks.mounts).toHaveBeenCalledOnce();
 });
 
-it("opens module settings from the header and keeps their navigation separate from the body",async()=>{
+it("opens module settings from the last entry of the menu, even with a single view, and keeps their navigation separate from the body",async()=>{
  const close=vi.fn();
  await act(async()=>{tree=create(<NativeModuleContext.Provider value={{key:"box:backups",visible:true,insideWorkspace:true}}><ServerModuleScreen title="Copias" onBack={close} settingsPages={[{key:"local",label:"Local",content:React.createElement("LocalSettings")},{key:"cloud",label:"Nube",content:React.createElement("CloudSettings")}]}><React.Fragment/></ServerModuleScreen></NativeModuleContext.Provider>);});
  expect(tree.root.findAllByProps({testID:"module-settings-drawer"})).toHaveLength(0);
- await press("Configuración");
+ await openSection("Configuración");
  expect(tree.root.findByProps({testID:"module-settings-columns"}).props.style.flexDirection).toBe("row");
  expect(tree.root.findAllByType("LocalSettings" as any)).toHaveLength(1);
  expect(tree.root.findAllByType("CloudSettings" as any)).toHaveLength(0);

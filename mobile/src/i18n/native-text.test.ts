@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import text from './native/text.json';
 import errors from './native/errors.json';
+import { parityTexts } from './native/parity';
 import { LOCALES, normalizeLocale } from './locales';
 import { nativeText } from './native-text';
 import { saveSessionState } from '../lib/session-state';
@@ -10,7 +11,7 @@ import { serviceExtras } from '../screens/server/native-extras/services';
 
 const placeholders=(s:string)=>[...s.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).sort();
 it('provides all 11 languages and preserves the parameters of every new message',()=>{
- for(const [source,row]of Object.entries(text))for(const {code}of LOCALES){
+ for(const [source,row]of Object.entries({...text,...parityTexts}))for(const {code}of LOCALES){
   expect(row[code],`${source} / ${code}`).toBeTruthy();
   expect(placeholders(row[code]),`${source} / ${code}`).toEqual(placeholders(row.es));
  }

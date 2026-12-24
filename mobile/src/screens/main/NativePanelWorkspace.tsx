@@ -631,8 +631,8 @@ export function WorkspaceSurface({
   };
   const badge = (count: number) => count > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{count > 99 ? "99+" : count}</Text></View> : null;
   const context = useMemo(
-    () => ({ key: connection.id, visible: active, insideWorkspace: true, openModule: open }),
-    [connection.id, active],
+    () => ({ key: connection.id, visible: active, insideWorkspace: true, openModule: open, canAsk: access.has("assistant") }),
+    [connection.id, active, access],
   );
   const button = (label: string, icon: React.ReactNode, action: () => void) => (
     <Pressable
