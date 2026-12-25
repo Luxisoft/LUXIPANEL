@@ -1,8 +1,10 @@
 const chat = {
   "pageTitle": "বার্তা",
   "newConversation": "নতুন কথোপকথন",
+  "newShort": "নতুন",
   "searchPlaceholder": "খুঁজুন...",
   "emptyConversations": "আপনার এখনও কোনো কথোপকথন নেই।",
+  "noResults": "কোনো ফলাফল নেই।",
   "selectConversation": "একটি কথোপকথন বেছে নিন বা নতুন একটি শুরু করুন।",
   "emptyThread": "প্রথম বার্তাটি পাঠান।",
   "composerPlaceholder": "একটি বার্তা লিখুন...",

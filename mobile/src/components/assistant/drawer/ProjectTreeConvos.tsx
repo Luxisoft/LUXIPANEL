@@ -7,10 +7,11 @@
 // más conversaciones pertenece al scroll del drawer, no a este árbol.
 import React from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { ChevronRight, Folder, MessageSquare, Plus } from "lucide-react-native";
+import { ChevronRight, Folder, MessageSquare, Pencil, Plus } from "lucide-react-native";
 import type { AssistantAgent, Conversation } from "../../../features/assistant/types";
 import { withAlpha, type ThemeTokens } from "../../../theme/colors";
 import { flattenProjectTreeChats, LOOSE_GROUP_ID, type ProjectTreeEntry, type ProjectTreeNode } from "../../assistant-settings/agents/conversation-grouping";
+import { nativeText } from "../../../i18n/native-text";
 import type { AssistantStrings } from "../types";
 import { PulseDot } from "./PulseDot";
 import { TimelineRowRN } from "./TimelineRow";
@@ -20,7 +21,7 @@ import { styles } from "./ProjectTreeConvos.styles";
 /** Cabecera colapsable de una carpeta (proyecto o "Chats sueltos"): chevron +
  *  icono + indicadores live/sin-revisar + nombre + pill de conteo + botón "+"
  *  (nueva conversación en esa carpeta). Espejo RN de `ProjectGroupHeader` web. */
-export function ProjectGroupHeaderRN({ name, count, isOpen, loose, convos, liveIds, onToggle, onNewChat, t, tokens }: {
+export function ProjectGroupHeaderRN({ name, count, isOpen, loose, convos, liveIds, onToggle, onNewChat, onEdit, t, tokens }: {
   name: string;
   count: number;
   isOpen: boolean;
@@ -29,6 +30,7 @@ export function ProjectGroupHeaderRN({ name, count, isOpen, loose, convos, liveI
   liveIds: Set<string>;
   onToggle: () => void;
   onNewChat?: () => void;
+  onEdit?: () => void;
   t: AssistantStrings;
   tokens: ThemeTokens;
 }) {
@@ -48,6 +50,11 @@ export function ProjectGroupHeaderRN({ name, count, isOpen, loose, convos, liveI
           <Text style={[styles.treeCountText, { color: tokens.textMuted }]}>{count}</Text>
         </View>
       </Pressable>
+      {onEdit ? (
+        <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel={nativeText("Editar {title}", { title: name })} hitSlop={6} style={styles.treeGroupHeadAdd}>
+          <Pencil size={14} color={tokens.textMuted} />
+        </Pressable>
+      ) : null}
       {onNewChat ? (
         <Pressable onPress={onNewChat} accessibilityLabel={t.newChat} hitSlop={6} style={styles.treeGroupHeadAdd}>
           <Plus size={15} color={tokens.textMuted} />
@@ -61,7 +68,7 @@ export function ProjectGroupHeaderRN({ name, count, isOpen, loose, convos, liveI
  *  "Chats sueltos" + carpetas raíz); anidado = chats propios + subcarpetas. */
 export function ProjectTreeConvos({
   entries, projectTitleById, agentById, expanded, activeId, liveIds, top = true,
-  onToggle, onNewLoose, onNewProjectChat, onOpen, onDelete, onRename, onTogglePin, t, tokens,
+  onToggle, onNewLoose, onNewProjectChat, onEditProject, onOpen, onDelete, onRename, onTogglePin, t, tokens,
 }: {
   entries: ProjectTreeEntry<Conversation>[];
   projectTitleById: Map<string, string>;
@@ -73,6 +80,7 @@ export function ProjectTreeConvos({
   onToggle: (projectId: string) => void;
   onNewLoose: () => void;
   onNewProjectChat: (projectId: string) => void;
+  onEditProject?: (projectId: string) => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
@@ -102,6 +110,7 @@ export function ProjectTreeConvos({
           liveIds={liveIds}
           onToggle={() => onToggle(node.projectId)}
           onNewChat={() => onNewProjectChat(node.projectId)}
+          onEdit={onEditProject ? () => onEditProject(node.projectId) : undefined}
           t={t}
           tokens={tokens}
         />
@@ -119,6 +128,7 @@ export function ProjectTreeConvos({
                 onToggle={onToggle}
                 onNewLoose={onNewLoose}
                 onNewProjectChat={onNewProjectChat}
+                onEditProject={onEditProject}
                 onOpen={onOpen}
                 onDelete={onDelete}
                 onRename={onRename}

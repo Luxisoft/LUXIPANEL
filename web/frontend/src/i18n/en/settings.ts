@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "Panel settings",
-    "subtitle": "Global LuxiPanel configuration",
-    "autosave": "Auto-save"
+    "subtitle": "Global LuxiPanel configuration"
   },
   "tabs": {
     "general": "General",
@@ -124,20 +123,20 @@ const settings = {
       "r2Hint": "Account-level R2 credential reused by Backups: set the keys once here and just pick a bucket in Backups.",
       "s3Hint": "S3 credential reused by Backups: set the keys once here and just pick a bucket in Backups."
     },
-    "connector": {
-      "connect": "Save and connect",
-      "disconnect": "Disconnect",
-      "connected": "Connected",
-      "configured": "Configured",
-      "notConnected": "Not connected",
-      "unavailable": "Requires the AI Agents module enabled",
-      "setupGuide": "Setup guide"
-    },
     "help": {
       "tabConfig": "Configure",
       "tabHelp": "Help",
       "openLink": "Open link",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "Go to dashboard.hcaptcha.com, create a site and add this panel's domain.",
+            "Copy the site key and your account's secret key.",
+            "Paste both in the \"Configure\" tab and save."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "hCaptcha dashboard"
+        },
         "cloudflare": {
           "steps": [
             "Go to dash.cloudflare.com → \"My Profile\" → \"API Tokens\".",
@@ -157,15 +156,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Expo access tokens"
         },
-        "openclaw": {
-          "steps": [
-            "Go to openclaw.ai and sign in.",
-            "Generate or copy your API key from the OpenClaw dashboard.",
-            "Paste it in \"Configure\" (adjust the endpoint and default model if they differ)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "Go to github.com → \"Settings\" → \"Developer settings\" → \"Personal access tokens\".",
@@ -174,15 +164,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "GitHub tokens"
-        },
-        "bitninja": {
-          "steps": [
-            "Go to the BitNinja panel (admin.bitninja.io) and sign in.",
-            "Copy your License Key from the licenses/servers section.",
-            "Paste it in \"Configure\"."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [
@@ -306,6 +287,11 @@ const settings = {
       "verifying": "Verifying...",
       "btnManage": "Manage"
     },
+    "qr": {
+      "name": "QR code",
+      "desc": "Sign in on a computer by scanning a code with the LUXIPANEL app, when it is already signed in to this server.",
+      "note": "Needs another active method."
+    },
     "twoFaStatus": {
       "groupTitle": "2FA status for this account",
       "badgeDisabled": "Disabled",
@@ -316,11 +302,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "Cache engines per module",
-    "sectionDesc1": "Status and adjustment of scheduled collection on the client server.",
-    "sectionDescBold": "Active/Inactive derives from the parent module",
+    "intro": "The panel keeps a copy of each module's data so it opens faster. Here you choose how many seconds pass between updates of that copy. Turn modules on or off in {link}.",
     "modulesLink": "Modules",
-    "sectionDesc2": ": disabling a module turns off its collection; re-enabling it reschedules it. Only frequency is adjusted here. DataTables read pre-formed data from dedicated Redis on that server; if it is off or very stale it falls back to plain JSON.",
     "loading": "Loading…",
     "tableHeaders": {
       "module": "Module / collection",
@@ -331,9 +314,7 @@ const settings = {
       "duration": "Duration",
       "size": "Size",
       "hitRatio": "Hit ratio"
-    },
-    "managedInPre": " (managed in ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -429,7 +410,6 @@ const settings = {
     "saving": "Saving…",
     "savedStatus": "{module}/{collection} updated",
     "saveError": "Error saving {module}/{collection}: {message}",
-    "loadedSummary": "{count} cacheable collections in {modules} modules. Changes apply at the next collector cycle (≤60s).",
     "loadError": "Error: {message}"
   },
   "labels": {

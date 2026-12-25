@@ -346,6 +346,9 @@ const entries = [
     entry: "src/scripts/extracted/pages/login-define-vars-script1.ts",
     outfile: "public/scripts/extracted/pages/login-define-vars-script1.js",
     target: "es2020",
+    // Bundles its local login-qr module; shared runtime files stay external.
+    bundle: true,
+    external: ["/scripts/extracted/lib/*", "/scripts/extracted/vendor/*"],
   },
   {
     // Pure theme-CSS builder shared with the SSR runtime (layout-context).
@@ -696,11 +699,6 @@ const entries = [
     target: "es2020",
     bundle: true,
     external: ["/scripts/extracted/lib/*"],
-  },
-  {
-    entry: "src/scripts/extracted/pages/panel/bitninja/index-script1.ts",
-    outfile: "public/scripts/extracted/pages/panel/bitninja/index-script1.js",
-    target: "es2020",
   },
   {
     entry: "src/scripts/extracted/pages/panel/hosting/index-script1.ts",

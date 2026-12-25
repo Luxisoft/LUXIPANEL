@@ -57,7 +57,15 @@ const backups = {
     "title": "Выбрать папку",
     "btnUp": "Вверх",
     "btnCancel": "Отмена",
-    "btnSelect": "Использовать эту папку"
+    "btnSelect": "Использовать эту папку",
+    "search": "Поиск папки…",
+    "open": "Открыть",
+    "choose": "Выбрать",
+    "added": "Добавлена",
+    "add": "Добавить ({n})",
+    "count": "Выбрано: {n}",
+    "nameColumn": "Папка",
+    "noMatches": "Нет совпадений"
   },
   "backupSources": {
     "title": "Что резервировать",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "Базы данных",
     "dbAll": "Все",
     "dbPick": "Выбрать…",
-    "dbChoose": "Выбрать базы данных",
-    "dbNone": "Ничего не выбрано",
+    "dbSearch": "Поиск базы данных…",
+    "dbCount": "Выбрано: {n}",
+    "dbRequired": "Выберите хотя бы одну базу данных.",
+    "dbUnavailable": "недоступна",
+    "dbMissing": "Одна из выбранных баз данных больше недоступна. Проверьте выбор.",
+    "dbRetry": "Повторить",
     "labelMail": "Почта (vmail + Postfix/Dovecot)",
     "labelPanelConfig": "Конфигурация панели",
     "foldersTitle": "Папки",
     "addFolder": "Добавить папку",
     "noFolders": "Папки не выбраны"
-  },
-  "dbPickerDialog": {
-    "title": "Выбрать базы данных",
-    "loading": "Загрузка…",
-    "btnCancel": "Отмена",
-    "btnSelect": "Применить выбор",
-    "btnRetry": "Повторить",
-    "unavailableSelection": "Одна из выбранных баз данных больше недоступна. Проверьте выбор."
   },
   "storagesSection": {
     "subtitle": "Облачные хранилища для резервных копий (S3 / Cloudflare R2).",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(нет подпапок)",
     "noDbEngines": "Активных СУБД не обнаружено.",
     "noDatabases": "(нет баз данных)",
-    "noneSelected": "Ничего не выбрано",
     "noSchedules": "Нет расписаний"
   },
   "labels": {

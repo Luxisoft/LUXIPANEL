@@ -62,8 +62,8 @@ export const KNOWN_SERVICES: KnownService[] = [
   { unit: "systemd-resolved", label: "systemd-resolved", module: "monitor" },
 
   // ---- Containers ----
-  { unit: "docker", label: "docker", module: "openclaw", pkg: { apt: ["docker.io"], dnf: ["docker"], yum: ["docker"], apk: ["docker"], pacman: ["docker"] } },
-  { unit: "containerd", label: "containerd", module: "openclaw", pkg: { apt: ["containerd"], dnf: ["containerd"], yum: ["containerd"], apk: ["containerd"], pacman: ["containerd"] } },
+  { unit: "docker", label: "docker", module: "hosting", pkg: { apt: ["docker.io"], dnf: ["docker"], yum: ["docker"], apk: ["docker"], pacman: ["docker"] } },
+  { unit: "containerd", label: "containerd", module: "hosting", pkg: { apt: ["containerd"], dnf: ["containerd"], yum: ["containerd"], apk: ["containerd"], pacman: ["containerd"] } },
 ];
 
 /** O(1) lookup by unit name. */

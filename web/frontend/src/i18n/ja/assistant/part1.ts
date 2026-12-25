@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "トークン使用量、ストレージ、履歴を確認します。",
       "servers": "アシスタントが接続できる登録済みサーバーを管理します。",
       "access": "プロバイダーごとのクイックアクセスと利用可能権限を管理します。",
-      "general": "全般設定：既定のタブと新規チャットのプロバイダー/モデル。"
-    },
-    "general": {
-      "defaultProviderTitle": "既定のプロバイダー",
-      "defaultProviderDescription": "新規の単発チャットおよびプロジェクトチャットを開くプロバイダー。",
-      "defaultEffortTitle": "既定の推論レベル",
-      "defaultEffortDescription": "新しいチャットの初期レベルです。自動を選ぶと自動で設定されます。",
-      "savePreferenceError": "設定を保存できませんでした。もう一度お試しください。",
-      "defaultModelTitle": "既定のモデル",
-      "defaultModelDescription": "新規チャットのコンポーザーの初期モデル。Auto はターンごとにルーターが選択します。",
-      "useActiveProvider": "アクティブなプロバイダーを使用",
-      "autoModel": "自動"
+      "general": "全般設定と既定のタブ。"
     },
     "graphCard": {
       "label": "コードグラフ",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "この質問は送信されていません。確認してもう一度送信してください。",
     "agentShortcuts": {
       "heading": "プロジェクトのエージェント",
       "description": "エージェントを選択するか、下にメッセージを入力してください。",
@@ -187,30 +177,22 @@ const assistantPart1 = {
     "typeMessage": "下にメッセージを入力してください。",
     "typeMessageAttach": "下にメッセージを入力してください · 📎でファイルを添付できます。",
     "attachmentModal": {
-      "titleMenu": "ファイルを添付",
       "titleServer": "サーバーから選択",
-      "menuDescription": "自分の端末からファイルをアップロードするか、接続中のサーバー上で探すかを選択してください。",
       "serverDescription": "{provider}{modelSuffix} と互換性のあるファイルをサーバー上で1つ以上選択してください。",
       "close": "閉じる",
       "allowedFormats": "許可されている形式: {formats}。",
       "fromComputerTitle": "端末からアップロード",
-      "fromComputerDescription": "ローカルのファイル選択を開いて、端末からファイルを添付します。",
       "fromServerTitle": "サーバーから選ぶ",
-      "fromServerDescription": "フォルダをたどり、結果を絞り込んで、1つ以上のファイルを選択します。",
-      "back": "戻る",
       "upFolder": "上のフォルダへ",
       "searchPlaceholder": "ファイルまたはフォルダを検索…",
       "selectedCount": "{count} 件選択",
-      "modeLabel": "モード {mode}",
       "nameColumn": "名前",
       "selectColumn": "選択",
       "loading": "読み込み中…",
-      "emptyFolder": "このフォルダに結果はありません。",
-      "unsupportedMime": "このプロバイダーには非対応です",
+      "emptyFolder": "フォルダーも対応ファイルもありません。",
       "open": "開く",
       "choose": "選ぶ",
       "footerServer": "添付する前に複数のファイルを選択できます。",
-      "footerMenu": "選択内容は現在の composer に追加されます。",
       "cancel": "キャンセル",
       "attaching": "添付中…",
       "attach": "{count} 件を添付",
@@ -288,6 +270,7 @@ const assistantPart1 = {
     "pagerPrev": "前のページ",
     "pagerNext": "次のページ",
     "sttStop": "ディクテーションを停止",
+    "aiSelectionSaveError": "選択したAIを保存できませんでした。もう一度お試しください。",
     "sttStart": "音声でディクテーション",
     "cancelAudio": "オーディオをキャンセル",
     "sendAudio": "オーディオを送信",
@@ -740,33 +723,6 @@ const assistantPart1 = {
     "snippetsHelp": "このプロジェクトのチャットで利用できるターミナルSnippetsを事前にフィルターします。カテゴリを選び、必要に応じてそのカテゴリのタグを選択してください。カテゴリなし＝フィルターなし。",
     "snippetsNoAccess": "ターミナルSnippetsを読み込めませんでした（ターミナル権限が必要です）。",
     "snippetsNoTags": "このカテゴリにはタグがありません。"
-  },
-  "officeConnectors": {
-    "statusConnected": "接続済み",
-    "statusError": "エラー",
-    "statusConfigured": "設定済み",
-    "statusDisconnected": "未接続",
-    "connectFailed": "接続できませんでした",
-    "disconnectFailed": "切断できませんでした",
-    "managerTitle": "オフィスツールを接続",
-    "close": "閉じる",
-    "managerHint": "ツールを接続すると、チャット画面（添付ボタンの隣）にボタンが表示され、ファイルを参照・添付できます。",
-    "howToConfigure": "{name} の設定方法",
-    "reconfigure": "再設定",
-    "disconnect": "切断",
-    "connect": "接続",
-    "requiredMark": " *",
-    "cancel": "キャンセル",
-    "connecting": "接続中…",
-    "saveAndConnect": "保存して接続",
-    "loadFilesFailed": "ファイルを読み込めませんでした",
-    "attachFailed": "ファイルを添付できませんでした",
-    "searchPlaceholder": "{name} を検索…",
-    "search": "検索",
-    "loading": "読み込み中…",
-    "noResults": "結果なし。",
-    "openFolder": "フォルダを開く",
-    "attachToChat": "チャットに添付"
   }
 } as const;
 

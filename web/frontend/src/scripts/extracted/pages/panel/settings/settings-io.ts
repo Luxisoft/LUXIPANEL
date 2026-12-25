@@ -461,6 +461,7 @@ export async function loadBackupSection() {
 
   document.getElementById("backup-restore-section")?.classList.toggle("hidden", !hasBackup);
   document.getElementById("no-backup-notice")?.classList.toggle("hidden", hasBackup);
+  document.getElementById("btn-restore-backup")?.toggleAttribute("hidden", !hasBackup);
   if (!hasBackup) return;
 
   const bRes = await api.get<any>("/api/backups");

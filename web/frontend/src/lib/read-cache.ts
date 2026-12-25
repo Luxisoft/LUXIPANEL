@@ -77,7 +77,7 @@ export function browserReadCache() {
     };
     host[slot] = cache;
     for (const event of ["luxipanel:session-started", "luxipanel:target-changed", "luxipanel:logout", "luxipanel:session-ended", "luxipanel:permissions-changed",
-      "lxp:assistant:agents-updated", "lxp:assistant:projects-updated", "lxp:assistant:connectors-updated", "lxp:assistant:conversations-updated"]) {
+      "lxp:assistant:agents-updated", "lxp:assistant:projects-updated", "lxp:assistant:conversations-updated"]) {
       globalThis.addEventListener(event, cache.clear);
     }
   }

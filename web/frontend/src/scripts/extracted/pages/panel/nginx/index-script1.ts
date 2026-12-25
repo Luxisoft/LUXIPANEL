@@ -9,7 +9,7 @@ import { DATATABLE_EVENTS } from "/scripts/extracted/lib/datatable-events.js";
 import { runBulkAction, type BulkDetail } from "/scripts/extracted/lib/bulk-action.js";
 import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
 import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
-const upstreamPages = createTablePages({ tableId: "nginx-upstreams-table", events: window, scope: resolveTargetScope, reload: () => loadUpstreams(), field: "auto", rowKey: row => JSON.stringify([row.name,row.file]) });
+const upstreamPages = createTablePages({ tableId: "nginx-upstreams-table", events: window, scope: resolveTargetScope, reload: () => loadUpstreams(), field: "auto", aliases: { _search: "concat:name,servers,site" }, rowKey: row => JSON.stringify([row.name,row.file]) });
 const sitePages = createTablePages({ catalog:["name","ssl"], aliases:{estado:"enabled"}, values:()=>({estado:{[t("labels.active","Activo")]:"true",[t("labels.inactive","Inactivo")]:"false"},ssl:{[t("labels.yes","Sí")]:"true",[t("labels.no","No")]:"false"}}), tableId: "nginx-sites-table", events: window, scope: resolveTargetScope, reload: () => loadSites(), field: "auto", rowKey: row => row.name });
 
 const { loadI18n, t, fmt } = createPageI18n("nginx-i18n");
@@ -581,7 +581,11 @@ async function loadUpstreams() {
   if (res.code === "TARGET_SCOPE_CHANGED") return;
   if (scope !== resolveTargetScope() || !document.getElementById("nginx-tabs")) return;
   const data = unwrap(res) || [];
-  publish(UPSTREAMS_TABLE, data.map((u: any) => ({ _rowKey: JSON.stringify([u.name, u.file]), name: u.name, servers: (u.servers || []).join(", "), file: u.file })));
+  publish(UPSTREAMS_TABLE, data.map((u: any) => {
+    const servers = (u.servers || []).join(", ");
+    return { _rowKey: JSON.stringify([u.name, u.file]), _search: [u.name, servers, u.site].join(" "), name: u.name, kind: u.kind ?? "pool",
+      servers, balance: u.balance ?? "—", ssl: String(!!u.ssl), file: u.site ?? u.file };
+  }));
 }
 
 // ═══ SSL ═══
@@ -925,21 +929,29 @@ function init() {
   }, { signal });
 
   // Reverse proxy
-  if (upstreamsWrap && upstreamsWrap.querySelectorAll(".proxy-up-row").length === 0) addUpstreamRow();
-  document.getElementById("proxy-add-upstream")?.addEventListener("click", () => addUpstreamRow(), { signal });
-  document.getElementById("proxy-preview-btn")?.addEventListener("click", async () => {
-    const res = await api.post<{ ok?: boolean }>("/api/nginx/proxy/preview", collectProxy());
-    const data = unwrap(res);
-    document.getElementById("proxy-preview")!.textContent = data?.content ?? errMsg(res, t("toasts.errorPreview", "No se pudo previsualizar"));
+  const dlgProxy = document.getElementById("dialog-proxy") as HTMLDialogElement | null;
+  document.getElementById("btn-new-proxy")?.addEventListener("click", () => {
+    (document.getElementById("form-proxy") as HTMLFormElement).reset();
+    document.getElementById("proxy-error")!.classList.add("hidden");
+    upstreamsWrap?.replaceChildren();
+    addUpstreamRow();
+    dlgProxy?.showModal();
   }, { signal });
+  document.getElementById("proxy-close")?.addEventListener("click", () => dlgProxy?.close(), { signal });
+  document.getElementById("proxy-cancel")?.addEventListener("click", () => dlgProxy?.close(), { signal });
+  document.getElementById("proxy-add-upstream")?.addEventListener("click", () => addUpstreamRow(), { signal });
   document.getElementById("form-proxy")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const errBox = document.getElementById("proxy-error")!;
     errBox.classList.add("hidden");
     const cfg = collectProxy();
     if (!cfg.domain || cfg.upstreams.length === 0) { errBox.textContent = t("errors.domainAndUpstreamRequired", "Dominio y al menos un upstream son obligatorios"); errBox.classList.remove("hidden"); return; }
+    const submit = document.getElementById("proxy-submit") as HTMLButtonElement;
+    if (submit.disabled) return;
+    submit.disabled = true;
     const res = await api.post<{ ok?: boolean }>("/api/nginx/proxy", cfg);
-    if (res.ok && (res.data?.ok ?? true)) { toast(t("toasts.proxyCreated", "Reverse proxy creado")); void loadUpstreams(); void loadSites(); }
+    submit.disabled = false;
+    if (res.ok && (res.data?.ok ?? true)) { dlgProxy?.close(); toast(t("toasts.proxyCreated", "Reverse proxy creado")); void loadUpstreams(); void loadSites(); }
     else { errBox.textContent = errMsg(res, t("errors.errorCreateProxy", "No se pudo crear el proxy")); errBox.classList.remove("hidden"); }
   }, { signal });
 

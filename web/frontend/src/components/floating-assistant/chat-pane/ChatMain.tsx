@@ -29,30 +29,30 @@ import { useCopyToClipboard } from "@/lib/use-copy-to-clipboard";
 import { AgentAvatar } from "../AgentAvatar";
 import { RoleChip } from "../AgentInfoChips";
 import { ProviderIcon } from "../ProviderIcon";
-import { LOOSE_GROUP_ID } from "../conversation-grouping";
 import { START_TILES, iconForSuggestion } from "./helpers";
 const TurnView = lazy(() => import("./turn-view").then(module => ({ default: module.TurnView })));
 const CompactionDivider = lazy(() => import("./ask-permission").then(module => ({ default: module.CompactionDivider })));
 import { conversationInProjectScope, projectScopeIds } from "./project-search";
 import { type ChatPaneVM } from "./use-chat-pane";
-import { chatUiState } from "../chat-ui-state";
-import { ChatNavbar } from "./ChatNavbar";
+import { effortFromLabel, effortLabel } from "../reasoning-effort";
+import { ChatNavbar, useChatNavbarTarget } from "./ChatNavbar";
 import { useIsMobile } from "./use-is-mobile";
 import { projectLocation } from "./project-location";
-import { useChatProjectVisibility, visibleChatProjects } from "../chat-project-visibility";
+import { assistantMenuTarget, useProjectPicker } from "./use-project-picker";
 import { ProjectAgentShortcuts } from "./ProjectAgentShortcuts";
 import { useAgentShortcutActivity } from "./use-agent-shortcut-activity";
 import type { AssistantAgent } from "../assistant-api";
 
 const PROMPT_EFFORTS: Record<string, string[]> = {
   default: [],
-  claude: ["Auto", "Low", "Medium", "High", "Extra"],
+  claude: ["Auto", "Low", "Medium", "High", "Extra", "Max"],
   codex: ["Auto", "Low", "Medium", "High", "Extra", "Max"],
   grok: ["Auto", "Low", "Medium", "High", "Extra"],
 };
 
 export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentImages: ReadonlyMap<string, string> }) {
   const mobileNavigation = useIsMobile(1024);
+  const navbarTarget = useChatNavbarTarget();
   const { welcomeTitle, agentMarket: marketMessages } = useAssistantI18n();
   const { copied: chatIdCopied, copy: copyChatId } = useCopyToClipboard();
   const [userInitials, setUserInitials] = useState<string | null>(null);
@@ -94,7 +94,6 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
     dragActive,
     editMessage,
     editQueuedMessage,
-    fileInputRef,
     hasMore,
     headerAgent,
     isMobile,
@@ -102,7 +101,6 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
     leaderAgent,
     leaderConv,
     listOpen,
-    looseTreeActions,
     live,
     loadMore,
     loadingMore,
@@ -121,7 +119,6 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
     onChatDragOver,
     onChatDrop,
     onCloseDrawer,
-    onFilesPicked,
     onKeyDown,
     onPaste,
     onScrollerScroll,
@@ -144,11 +141,8 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
     setDraft,
     setEditorPath,
     setListOpen,
-    setModalProject,
     setMobileListOpen,
     setPlusMenuOpen,
-    setSelectedModel,
-    setSelectedEffort,
     setSlashIndex,
     setVoiceActive,
     slashIndex,
@@ -171,7 +165,7 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
 
   const realtime = useRealtimeVoice({
     enabled: voiceEnabled && !!voice?.realtimeEnabled, canStart: !agentInputBlocked, chatKey, conversationId: activeId,
-    contextKey: JSON.stringify([provider, activeId ? vm.activeMeta?.agentId ?? currentAgentId : currentAgentId, vm.effectiveProjectId]),
+    contextKey: JSON.stringify([activeId ? vm.activeMeta?.agentId ?? currentAgentId : currentAgentId, vm.effectiveProjectId]),
     refresh: (key, id) => chatEngine.refreshVoiceHistory(key, id),
     ensureConversation: async (accept) => {
       if (agentInputBlocked) throw new Error(marketMessages.historical);
@@ -198,19 +192,7 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
   useEffect(() => () => promptDictation.cancel(), [chatKey, promptDictation.cancel]);
 
   const scopedProjectIds = useMemo(() => projectScopeIds(currentProjectId, projects), [currentProjectId, projects]);
-  const { hiddenIds: hiddenProjectIds } = useChatProjectVisibility();
-  const selectedRootProject = useMemo(() => {
-    const byId = new Map(projects.map((project) => [project.id, project]));
-    let project = currentProjectId ? byId.get(currentProjectId) : undefined;
-    const seen = new Set<string>();
-    while (project?.parentId) {
-      if (seen.has(project.id)) return null;
-      seen.add(project.id);
-      project = byId.get(project.parentId);
-    }
-    return project ?? null;
-  }, [currentProjectId, projects]);
-  const rootProjects = visibleChatProjects(projects, hiddenProjectIds, selectedRootProject?.id);
+  const { picker: projectPicker, selectedRootProject } = useProjectPicker(vm);
   const shortcutProjectIds = useMemo(() => {
     if (!selectedRootProject || !projectTeam) return [];
     return [...projectScopeIds(selectedRootProject.id!, projects)];
@@ -451,35 +433,12 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
         </div>
 
         {(() => {
+          // The left menu owns the project; the mobile button row owns the agent.
+          // Without them (embedded or floating chat) both stay in the composer.
+          const projectInMenu = !!assistantMenuTarget(active);
+          const agentInNavbar = active && mobileNavigation && !!navbarTarget;
           const toolbarPickers: PromptBarPicker[] = [
-            {
-              key: "project", label: ct.projects?.heading ?? "Proyecto",
-              value: currentProjectId ?? LOOSE_GROUP_ID,
-              icon: <i className="ti ti-folder text-sm opacity-80" aria-hidden />,
-              options: [
-                { key: LOOSE_GROUP_ID, name: ct.looseChats ?? "Chats sueltos" },
-                ...(currentProjectId && currentProjectId !== selectedRootProject?.id ? [{
-                  key: currentProjectId,
-                  name: projectLocation(currentProjectId, projects).join(" / "),
-                }] : []),
-                ...rootProjects.map(project => ({ key: project.id, name: project.title })),
-              ],
-              onChange: key => {
-                const nextId = key === LOOSE_GROUP_ID ? null : key;
-                if (nextId === currentProjectId) return;
-                if (nextId) looseTreeActions.onNewProjectChat(nextId);
-                else looseTreeActions.onNewLoose();
-              },
-              action: selectedRootProject ? {
-                label: formatAssistantMessage(ct.editProjectNamed ?? "Editar {title}", { title: selectedRootProject.title }),
-                icon: <i className="ti ti-pencil text-sm" aria-hidden />,
-                onSelect: () => setModalProject(selectedRootProject),
-              } : undefined,
-              before: !mobileNavigation ? <>
-                {terminalAvailable && <button type="button" data-search-target="chat-prompt-terminal" onClick={() => window.__lxpFloatingTerminalAPI?.requestOpen()} className="prompt-bar__tool" aria-label={ct.openTerminal ?? "Terminal"} title={ct.openTerminal ?? "Terminal"}><i className="ti ti-terminal-2 text-base" aria-hidden /></button>}
-                <button type="button" data-search-target="chat-prompt-multimedia" onClick={() => setBrowserOpen(true)} className="prompt-bar__tool" aria-label={ct.multimedia ?? "Multimedia"} title={ct.multimedia ?? "Multimedia"}><i className="ti ti-photo text-base" aria-hidden /></button>
-              </> : undefined,
-            },
+            ...(projectInMenu ? [] : [projectPicker]),
             ...(projectTeam && agentCatalogReady ? [{
               key: "agent", label: ct.chatsWithAgents ?? "Agentes IA",
               value: currentAgentId ?? "",
@@ -513,6 +472,7 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
           ];
           {/* Single action slot to the right of the pill: renders exactly ONE of
               record-bar / stop / send / mic / disabled-send by priority. */}
+          const efforts = mode === "api" || provider === "codex" || provider === "claude" ? (PROMPT_EFFORTS[provider] ?? PROMPT_EFFORTS.default) : PROMPT_EFFORTS.default;
           const cycleExecutionMode = () => {
             const modes: ApprovalMode[] = ["manual", "auto", "plan"];
             void onApprovalModeChange?.(modes[(modes.indexOf(approvalMode) + 1) % modes.length]);
@@ -596,7 +556,7 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
                 </button>
               )}
               {!streaming && backgroundRunning ? <span className="inline-flex h-6 items-center gap-1 text-amber-500" title={ct.backgroundRunningTitle ?? "La tarea sigue ejecutándose en el servidor"}><i className="ti ti-cloud-cog" aria-hidden />{ct.inBackground ?? "en background"}</span> : null}
-              {locationNames.length > 0 && (
+              {!mobileNavigation && locationNames.length > 0 && (
                 <nav className="lxp-chat-project-path" title={locationLabel} aria-label="Ruta del proyecto">
                   <ol>{locationNames.map((name, index) => <li key={`${index}:${name}`}>
                     {index > 0 && <span aria-hidden="true">/</span>}
@@ -608,7 +568,7 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
           </>;
           const composerNode = (
           <>
-          {active && mobileNavigation && <ChatNavbar project={toolbarPickers[0]} terminalAvailable={terminalAvailable}
+          {agentInNavbar && <ChatNavbar target={navbarTarget} agent={toolbarPickers.find(picker => picker.key === "agent")} terminalAvailable={terminalAvailable}
             terminalLabel={ct.openTerminal ?? "Terminal"} multimediaLabel={ct.multimedia ?? "Multimedia"}
             onTerminal={() => window.__lxpFloatingTerminalAPI?.requestOpen()} onMultimedia={() => setBrowserOpen(true)} />}
           <div className="lxp-chat-composer relative border-t border-border p-3 shrink-0 space-y-2">
@@ -655,13 +615,12 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
 
           {attachError && <p className="lxp-chat-alert lxp-chat-alert--attachment" role="alert">⚠ {attachError}</p>}
 
-          {support.enabled && <input ref={fileInputRef} type="file" multiple accept={support.acceptAttr} className="hidden" onChange={(event) => void onFilesPicked(event.target.files)} />}
           {!!currentAgentId && !agentCatalogReady && (vm.agentCatalogError
             ? <div role="alert" className="flex items-center justify-center gap-2 text-sm"><span>{marketMessages.error}</span><button type="button" className="min-h-11 rounded-md border border-border px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" onClick={vm.retryAgentCatalog}>{marketMessages.retry}</button></div>
             : <p role="status" className="text-center text-sm text-muted-foreground">{marketMessages.loading}</p>)}
           {historicalOnly && <p role="status" className="text-center text-sm text-muted-foreground">{marketMessages.historical}</p>}
           <PromptBar
-            key={`${provider}:${currentAgent?.id ?? "loose"}`}
+            key={currentAgent?.id ?? "loose"}
             className="lxp-chat-prompt"
             mobileLayout={mobileNavigation}
             readOnly={agentInputBlocked}
@@ -673,36 +632,33 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
             sources={[]}
             settingsLabel={ct.advancedSettings ?? "Configuración avanzada"}
             onOpenSettings={() => window.dispatchEvent(new CustomEvent("luxipanel:assistant-settings-open"))}
-            toolbarPickers={toolbarPickers.map(picker => picker.key === "project" ? { ...picker, before: undefined } : picker)}
+            toolbarPickers={agentInNavbar ? toolbarPickers.filter(picker => picker.key !== "agent") : toolbarPickers}
             headerPickerKeys={["project", "agent"]}
             headerControls={composerHeader}
             onCycleExecutionMode={cycleExecutionMode}
-            toolbarLeading={toolbarPickers[0]?.before}
+            toolbarLeading={!mobileNavigation ? <>
+                {terminalAvailable && <button type="button" data-search-target="chat-prompt-terminal" onClick={() => window.__lxpFloatingTerminalAPI?.requestOpen()} className="prompt-bar__tool" aria-label={ct.openTerminal ?? "Terminal"} title={ct.openTerminal ?? "Terminal"}><i className="ti ti-terminal-2 text-base" aria-hidden /></button>}
+                <button type="button" data-search-target="chat-prompt-multimedia" onClick={() => setBrowserOpen(true)} className="prompt-bar__tool" aria-label={ct.multimedia ?? "Multimedia"} title={ct.multimedia ?? "Multimedia"}><i className="ti ti-photo text-base" aria-hidden /></button>
+            </> : undefined}
             toolbarControls={<>
               {<button type="button" data-execution-mode={approvalMode} className="prompt-bar__pick" aria-keyshortcuts="Shift+Tab" title={`${executionLabel} · Shift+Tab`} onClick={cycleExecutionMode}><i className="ti ti-shield-check" aria-hidden /><span aria-live="polite">{executionLabel}</span></button>}
             </>}
             inputLeading={mobileNavigation ? null : <a href="/panel/preferences#pref-profile" className="prompt-bar__profile-avatar" aria-label={`${ct.openProfile ?? "Abrir perfil"}${userInitials ? ` (${userInitials})` : ""}`} title={ct.openProfile ?? "Abrir perfil"}><span aria-hidden="true">{userInitials ?? <i className="ti ti-user" aria-hidden="true" />}</span></a>}
             commands={SLASH_COMMANDS.map((command) => ({ key: command.cmd, name: command.cmd, description: command.desc }))}
             models={[
-              { key: "", name: currentAgent?.model && provider === currentAgent.providerId && modelOptions.includes(currentAgent.model) ? `${ct.agentBadgeModel ?? "Agente"} · ${currentAgent.model}` : (ct.modelAuto ?? "Auto") },
+              { key: "", name: ct.modelAuto ?? "Auto" },
               ...modelOptions.map((name) => ({ key: name, name })),
             ]}
             defaultModel={modelOptions.includes(selectedModel) ? selectedModel : ""}
-            onModelChange={(value) => {
-              setSelectedModel(value);
-              chatUiState.patchConversationChoice(provider, activeId, { model: value });
-            }}
-            efforts={mode === "api" || provider === "codex" || provider === "claude" ? (PROMPT_EFFORTS[provider] ?? PROMPT_EFFORTS.default) : PROMPT_EFFORTS.default}
+            onModelChange={(value) => vm.onModelChange?.(value)}
+            efforts={efforts}
             effortLabels={{ Auto: ct.modelAuto ?? "Auto", Low: ct.reasoningLow ?? "Bajo", Medium: ct.reasoningMedium ?? "Medio", High: ct.reasoningHigh ?? "Alto", Extra: ct.reasoningExtra ?? "Extra", Max: ct.reasoningMax ?? "Max" }}
             effortTitle={ct.reasoningEffort ?? "Esfuerzo"}
             effortHelp={ct.reasoningEffortHelp ?? "Un nivel más alto dedica más tiempo al razonamiento antes de responder"}
             reasoningLabel={ct.reasoning ?? "razonamiento"}
             automaticReasoningLabel={ct.reasoningAuto ?? "razonamiento automático"}
-            defaultEffort={selectedEffort}
-            onEffortChange={(value) => {
-              setSelectedEffort(value);
-              chatUiState.patchConversationChoice(provider, activeId, { effort: value });
-            }}
+            defaultEffort={efforts.includes(effortLabel(selectedEffort)) ? effortLabel(selectedEffort) : efforts.at(-1)}
+            onEffortChange={(value) => vm.onEffortChange?.(effortFromLabel(value))}
             realtime={realtime.active || (!agentInputBlocked && voiceEnabled && voice?.realtimeEnabled) ? realtime : undefined}
             onAudioPhaseChange={onAudioPhaseChange}
             onDictate={!agentInputBlocked && voiceEnabled && !voice?.realtimeEnabled && canHoldRecord ? promptDictation.dictate : undefined}
@@ -713,9 +669,9 @@ export function ChatMain({ vm, attachmentImages }: { vm: ChatPaneVM; attachmentI
             stopDictationLabel={ct.sttStop ?? "Detener dictado"}
             dictateHint={`${ct.sttStart ?? "Dictar por voz"} · OpenAI`}
             externalAttachmentCount={attachments.length}
-            onSend={(text, detail) => { if (agentInputBlocked) return; const level = detail.effort ?? "Auto"; return send(text, { ...(detail.recording ? { attachmentsOverride: [detail.recording], queue: true } : {}), reasoningEffort: level === "Extra" ? "xhigh" : level === "Auto" ? undefined : level.toLowerCase() as "low" | "medium" | "high" | "max" }); }}
+            onSend={(text, detail) => { if (agentInputBlocked) return; return send(text, detail.recording ? { attachmentsOverride: [detail.recording], queue: true } : {}); }}
             onStop={() => chatEngine.stop(chatKey)}
-            onQueue={agentInputBlocked ? undefined : () => void send(undefined, { queue: true, reasoningEffort: selectedEffort === "Extra" ? "xhigh" : selectedEffort === "Auto" ? undefined : selectedEffort.toLowerCase() as "low" | "medium" | "high" | "max" })}
+            onQueue={agentInputBlocked ? undefined : () => void send(undefined, { queue: true })}
             queueLabel={ct.queueMessage ?? "Encolar mensaje"}
             busy={streaming || backgroundRunning}
             width={780}

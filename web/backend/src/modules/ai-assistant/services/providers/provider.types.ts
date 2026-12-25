@@ -86,6 +86,9 @@ export interface ProviderRunOptions {
    *  cached system prefix (claude API) or concatenated (other providers) so it
    *  never invalidates the cache. */
   systemContext?: string;
+  /** Turns answered by ANOTHER provider since this one last replied. A CLI that
+   *  resumes its own session needs them; a full-transcript launch ignores it. */
+  resumeCatchUp?: string;
   tools: AgentTool[];
   /** AbortController.signal — providers should pass it to fetch() and PTY spawns. */
   signal?: AbortSignal;

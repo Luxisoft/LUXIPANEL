@@ -75,10 +75,7 @@ const nginx = {
     "labelWebSocket": "WebSocket",
     "labelForceHttps": "HTTPS বাধ্যতামূলক করুন",
     "btnPreview": "প্রিভিউ",
-    "btnCreate": "তৈরি করুন",
-    "previewHeading": "প্রিভিউ",
-    "previewPlaceholder": "তৈরি কনফিগারেশন দেখতে «প্রিভিউ» চাপুন।",
-    "tableTitle": "upstreams"
+    "btnCreate": "তৈরি করুন"
   },
   "ssl": {
     "heading": "SSL/TLS সার্টিফিকেট",
@@ -321,12 +318,19 @@ const nginx = {
     },
     "upstreams": {
       "columns": {
-        "name": "পুল",
+        "name": "নাম",
+        "kind": "ধরন",
         "servers": "সার্ভার",
+        "ssl": "HTTPS",
         "file": "ফাইল"
       },
       "filters": {
-        "searchUpstream": "পুল খুঁজুন…"
+        "search": "ডোমেইন, সার্ভার বা ফাইল খুঁজুন…"
+      },
+      "badges": {
+        "direct": "সরাসরি",
+        "pool": "গ্রুপ",
+        "other": "অন্যান্য"
       }
     }
   }

@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { styles } from "./PanelEditorModal.styles";
 import { Check, Unplug, Search, Trash2, X } from "lucide-react-native";
 import type { PanelTaxonomy, SshKeyOption } from "../api/client";
@@ -65,11 +65,11 @@ export function PanelEditorPanel({
   const SWIPE_THRESHOLD = 64;
   const touchStartRef = React.useRef<{ x: number; y: number } | null>(null);
 
-  const ipRef = React.useRef<TextInput>(null);
-  const accessUrlRef = React.useRef<TextInput>(null);
-  const sshUsernameRef = React.useRef<TextInput>(null);
-  const sshPrivateKeyRef = React.useRef<TextInput>(null);
-  const sshPassphraseRef = React.useRef<TextInput>(null);
+  const ipRef = React.useRef<TextInputInstance>(null);
+  const accessUrlRef = React.useRef<TextInputInstance>(null);
+  const sshUsernameRef = React.useRef<TextInputInstance>(null);
+  const sshPrivateKeyRef = React.useRef<TextInputInstance>(null);
+  const sshPassphraseRef = React.useRef<TextInputInstance>(null);
 
   React.useEffect(() => {
     if (!panelEditor.open) return;
@@ -90,7 +90,7 @@ export function PanelEditorPanel({
     if (!field) return;
     const targetTab = FIELD_TAB[field];
     if (targetTab && targetTab !== activeTab) setActiveTab(targetTab);
-    const refByField: Record<string, React.RefObject<TextInput | null>> = {
+    const refByField: Record<string, React.RefObject<TextInputInstance | null>> = {
       ip: ipRef,
       accessUrl: accessUrlRef,
       sshUsername: sshUsernameRef,

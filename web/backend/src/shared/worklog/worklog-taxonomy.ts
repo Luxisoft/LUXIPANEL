@@ -52,7 +52,6 @@ const MODULE_TAXONOMY: Record<string, ModuleTaxonomy> = {
   firewall: { category: "security", stacks: ["ufw"] },
   ssl: { category: "security", stacks: ["certbot"] },
   certbot: { category: "security", stacks: ["certbot"] },
-  bitninja: { category: "security", stacks: [] },
   "security-audit": { category: "security", stacks: [] },
   "secret-rotation": { category: "security", stacks: [] },
   sudo: { category: "security", stacks: [] },
@@ -81,7 +80,6 @@ const MODULE_TAXONOMY: Record<string, ModuleTaxonomy> = {
   "system-deps": { category: "maintenance", stacks: [] },
   // AI
   "ai-assistant": { category: "ai_assisted", stacks: [] },
-  openclaw: { category: "ai_assisted", stacks: [] },
   // Access
   ssh: { category: "access", stacks: [] },
   auth: { category: "access", stacks: [] },

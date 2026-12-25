@@ -27,7 +27,6 @@ import {
 } from "lucide-react-native";
 import type { ThemeTokens } from "../../../theme/colors";
 import type { Messages } from "../../../i18n/messages";
-import { ProviderIcon } from "../../ProviderIcon";
 import { Button } from "../../ui/Button";
 import { Select } from "../../ui/Select";
 import { SegmentedControl } from "../../ui/SegmentedControl";
@@ -39,7 +38,7 @@ import { s } from "../styles";
 import { LoadState } from "../parts";
 import type {
   AssistantAgent, AgentRole, AgentTeam, AgentTeamPayload, AgentResolvedModule,
-  AssistantProject, AssistantSkill, RegisteredServerView, AssistantProviderId,
+  AssistantProject, AssistantSkill, RegisteredServerView,
 } from "../types";
 import {
   agentsApi, agentRolesApi, agentTeamsApi, modulesApi, projectsApi, skillsApi, registeredServersApi,
@@ -52,6 +51,7 @@ import { AgentTree } from "./AgentTree";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { AgentEditor, emptyDraft, toDraft, toPayload, type DraftAgent } from "./AgentEditor";
 import { RoleEditor, emptyRole, roleToDraft, roleToPayload, type DraftRole } from "./RoleEditor";
+import { ProjectAgents } from "../../assistant/project/ProjectAgents";
 import { TeamEditModal } from "./TeamEditModal";
 import { TeamAddAgentsModal } from "./TeamAddAgentsModal";
 import { TeamTemplatesModal } from "./TeamTemplatesModal";
@@ -79,6 +79,7 @@ function AgentsWorkspace({
   tokens,
   onLaunchAgent,
   initialEditAgentId,
+  projectId,
 }: {
   panelId: string;
   token: string;
@@ -89,12 +90,16 @@ function AgentsWorkspace({
   onLaunchAgent?: (agent: AssistantAgent) => void;
   /** Deep-link: abre el editor de este agente al montar (una sola vez). */
   initialEditAgentId?: string | null;
+  /** Inside a project: its own agents, without choosing a project. */
+  projectId?: string;
 }) {
+  const fixedProject = projectId;
   const str = useMemo(() => agentsStrings(language), [language]);
   const labels = profileCopy(language);
   const profileApi = useMemo(() => mobileProfilesApi(panelId, token), [panelId, token]);
-  const [profileTab, setProfileTab] = useState(initialEditAgentId ? "project" : "bazaar");
-  const [selectedProject, setSelectedProject] = useState("");
+  const [profileTab, setProfileTab] = useState(projectId || initialEditAgentId ? "project" : "bazaar");
+  const [selectedProject, setSelectedProject] = useState(projectId ?? "");
+  const [teamsView, setTeamsView] = useState(false);
   const [editContext, setEditContext] = useState<{ projectId: string; revision: number } | null>(null);
   const [chooseAgent, setChooseAgent] = useState<AssistantAgent | null>(null);
 
@@ -454,10 +459,15 @@ function AgentsWorkspace({
         )}
       </ScrollView>
     );
+  } else if (projectId && !teamsView) {
+    body = <ProjectAgents panelId={panelId} token={token} projectId={projectId} projects={projects} roles={roles} modules={modules}
+      onLaunch={onLaunchAgent} onEdit={agent => void openPrivate(agent)} onCreate={() => { setEditContext(null); setDraft({ ...emptyDraft(), projectIds: [projectId] }); }}
+      onTeams={() => setTeamsView(true)} notice={errBanner} />;
   } else {
     // ── Lista de agentes (agrupada) ──
     body = (
       <ScrollView contentContainerStyle={st.viewPad} nestedScrollEnabled>
+        {projectId ? <BackBar label={str.backToAgents} onBack={() => setTeamsView(false)} tokens={tokens} /> : null}
         <View style={st.toolbar}>
           <Text style={[st.hint, { color: tokens.textMuted, flex: 1, minWidth: 140, paddingHorizontal: 0 }]}>{str.list.description}</Text>
           <View style={st.toolbarBtns}>
@@ -578,10 +588,10 @@ function AgentsWorkspace({
     <View style={{ flex: 1 }}>
       {!draft && <SegmentedControl scroll items={[{ key: "bazaar", label: labels.bazaar }, { key: "mine", label: labels.mine }, { key: "project", label: labels.project }]} value={profileTab} onChange={setProfileTab} />}
       {profileTab === "project" ? <>
-        {!draft && <View style={{ padding: 12, gap: 8 }}><Text style={{ color: tokens.textMuted }}>{labels.privateHint}</Text><Select value={selectedProject} placeholder={labels.choose} options={[{ value: "", label: labels.choose }, ...projects.map(p => ({ value: p.id, label: p.title }))]} onChange={value => { setSelectedProject(value); setError(null); }} /></View>}
+        {!draft && !projectId && <View style={{ padding: 12, gap: 8 }}><Text style={{ color: tokens.textMuted }}>{labels.privateHint}</Text><Select value={selectedProject} placeholder={labels.choose} options={[{ value: "", label: labels.choose }, ...projects.map(p => ({ value: p.id, label: p.title }))]} onChange={value => { setSelectedProject(value); setError(null); }} /></View>}
         {body}
-      </> : <GlobalProfiles key={profileTab} panelId={panelId} token={token} locale={language} mode={profileTab === "mine" ? "mine" : "bazaar"} projects={projects} modules={modules} tokens={tokens} onImported={(id, projectId) => {
-        setSelectedProject(projectId); setProfileTab("project"); agentsEvents.emit();
+      </> : <GlobalProfiles key={profileTab} panelId={panelId} token={token} locale={language} mode={profileTab === "mine" ? "mine" : "bazaar"} projects={projectId ? [...projects].sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId)) : projects} modules={modules} tokens={tokens} onImported={(id, projectId) => {
+        if (!fixedProject) setSelectedProject(projectId); setProfileTab("project"); agentsEvents.emit();
         void profileApi.privateGet(id, projectId).then(result => {
           if (!mounted.current) return;
           setEditContext({ projectId, revision: result.assignment.revision ?? 1 }); setDraft(toDraft(result.agent));
@@ -736,16 +746,11 @@ function AgentCard({
 
       {/* Badges secundarios */}
       <View style={[s.rowStart, { justifyContent: "center", borderTopWidth: 1, borderTopColor: tokens.border, paddingTop: 8, marginTop: 4 }]}>
-        <View style={[s.badge, { backgroundColor: tokens.bgSecondary, flexDirection: "row", alignItems: "center", gap: 4 }]}>
-          <ProviderIcon id={a.providerId} size={11} color={tokens.textSecondary} />
-          <Text style={[s.badgeText, { color: tokens.textSecondary }]}>{a.providerId}</Text>
-        </View>
-        {a.model ? <Pill tokens={tokens}>{a.model}</Pill> : null}
         <Pill tokens={tokens}>{a.allowedTools == null ? str.allTools : formatStr(str.toolsCount, { count: a.allowedTools.length })}</Pill>
         {a.agentMode === "multi" ? (
           <View style={[s.badge, { backgroundColor: "#8b5cf620", flexDirection: "row", alignItems: "center", gap: 4 }]}>
             <Users size={11} color="#8b5cf6" />
-            <Text style={[s.badgeText, { color: "#8b5cf6" }]}>{`×${a.multiAgentCount ?? 3}${(a.providerIds?.length ?? 0) > 0 ? ` ·${(a.providerIds?.length ?? 0) + 1}p` : ""}`}</Text>
+            <Text style={[s.badgeText, { color: "#8b5cf6" }]}>{`×${a.multiAgentCount ?? 3}`}</Text>
           </View>
         ) : null}
         {parentName ? (

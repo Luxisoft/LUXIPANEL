@@ -7,7 +7,7 @@ import type { Messages } from "../../i18n/messages";
 import { Select } from "../ui/Select";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { s } from "./styles";
-import { SectionHead, ToggleRow } from "./parts";
+import { SettingsSection, ToggleRow } from "./parts";
 
 type T = Messages["assistantSettings"];
 type TtsProvider = "api" | "cli" | "minimax-cli";
@@ -77,8 +77,7 @@ export function VoiceSettings({
   const anyCapability = !!caps.stt || !!caps.tts;
 
   return (
-    <View style={[s.card, { backgroundColor: tokens.bgInput, borderColor: tokens.border }]}>
-      <SectionHead title={tx.voiceTitle} desc={tx.voiceDesc} tokens={tokens} />
+    <SettingsSection icon="microphone" title={tx.voiceTitle} description={tx.voiceDesc} tokens={tokens}>
       <ToggleRow
         label={tx.voiceEnable}
         value={enabled}
@@ -131,7 +130,7 @@ export function VoiceSettings({
           ) : null}
         </>
       ) : null}
-    </View>
+    </SettingsSection>
   );
 }
 

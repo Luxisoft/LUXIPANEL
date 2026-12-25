@@ -460,7 +460,7 @@ export function useMainTabController({
         // la transición a `dashboard` — el estado en memoria ya se sembró dentro
         // de `savePanelsCache` antes de tocar el disco.
         void savePanelsCache(userEmail, { panels: list, invitations: data.invitations });
-        // Sondeo de estado en vivo: diferido (InteractionManager) + por lotes,
+        // Sondeo de estado en vivo: diferido (requestIdleCallback) + por lotes,
         // así no compite con la entrada. Si aun así notas congelación, revisa que
         // el depurador de JS NO esté conectado (serializa todo el JS en dev).
         void runPanelStatusChecks(list);

@@ -13,6 +13,7 @@
  * pantallas siguen importándolos desde `./ServerDataTable` como hasta ahora.
  */
 import type { ReactNode } from "react";
+import type { BulkResult } from "../../lib/bulk-action";
 
 export type ServerColumn<Row> = {
   id: string;
@@ -35,8 +36,29 @@ export type ServerFilter<Row> =
       match: (row: Row, value: string) => boolean;
     };
 
-export type ServerRowAction = { id: string; label: string; icon?: ReactNode; danger?: boolean };
-export type ServerQuickAction = { id: string; label: string; icon?: ReactNode; danger?: boolean };
+export type ServerRowAction<Row = unknown> = {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  danger?: boolean;
+  disabled?: boolean;
+  /** Rows that offer the action; every row by default. */
+  applies?(row: Row): boolean;
+};
+/** Applied to every selected row after a single confirmation. */
+export type ServerBulkAction<Row> = {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  danger?: boolean;
+  /** Rows the action makes sense for; the others are left out. */
+  applies?: (row: Row) => boolean;
+  run: (row: Row) => Promise<BulkResult>;
+  /** Takes the rows to a form of its own (a value to apply), instead of the common confirmation. */
+  open?: (rows: Row[]) => void;
+  /** Extra line of the confirmation, for what the marked rows imply. */
+  warning?: (rows: Row[]) => string | undefined;
+};
 
 export type ServerSort = { id: string; dir: "asc" | "desc" } | null;
 

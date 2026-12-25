@@ -70,6 +70,8 @@ interface OrchestratorArgs {
    * Decompose + synthesize always use `providerId` (the primary).
    */
   fanoutProviders?: AssistantProviderId[];
+  /** Fixed model for every step on `providerId`; absent → one per tier. */
+  model?: string;
   /** Fully-assembled run options (systemPrompt/tools/signal/cwd/…), no effort. */
   baseOpts: Omit<ProviderRunOptions, "effort">;
   /** The conversation so far (already slash-rewritten). */
@@ -173,8 +175,9 @@ export const orchestratorService = {
     // copies of the same agent; otherwise auto (model picks 2–4).
     const copies = args.copies && args.copies >= MIN_SUBTASKS ? Math.min(Math.round(args.copies), MAX_COPIES) : 0;
     const targetHi = copies || MAX_SUBTASKS;
-    const modelFor = (t: ComplexityTier) => resolveModel(providerId, clampTier(t, maxTier), hasAttachments);
-    const modelForP = (pid: AssistantProviderId, t: ComplexityTier) => resolveModel(pid, clampTier(t, maxTier), hasAttachments);
+    const modelForP = (pid: AssistantProviderId, t: ComplexityTier) =>
+      (pid === providerId && args.model) || resolveModel(pid, clampTier(t, maxTier), hasAttachments);
+    const modelFor = (t: ComplexityTier) => modelForP(providerId, t);
     // Providers to fan out across (round-robin). Default: just the primary.
     const fanProviders = args.fanoutProviders && args.fanoutProviders.length ? args.fanoutProviders : [providerId];
     const task = lastUserText(messages);

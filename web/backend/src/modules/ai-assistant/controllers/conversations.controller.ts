@@ -23,6 +23,7 @@ import { conversationsRepository } from "../repositories/conversations.repositor
 import { agentRunRegistry } from "../services/agent-run-registry.js";
 import { permissionBroker } from "../services/permission-broker.js";
 import { cliJobTracker } from "../services/cli-job-tracker.service.js";
+import { assistantConfigRepository } from "../repositories/assistant-config.repository.js";
 import { cliJobsRepository } from "../repositories/cli-jobs.repository.js";
 import { agentQueueRepository } from "../repositories/agent-queue.repository.js";
 import { attachmentsRepository } from "../repositories/attachments.repository.js";
@@ -31,7 +32,7 @@ import { cliSessionsRepository } from "../repositories/cli-sessions.repository.j
 import { assessContext } from "../services/context-window.service.js";
 import { compactConversation } from "../services/compaction.service.js";
 import { ConflictError } from "../../../shared/errors/index.js";
-import { isAssistantProviderId, DEFAULT_PROVIDER_ID } from "../models/assistant-config.types.js";
+import { isAssistantProviderId, DEFAULT_PROVIDER_ID, resolveSelectedAi } from "../models/assistant-config.types.js";
 
 const choiceSchema = {
   model: z.string().max(200).optional(),
@@ -166,13 +167,15 @@ export const conversationsController = {
       throw new ValidationError("Invalid body", zodIssues(parsed.error.issues, res.locals.locale));
     }
     const executor = getExecutor(req);
+    // A chat is labelled with the AI that will answer it, not with the client's.
+    const selected = resolveSelectedAi(await assistantConfigRepository.load(executor));
     const meta = await conversationsRepository.create(
       executor,
-      parsed.data.provider,
+      selected.provider,
       parsed.data.firstMessage,
       parsed.data.projectId ?? null,
       parsed.data.agentId ?? null,
-      { model: parsed.data.model ?? "", effort: parsed.data.effort ?? "", approvalMode: parsed.data.approvalMode ?? "manual", speed: parsed.data.speed ?? "normal" },
+      { model: selected.model ?? "", effort: selected.effort ?? "", approvalMode: parsed.data.approvalMode ?? "manual", speed: parsed.data.speed ?? "normal" },
     );
     // Obsidian mints a context container for LOOSE chats (no project). It
     // listens for this event and decides — keeps the dependency one-way.
@@ -233,9 +236,10 @@ export const conversationsController = {
       throw new ValidationError("Invalid body", zodIssues(parsed.error.issues, res.locals.locale));
     }
     const executor = getExecutor(req);
-    const meta = await conversationsRepository.patchMeta(executor, id, {
-      ...parsed.data,
-    });
+    // Provider, model and reasoning are one shared selection (PUT /config), so
+    // a chat cannot override them. Older clients may still send them here.
+    const { provider: _provider, model: _model, effort: _effort, ...patch } = parsed.data;
+    const meta = await conversationsRepository.patchMeta(executor, id, patch);
     res.json({ ok: true, conversation: meta });
   }),
 

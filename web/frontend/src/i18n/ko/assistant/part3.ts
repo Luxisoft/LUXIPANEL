@@ -31,9 +31,6 @@ const assistantPart3 = {
     "backup.list_jobs": {
       "title": "구성된 백업 목록"
     },
-    "bitninja.status": {
-      "title": "BitNinja 상태"
-    },
     "cloudflare.status": {
       "title": "Cloudflare 상태"
     },
@@ -340,12 +337,6 @@ const assistantPart3 = {
     "obsidian.sync_containers": {
       "title": "컨텍스트 컨테이너 동기화"
     },
-    "openclaw.config": {
-      "title": "OpenClaw 구성"
-    },
-    "openclaw.test_connection": {
-      "title": "OpenClaw 연결 테스트"
-    },
     "security-audit.last_report": {
       "title": "최신 감사 보고서"
     },
@@ -529,6 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "미디어",
     "attachToChat": "채팅에 첨부",
     "uploadToChat": "채팅에 파일 업로드",
+    "uploadHint": "여기로 끌어오거나 가져올 위치를 선택하세요",
     "attachFailed": "채팅에 파일을 첨부하지 못했습니다."
   },
   "teamBoard": {
@@ -586,8 +578,6 @@ const assistantPart3 = {
   "agentInfo": {
     "roleLabel": "역할",
     "roleTooltip": "에이전트 역할: {role}",
-    "providerLabel": "제공자",
-    "providerModelTooltip": "제공자 {provider} · 모델 {model}",
     "projectLabel": "프로젝트",
     "projectTooltip": "프로젝트: {project}"
   },

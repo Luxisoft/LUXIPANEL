@@ -13,8 +13,8 @@ import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
 import { resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=20260927b";
 import { loadI18n, t } from "./dom";
 import { bindSettingsControls, loadBackupSettings } from "./settings";
-import { bindPathBrowserControls } from "./path-browser";
-import { bindSourcesControls } from "./sources";
+import { bindPathBrowserControls, closePathBrowser } from "./path-browser";
+import { bindSourcesControls, resetSources } from "./sources";
 import { BACKUPS_TABLE_ID, bindBackupsTableEvents, bindScheduleListEvents, clearBackupsView, loadBackups, loadSchedules } from "./history";
 import { bindDialogs } from "./dialogs";
 import { STORAGES_TABLE_ID, bindStorageControls, clearStoragesView, loadStorages } from "./storage";
@@ -65,6 +65,7 @@ async function init() {
   }
   const scope = resolveTargetScope();
   if (scope !== lastTargetScope) {
+    if (lastTargetScope) { closePathBrowser(); resetSources(); }
     lastTargetScope = scope;
     initLastAt = 0;
     clearBackupsView();

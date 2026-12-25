@@ -1,12 +1,12 @@
 import React, { forwardRef, useContext, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
-import { AlertCircle, CheckCircle2, ArrowRight } from "lucide-react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputProps, type TextInputInstance } from "react-native";
+import { AlertCircle, CheckCircle2 } from "lucide-react-native";
 import { PanelText as Text, PanelFontsReady } from "../ui/PanelText";
 import { getThemeTokens, withAlpha } from "../../theme/colors";
 export type LoginNoticeTone = "error" | "success";
 type Colors = ReturnType<typeof getThemeTokens>;
 
-export const LoginField = forwardRef<TextInput, TextInputProps & { label: string; colors: Colors; icon?: React.ReactNode; suffix?: React.ReactNode; rtl?: boolean }>(
+export const LoginField = forwardRef<TextInputInstance, TextInputProps & { label: string; colors: Colors; icon?: React.ReactNode; suffix?: React.ReactNode; rtl?: boolean }>(
   function LoginField({ label, colors, icon, suffix, rtl, style, ...props }, ref) {
     const [focused, setFocused] = useState(false);
     const fontsReady = useContext(PanelFontsReady);
@@ -26,17 +26,20 @@ export const LoginField = forwardRef<TextInput, TextInputProps & { label: string
   },
 );
 
-export function LoginAction({ label, onPress, colors, busy = false, disabled = false, primary = false }: {
+export function LoginAction({ label, onPress, colors, busy = false, disabled = false, primary = false, tone, icon: Icon }: {
   label: string; onPress: () => void; colors: Colors; busy?: boolean; disabled?: boolean; primary?: boolean;
+  /** Fill of a primary action other than the brand colour. */
+  tone?: string; icon?: React.ComponentType<{ size: number; color: string }>;
 }) {
+  const fill = tone ?? colors.brand;
   const foreground = primary ? "#ffffff" : colors.textPrimary;
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || disabled, busy }}
     disabled={busy || disabled} onPress={onPress}
-    style={({ pressed }) => [styles.action, { backgroundColor: primary ? colors.brand : colors.bgSecondary,
-      borderColor: primary ? colors.brand : colors.border, opacity: pressed || disabled ? 0.65 : busy ? 0.85 : 1 }]}>
+    style={({ pressed }) => [styles.action, { backgroundColor: primary ? fill : colors.bgSecondary,
+      borderColor: primary ? fill : colors.border, opacity: pressed || disabled ? 0.65 : busy ? 0.85 : 1 }]}>
     {busy ? <ActivityIndicator size="small" color={foreground} /> : null}
+    {Icon && !busy ? <Icon size={18} color={foreground} /> : null}
     <Text style={{ color: foreground, fontSize: 15, fontWeight: "700", textAlign: "center", flexShrink: 1 }}>{label}</Text>
-    {primary && !busy ? <ArrowRight size={18} color={foreground} /> : null}
   </Pressable>;
 }
 

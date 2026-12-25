@@ -6,11 +6,8 @@ import {
   ChevronRight,
   Clock,
   File as FileIcon,
-  Folder,
   Mic,
   Pencil,
-  Plug,
-  Search,
   Send,
   Square,
   X,
@@ -22,8 +19,6 @@ import { FormSheet } from "./ui/FormSheet";
 import type {
   ApprovalMode,
   ComposerAttachment,
-  ComposerConnector,
-  ConnectorBrowseItem,
 } from "../features/assistant/types";
 
 type ComposerMsgs = ReturnType<typeof getMessages>["assistantComposer"];
@@ -150,39 +145,6 @@ export function ApprovalModeSelector({
         );
       })}
     </View>
-  );
-}
-
-// ── Barra de conectores Office (Drive/OneDrive…) ─────────────────────────────
-
-export function ConnectorsBar({
-  connectors, tokens, onBrowse, onManage,
-}: {
-  connectors: ComposerConnector[]; tokens: ThemeTokens;
-  onBrowse: (id: string) => void; onManage: () => void;
-}) {
-  if (connectors.length === 0) return null;
-  const connected = connectors.filter((c) => c.connected);
-  return (
-    <>
-      {connected.map((c) => (
-        <Pressable
-          key={c.id}
-          onPress={() => onBrowse(c.id)}
-          style={[s.iconBtn, { borderColor: tokens.border, backgroundColor: tokens.bgInput }]}
-          accessibilityLabel={c.name}
-        >
-          <Folder size={16} color={tokens.textSecondary} />
-        </Pressable>
-      ))}
-      <Pressable
-        onPress={onManage}
-        style={[s.iconBtn, { borderColor: tokens.border, backgroundColor: tokens.bgInput }]}
-        accessibilityLabel="Office"
-      >
-        <Plug size={16} color={tokens.textSecondary} />
-      </Pressable>
-    </>
   );
 }
 
@@ -460,157 +422,6 @@ export function VoiceComposerButton({
   );
 }
 
-// ── Drawer de formularios: gestor de conectores Office ───────────────────────
-
-export function ConnectorsManagerModal({
-  visible, connectors, t, language, tokens, onClose, onConnect, onDisconnect,
-}: {
-  visible: boolean; connectors: ComposerConnector[]; t: ComposerMsgs; language?: string; tokens: ThemeTokens;
-  onClose: () => void;
-  onConnect: (id: string, secrets: Record<string, string>) => Promise<boolean>;
-  onDisconnect: (id: string) => Promise<boolean>;
-}) {
-  const [busyId, setBusyId] = useState<string | null>(null);
-  // Conector cuyo formulario de credenciales está abierto + valores tecleados.
-  const [formId, setFormId] = useState<string | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
-
-  const disconnect = async (id: string) => {
-    setBusyId(id);
-    try { await onDisconnect(id); } finally { setBusyId(null); }
-  };
-  const openForm = (c: ComposerConnector) => {
-    if ((c.fields ?? []).length === 0) { void submit(c.id); return; }
-    setFormId(c.id); setValues({});
-  };
-  const submit = async (id: string) => {
-    setBusyId(id);
-    try { const ok = await onConnect(id, values); if (ok) { setFormId(null); setValues({}); } }
-    finally { setBusyId(null); }
-  };
-
-  return (
-    <FormSheet visible={visible} onClose={onClose} title={t.connectorsTitle} language={language}>
-      <View style={{ gap: 8 }}>
-        {connectors.map((c) => (
-          <View key={c.id} style={[s.connCol, { borderColor: tokens.border, backgroundColor: tokens.bgInput }]}>
-            <View style={s.connRowInner}>
-              <Plug size={16} color={c.connected ? tokens.success : tokens.textMuted} />
-              <View style={{ flex: 1 }}>
-                <Text style={[s.connName, { color: tokens.textPrimary }]}>{c.name}</Text>
-                {c.connected ? <Text style={[s.connState, { color: tokens.success }]}>{t.connectorConnected}</Text> : null}
-              </View>
-              {c.connected ? (
-                <Pressable onPress={() => disconnect(c.id)} disabled={busyId === c.id} style={[s.connBtn, { borderColor: tokens.border, backgroundColor: tokens.bgCardSolid }]}>
-                  {busyId === c.id ? <ActivityIndicator size="small" color={tokens.textMuted} /> : <Text style={[s.connBtnText, { color: tokens.textSecondary }]}>{t.connectorDisconnect}</Text>}
-                </Pressable>
-              ) : (
-                <Pressable onPress={() => openForm(c)} disabled={busyId === c.id} style={[s.connBtn, { borderColor: tokens.brand, backgroundColor: tokens.brand }]}>
-                  {busyId === c.id && formId !== c.id ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[s.connBtnText, { color: "#fff" }]}>{t.connectorConnect}</Text>}
-                </Pressable>
-              )}
-            </View>
-            {formId === c.id ? (
-              <View style={{ gap: 6, marginTop: 8 }}>
-                {(c.setupSteps ?? []).length > 0 ? (
-                  <Text style={{ color: tokens.textMuted, fontSize: 11, lineHeight: 15 }}>{(c.setupSteps ?? []).join("\n")}</Text>
-                ) : null}
-                {(c.fields ?? []).map((f) => (
-                  <View key={f.key} style={{ gap: 2 }}>
-                    <Text style={{ color: tokens.textMuted, fontSize: 11, fontWeight: "600" }}>{f.label}</Text>
-                    <TextInput
-                      value={values[f.key] ?? ""}
-                      onChangeText={(v) => setValues((p) => ({ ...p, [f.key]: v }))}
-                      placeholder={f.placeholder}
-                      placeholderTextColor={tokens.textMuted}
-                      secureTextEntry={f.type === "password"}
-                      multiline={f.type === "textarea"}
-                      autoCapitalize="none"
-                      style={[s.connInput, { borderColor: tokens.border, backgroundColor: tokens.bgCardSolid, color: tokens.textPrimary, height: f.type === "textarea" ? 72 : 38 }]}
-                    />
-                  </View>
-                ))}
-                <Pressable onPress={() => submit(c.id)} disabled={busyId === c.id} style={[s.connBtn, { borderColor: tokens.brand, backgroundColor: tokens.brand, alignSelf: "flex-start", marginTop: 2 }]}>
-                  {busyId === c.id ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[s.connBtnText, { color: "#fff" }]}>{t.connectorConnect}</Text>}
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
-        ))}
-      </View>
-    </FormSheet>
-  );
-}
-
-// ── Drawer de formularios: explorar archivos de un conector ──────────────────
-
-export function ConnectorBrowseModal({
-  visible, connector, t, language, tokens, onClose, onBrowse, onAttach,
-}: {
-  visible: boolean; connector: ComposerConnector | null; t: ComposerMsgs; language?: string; tokens: ThemeTokens;
-  onClose: () => void;
-  onBrowse: (id: string, query: string) => Promise<ConnectorBrowseItem[]>;
-  onAttach: (id: string, fileId: string, name: string) => Promise<boolean>;
-}) {
-  const [query, setQuery] = useState("");
-  const [files, setFiles] = useState<ConnectorBrowseItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [fetchingId, setFetchingId] = useState<string | null>(null);
-  const id = connector?.id ?? "";
-
-  useEffect(() => {
-    if (!visible || !id) return;
-    let cancelled = false;
-    setLoading(true);
-    const timer = setTimeout(() => {
-      void onBrowse(id, query).then((res) => { if (!cancelled) setFiles(res); }).finally(() => { if (!cancelled) setLoading(false); });
-    }, query ? 320 : 0);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [visible, id, query, onBrowse]);
-
-  const attach = async (f: ConnectorBrowseItem) => {
-    setFetchingId(f.id);
-    try { const ok = await onAttach(id, f.id, f.name); if (ok) onClose(); } finally { setFetchingId(null); }
-  };
-
-  return (
-    <FormSheet visible={visible} onClose={onClose} title={`${t.connectorBrowseTitle} ${connector?.name ?? ""}`} language={language} scrollable={false} fillHeight>
-      <View style={{ flex: 1, gap: 8 }}>
-        <View style={[s.searchRow, { borderColor: tokens.border, backgroundColor: tokens.bgInput }]}>
-          <Search size={15} color={tokens.textMuted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t.connectorSearch}
-            placeholderTextColor={tokens.textMuted}
-            style={{ flex: 1, color: tokens.textPrimary, fontSize: 13 }}
-            autoCapitalize="none"
-          />
-        </View>
-        {loading ? (
-          <View style={{ paddingVertical: 24, alignItems: "center" }}><ActivityIndicator color={tokens.brand} /></View>
-        ) : files.length === 0 ? (
-          <Text style={{ color: tokens.textMuted, textAlign: "center", paddingVertical: 24, fontSize: 13 }}>{t.connectorNoFiles}</Text>
-        ) : (
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
-            {files.map((f, idx) => (
-              <View key={f.id} style={[s.fileRow, { borderBottomColor: tokens.border }, idx === files.length - 1 && { borderBottomWidth: 0 }]}>
-                {f.isFolder ? <Folder size={16} color={tokens.warning} /> : <FileIcon size={16} color={tokens.textMuted} />}
-                <Text numberOfLines={1} style={{ flex: 1, color: tokens.textPrimary, fontSize: 13 }}>{f.name}</Text>
-                {!f.isFolder ? (
-                  <Pressable onPress={() => attach(f)} disabled={fetchingId === f.id} style={[s.connBtn, { borderColor: tokens.brand, backgroundColor: tokens.brand }]}>
-                    {fetchingId === f.id ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[s.connBtnText, { color: "#fff" }]}>{t.connectorAttach}</Text>}
-                  </Pressable>
-                ) : null}
-              </View>
-            ))}
-          </ScrollView>
-        )}
-      </View>
-    </FormSheet>
-  );
-}
-
 // ── Estilos ──────────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
@@ -641,16 +452,7 @@ const s = StyleSheet.create({
   recDot: { width: 8, height: 8, borderRadius: 999 },
   wave: { flexDirection: "row", alignItems: "center", gap: 3, height: 20 },
   waveBar: { width: 3, borderRadius: 2 },
-  connCol: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
-  connRowInner: { flexDirection: "row", alignItems: "center", gap: 10 },
-  connInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, fontSize: 13, textAlignVertical: "top" },
-  connName: { fontSize: 13, fontWeight: "700" },
-  connState: { fontSize: 11, fontWeight: "600", marginTop: 1 },
-  connBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7, minWidth: 92, alignItems: "center" },
-  connBtnText: { fontSize: 12, fontWeight: "700" },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, height: 38 },
-  fileRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1 },
 });
 
 // Re-exporta para que el navbar no tenga que importar de dos sitios.
-export type { ComposerAttachment, ComposerConnector, ConnectorBrowseItem, ApprovalMode };
+export type { ComposerAttachment, ApprovalMode };

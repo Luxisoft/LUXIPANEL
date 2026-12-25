@@ -16,7 +16,7 @@ export function mountModuleTableLayout(root: HTMLElement, drawer: HTMLElement): 
     for (const intro of root.querySelectorAll<HTMLElement>("[data-panel-content] > div")) {
       if (intro.querySelector(":scope > h1, :scope > h2") || (intro.children.length <= 2 && intro.querySelector(":scope > div > h2") && !intro.querySelector("input, select, textarea, [data-module-table]"))) intro.setAttribute("data-module-intro", "");
     }
-    const table = [...root.querySelectorAll<HTMLElement>("[data-module-table], [data-infinite-files], #rules-list, #jails-list, #jobs-list, #agents-list, [data-panel-content] table")]
+    const table = [...root.querySelectorAll<HTMLElement>("[data-module-table], [data-infinite-files], #jobs-list, #agents-list, [data-panel-content] table")]
       .find(node => !node.closest("dialog, [data-lxp-module-settings], [data-view-settings-modal]") && moduleElementVisible(node, root));
     const mixed = !!table && isMixedModuleContent(root, table);
     const mode = table ? mixed ? "mixed" : "table" : "content";

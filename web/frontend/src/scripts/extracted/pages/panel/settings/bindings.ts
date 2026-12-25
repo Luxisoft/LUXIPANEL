@@ -107,6 +107,7 @@ export function bindEvents() {
   bindDeferredCheckboxAutoSave(document.getElementById("s-login-allow-password") as HTMLInputElement | null);
   bindDeferredCheckboxAutoSave(document.getElementById("s-login-allow-passkey") as HTMLInputElement | null);
   bindDeferredCheckboxAutoSave(document.getElementById("s-login-allow-recovery") as HTMLInputElement | null);
+  bindDeferredCheckboxAutoSave(document.getElementById("s-login-allow-qr") as HTMLInputElement | null);
   bindAutoSaveField(document.getElementById("s-backup-dir") as HTMLInputElement | null);
   bindAutoSaveField(document.getElementById("s-backup-retention") as HTMLInputElement | null);
   bindAutoSaveField(document.getElementById("s-s3-endpoint") as HTMLInputElement | null);

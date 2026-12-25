@@ -23,8 +23,6 @@ import { NativeDatabasesScreen } from "../server/NativeDatabasesScreen";
 import { NativeCloudflareScreen } from "../server/NativeCloudflareScreen";
 import { NativeWebhooksScreen } from "../server/NativeWebhooksScreen";
 import { NativeNginxScreen } from "../server/NativeNginxScreen";
-import { NativeBitNinjaScreen } from "../server/NativeBitNinjaScreen";
-import { NativeOpenClawScreen } from "../server/NativeOpenClawScreen";
 import { NativeCodebaseGraphScreen } from "../server/NativeCodebaseGraphScreen";
 import { NativeRepositoryStoreScreen } from "../server/NativeRepositoryStoreScreen";
 import { NativeHostingScreen } from "../server/NativeHostingScreen";
@@ -70,8 +68,6 @@ function NativeModuleContent({
     case "cloudflare": return <NativeCloudflareScreen {...p} />;
     case "webhooks": return <NativeWebhooksScreen {...p} />;
     case "dns": return <NativeNginxScreen {...p} />;
-    case "bitninja": return <NativeBitNinjaScreen {...p} />;
-    case "openclaw": return <NativeOpenClawScreen {...p} />;
     case "codebase-graph": return <NativeCodebaseGraphScreen {...p} />;
     case "repository-store": return <NativeRepositoryStoreScreen {...p} />;
     case "hosting": return <NativeHostingScreen {...p} />;

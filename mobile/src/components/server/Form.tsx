@@ -97,7 +97,10 @@ export function DialogFooter({
   submitting,
   danger,
   disabled,
+  leading,
 }: {
+  /** Extra button at the left of Cancel. */
+  leading?: React.ReactNode;
   onCancel: () => void;
   cancelLabel: string;
   onSubmit: () => void;
@@ -124,6 +127,7 @@ export function DialogFooter({
     <View style={{ flex: 1, gap: 8 }}>
       {submitError ? <Text accessibilityRole="alert" style={{color:tokens.danger}}>{localizeServerError(submitError)}</Text> : null}
       <View style={{ flexDirection: "row", gap: 10 }}>
+      {leading}
       <Button label={cancelLabel} variant="ghost" disabled={submitting || waiting} onPress={() => { if (!pending.current && !submitting) onCancel(); }} style={{ flex: 1 }} />
       <Button
         label={submitLabel}

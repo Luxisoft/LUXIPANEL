@@ -6,7 +6,7 @@ import { renderPolicyMatrix, collectPolicyMatrix } from '../scripts/extracted/li
 import { moduleActionIds } from '../../../backend/src/shared/auth/module-actions';
 const source = readFileSync('../backend/src/modules/auth/services/role-permissions.service.ts', 'utf8');
 function ids(name: string) { const start = source.indexOf(`export const ${name}`); const equals = source.indexOf('=', start); return [...source.slice(source.indexOf('[', equals), source.indexOf('];', equals)).matchAll(/"([^"]+)"/g)].map(m => m[1]); }
-const modules = ['users','files','terminal','mail','dns','backups','databases','cron','assistant','expo','repository-store','monitor','hosting','server-switcher','module-dev','settings','preferences','firewall','bitninja','webhooks','cloudflare','obsidian','openclaw','codebase-graph','project-map','notifications','chat'];
+const modules = ['users','files','terminal','mail','dns','backups','databases','cron','assistant','expo','repository-store','monitor','hosting','server-switcher','module-dev','settings','preferences','firewall','webhooks','cloudflare','obsidian','codebase-graph','project-map','notifications','chat'];
 const special = {users:ids('USER_ACTION_IDS'),files:ids('FILE_ACTION_IDS'),terminal:ids('TERMINAL_ACTION_IDS')};
 const catalog = {modules:modules.map(module=>({module,label:module,sidebar:[module],views:[`panel.${module}`],actions:special[module as keyof typeof special] ?? moduleActionIds(module)})),commandGroups:Object.keys(permissionLabelMessages.es.commandGroups),actionMetadata:{'files.chmod':{adminOnly:true,labelKey:'chmod'}}};
 describe('permission descriptions across the real permission catalog',()=>{

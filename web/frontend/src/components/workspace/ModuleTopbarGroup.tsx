@@ -43,15 +43,7 @@ export function ModuleTopbarGroup({ kind, icon, label, children }: {
     node.addEventListener("toggle", toggle);
     return () => { node.removeEventListener("click", chosen); node.removeEventListener("toggle", toggle); node.removeEventListener("beforetoggle", beforeToggle); };
   }, []);
-  return <div data-topbar-group={kind} onKeyDown={event => {
-    if (kind !== "tabs" || event.defaultPrevented || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || !(event.target as Element).closest('[role="tab"]')) return;
-    const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')].filter(tab => tab.getClientRects().length);
-    const index = tabs.indexOf(document.activeElement as HTMLElement);
-    if (index < 0) return;
-    event.preventDefault();
-    const next = tabs[event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
-    next?.focus(); next?.click();
-  }}>
+  return <div data-topbar-group={kind}>
     <button ref={trigger} type="button" data-topbar-trigger aria-label={label} title={label}
       aria-expanded="false" aria-controls={id} aria-haspopup="dialog"
       onClick={() => {
@@ -61,11 +53,8 @@ export function ModuleTopbarGroup({ kind, icon, label, children }: {
         node.showPopover();
         node.querySelector<HTMLElement>("input:not(:disabled), select:not(:disabled), button:not(:disabled), a[href], summary")?.focus();
       }}><i className={`ti ti-${icon}`} aria-hidden="true" /><span data-topbar-trigger-label>{label}</span></button>
-    <div data-topbar-inline data-rubber-tabs={kind === "tabs" ? "" : undefined}>{children}</div>
-    <div ref={content} id={id} data-topbar-content data-rubber-tabs={kind === "tabs" ? "" : undefined} popover="auto" role="dialog" aria-label={label} onClick={event => {
-      if (kind === "tabs" && event.nativeEvent.isTrusted && (event.target as Element).closest('[role="tab"]') && content.current?.matches(":popover-open")) {
-        content.current.hidePopover(); trigger.current?.focus();
-      }
+    <div data-topbar-inline>{children}</div>
+    <div ref={content} id={id} data-topbar-content popover="auto" role="dialog" aria-label={label} onClick={() => {
       if (kind === "actions") queueMicrotask(() => {
         const node = content.current;
         if (node?.matches(":popover-open") && node.closest(".lxp-workspace-quick-drawer")?.querySelector("dialog[open]")) node.hidePopover();
@@ -98,12 +87,12 @@ export function hasTopbarContent(root: HTMLElement): boolean {
   return false;
 }
 
-export function useUniformTopbar(drawer: RefObject<HTMLElement | null>, activeKey: string | null) {
+/** Fit the bar's groups to its width and move only what is left over to "···". */
+export function useUniformTopbar(bar: RefObject<HTMLElement | null>, activeKey: string | null) {
   useLayoutEffect(() => {
     if (hasOwnModuleLayout(activeKey)) return;
-    const header = drawer.current?.matches(".lxp-workspace-quick-header") ? drawer.current : drawer.current?.querySelector<HTMLElement>(".lxp-workspace-quick-header");
+    const header = bar.current;
     if (!header) return;
-    header.setAttribute("data-uniform-topbar", "");
     let frame = 0, disposed = false;
     let previous = new Set<TopbarItemRecord>();
     const observeOptions = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "aria-selected", "class", "style", "aria-hidden", TABLE_MENU_ATTRIBUTE] };
@@ -133,17 +122,27 @@ export function useUniformTopbar(drawer: RefObject<HTMLElement | null>, activeKe
       }
       const widths = new Map([...current].map(item => [item, item.node.getBoundingClientRect().width]));
       header.removeAttribute("data-topbar-measuring");
-      for (const group of groups) {
+      const occupied = (group: HTMLElement) => recordsByGroup.get(group)!.filter(item => !item.node.hasAttribute("data-topbar-empty"));
+      const barStyle = getComputedStyle(header);
+      const barGap = parseFloat(barStyle.columnGap) || 8;
+      const inner = header.clientWidth - (parseFloat(barStyle.paddingLeft) || 0) - (parseFloat(barStyle.paddingRight) || 0);
+      const natural = (group: HTMLElement) => occupied(group).reduce((sum, item) => sum + widths.get(item)! + barGap, 0);
+      // Actions take what they need, up to 40% when the search wants the rest.
+      const query = groups.find(group => group.dataset.topbarGroup === "query");
+      const queryWidth = query ? natural(query) : 0;
+      const actionsWidth = queryWidth ? Math.max(inner * .4, inner - queryWidth) : inner;
+      let filled = false;
+      for (const group of [...groups].sort((a, b) => Number(a === query) - Number(b === query))) {
         const popup = group.querySelector<HTMLElement>("[data-topbar-content]")!;
         const trigger = group.querySelector<HTMLElement>("[data-topbar-trigger]")!;
-        const items = recordsByGroup.get(group)!.filter(item => !item.node.hasAttribute("data-topbar-empty"));
+        const items = occupied(group);
         const gap = parseFloat(getComputedStyle(group).columnGap) || 8;
-        const triggerWidth = header.closest(".lxp-workspace-quick-sheet")!.clientWidth <= 400 ? 28 : 32;
+        const triggerWidth = 32;
         const tableMenu = group.dataset.topbarGroup === "actions" && header.hasAttribute(TABLE_MENU_ATTRIBUTE);
         const inline = items.map((_, index) => index).filter(index => !tableMenu || !belongsInTableMenu(items[index]!.node));
         const pinned = tableMenu ? items.map((_, index) => index).filter(index => isModuleSettings(items[index]!.node)) : [];
         const pinnedWidth = pinned.reduce((sum, index) => sum + widths.get(items[index]!)! + gap, 0);
-        const fitted = fitTopbarItems(inline.map(index => widths.get(items[index]!)!), group.clientWidth - pinnedWidth, gap, tableMenu ? 0 : triggerWidth);
+        const fitted = fitTopbarItems(inline.map(index => widths.get(items[index]!)!), (group === query ? group.clientWidth : actionsWidth) - pinnedWidth, gap, tableMenu ? 0 : triggerWidth);
         const visible = new Set([...inline.filter((_, position) => fitted.has(position)), ...pinned]);
         const overflow = items.filter((_, index) => !visible.has(index));
         const inlineItems = items.filter((_, index) => visible.has(index));
@@ -154,6 +153,8 @@ export function useUniformTopbar(drawer: RefObject<HTMLElement | null>, activeKe
         group.toggleAttribute("data-topbar-has-grow", growing.length > 0);
         const used = inlineItems.reduce((sum, item) => sum + widths.get(item)!, 0)
           + Math.max(0, inlineItems.length - 1) * gap + (overflow.length ? triggerWidth + (inlineItems.length ? gap : 0) : 0);
+        if (group !== query) group.style.flexBasis = `${Math.ceil(tableMenu && !inlineItems.length ? 0 : used)}px`;
+        if (inlineItems.length || (overflow.length && !tableMenu)) filled = true;
         const spare = Math.max(0, group.getBoundingClientRect().width - used);
         for (const item of growing) {
           item.node.setAttribute("data-topbar-grow-item", "");
@@ -180,6 +181,7 @@ export function useUniformTopbar(drawer: RefObject<HTMLElement | null>, activeKe
           if (opener) positionPopover(popup, opener); else popup.hidePopover();
         }
       }
+      header.toggleAttribute("data-bar-empty", !filled);
       if (focused?.isConnected && focused.getClientRects().length && document.activeElement !== focused) {
         focused.focus({ preventScroll: true });
         if (selection && focused instanceof HTMLInputElement) focused.setSelectionRange(selection[0], selection[1]);
@@ -208,5 +210,5 @@ export function useUniformTopbar(drawer: RefObject<HTMLElement | null>, activeKe
       for (const node of header.querySelectorAll<HTMLElement>("[data-topbar-content]")) if (node.matches(":popover-open")) node.hidePopover();
       for (const item of previous) if (item.home.isConnected) item.home.after(item.node); else if (item.node.closest("[data-topbar-content]")) item.node.remove();
     };
-  }, [drawer, activeKey]);
+  }, [bar, activeKey]);
 }

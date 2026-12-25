@@ -24,10 +24,9 @@ import type {
   ChatMsg,
   ChatNotice,
   ComposerAttachment,
-  ComposerConnector,
   ComposerState,
 } from "./types";
-import type { ActiveProviderConfig } from "./providers";
+import { attachmentTypes, type ActiveProviderConfig } from "./providers";
 import type { LocalFileAttachment } from "./attachments";
 import { registerStoreReset } from "../../lib/store-reset";
 
@@ -56,8 +55,8 @@ export type ChatPanelState = {
 const EMPTY_SESSION: AssistantSession = { provider: "", providers: [], conversationId: null, title: null, agentName: null, agentId: null, projectId: null };
 const EMPTY_COMPOSER: ComposerState = {
   input: "", attachmentNames: [], attachments: [], busy: false, blocked: false, blockedReason: null,
-  started: false, mcpExpired: false, queued: [], approvalMode: "manual", connectors: [], voiceAvailable: false,
-  terminalAvailable: false, imageAttachSupported: true,
+  started: false, mcpExpired: false, queued: [], approvalMode: "manual", voiceAvailable: false,
+  terminalAvailable: false, attachmentTypes: attachmentTypes("", null),
 };
 const EMPTY_HEADER: AssistantHeader = {
   tokensTotal: 0, assistantTurns: 0, tokensEstimated: false, attachmentsCount: 0,
@@ -119,9 +118,6 @@ function sameAttachments(a: ComposerAttachment[], b: ComposerAttachment[]): bool
   return a.length === b.length
     && a.every((v, i) => v === b[i] || (v.name === b[i].name && v.mime === b[i].mime && v.previewUri === b[i].previewUri));
 }
-function sameConnectors(a: ComposerConnector[], b: ComposerConnector[]): boolean {
-  return a.length === b.length && a.every((v, i) => v.id === b[i].id && v.connected === b[i].connected && v.name === b[i].name);
-}
 function sameCtx(a: AssistantContextWindow | null, b: AssistantContextWindow | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
@@ -141,9 +137,9 @@ const composerSlice = createSlice<ComposerState>(EMPTY_COMPOSER, (a, b) =>
   a.input === b.input && sameArray(a.attachmentNames, b.attachmentNames) && sameAttachments(a.attachments, b.attachments) &&
   a.busy === b.busy && a.blocked === b.blocked && a.blockedReason === b.blockedReason &&
   a.started === b.started && a.mcpExpired === b.mcpExpired && sameArray(a.queued, b.queued) &&
-  a.approvalMode === b.approvalMode && sameConnectors(a.connectors, b.connectors) &&
+  a.approvalMode === b.approvalMode && a.speed === b.speed &&
   a.realtimeEnabled === b.realtimeEnabled && a.voiceAvailable === b.voiceAvailable && a.terminalAvailable === b.terminalAvailable &&
-  a.imageAttachSupported === b.imageAttachSupported,
+  sameArray(a.attachmentTypes, b.attachmentTypes),
 );
 const headerSlice = createSlice<AssistantHeader>(EMPTY_HEADER, (a, b) =>
   a.tokensTotal === b.tokensTotal && a.assistantTurns === b.assistantTurns &&

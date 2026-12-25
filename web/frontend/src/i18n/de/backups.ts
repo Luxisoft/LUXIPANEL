@@ -57,7 +57,15 @@ const backups = {
     "title": "Ordner auswählen",
     "btnUp": "Hochfahren",
     "btnCancel": "Abbrechen",
-    "btnSelect": "Diesen Ordner verwenden"
+    "btnSelect": "Diesen Ordner verwenden",
+    "search": "Ordner suchen…",
+    "open": "Öffnen",
+    "choose": "Wählen",
+    "added": "Hinzugefügt",
+    "add": "Hinzufügen ({n})",
+    "count": "Ausgewählt: {n}",
+    "nameColumn": "Ordner",
+    "noMatches": "Keine Treffer"
   },
   "backupSources": {
     "title": "Was sichern",
@@ -67,21 +75,17 @@ const backups = {
     "labelDatabases": "Datenbanken",
     "dbAll": "Alle",
     "dbPick": "Auswählen…",
-    "dbChoose": "Datenbanken auswählen",
-    "dbNone": "Keine ausgewählt",
+    "dbSearch": "Datenbank suchen…",
+    "dbCount": "Ausgewählt: {n}",
+    "dbRequired": "Wähle mindestens eine Datenbank aus.",
+    "dbUnavailable": "nicht verfügbar",
+    "dbMissing": "Eine ausgewählte Datenbank ist nicht mehr verfügbar. Prüfe die Auswahl.",
+    "dbRetry": "Erneut versuchen",
     "labelMail": "E-Mail (vmail + Postfix/Dovecot)",
     "labelPanelConfig": "Panel-Konfiguration",
     "foldersTitle": "Ordner",
     "addFolder": "Ordner hinzufügen",
     "noFolders": "Keine Ordner ausgewählt"
-  },
-  "dbPickerDialog": {
-    "title": "Datenbanken auswählen",
-    "loading": "Wird geladen…",
-    "btnCancel": "Abbrechen",
-    "btnSelect": "Auswahl übernehmen",
-    "btnRetry": "Erneut versuchen",
-    "unavailableSelection": "Eine ausgewählte Datenbank ist nicht mehr verfügbar. Prüfe die Auswahl."
   },
   "storagesSection": {
     "subtitle": "Cloud-Ziele für deine Backups (S3 / Cloudflare R2).",
@@ -212,7 +216,6 @@ const backups = {
     "noSubfolders": "(keine Unterordner)",
     "noDbEngines": "Keine aktiven Datenbank-Engines erkannt.",
     "noDatabases": "(keine Datenbanken)",
-    "noneSelected": "Keine ausgewählt",
     "noSchedules": "Keine Zeitpläne"
   },
   "labels": {

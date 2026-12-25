@@ -1,5 +1,6 @@
 import { getClientMessages } from "/scripts/extracted/lib/i18n-client.js";
 import { notifyNativeTheme, notifyNativeLanguage, isAppWebView } from "/scripts/extracted/lib/native-bridge.js";
+import { createQrLogin } from "./login-qr";
 import { getCsrfToken, CSRF_HEADER_NAME, BRIDGE_SESSION_SESSION_KEY, TARGET_SCOPE_SESSION_KEY } from "/scripts/extracted/lib/api-client.js";
 
 // Persist the chosen UI locale in `lxp-locale`. Served on a dynamic/rotating
@@ -293,8 +294,8 @@ export default async function initScript({ locale }: InitArgs) {
   }
 
   // Password should be first priority, then passkey, then recovery
-  type LoginMethod = "password" | "passkey" | "recovery";
-  const METHODS: LoginMethod[] = ["password", "passkey", "recovery"];
+  type LoginMethod = "password" | "passkey" | "recovery" | "qr";
+  const METHODS: LoginMethod[] = ["password", "passkey", "recovery", "qr"];
 
   function switchMethod(method: LoginMethod) {
     if (!ALLOWED[method]) return;
@@ -310,6 +311,7 @@ export default async function initScript({ locale }: InitArgs) {
       tab.setAttribute("aria-pressed", active ? "true" : "false");
       form.classList.toggle("hidden", !active);
     });
+    if (method === "qr") qrLogin?.start(); else qrLogin?.stop();
     clearError();
   }
 
@@ -319,7 +321,12 @@ export default async function initScript({ locale }: InitArgs) {
     password: card.dataset.allowPassword === "true",
     passkey: card.dataset.allowPasskey === "true",
     recovery: card.dataset.allowRecovery === "true",
+    // The app has its own login; this tab is only for the computer's browser.
+    qr: card.dataset.allowQr === "true" && !nativeRequest,
   };
+  const qrLogin = ALLOWED.qr
+    ? createQrLogin({ texts: i18nLogin.qr ?? {}, onApproved: completeLogin, ensureCsrf: ensureCsrfCookie })
+    : null;
 
   // Pick up hCaptcha config and render the widget (no-op when disabled).
   hcaptchaEnabled = card.dataset.hcaptchaEnabled === "true";

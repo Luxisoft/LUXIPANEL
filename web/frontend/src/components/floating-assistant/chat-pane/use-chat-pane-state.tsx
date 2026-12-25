@@ -23,7 +23,7 @@ import {
 import { chatEngine, type ChatTurn } from "../chat-engine";
 import { useAssistantI18n } from "../i18n";
 import { chatUiState } from "../chat-ui-state";
-import { assistantConnectorsApi, type OfficeConnector, type TeamTaskView } from "../assistant-api";
+import { type TeamTaskView } from "../assistant-api";
 import { uiPrefs } from "../ui-prefs";
 import {
   categorizeConversation,
@@ -44,7 +44,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   mode,
   model,
   modelOptions: availableModelOptions = [],
-  initialModel,
   uiMode = "simple",
   voice,
   approvalMode = "manual",
@@ -54,7 +53,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   openAgentId,
   openConversationAgentId,
   openNonce,
-  onLaunchAgent,
   seedText,
   seedAutoSend,
   seedNewChat,
@@ -83,7 +81,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   // Restore the pane's UI state saved when the drawer was last closed (the
   // DrawerContent unmounts on close, so these would otherwise reset). Read once
   // at mount — subsequent changes are mirrored back via the effects below.
-  const savedUi = useRef(chatUiState.getPane(provider)).current;
+  const savedUi = useRef(chatUiState.getPane()).current;
   const [convos, setConvos] = useState<ConversationMeta[]>([]);
   const [projects, setProjects] = useState<AssistantProject[]>([]);
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(savedUi.activeId ? null : savedUi.currentProjectId); // null = chats sueltos
@@ -99,8 +97,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   const [projScope, setProjScope] = useState<"projects" | "leaders">(() => uiPrefs.get().defaultAgentsTab);
   // Collapsed/expanded state of the two labelled sidebar sections, persisted in
   // `uiPrefs` (localStorage, `lxp.assistant.*` prefix) and shared across every
-  // mounted ChatPane instance via its pub/sub — so collapsing in one provider
-  // pane reflects in the others. Defaults: Projects CLOSED, Conversations OPEN.
+  // mounted ChatPane instance via its pub/sub. Defaults: Projects CLOSED, Conversations OPEN.
   const projectsSectionOpen = useSyncExternalStore(
     uiPrefs.subscribe,
     () => uiPrefs.get().projectsSectionOpen,
@@ -195,11 +192,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   const [attachments, setAttachments] = useState<ChatAttachment[]>(savedUi.attachments);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [attachSourceOpen, setAttachSourceOpen] = useState(false);
-  // Office connectors (Google Drive, …): connected ones unlock a browse button
-  // next to the attach button. Catalog + status is instance-level (panel host).
-  const [connectors, setConnectors] = useState<OfficeConnector[]>([]);
-  const [connectorsManagerOpen, setConnectorsManagerOpen] = useState(false);
-  const [browseConnectorId, setBrowseConnectorId] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadedCount, setLoadedCount] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -219,27 +211,11 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   // In-chat model override (composer selector). The list comes from the
   // panel-wide availability pass; never substitute a marketing/static list.
   const modelOptions = availableModelOptions;
-  const initialModelFor = (agentId: string | null, convId: string | null) =>
-    !agentId && !convId && initialModel && modelOptions.includes(initialModel) ? initialModel : "";
-  const conversationOptions = useConversationOptions({
-    id: activeId, provider, active: !!active, defaultApproval: approvalMode,
-    defaultEffort: props.initialEffort,
-    defaultModel: initialModelFor(currentAgentId, null), onRestoreProvider: props.onRestoreProvider,
-  });
-  const { selectedModel, setSelectedModel, selectedEffort, setSelectedEffort } = conversationOptions;
-  const availableModelIds = modelOptions.join("\u0000");
-  // A remembered conversation/default can outlive a provider's entitlement.
-  // Reset it once rather than displaying a model the current transport cannot
-  // run, and persist the correction through the existing option path.
-  useEffect(() => {
-    if (!selectedModel || modelOptions.includes(selectedModel)) return;
-    setSelectedModel("");
-    chatUiState.patchConversationChoice(provider, activeId, { model: "" });
-  // `availableModelIds` avoids rerunning solely because ChatTab rebuilt the array.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedModel, availableModelIds, provider, activeId]);
+  const selectedModel = props.selectedModel ?? "";
+  const selectedEffort = props.selectedEffort ?? "";
+  const selectionError = props.selectionFailed ? (ct.aiSelectionSaveError ?? "No se pudo guardar la IA elegida. Inténtalo de nuevo.") : null;
+  const conversationOptions = useConversationOptions({ id: activeId, active: !!active, defaultApproval: approvalMode });
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   // Whether the view is "stuck" to the bottom. True while the user is at (or
@@ -257,17 +233,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   // to a vision-capable model server-side when attachments exist.)
   const support = attachmentSupport(provider, mode, selectedModel || model);
 
-  const refreshConnectors = useCallback(async () => {
-    try {
-      setConnectors(await assistantConnectorsApi.list());
-    } catch {
-      /* connectors are optional — ignore load failures (e.g. module gated) */
-    }
-  }, []);
-  useEffect(() => { if (active && (attachSourceOpen || plusMenuOpen || connectorsManagerOpen || browseConnectorId)) void refreshConnectors(); }, [refreshConnectors, active, attachSourceOpen, plusMenuOpen, connectorsManagerOpen, browseConnectorId]);
-
-  const connectedConnectors = useMemo(() => connectors.filter((c) => c.connected), [connectors]);
-  const browseConnector = connectors.find((c) => c.id === browseConnectorId) ?? null;
   // Voice is API-mode only in v1 (CLI keeps its raw terminal). STT records on the
   // mic button → server transcription → composer; TTS plays an assistant reply.
   const sttAvailable = voice?.capabilities?.stt === "openai";
@@ -328,7 +293,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   }, [seedText, seedNonce]);
 
   // ── Bridge `lxp:assistant:request v1` ─────────────────────────────────────
-  // El ChatTab entrega este flag SOLO al provider resuelto. Garantías:
+  // Garantías:
   //  1) Resetear activeId/currentAgentId/currentProjectId/draft/adjuntos ANTES
   //     de cualquier efecto de restauración. El `chatUiState.patchPane` se hace
   //     primero, antes de `setActiveId(null)` local, para que el efecto de
@@ -352,7 +317,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     // (1) Reset del pane state — ANTES de cualquier setState que dispare un
     // efecto de restauración. El patch del store se hace primero; después el
     // setState local rehidrata los valores vacíos.
-    chatUiState.patchPane(provider, {
+    chatUiState.patchPane({
       activeId: null,
       currentAgentId: null,
       currentProjectId: null,
@@ -387,13 +352,13 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
         }
         const message = prepared ? `${prompt}\n\n${prepared.context}` : prompt;
         try {
-          const meta = await assistantConversationsApi.create(provider, prompt, null, null);
+          const meta = await assistantConversationsApi.create(provider, prompt, null, null, { approvalMode, speed: "normal" });
           // (3) Idempotencia: una vez creado, marcamos consumido.
           setActiveId(meta.id);
           // Forzar reset del pane snapshot (activeId aún null en el state pero
           // el chat engine adoptará la nueva conv). El engine opera por key =
           // conversationId, así que sólo necesitamos apuntar activeId y enviar.
-          chatUiState.patchPane(provider, { activeId: meta.id, currentAgentId: null, currentProjectId: null });
+          chatUiState.patchPane({ activeId: meta.id, currentAgentId: null, currentProjectId: null });
           // (4) Notificar al panel para que limpie el slot.
           onAssistantRequestConsumed?.();
           // Disparar send con agentId:null/projectId:null EXPLÍCITOS, usando
@@ -402,7 +367,8 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
             conversationIdOverride: meta.id,
             agentIdOverride: null,
             projectIdOverride: null,
-            attachmentsOverride: prepared?.attachments,
+            // Never the files left in the previous chat's composer.
+            attachmentsOverride: prepared?.attachments ?? [],
           });
         } catch {
           // The bridge must not discard the user's question when the explicit
@@ -413,7 +379,8 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
             forceNew: true,
             agentIdOverride: null,
             projectIdOverride: null,
-            attachmentsOverride: prepared?.attachments,
+            // Never the files left in the previous chat's composer.
+            attachmentsOverride: prepared?.attachments ?? [],
           });
         }
       })();
@@ -462,24 +429,21 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
       void openConversation(openConversationId);
     } else if (openAgentId) {
       const agentProjectId = openProjectId !== undefined ? openProjectId : currentProjectId;
-      const agentDraft = props.openAgentDraft;
       agentDraftHandoff.current = true;
-      // Persist the agent-bound draft state BEFORE the provider-pane restore
+      // Persist the agent-bound draft state BEFORE the pane restore
       // effect runs, otherwise the stale saved snapshot can immediately clobber
       // `currentAgentId` back to null on the same activation edge.
-      chatUiState.patchPane(provider, {
+      chatUiState.patchPane({
         activeId: null,
-        draft: agentDraft?.text ?? "",
+        draft: "",
         currentProjectId: agentProjectId,
         currentAgentId: openAgentId,
-        attachments: agentDraft?.attachments ?? [],
+        attachments: [],
       });
       newConversation({ preserveAgent: false });
       setCurrentProjectId(agentProjectId);
       setCurrentAgentId(openAgentId);
-      setDraft(agentDraft?.text ?? "");
-      setAttachments(agentDraft?.attachments ?? []);
-      conversationOptions.resetNew("");
+      conversationOptions.resetNew();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openNonce]);
@@ -520,26 +484,24 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
   // SKIP the write on the activation edge (inactive → active): the restore effect
   // below is about to load this pane's canonical snapshot, and our local state
   // vars still hold the STALE pre-activation values on this pass — writing them
-  // would clobber a snapshot just handed to us (e.g. the provider switch carrying
-  // the open chat). The next render (after restore's setState) persists the real
+  // would clobber a snapshot just handed to us. The next render (after restore's setState) persists the real
   // values normally.
   const wasActiveRef = useRef(active);
   useEffect(() => {
     const justActivated = active && !wasActiveRef.current;
     wasActiveRef.current = active;
-    // The open-agent effect just handed a new draft to the provider. This
+    // The open-agent effect just handed over a new draft. This
     // render still holds the old state; don't overwrite that handoff before
-    // the provider restore effect below consumes it (including initial mount).
+    // the restore effect below consumes it (including initial mount).
     if (agentDraftHandoff.current) { agentDraftHandoff.current = false; return; }
     if (!active || justActivated) return;
-    chatUiState.patchPane(provider, { activeId, draft, currentProjectId, currentAgentId, attachments });
-  }, [active, provider, activeId, draft, currentProjectId, currentAgentId, attachments]);
+    chatUiState.patchPane({ activeId, draft, currentProjectId, currentAgentId, attachments });
+  }, [active, activeId, draft, currentProjectId, currentAgentId, attachments]);
 
-  // Restore the snapshot for THIS provider when switching tabs. Each provider
-  // keeps its own active conversation/draft to avoid cross-provider bleed.
+  // Restore the snapshot when the pane becomes visible.
   useEffect(() => {
     if (!active) return;
-    const paneState = chatUiState.getPane(provider);
+    const paneState = chatUiState.getPane();
     setDraft(paneState.draft);
     setAttachments(paneState.attachments);
     setCurrentProjectId(paneState.activeId ? null : paneState.currentProjectId);
@@ -560,7 +522,7 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     }
     void reloadList(search);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, provider]);
+  }, [active]);
 
   // The engine key for the currently displayed chat in THIS pane.
   const newKeyRef = useRef<string>(`new:${provider}:${Math.random().toString(36).slice(2)}`);
@@ -588,10 +550,10 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     // Drop the engine's in-memory state for the vanished chat.
     chatEngine.clear(id);
     // Stop it being restored on the next reload / drawer reopen: clear it from
-    // THIS provider's persisted pane snapshot (sessionStorage) when it's the
+    // the persisted pane snapshot (sessionStorage) when it's the
     // saved open tab there.
-    if ((chatUiState.getPane(provider).activeId ?? null) === id) {
-      chatUiState.patchPane(provider, { activeId: null, currentProjectId: null });
+    if ((chatUiState.getPane().activeId ?? null) === id) {
+      chatUiState.patchPane({ activeId: null, currentProjectId: null });
     }
     // Remove it from the sidebar list if it slipped in.
     setConvos((list) => list.filter((c) => c.id !== id));
@@ -742,23 +704,18 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     activeIdRef,
     agents,
     assistantRequestConsumedRef,
-    attachError: attachError ?? conversationOptions.error,
+    attachError: attachError ?? selectionError ?? conversationOptions.error,
     attachSourceOpen,
     attachments,
     autoSpeak,
     autosizeTextarea,
     backgroundRunning,
-    browseConnector,
-    browseConnectorId,
     canHoldRecord,
     canRecordAudio,
     chatKey,
     chatLoading,
     compacting,
     confirmDelete,
-    connectedConnectors,
-    connectors,
-    connectorsManagerOpen,
     contentRef,
     convScope,
     conversationsSectionOpen,
@@ -774,10 +731,8 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     editPendingTrim,
     expandedConvAgents,
     expandedConvProjects,
-    fileInputRef,
     hasMore,
     i18n,
-    initialModelFor,
     isMobile,
     leaderConv,
     listOpen,
@@ -794,7 +749,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     projects,
     projectsSectionOpen,
     purgeDeadConversation,
-    refreshConnectors,
     roles,
     savedUi,
     scrollerRef,
@@ -808,12 +762,9 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     setAttachError,
     setAttachSourceOpen,
     setAttachments,
-    setBrowseConnectorId,
     setChatLoading,
     setCompacting,
     setConfirmDelete,
-    setConnectors,
-    setConnectorsManagerOpen,
     setConvScope,
     setConvos,
     setCtx,
@@ -836,8 +787,6 @@ export function useChatPaneState(props: ChatPaneProps, actions: ChatPaneActions)
     setProjects,
     setRoles,
     setSearch,
-    setSelectedModel,
-    setSelectedEffort,
     setSessionId,
     setSlashIndex,
     setSlashOpen,

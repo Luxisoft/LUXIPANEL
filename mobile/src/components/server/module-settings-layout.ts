@@ -50,23 +50,23 @@ export const moduleSettingsLayouts: Record<string, SettingsLayoutSection[]> = {
     { key: "diagnostics", es: "Diagnóstico", en: "Diagnostics", sources: ["diagnostics"] },
   ],
   "module-dev": [
-    { key: "table", es: "Tabla", en: "Table", sources: ["table:modules"] },
-    { key: "logs", es: "Diagnósticos y reparaciones", en: "Diagnostics and repairs", sources: ["logs"] },
+    { key: "table", es: "Tabla", en: "Table", sources: ["table:modules", "flow"] },
+    { key: "logs", es: "Configuración de Logs", en: "Logs settings", sources: ["logs"] },
   ],
   expo: [{ key: "table", es: "Tablas", en: "Tables", sources: ["table:builds", "related", "table:stores"] }],
   firewall: [
-    { key: "rules", es: "Reglas", en: "Rules", sources: ["rules"] },
-    { key: "logging", es: "Registro", en: "Logging", sources: ["logging"] },
+    { key: "logging", es: "Registro UFW", en: "UFW logging", sources: ["logging"] },
     { key: "related", es: "Relacionados", en: "Related", sources: ["related"] },
   ],
   cloudflare: [
     { key: "dns", es: "DNS", en: "DNS", sources: ["table:dns"] },
     { key: "access", es: "Acceso", en: "Access", sources: ["table:access"] },
+    { key: "links", es: "Credenciales y conexiones", en: "Credentials and connections", sources: ["links"] },
   ],
   dns: [
     { key: "sites", es: "Sitios", en: "Sites", sources: ["table:sites"] },
-    { key: "upstreams", es: "Upstreams", en: "Upstreams", sources: ["table:upstreams"] },
-    { key: "ai", es: "IA", en: "AI", sources: ["ai"] },
+    { key: "upstreams", es: "Pools de tráfico", en: "Traffic pools", sources: ["table:upstreams"] },
+    { key: "ai", es: "Asistente IA", en: "AI assistant", sources: ["ai"] },
   ],
   webhooks: [
     { key: "receive", es: "Recepción", en: "Receive", sources: ["table:receive"] },

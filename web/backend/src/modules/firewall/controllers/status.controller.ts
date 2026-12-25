@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { Request, Response } from "express";
 import { asyncHandler } from "../../../shared/types/index.js";
 import { getExecutor } from "../../../shared/executor/index.js";
+import { isIpOrCidr } from "../models/address.model.js";
 import { ufwService } from "../services/ufw.service.js";
 import { fail2banService } from "../services/fail2ban.service.js";
 import { SUDO_PASSWORD_REQUIRED, SUDO_PASSWORD_INVALID } from "../../../shared/system/index.js";
@@ -15,7 +16,7 @@ import { SUDO_PASSWORD_REQUIRED, SUDO_PASSWORD_INVALID } from "../../../shared/s
 // jail = fail2ban jail name (alnum + _.-); ip = IPv4/IPv6, optional CIDR suffix.
 const banSchema = z.object({
   jail: z.string().min(1).max(64).regex(/^[A-Za-z0-9_.-]+$/, "Invalid jail name"),
-  ip: z.string().min(2).max(45).regex(/^[0-9a-fA-F:.]+(\/\d{1,3})?$/, "Invalid IP/CIDR"),
+  ip: z.string().trim().max(49).refine(isIpOrCidr, "Invalid IP/CIDR"),
 });
 
 // Validate the install body (audit §5): it carries a cleartext `sudoPassword`,
@@ -31,25 +32,19 @@ export const statusController = {
   /** GET /api/firewall/status — full UFW + Fail2ban overview. */
   overview: asyncHandler(async (_req: Request, res: Response) => {
     const executor = getExecutor(_req);
-    const [ufwInstalled, fail2banInstalled] = await Promise.all([
-      ufwService.isInstalledWithExecutor(executor),
-      fail2banService.isInstalledWithExecutor(executor),
-    ]);
-
-    const [ufw, jails] = await Promise.all([
+    const ufwInstalled = await ufwService.isInstalledWithExecutor(executor);
+    const [ufw, fail2ban] = await Promise.all([
       ufwInstalled
         ? ufwService.getStatusWithExecutor(executor)
         : Promise.resolve({ active: false, logging: null, rules: [] }),
-      fail2banInstalled
-        ? fail2banService.getAllStatusesWithExecutor(executor)
-        : Promise.resolve([]),
+      fail2banService.getOverviewWithExecutor(executor),
     ]);
 
     res.json({
       ok: true,
       data: {
         ufw: { ...ufw, installed: ufwInstalled },
-        fail2ban: { jails, installed: fail2banInstalled },
+        fail2ban,
       },
     });
   }),
@@ -123,6 +118,19 @@ export const statusController = {
     const { level } = z.object({ level: z.enum(["off", "low", "medium", "high", "full"]) }).parse(req.body);
     await ufwService.setLoggingWithExecutor(getExecutor(req), level);
     res.json({ ok: true, data: { level } });
+  }),
+
+  /** GET /api/firewall/fail2ban — installed, running and every jail with its bans. */
+  fail2ban: asyncHandler(async (req: Request, res: Response) => {
+    res.json({ ok: true, data: await fail2banService.getOverviewWithExecutor(getExecutor(req)) });
+  }),
+
+  /** POST /api/firewall/fail2ban/start — start the service and enable it at boot. */
+  startFail2ban: asyncHandler(async (req: Request, res: Response) => {
+    const { sudoPassword } = installSchema.pick({ sudoPassword: true }).parse(req.body ?? {});
+    const result = await fail2banService.startWithExecutor(getExecutor(req), { sudoPassword });
+    // `code`/`output` go inside `data`: the shared install dialog reads them there.
+    res.json({ ok: result.ok, code: result.code, data: { code: result.code, output: result.output ?? "" } });
   }),
 
   /** GET /api/firewall/fail2ban/jails — list all Fail2ban jails with status. */

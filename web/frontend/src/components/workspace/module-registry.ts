@@ -7,13 +7,6 @@ export const MODULE_REGISTRY = {
     controller: () =>
       import("virtual:lxp-controller/pages_panel_backups_index"),
   },
-  bitninja: {
-    route: "/panel/bitninja",
-    namespaces: ["components", "common", "bitninja"],
-    load: () => import("./views/pages_panel_bitninja_index"),
-    controller: () =>
-      import("virtual:lxp-controller/pages_panel_bitninja_index"),
-  },
   chat: {
     route: "/panel/chat",
     namespaces: ["components", "common", "chat"],
@@ -115,13 +108,6 @@ export const MODULE_REGISTRY = {
     load: () => import("./views/pages_panel_obsidian_index"),
     controller: () =>
       import("virtual:lxp-controller/pages_panel_obsidian_index"),
-  },
-  openclaw: {
-    route: "/panel/openclaw",
-    namespaces: ["components", "common", "openclaw", "settings"],
-    load: () => import("./views/pages_panel_openclaw_index"),
-    controller: () =>
-      import("virtual:lxp-controller/pages_panel_openclaw_index"),
   },
   preferences: {
     route: "/panel/preferences",

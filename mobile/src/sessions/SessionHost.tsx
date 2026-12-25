@@ -20,7 +20,7 @@
  * `env.suppressed`, y el drawer del servidor sobre una sesión ya usa RN Modal).
  */
 import React, { useCallback, useRef, useState } from "react";
-import { View } from "react-native";
+import { View, type ViewInstance } from "react-native";
 import { PanGestureHandler } from "react-native-gesture-handler";
 import NativeTerminalSession from "../components/NativeTerminalSession";
 import {
@@ -100,7 +100,7 @@ function ConsoleLayer({
 export function SessionHost() {
   const envs = useSessionEnvs();
   const consolesByTab = useConsolesByTab();
-  const rootRef = useRef<View | null>(null);
+  const rootRef = useRef<ViewInstance | null>(null);
   const [origin, setOrigin] = useState<HostOrigin>({ x: 0, y: 0 });
 
   // Origen del host en ventana: los rects de las superficies llegan en

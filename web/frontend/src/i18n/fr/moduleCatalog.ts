@@ -19,10 +19,6 @@ const moduleCatalog = {
     "name": "Pare-feu",
     "description": "Gestion des règles UFW et blocage d'adresses IP."
   },
-  "bitninja": {
-    "name": "BitNinja",
-    "description": "Agent de sécurité complet : WAF, anti-DoS, détection de malware et réputation d'IP."
-  },
   "assistant": {
     "name": "Agents IA",
     "description": "Assistant IA pour le diagnostic et l'automatisation."
@@ -67,10 +63,6 @@ const moduleCatalog = {
     "name": "Webhooks",
     "description": "Notifications HTTP des événements du panneau."
   },
-  "openclaw": {
-    "name": "OpenClaw",
-    "description": "Connexion à OpenClaw AI avec sélecteur de modèle."
-  },
   "hosting": {
     "name": "Hébergement",
     "description": "Sites, vhosts et déploiements assistés."
@@ -82,30 +74,6 @@ const moduleCatalog = {
   "module-dev": {
     "name": "Mes modules",
     "description": "Cycle de vie de vos modules du marketplace : état de révision, soumissions, tests et aperçu privé."
-  },
-  "filesystem-mcp": {
-    "name": "MCP Système de fichiers",
-    "description": "MCP pour les opérations sur le système de fichiers."
-  },
-  "github-mcp": {
-    "name": "GitHub MCP",
-    "description": "MCP pour les opérations sur l'API de GitHub."
-  },
-  "google-drive": {
-    "name": "Google Drive",
-    "description": "Recherchez et joignez des documents de votre Google Drive depuis le chat de l'assistant."
-  },
-  "onedrive": {
-    "name": "OneDrive",
-    "description": "Accédez aux fichiers de Microsoft OneDrive / SharePoint depuis le chat."
-  },
-  "dropbox": {
-    "name": "Dropbox",
-    "description": "Recherchez et joignez des fichiers de Dropbox depuis le chat."
-  },
-  "notion": {
-    "name": "Notion",
-    "description": "Consultez des pages et des bases de données de Notion depuis le chat."
   }
 } as const;
 

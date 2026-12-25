@@ -413,8 +413,6 @@ export default function MainScreen() {
     <SafeAreaView edges={["top", "left", "right"]} style={[styles.root, { backgroundColor: tokens.bgPrimary, direction: getLocaleDirection(language) }]}>
       <StatusBar
         barStyle={theme === "dark" ? "light-content" : "dark-content"}
-        backgroundColor="transparent"
-        translucent
       />
       <View style={{ flex: 1 }}>
         {/* Barra superior. Al abrir un drawer (izq/der), la "toma" el `DrawerTopBar`

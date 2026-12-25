@@ -4,7 +4,7 @@
  * Opens the modal, POSTs to a module's install endpoint, shows the live
  * package-manager log in the modal, and routes sudo-password prompts through
  * the shared `withSudo` flow. Reusable by any module that installs libraries
- * (firewall, bitninja, mail, …).
+ * (firewall, mail, …).
  *
  * Backend contract: the endpoint returns `{ ok, data: { output?: string,
  * code?: "SUDO_PASSWORD_REQUIRED" | "SUDO_PASSWORD_INVALID" } }`. `withSudo`
@@ -82,7 +82,11 @@ export async function runInstall(opts: InstallModalOptions): Promise<InstallModa
   }
   // Running state: spinner on, close disabled (avoid interrupting apt mid-run).
   spinner?.classList.remove("hidden");
-  if (statusEl) statusEl.textContent = opts.runningText ?? INSTALL_I18N.running;
+  if (statusEl) {
+    statusEl.textContent = opts.runningText ?? INSTALL_I18N.running;
+    // The modal is reused: drop the colour of the previous result.
+    statusEl.className = "text-muted-foreground";
+  }
   if (closeBtn) closeBtn.disabled = true;
 
   const res = await withSudo((sudoPassword?: string) =>

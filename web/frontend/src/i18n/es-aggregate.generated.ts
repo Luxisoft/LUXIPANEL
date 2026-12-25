@@ -15,7 +15,6 @@ import assistant from "./es/assistant";
 import monitor from "./es/monitor";
 import users from "./es/users";
 import firewall from "./es/firewall";
-import bitninja from "./es/bitninja";
 import mail from "./es/mail";
 import cron from "./es/cron";
 import databases from "./es/databases";
@@ -32,7 +31,6 @@ import preferences from "./es/preferences";
 import settings from "./es/settings";
 import files from "./es/files";
 import terminal from "./es/terminal";
-import openclaw from "./es/openclaw";
 import repositoryStore from "./es/repositoryStore";
 import moduleDev from "./es/moduleDev";
 import deps from "./es/deps";
@@ -56,7 +54,6 @@ const es = {
   monitor,
   users,
   firewall,
-  bitninja,
   mail,
   cron,
   databases,
@@ -73,7 +70,6 @@ const es = {
   settings,
   files,
   terminal,
-  openclaw,
   repositoryStore,
   moduleDev,
   deps,

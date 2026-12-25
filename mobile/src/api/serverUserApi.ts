@@ -5,12 +5,38 @@ export interface Conversation {
   kind: "dm" | "group" | "linux-group";
   members: string[];
   unread: boolean;
-  lastMessagePreview?: string;
+  linuxGroup?: string | null;
+  /** The other person of a direct chat. */
+  otherUser?: string;
+  memberNames?: Record<string, string> | null;
+  online?: boolean;
+  lastMessageAt?: string | null;
+  lastMessagePreview?: string | null;
+  lastMessageFrom?: string | null;
 }
 export interface Attachment {
   id: string;
   name: string;
   mimeType: string;
+}
+export interface ConversationFile extends Attachment {
+  size: number | null;
+  createdAt: string;
+  from: string;
+  fromDisplayName?: string | null;
+}
+export interface CallSummary {
+  kind: "call";
+  outcome: "completed" | "missed" | "rejected";
+  durationSec?: number;
+  participants?: string[];
+  transcriptSegments?: number;
+}
+export interface DirectoryUser {
+  username: string;
+  displayName: string;
+  online: boolean;
+  status?: string | null;
 }
 export interface Message {
   id: string;
@@ -22,16 +48,11 @@ export interface Message {
   editedAt?: string;
   deletedAt?: string;
   attachments: Attachment[];
-  system?: { call?: { id: string } };
+  system?: CallSummary | null;
 }
 export interface Directory {
-  users: Array<{
-    username: string;
-    displayName: string;
-    online: boolean;
-    status?: string;
-  }>;
-  groups: Array<{ name: string; members: unknown[] }>;
+  users: DirectoryUser[];
+  groups: Array<{ name: string; members: Array<DirectoryUser | string> }>;
 }
 export interface CallView {
   id: string;
@@ -132,7 +153,7 @@ export function messagingApi(serverId: string) {
         `${conversationPath(id)}/messages/${encodeURIComponent(messageId)}`,
       ),
     attachments: (id: string) =>
-      userRequest<Attachment[]>(
+      userRequest<ConversationFile[]>(
         serverId,
         "GET",
         `${conversationPath(id)}/attachments`,

@@ -181,7 +181,6 @@ export default async function initScript({
     monitor: { icon: "ti-activity", label: i18nPanel.nav.monitor, href: "/panel/monitor", sub: i18nPanel.groups.modules },
     files: { icon: "ti-folder", label: i18nPanel.nav.files, href: "/panel/files", sub: i18nPanel.groups.modules },
     firewall: { icon: "ti-shield-lock", label: i18nPanel.nav.firewall, href: "/panel/firewall", sub: i18nPanel.groups.modules },
-    bitninja: { icon: "ti-shield-check", label: i18nPanel.nav.bitninja, href: "/panel/bitninja", sub: i18nPanel.groups.modules },
     mail: { icon: "ti-mail", label: i18nPanel.nav.mail, href: "/panel/mail", sub: i18nPanel.groups.modules },
     dns: { icon: "ti-server", label: i18nPanel.nav.dns, href: "/panel/nginx", sub: i18nPanel.groups.modules },
     backups: { icon: "ti-archive", label: i18nPanel.nav.backups, href: "/panel/backups", sub: i18nPanel.groups.modules },
@@ -204,7 +203,6 @@ export default async function initScript({
     terminal: { icon: "ti-terminal-2", label: i18nPanel.nav.terminal, href: "/panel/terminal", sub: i18nPanel.groups.modules },
     "repository-store": { icon: "ti-brand-github", label: i18nPanel.nav.githubStore, href: "/panel/repository-store", sub: i18nPanel.groups.modules },
     webhooks: { icon: "ti-webhook", label: i18nPanel.nav.webhooks, href: "/panel/webhooks", sub: i18nPanel.groups.modules },
-    openclaw: { icon: "ti-brain", label: i18nPanel.nav.openclaw, href: "/panel/openclaw", sub: i18nPanel.groups.modules },
     hosting: { icon: "ti-building", label: i18nPanel.nav.hosting, href: "/panel/hosting", sub: i18nPanel.groups.modules },
     "codebase-graph": { icon: "ti-binary-tree", label: i18nPanel.nav.codebaseGraph, href: "/panel/codebase-graph", sub: i18nPanel.groups.modules },
   };

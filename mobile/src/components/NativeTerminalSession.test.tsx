@@ -6,7 +6,7 @@ vi.mock("../hooks/useTerminalKeyboard", () => ({ useTerminalKeyboard: () => ({ s
 vi.mock("../api/terminalSession", () => ({ ensureTerminalSession: mocks.authenticate }));
 vi.mock("react-native", () => ({
   KeyboardAvoidingView: "KeyboardAvoidingView", View: "View", Text: "Text", TextInput: "Input", Pressable: "Pressable", ScrollView: "ScrollView", ActivityIndicator: "Spinner",
-  StyleSheet: { create: (s: unknown) => s, absoluteFillObject: {} }, Platform: { OS: "android" },
+  StyleSheet: { create: (s: unknown) => s, absoluteFill: {} }, Platform: { OS: "android" },
   AppState: { addEventListener: () => ({ remove() {} }) }, Keyboard: { addListener: () => ({ remove() {} }) },
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));

@@ -18,19 +18,28 @@ const firewall = {
     "btnInstallScanner": "تثبيت",
     "scanProgress": "تقدم الفحص",
     "scanAi": "تحليل الذكاء الاصطناعي: 0%",
-    "noReports": "لا توجد تدقيقات مكتملة. ابدأ تدقيقاً جديداً للبدء."
+    "noReports": "لا توجد تدقيقات مكتملة. ابدأ تدقيقاً جديداً للبدء.",
+    "scannerInstalled": "مثبّت",
+    "scannerMissing": "غير مثبّت",
+    "scannerUnknown": "تعذّر التحقق"
   },
   "ufwRules": {
     "title": "قواعد UFW",
     "btnNewRule": "قاعدة جديدة",
-    "loading": "جارٍ تحميل القواعد...",
     "btnAllowCloudflare": "السماح بـ Cloudflare",
-    "searchLabel": "البحث عن قاعدة",
     "searchPlaceholder": "ابحث عن منفذ أو عنوان IP أو تعليق…"
   },
   "fail2ban": {
     "btnBanIp": "حظر IP",
-    "loading": "جارٍ تحميل السجون..."
+    "missingTitle": "Fail2ban غير مثبّت",
+    "missingDescription": "يحظر عناوين IP التي تفشل مراراً في تسجيل الدخول. ثبّته لحماية هذا الخادم.",
+    "stoppedTitle": "Fail2ban متوقف",
+    "stoppedDescription": "لا يحظر أي عنوان IP ما دام متوقفاً.",
+    "errorTitle": "تعذّر الاستعلام عن Fail2ban",
+    "btnStart": "تشغيل",
+    "starting": "جارٍ تشغيل Fail2ban…",
+    "started": "Fail2ban يعمل.",
+    "installing": "جارٍ تثبيت Fail2ban… قد يستغرق بضع دقائق."
   },
   "ruleDialog": {
     "title": "قاعدة UFW جديدة",
@@ -47,7 +56,8 @@ const firewall = {
     "labelComment": "تعليق (اختياري)",
     "placeholderComment": "SMTP وارد",
     "btnCancel": "إلغاء",
-    "btnAdd": "إضافة قاعدة"
+    "btnAdd": "إضافة قاعدة",
+    "portHint": "فارغ: جميع المنافذ لهذا الـ IP."
   },
   "banDialog": {
     "title": "حظر IP يدوياً",
@@ -74,8 +84,6 @@ const firewall = {
   "labels": {
     "active": "نشط",
     "inactive": "غير نشط",
-    "bannedCount": "{count} محظورة",
-    "moreIps": "+{n} أخرى",
     "installingText": "جارٍ تثبيت UFW و Fail2ban… قد يستغرق بضع دقائق.",
     "installSuccessText": "تم تثبيت جدار الحماية بنجاح.",
     "cfEdgeBlockQuestion": "هل تريد حظر {ip} أيضاً على حافة Cloudflare؟",
@@ -88,19 +96,15 @@ const firewall = {
     "recommendations": "التوصيات",
     "findingsTitle": "النتائج ({n})",
     "moreFindingsCount": "+{n} نتائج أخرى",
-    "from": "من",
-    "any": "أيّ",
-    "scanBitNinjaProgress": "BitNinja: {pct}%",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%"
   },
   "empty": {
-    "noRules": "لا توجد قواعد",
     "noJails": "لا توجد سجون نشطة"
   },
   "actions": {
-    "unban": "رفع الحظر",
+    "unban": "إلغاء الحظر",
     "blockInCloudflare": "حظر في Cloudflare",
     "dismiss": "رفض"
   },
@@ -112,7 +116,9 @@ const firewall = {
     "disableFwBtn": "نعم، تعطيل",
     "cfAllowMsg": "سيتم إضافة قواعد UFW للسماح بـ 80/443 من نطاقات Cloudflare الرسمية. هل تريد المتابعة؟",
     "cfAllowTitle": "السماح بـ IPs من Cloudflare",
-    "cfAllowBtn": "متابعة"
+    "cfAllowBtn": "متابعة",
+    "sshWarning": "يشمل ذلك وصول SSH: قد تفقد الاتصال بالخادم.",
+    "unbanMsg": "إلغاء حظر {ip} في {jail}؟"
   },
   "toasts": {
     "ruleDeleted": "تم حذف القاعدة",
@@ -136,24 +142,22 @@ const firewall = {
     "reportOf": "تقرير {date}"
   },
   "errors": {
-    "addRule": "خطأ في إضافة القاعدة"
+    "addRule": "خطأ في إضافة القاعدة",
+    "portOrIp": "أدخل منفذاً أو عنوان IP للمصدر.",
+    "rangeProtocol": "اختر TCP أو UDP لنطاق المنافذ."
   },
   "runtime": {
     "statusError": "تعذّر التحقق من الحالة",
     "rulesLoadError": "تعذّر تحميل القواعد.",
-    "noMatchingRules": "لا توجد قواعد تطابق عامل التصفية.",
     "loggingSaved": "تم حفظ مستوى التسجيل.",
     "loggingSaveError": "تعذّر حفظ مستوى التسجيل."
   },
   "settingsUi": {
-    "rulesView": "عرض القواعد",
     "ufwLog": "سجل UFW",
     "related": "ذات صلة",
     "title": "إعدادات جدار الحماية",
-    "description": "مرشحات شخصية وسجل UFW للخادم النشط.",
+    "description": "سجل UFW للخادم النشط والوحدات ذات الصلة.",
     "sectionsLabel": "أقسام إعدادات جدار الحماية",
-    "showActions": "إظهار الإجراءات",
-    "all": "الكل",
     "limit": "تقييد",
     "serverSettingHint": "يغيّر هذا الإعداد تكوين الخادم النشط.",
     "logLevel": "مستوى التسجيل",
@@ -164,6 +168,23 @@ const firewall = {
     "full": "كامل",
     "saveLevel": "حفظ المستوى",
     "relatedModules": "الوحدات ذات الصلة"
+  },
+  "table": {
+    "number": "الرقم",
+    "source": "المصدر",
+    "direction": "الاتجاه",
+    "comment": "التعليق",
+    "in": "وارد",
+    "out": "صادر",
+    "forward": "إعادة توجيه",
+    "all": "الكل",
+    "blockedIps": "عناوين IP المحظورة",
+    "jails": "السجون",
+    "searchIp": "ابحث عن IP…",
+    "searchJail": "ابحث عن سجن…",
+    "bannedNow": "محظورة الآن",
+    "bannedTotal": "إجمالي المحظورة",
+    "failed": "محاولات فاشلة"
   }
 } as const;
 

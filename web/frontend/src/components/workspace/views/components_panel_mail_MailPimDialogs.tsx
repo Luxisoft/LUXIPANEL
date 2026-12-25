@@ -48,10 +48,10 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
         <div data-aux-body>
           <p
             id="contacts-account-label"
-            className="px-6 pt-4 text-xs text-muted-foreground"
+            className="px-6 pt-4 text-xs text-muted-foreground empty:hidden"
           ></p>
-          <div className="grid grid-cols-1 gap-4 px-6 py-5 @lg:grid-cols-[1fr_1fr]">
-            <div className="rounded-xl border border-border">
+          <div className="grid grid-cols-1 gap-4 px-6 py-5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="lxp-drawer-group rounded-xl border border-border">
               <div className="border-b border-border bg-muted/30 px-4 py-2 text-sm font-medium">
                 {t.mail.contactsDialog.savedContactsHeader}
               </div>
@@ -71,7 +71,7 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
 
             <form
               id="contacts-form"
-              className="space-y-3 rounded-xl border border-border p-4"
+              className="lxp-drawer-group space-y-3 rounded-xl border border-border p-4"
             >
               <input id="contacts-edit-id" type="hidden" />
               <div
@@ -139,10 +139,10 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
         <div data-aux-body>
           <p
             id="calendars-account-label"
-            className="px-6 pt-4 text-xs text-muted-foreground"
+            className="px-6 pt-4 text-xs text-muted-foreground empty:hidden"
           ></p>
-          <div className="grid grid-cols-1 gap-4 px-6 py-5 @lg:grid-cols-[1.1fr_1fr]">
-            <div className="rounded-xl border border-border">
+          <div className="grid grid-cols-1 gap-4 px-6 py-5 @3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="lxp-drawer-group rounded-xl border border-border">
               <div className="border-b border-border bg-muted/30 px-4 py-2 text-sm font-medium">
                 {t.mail.calendarsDialog.savedCalendarsHeader}
               </div>
@@ -163,7 +163,7 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
 
             <form
               id="calendars-form"
-              className="space-y-3 rounded-xl border border-border p-4"
+              className="lxp-drawer-group space-y-3 rounded-xl border border-border p-4"
             >
               <input id="calendars-edit-id" type="hidden" />
               <div
@@ -273,7 +273,7 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
         <div data-aux-body>
           <p
             id="autoresponder-account-label"
-            className="px-6 pt-4 text-xs text-muted-foreground"
+            className="px-6 pt-4 text-xs text-muted-foreground empty:hidden"
           ></p>
           <form id="autoresponder-form" className="space-y-4 px-6 py-5">
             <div
@@ -471,10 +471,10 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
         <div data-aux-body>
           <p
             id="filters-account-label"
-            className="px-6 pt-4 text-xs text-muted-foreground"
+            className="px-6 pt-4 text-xs text-muted-foreground empty:hidden"
           ></p>
-          <div className="grid grid-cols-1 gap-4 px-6 py-5 @xl:grid-cols-[360px_1fr]">
-            <div className="rounded-xl border border-border">
+          <div className="grid grid-cols-1 gap-4 px-6 py-5 @3xl:grid-cols-[320px_minmax(0,1fr)]">
+            <div className="lxp-drawer-group rounded-xl border border-border">
               <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2">
                 <p className="text-sm font-medium">
                   {t.mail.filtersDialog.savedFiltersHeader}
@@ -503,7 +503,7 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
 
             <form
               id="filters-form"
-              className="space-y-4 rounded-xl border border-border p-4"
+              className="lxp-drawer-group space-y-4 rounded-xl border border-border p-4"
             >
               <input id="filters-edit-id" type="hidden" />
               <div
@@ -535,7 +535,7 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
                 </label>
               </div>
 
-              <div className="rounded-xl border border-border p-3">
+              <div className="lxp-drawer-group rounded-xl border border-border p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-sm font-semibold">
                     {t.mail.filtersDialog.rulesTitle}
@@ -551,7 +551,7 @@ export default function components_panel_mail_MailPimDialogs(props: any) {
                 <div id="filters-rules-list" className="space-y-2"></div>
               </div>
 
-              <div className="rounded-xl border border-border p-3">
+              <div className="lxp-drawer-group rounded-xl border border-border p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-sm font-semibold">
                     {t.mail.filtersDialog.actionsTitle}

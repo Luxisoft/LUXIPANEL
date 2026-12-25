@@ -29,7 +29,6 @@ Regenerar desde LP-LICENSE-SERVER con `python3 scripts/documentation-inventory.p
 | `backend/src/modules/ai-assistant/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | f91e3ad6440c |
 | `backend/src/modules/auth/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | 93cadae44e2b |
 | `backend/src/modules/backup/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | 685d48abb0c6 |
-| `backend/src/modules/bitninja/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | 5e4db7d5d108 |
 | `backend/src/modules/chat/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | 29f2bf4725fc |
 | `backend/src/modules/cloudflare/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | 78eeadbd84ac |
 | `backend/src/modules/community/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | 13e128a51ce9 |
@@ -48,7 +47,6 @@ Regenerar desde LP-LICENSE-SERVER con `python3 scripts/documentation-inventory.p
 | `backend/src/modules/jobs/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | 0ea20208dbc1 |
 | `backend/src/modules/license/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | 89c4d74bb57c |
 | `backend/src/modules/mail/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | e424f99d6c48 |
-| `backend/src/modules/mcp/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | cabcec497e8c |
 | `backend/src/modules/module-dev/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | 3b2ec88fde91 |
 | `backend/src/modules/monitor/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | a0a895288680 |
 | `backend/src/modules/nginx/README.md` | Referencia activa; contrastar con fuentes enlazadas y arquitectura vigente | d8fcbcce3200 |

@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Token-Nutzung, Speicher und Verlauf prüfen.",
       "servers": "Registrierte Server verwalten, mit denen sich der Assistent verbinden kann.",
       "access": "Schnellzugriffe und verfügbare Berechtigungen je Provider steuern.",
-      "general": "Allgemeine Einstellungen: Standard-Tabs und Anbieter/Modell für neue Chats."
-    },
-    "general": {
-      "defaultProviderTitle": "Standardanbieter",
-      "defaultProviderDescription": "Anbieter, mit dem neue lose und Projekt-Chats geöffnet werden.",
-      "defaultEffortTitle": "Standard-Denkaufwand",
-      "defaultEffortDescription": "Anfangsstufe für neue Chats. Auto ermöglicht die automatische Auswahl.",
-      "savePreferenceError": "Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.",
-      "defaultModelTitle": "Standardmodell",
-      "defaultModelDescription": "Anfangsmodell des Composers für neue Chats. Auto überlässt die Wahl pro Runde dem Router.",
-      "useActiveProvider": "Aktiven Anbieter verwenden",
-      "autoModel": "Auto"
+      "general": "Allgemeine Einstellungen und Standard-Tabs."
     },
     "graphCard": {
       "description": "Öffnet den interaktiven Codegraphen (codebase-memory) in einem neuen Tab.",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "Diese Frage wurde nicht gesendet. Prüfe sie und sende sie erneut.",
     "agentShortcuts": {
       "heading": "Projektagenten",
       "description": "Wählen Sie einen Agenten oder schreiben Sie unten Ihre Nachricht.",
@@ -187,30 +177,22 @@ const assistantPart1 = {
     "typeMessage": "Nachricht unten eingeben.",
     "typeMessageAttach": "Nachricht unten eingeben · Dateien mit 📎 anhängen.",
     "attachmentModal": {
-      "titleMenu": "Datei anhängen",
       "titleServer": "Vom Server auswählen",
-      "menuDescription": "Wähle, ob du eine Datei von deinem Computer hochladen oder sie auf dem verbundenen Server suchen möchtest.",
       "serverDescription": "Durchsuche den Server und wähle eine oder mehrere Dateien aus, die mit {provider}{modelSuffix} kompatibel sind.",
       "close": "Schließen",
       "allowedFormats": "Erlaubte Formate: {formats}.",
       "fromComputerTitle": "Vom Computer hochladen",
-      "fromComputerDescription": "Öffne den lokalen Dateiauswahldialog und hänge Dateien von deinem Gerät an.",
       "fromServerTitle": "Vom Server wählen",
-      "fromServerDescription": "Durchsuche Ordner, filtere Ergebnisse und wähle eine oder mehrere Dateien aus.",
-      "back": "Zurück",
       "upFolder": "Eine Ebene nach oben",
       "searchPlaceholder": "Datei oder Ordner suchen…",
       "selectedCount": "{count} ausgewählt",
-      "modeLabel": "Modus {mode}",
       "nameColumn": "Name",
       "selectColumn": "Auswählen",
       "loading": "Lädt…",
-      "emptyFolder": "Keine Ergebnisse in diesem Ordner.",
-      "unsupportedMime": "Nicht mit diesem Anbieter kompatibel",
+      "emptyFolder": "Keine Ordner oder kompatiblen Dateien.",
       "open": "Öffnen",
       "choose": "Wählen",
       "footerServer": "Du kannst mehrere Dateien auswählen, bevor du sie anhängst.",
-      "footerMenu": "Die Auswahl wird dem aktuellen Composer hinzugefügt.",
       "cancel": "Abbrechen",
       "attaching": "Wird angehängt…",
       "attach": "Anhängen {count}",
@@ -288,6 +270,7 @@ const assistantPart1 = {
     "pagerPrev": "Vorherige Seite",
     "pagerNext": "Nächste Seite",
     "sttStop": "Diktat stoppen",
+    "aiSelectionSaveError": "Die ausgewählte KI konnte nicht gespeichert werden. Versuche es erneut.",
     "sttStart": "Per Sprache diktieren",
     "cancelAudio": "Audio abbrechen",
     "sendAudio": "Audio senden",
@@ -740,33 +723,6 @@ const assistantPart1 = {
     "snippetsHelp": "Filtert die in den Chats dieses Projekts verfügbaren Terminal-Snippets vor: Wähle eine Kategorie und optional Tags dieser Kategorie. Keine Kategorie = kein Filter.",
     "snippetsNoAccess": "Terminal-Snippets konnten nicht geladen werden (Terminal-Berechtigung erforderlich).",
     "snippetsNoTags": "Diese Kategorie hat keine Tags."
-  },
-  "officeConnectors": {
-    "statusConnected": "Verbunden",
-    "statusError": "Fehler",
-    "statusConfigured": "Konfiguriert",
-    "statusDisconnected": "Nicht verbunden",
-    "connectFailed": "Verbindung fehlgeschlagen",
-    "disconnectFailed": "Trennung fehlgeschlagen",
-    "managerTitle": "Office-Tools verbinden",
-    "close": "Schließen",
-    "managerHint": "Beim Verbinden eines Tools wird im Chat eine Schaltfläche (neben Anhang) angezeigt, um seine Dateien abzufragen und anzuhängen.",
-    "howToConfigure": "So konfigurieren Sie {name}",
-    "reconfigure": "Neu konfigurieren",
-    "disconnect": "Trennen",
-    "connect": "Verbinden",
-    "requiredMark": " *",
-    "cancel": "Abbrechen",
-    "connecting": "Wird verbunden…",
-    "saveAndConnect": "Speichern und verbinden",
-    "loadFilesFailed": "Dateien konnten nicht geladen werden",
-    "attachFailed": "Datei konnte nicht angehängt werden",
-    "searchPlaceholder": "In {name} suchen…",
-    "search": "Suchen",
-    "loading": "Wird geladen…",
-    "noResults": "Keine Ergebnisse.",
-    "openFolder": "Ordner öffnen",
-    "attachToChat": "An Chat anhängen"
   }
 } as const;
 

@@ -7,7 +7,6 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -27,7 +26,6 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#151c2c"
       },
-      "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -53,6 +51,13 @@
       [
         "expo-audio",
         {
+          "microphonePermission": "El asistente IA del panel usa el micrófono para dictar mensajes por voz."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "LUXIPANEL usa la cámara para escanear el código QR que autoriza tu ingreso en el PC.",
           "microphonePermission": "El asistente IA del panel usa el micrófono para dictar mensajes por voz."
         }
       ],

@@ -20,9 +20,11 @@ Handles all authentication flows, session management, and security features.
 | GET | `/api/auth/recovery/status` | Required | Recovery codes status |
 | POST | `/api/auth/recovery/generate` | Required + CSRF | Generate new recovery codes |
 | POST | `/api/auth/recovery/verify` | Public + CSRF | Verify recovery code |
-| POST | `/api/auth/qr/request` | Public | Request QR auth token |
-| POST | `/api/auth/qr/approve` | Required + CSRF | Approve pending QR request |
-| GET | `/api/auth/qr/poll/:requestId` | Public | Poll QR approval status |
+| POST | `/api/auth/qr/request` | Public + CSRF | Create a QR login request |
+| POST | `/api/auth/qr/poll` | Public + CSRF | Wait for the phone; sets the session cookie once approved |
+| POST | `/api/auth/qr/inspect` | Required + CSRF | Browser, IP and matching number of the request |
+| POST | `/api/auth/qr/approve` | Required + CSRF | Authorize the computer |
+| POST | `/api/auth/qr/reject` | Required + CSRF | Refuse the computer |
 
 ## Auth Flows
 
@@ -43,16 +45,21 @@ POST /api/login → { user, pass, remember? } → sets luxipanel_session cookie
 2. POST /api/auth/otp/verify → { username, code } → sets session cookie
 ```
 
-### QR Auth (mobile approves desktop login)
+### QR login (the app authorizes a computer)
 ```
-Desktop:
-  1. POST /api/auth/qr/request → { requestId, qrData }
-  2. Poll GET /api/auth/qr/poll/:requestId until status = "approved"
-  3. Receive token when approved
+Computer:
+  1. POST /api/auth/qr/request → { requestId, secret, match, expiresAt }
+     The QR holds only <origin>/login?qr=<requestId>; `secret` never leaves the page.
+  2. POST /api/auth/qr/poll { requestId, secret, seen } → waits up to 20 s
+     pending → scanned → approved (sets the cookie) | rejected | expired
 
-Mobile (authenticated):
-  1. POST /api/auth/qr/approve → { requestId }
+App (signed in on the same server):
+  1. POST /api/auth/qr/inspect { requestId } → browser, IP, user and `match`
+  2. POST /api/auth/qr/approve | reject { requestId }
 ```
+Single use, five minutes. The computer gets its own session and server
+connection, so logging out on one device does not affect the other. A session
+opened by QR cannot approve another. Switch: `login_allow_qr` (on by default).
 
 ### SSO handoff (entrada YA AUTENTICADA desde el portal LP-LS)
 Permite que "Conectar" en el portal LP-LS (o el pre-warm de un módulo en la app)

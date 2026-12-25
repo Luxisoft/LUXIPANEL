@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Review token usage, storage, and history.",
       "servers": "Manage the registered servers the assistant can connect to.",
       "access": "Control quick access and available permissions per provider.",
-      "general": "General preferences: default tabs and the provider/model for new chats."
-    },
-    "general": {
-      "defaultProviderTitle": "Default provider",
-      "defaultProviderDescription": "Provider that new loose and project chats open with.",
-      "defaultEffortTitle": "Default reasoning",
-      "defaultEffortDescription": "Initial level for new chats. Auto enables automatic selection.",
-      "savePreferenceError": "Could not save the preference. Try again.",
-      "defaultModelTitle": "Default model",
-      "defaultModelDescription": "Initial composer model for new chats. Auto lets the router pick per turn.",
-      "useActiveProvider": "Use active provider",
-      "autoModel": "Auto"
+      "general": "General preferences and default tabs."
     },
     "graphCard": {
       "label": "Code Graph",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "This question was never sent. Review it and send it again.",
     "agentShortcuts": {
       "heading": "Project agents",
       "description": "Choose an agent to chat with or write your message below.",
@@ -188,30 +178,22 @@ const assistantPart1 = {
     "typeMessage": "Type your message below.",
     "typeMessageAttach": "Type your message below · you can attach files with 📎.",
     "attachmentModal": {
-      "titleMenu": "Attach file",
       "titleServer": "Select from server",
-      "menuDescription": "Choose whether to upload a file from your computer or browse for it on the connected server.",
       "serverDescription": "Browse the server and select one or more files compatible with {provider}{modelSuffix}.",
       "close": "Close",
       "allowedFormats": "Allowed formats: {formats}.",
       "fromComputerTitle": "Upload from your computer",
-      "fromComputerDescription": "Open the local picker and attach files from your device.",
       "fromServerTitle": "Choose from server",
-      "fromServerDescription": "Browse folders, filter results, and select one or more files.",
-      "back": "Back",
       "upFolder": "Go up one folder",
       "searchPlaceholder": "Search file or folder…",
       "selectedCount": "{count} selected",
-      "modeLabel": "Mode {mode}",
       "nameColumn": "Name",
       "selectColumn": "Select",
       "loading": "Loading…",
-      "emptyFolder": "No results in this folder.",
-      "unsupportedMime": "Not compatible with this provider",
+      "emptyFolder": "No folders or compatible files.",
       "open": "Open",
       "choose": "Choose",
       "footerServer": "You can select multiple files before attaching.",
-      "footerMenu": "The selection will be added to the current composer.",
       "cancel": "Cancel",
       "attaching": "Attaching…",
       "attach": "Attach {count}",
@@ -319,6 +301,7 @@ const assistantPart1 = {
     "pagerPrev": "Previous page",
     "pagerNext": "Next page",
     "sttStop": "Stop dictation",
+    "aiSelectionSaveError": "The selected AI could not be saved. Try again.",
     "sttStart": "Dictate by voice",
     "cancelAudio": "Cancel audio",
     "sendAudio": "Send audio",

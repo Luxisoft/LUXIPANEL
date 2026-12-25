@@ -445,7 +445,7 @@ export default function TerminalPanel({
 
       <dialog ref={settingsDialog} onClose={() => setSettingsOpen(false)} data-lxp-module-settings aria-label={messages.config.regionAria} className="border border-border bg-card p-0 text-foreground">
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-5">
-          <div className="flex items-center gap-2"><i className="ti ti-settings text-primary" aria-hidden="true"></i><h2 className="text-base font-semibold">{messages.config.regionAria}</h2></div>
+          <div className="flex items-center gap-2"><i className={`ti ${activeConfigTab === "general" ? "ti-adjustments" : activeConfigTab === "categories" ? "ti-category" : "ti-tag"} text-primary`} aria-hidden="true"></i><h2 className="text-base font-semibold" title={messages.config.regionAria}>{activeConfigTab === "general" ? messages.config.tabGeneral : activeConfigTab === "categories" ? messages.config.tabCategories : messages.config.tabTags}</h2></div>
           <button type="button" onClick={() => settingsDialog.current?.close()} className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" aria-label={messages.sidebar.closePanel}><i className="ti ti-x text-lg" aria-hidden="true"></i></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">

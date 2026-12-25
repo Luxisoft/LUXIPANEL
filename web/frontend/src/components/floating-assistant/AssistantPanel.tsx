@@ -56,7 +56,6 @@ export type AssistantTab = "chat" | "agentes" | "market" | "providers" | "module
 export type ChatOpenRequest =
   | {
       kind: "conversation";
-      provider: string;
       conversationId: string;
       projectId?: string | null;
       agentId?: string | null;
@@ -65,15 +64,12 @@ export type ChatOpenRequest =
     }
   | {
       kind: "agent";
-      draft?: import("./chat-pane/vm-types").AgentChatDraft;
-      provider: string;
       agentId: string;
       projectId?: string | null;
       nonce: number;
     }
   | {
       kind: "new-assistant";
-      provider: string;
       requestId: string;
       prompt: string;
       submit: "auto" | "prefill";
@@ -90,7 +86,6 @@ export interface AssistantSeed {
   text: string;
   autoSend: boolean;
   newChat: boolean;
-  provider: string | null;
   nonce: number;
 }
 
@@ -98,7 +93,6 @@ export interface AssistantPendingRequest {
   requestId: string;
   prompt: string;
   submit: "auto" | "prefill";
-  providerId: string | null;
   serverEntries?: import("@/lib/assistant-request").AssistantServerEntry[];
 }
 
@@ -243,24 +237,19 @@ export default function AssistantPanel({
 
   /**
    * Solicitud externa del bridge `lxp:assistant:request v1`. Garantiza una
-   * conversación NORMAL (no agent-bound): NO pasa por `launchAgent`. Resuelve
-   * primero el provider (de `activeProviders` o del `providerId` explícito) y
-   * deja que `ChatTab`/`ChatPane` enruten a `openAgentId=null` con el flag
+   * conversación NORMAL (no agent-bound): NO pasa por `launchAgent`. Responde
+   * la IA elegida en el chat; deja que `ChatTab`/`ChatPane` enruten a `openAgentId=null` con el flag
    * `assistantRequestOpenRequestId` para idempotencia. Si el módulo está
    * deshabilitado o el permiso falla, no-op (fail-closed).
    */
   const openAssistantRequest = useCallback(
-    (params: { providerId?: string | null; requestId: string; prompt: string; submit: "auto" | "prefill"; serverEntries?: import("@/lib/assistant-request").AssistantServerEntry[] }) => {
+    (params: { requestId: string; prompt: string; submit: "auto" | "prefill"; serverEntries?: import("@/lib/assistant-request").AssistantServerEntry[] }) => {
       // Gate fail-closed: módulo deshabilitado NO consume el request.
       if (config?.enabled === false) return;
-      // Resolver provider: explícito si viene, si no el primer provider activo.
-      const provider = params.providerId && activeProviders.includes(params.providerId as AssistantProviderId)
-        ? params.providerId as AssistantProviderId : activeProviders[0];
-      if (!provider) return;
+      if (!activeProviders.length) return;
       setTab("chat");
       setOpenReq({
         kind: "new-assistant",
-        provider,
         requestId: params.requestId,
         prompt: params.prompt,
         submit: params.submit,
@@ -282,25 +271,20 @@ export default function AssistantPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [variant, pendingRequest?.requestId, config?.enabled, activeProviders.join(","), openAssistantRequest]);
 
-  // Launch a chat bound to a custom agent: switch to its provider sub-tab and
-  // start a fresh agent-bound conversation. Shared by the Agents tab, the
+  // Launch a chat bound to a custom agent. It runs on the AI selected in the
+  // chat, like every other conversation. Shared by the Agents tab, the
   // Dashboard's agents section, and the Chat sidebar's agents section.
-  const launchAgent = useCallback(async (agent: AssistantAgent, projectId?: string, draft?: import("./chat-pane/vm-types").AgentChatDraft) => {
+  const launchAgent = useCallback(async (agent: AssistantAgent, projectId?: string) => {
     const sequence = ++agentLaunchSequence.current;
     setAgentLaunchError(null);
     if (!config?.enabled) return;
     if (providerAvailability.checking) return;
-    if (!providerAvailability.selectableProviders.includes(agent.providerId)) {
-      setAgentLaunchError(messages.assistantErrorBoundary.errorMessage);
-      return;
-    }
 
     const scope = () => JSON.stringify([resolveTargetScope(), scopeHeaders(true)]);
     const requestScope = scope();
-    const sourceProvider = chatUiState.getActiveProvider();
     const sourceIdentity = () => {
-      const pane = sourceProvider ? chatUiState.getPane(sourceProvider) : null;
-      return JSON.stringify([chatUiState.getActiveProvider(), pane?.activeId, pane?.currentProjectId, pane?.currentAgentId, workspaceState.getSnapshot().project?.id, window.location.href, launchNavigation.current]);
+      const pane = chatUiState.getPane();
+      return JSON.stringify([pane.activeId, pane.currentProjectId, pane.currentAgentId, workspaceState.getSnapshot().project?.id, window.location.href, launchNavigation.current]);
     };
     const requestIdentity = sourceIdentity();
     const isCurrent = () => sequence === agentLaunchSequence.current
@@ -317,32 +301,14 @@ export default function AssistantPanel({
             ? messages.agentMarket.chooseProject : messages.agentMarket.forbidden);
         return;
       }
-      // ChatTab only mounts active providers. Explicitly selecting an agent
-      // enables its provider, just like the chat's provider picker does, but
-      // must never change the provider/options of the existing conversation.
-      if (!config.providers[agent.providerId]?.active) {
-        const next = await assistantApi.setProvider(agent.providerId, { active: true });
-        if (!isCurrent()) return;
-        if (!next.enabled || !next.providers[agent.providerId]?.active) {
-          throw new Error(messages.assistantErrorBoundary.errorMessage);
-        }
-        setConfig(next);
-      }
-      // Catalog and provider activation can both outlive composer edits.
-      // Read the current source only after every asynchronous check succeeds.
-      if (!isCurrent()) return;
-      if (draft && sourceProvider) {
-        const source = chatUiState.getPane(sourceProvider);
-        draft = { text: source.draft, attachments: source.attachments };
-      }
-      setOpenReq({ kind: "agent", draft, provider: agent.providerId, agentId: agent.id, projectId: selectedProjectId ?? null, nonce: Date.now() });
+      setOpenReq({ kind: "agent", agentId: agent.id, projectId: selectedProjectId ?? null, nonce: Date.now() });
       setTab("chat");
     } catch (error) {
       if (isCurrent()) {
         setAgentLaunchError(error instanceof Error ? error.message : messages.assistantErrorBoundary.errorMessage);
       }
     }
-  }, [config, messages.assistantErrorBoundary.errorMessage, messages.agentMarket, providerAvailability.checking, providerAvailability.selectableProviders, setTab]);
+  }, [config, messages.assistantErrorBoundary.errorMessage, messages.agentMarket, providerAvailability.checking, setTab]);
 
   const openSettings = useCallback((section?: AssistantSettingsSection | "agentes" | null, agentId?: string | null) => {
     if (section === "agentes" && !agentId) { setTab("market"); return; }
@@ -391,9 +357,6 @@ export default function AssistantPanel({
       const mirror: Partial<AssistantUiPrefs> = {};
       if (cfg.defaultAgentsTab) mirror.defaultAgentsTab = cfg.defaultAgentsTab;
       if (cfg.defaultConversationsTab) mirror.defaultConversationsTab = cfg.defaultConversationsTab;
-      if (cfg.defaultChatProvider !== undefined) mirror.defaultChatProvider = cfg.defaultChatProvider;
-      if (cfg.defaultChatModel !== undefined) mirror.defaultChatModel = cfg.defaultChatModel;
-      mirror.defaultChatEffort = cfg.defaultChatEffort ?? "";
       if (Object.keys(mirror).length > 0) uiPrefs.set(mirror);
       setLoadError(null);
     } catch (err) {
@@ -450,7 +413,6 @@ export default function AssistantPanel({
     const onOpenConversation = (ev: Event) => {
       const detail = (ev as CustomEvent<{
         conversationId?: string;
-        provider?: string;
         agentId?: string;
         __ack?: boolean;
       }>).detail;
@@ -459,13 +421,10 @@ export default function AssistantPanel({
       const conversationId = typeof detail?.conversationId === "string" ? detail.conversationId : "";
       if (!conversationId) { ack(); return; }
       if (activeProviders.length === 0) return; // sin hidratar / sin providers → que reintente
-      const requested = typeof detail?.provider === "string" ? (detail.provider as AssistantProviderId) : null;
-      const provider = requested && activeProviders.includes(requested) ? requested : activeProviders[0]!;
       ack();
       setTab("chat");
       setOpenReq({
         kind: "conversation",
-        provider,
         conversationId,
         agentId: typeof detail?.agentId === "string" ? detail.agentId : null,
         nonce: Date.now(),
@@ -486,17 +445,15 @@ export default function AssistantPanel({
     if (initialOpenConsumed.current) return;
     if (activeProviders.length === 0) return;
     initialOpenConsumed.current = true;
-    const requested = initialOpen.provider as AssistantProviderId | undefined;
-    const provider = requested && activeProviders.includes(requested) ? requested : activeProviders[0]!;
     setTab("chat");
-    setOpenReq({ kind: "conversation", provider, conversationId: initialOpen.conversationId, agentId: null, nonce: Date.now() });
+    setOpenReq({ kind: "conversation", conversationId: initialOpen.conversationId, agentId: null, nonce: Date.now() });
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete("c");
       url.searchParams.delete("provider");
       window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     } catch { /* ignore */ }
-  }, [initialOpen?.conversationId, initialOpen?.provider, activeProviders, setTab]);
+  }, [initialOpen?.conversationId, activeProviders, setTab]);
 
   // Bridge externo `lxp:assistant:request v1`. Recibe solicitudes de otros
   // módulos (Monitor, Mail, Obsidian, …) y las traduce a un `openReq` con
@@ -523,7 +480,6 @@ export default function AssistantPanel({
         prompt: req.prompt,
         submit: req.submit,
         serverEntries: req.serverEntries,
-        ...(req.providerId ? { providerId: req.providerId } : {}),
       });
     };
     window.addEventListener(ASSISTANT_REQUEST_EVENT, onRequest);
@@ -553,7 +509,6 @@ export default function AssistantPanel({
           submit: input.submit,
           serverEntries: input.serverEntries,
           requestId: newRequestId(),
-          ...(input.providerId ? { providerId: input.providerId } : {}),
         });
         // Devolvemos el requestId real generado por el helper sería más
         // preciso, pero aquí sólo necesitamos correlación lógica: el panel
@@ -646,11 +601,9 @@ export default function AssistantPanel({
                   onConfigChange={setConfig}
                   openReq={openReq}
                   chatVisible={chatVisible}
-                  onLaunchAgent={launchAgent}
                   seedText={seed?.text ?? null}
                   seedAutoSend={seed?.autoSend ?? false}
                   seedNewChat={seed?.newChat ?? false}
-                  seedProvider={seed?.provider ?? null}
                   seedNonce={seed?.nonce ?? 0}
                   onSeedConsumed={() => onSeedConsumed?.()}
                   onCloseDrawer={variant === "drawer" ? onClose : undefined}

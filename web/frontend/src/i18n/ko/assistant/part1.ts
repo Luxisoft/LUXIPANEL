@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "토큰 사용량, 저장소 및 기록을 검토합니다.",
       "servers": "어시스턴트가 연결할 수 있는 등록된 서버를 관리합니다.",
       "access": "제공자별 빠른 접근과 사용 가능한 권한을 제어합니다.",
-      "general": "일반 환경설정: 기본 탭과 새 채팅의 공급자/모델."
-    },
-    "general": {
-      "defaultProviderTitle": "기본 공급자",
-      "defaultProviderDescription": "새 개별 채팅 및 프로젝트 채팅이 시작되는 공급자.",
-      "defaultEffortTitle": "기본 추론 수준",
-      "defaultEffortDescription": "새 채팅의 초기 수준입니다. 자동을 선택하면 자동으로 설정됩니다.",
-      "savePreferenceError": "설정을 저장하지 못했습니다. 다시 시도하세요.",
-      "defaultModelTitle": "기본 모델",
-      "defaultModelDescription": "새 채팅의 작성기 초기 모델. Auto는 라우터가 턴마다 선택합니다.",
-      "useActiveProvider": "활성 공급자 사용",
-      "autoModel": "자동"
+      "general": "일반 환경설정과 기본 탭."
     },
     "graphCard": {
       "label": "코드 그래프",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "이 질문은 전송되지 않았습니다. 확인한 후 다시 보내세요.",
     "agentShortcuts": {
       "heading": "프로젝트 에이전트",
       "description": "에이전트를 선택하거나 아래에 메시지를 입력하세요.",
@@ -185,30 +175,22 @@ const assistantPart1 = {
     "typeMessage": "아래에 메시지를 입력하세요.",
     "typeMessageAttach": "아래에 메시지를 입력하세요 · 📎로 파일을 첨부할 수 있습니다.",
     "attachmentModal": {
-      "titleMenu": "파일 첨부",
       "titleServer": "서버에서 선택",
-      "menuDescription": "내 컴퓨터에서 파일을 업로드할지, 연결된 서버에서 찾을지 선택하세요.",
       "serverDescription": "{provider}{modelSuffix} 와 호환되는 파일을 서버에서 하나 이상 선택하세요.",
       "close": "닫기",
       "allowedFormats": "허용 형식: {formats}.",
       "fromComputerTitle": "내 컴퓨터에서 업로드",
-      "fromComputerDescription": "로컬 파일 선택기를 열어 기기에서 파일을 첨부합니다.",
       "fromServerTitle": "서버에서 선택",
-      "fromServerDescription": "폴더를 탐색하고 결과를 필터링한 뒤 하나 이상의 파일을 선택하세요.",
-      "back": "뒤로",
       "upFolder": "상위 폴더로",
       "searchPlaceholder": "파일 또는 폴더 검색…",
       "selectedCount": "{count}개 선택됨",
-      "modeLabel": "모드 {mode}",
       "nameColumn": "이름",
       "selectColumn": "선택",
       "loading": "불러오는 중…",
-      "emptyFolder": "이 폴더에는 결과가 없습니다.",
-      "unsupportedMime": "이 제공자와 호환되지 않음",
+      "emptyFolder": "폴더나 호환되는 파일이 없습니다.",
       "open": "열기",
       "choose": "선택",
       "footerServer": "첨부하기 전에 여러 파일을 선택할 수 있습니다.",
-      "footerMenu": "선택한 항목은 현재 composer에 추가됩니다.",
       "cancel": "취소",
       "attaching": "첨부 중…",
       "attach": "{count}개 첨부",
@@ -288,6 +270,7 @@ const assistantPart1 = {
     "pagerPrev": "이전 페이지",
     "pagerNext": "다음 페이지",
     "sttStop": "받아쓰기 중지",
+    "aiSelectionSaveError": "선택한 AI를 저장하지 못했습니다. 다시 시도하세요.",
     "sttStart": "음성으로 받아쓰기",
     "cancelAudio": "오디오 취소",
     "sendAudio": "오디오 보내기",
@@ -740,33 +723,6 @@ const assistantPart1 = {
     "snippetsHelp": "이 프로젝트의 채팅에서 사용할 수 있는 터미널 Snippets를 미리 필터링합니다. 카테고리를 선택하고, 선택적으로 해당 카테고리의 태그를 선택하세요. 카테고리 없음 = 필터 없음.",
     "snippetsNoAccess": "터미널 Snippets를 불러오지 못했습니다 (터미널 권한 필요).",
     "snippetsNoTags": "이 카테고리에는 태그가 없습니다."
-  },
-  "officeConnectors": {
-    "statusConnected": "연결됨",
-    "statusError": "오류",
-    "statusConfigured": "구성됨",
-    "statusDisconnected": "연결 안 됨",
-    "connectFailed": "연결하지 못했습니다",
-    "disconnectFailed": "연결 해제에 실패했습니다",
-    "managerTitle": "오피스 도구 연결",
-    "close": "닫기",
-    "managerHint": "도구를 연결하면 채팅 창에 버튼이 표시되어(첨부 옆) 파일을 조회하고 첨부할 수 있습니다.",
-    "howToConfigure": "{name} 구성 방법",
-    "reconfigure": "재구성",
-    "disconnect": "연결 해제",
-    "connect": "연결",
-    "requiredMark": " *",
-    "cancel": "취소",
-    "connecting": "연결 중…",
-    "saveAndConnect": "저장 후 연결",
-    "loadFilesFailed": "파일을 불러오지 못했습니다",
-    "attachFailed": "파일을 첨부하지 못했습니다",
-    "searchPlaceholder": "{name}에서 검색…",
-    "search": "검색",
-    "loading": "불러오는 중…",
-    "noResults": "결과 없음.",
-    "openFolder": "폴더 열기",
-    "attachToChat": "채팅에 첨부"
   }
 } as const;
 

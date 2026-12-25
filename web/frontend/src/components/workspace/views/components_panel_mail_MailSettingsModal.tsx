@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/components/panel-mail/MailSettingsModal.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -76,7 +77,7 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
       >
         <div className="flex h-full min-h-0 w-full @container">
           {/** Menú lateral izquierdo (estilo Agentes IA / DrawerSectionNav). */}
-          <nav className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52">
+          <DrawerNav data-rubber-tabs aria-orientation="vertical">
             {settingsNav.map((item: any) => (
               <Fragment>
                 <button
@@ -96,7 +97,7 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                 </button>
               </Fragment>
             ))}
-          </nav>
+          </DrawerNav>
 
           {/** Columna de contenido: cada vista se muestra/oculta por el script. */}
           <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
@@ -121,9 +122,9 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                 </div>
               </div>
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <h4 className="text-sm font-semibold">Acciones a mostrar</h4>
-                  <div className="flex items-center gap-3 text-xs">
+                  <div className="flex items-center gap-3 whitespace-nowrap text-xs">
                     <button
                       type="button"
                       data-mail-actions-all="show"
@@ -173,14 +174,6 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                 <h4 className="text-sm font-semibold">
                   {t.mail.outbound.cardTitle}
                 </h4>
-                <button
-                  type="button"
-                  data-mail-settings-back
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent"
-                >
-                  <i className="ti ti-arrow-left text-sm"></i>{" "}
-                  {t.mail.outbound.back}
-                </button>
               </div>
               <div className="rounded-xl border border-border bg-background p-4 space-y-4">
                 <p className="text-xs text-muted-foreground">
@@ -347,7 +340,7 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                     id="mail-outbound-test-to"
                     type="email"
                     placeholder={t.mail.outbound.testPlaceholder}
-                    className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                    className="h-10 min-w-48 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
                   />
                   <button
                     id="mail-outbound-test"
@@ -372,14 +365,6 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                 <h4 className="text-sm font-semibold">
                   {t.mail.settingsModal.routing.sectionTitle}
                 </h4>
-                <button
-                  type="button"
-                  data-mail-settings-back
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent"
-                >
-                  <i className="ti ti-arrow-left text-sm"></i>
-                  {t.mail.settingsModal.backToMenu}
-                </button>
               </div>
               <div className="rounded-xl border border-border bg-background p-4">
                 <h4 className="text-sm font-semibold">
@@ -514,14 +499,6 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                 <h4 className="text-sm font-semibold">
                   {t.mail.settingsModal.domainRedirect.sectionTitle}
                 </h4>
-                <button
-                  type="button"
-                  data-mail-settings-back
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent"
-                >
-                  <i className="ti ti-arrow-left text-sm"></i>
-                  {t.mail.settingsModal.backToMenu}
-                </button>
               </div>
               <div className="rounded-xl border border-border bg-background p-4">
                 <h4 className="text-sm font-semibold">
@@ -613,14 +590,6 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                 <h4 className="text-sm font-semibold">
                   {t.mail.settingsModal.defaultAddress.sectionTitle}
                 </h4>
-                <button
-                  type="button"
-                  data-mail-settings-back
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent"
-                >
-                  <i className="ti ti-arrow-left text-sm"></i>
-                  {t.mail.settingsModal.backToMenu}
-                </button>
               </div>
               <div className="rounded-xl border border-border bg-background p-4">
                 <h4 className="text-sm font-semibold">
@@ -734,14 +703,6 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                 <h4 className="text-sm font-semibold">
                   {t.mail.settingsModal.encryption.sectionTitle}
                 </h4>
-                <button
-                  type="button"
-                  data-mail-settings-back
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent"
-                >
-                  <i className="ti ti-arrow-left text-sm"></i>
-                  {t.mail.settingsModal.backToMenu}
-                </button>
               </div>
 
               <div className="rounded-xl border border-border bg-background p-4 space-y-4">
@@ -966,14 +927,6 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                 <h4 className="text-sm font-semibold">
                   {t.mail.settingsModal.archive.sectionTitle}
                 </h4>
-                <button
-                  type="button"
-                  data-mail-settings-back
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent"
-                >
-                  <i className="ti ti-arrow-left text-sm"></i>
-                  {t.mail.settingsModal.backToMenu}
-                </button>
               </div>
               <p
                 id="mail-archive-status"
@@ -1045,7 +998,7 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                   </label>
                   <select
                     id="mail-archive-browse-domain"
-                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                    className="h-9 min-w-32 flex-1 rounded-md border border-input bg-background px-2 text-sm"
                   ></select>
                   <label
                     htmlFor="mail-archive-browse-direction"
@@ -1055,7 +1008,7 @@ export default function components_panel_mail_MailSettingsModal(props: any) {
                   </label>
                   <select
                     id="mail-archive-browse-direction"
-                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                    className="h-9 min-w-32 flex-1 rounded-md border border-input bg-background px-2 text-sm"
                   >
                     <option value="incoming">
                       {t.mail.settingsModal.archive.incomingOption}

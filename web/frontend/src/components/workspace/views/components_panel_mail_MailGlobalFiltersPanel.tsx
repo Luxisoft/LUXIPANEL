@@ -10,6 +10,7 @@ import {
 
 import { BULK_DELETE_ONLY } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
+import ModuleAiBar from "../ModuleAiBar";
 export default function components_panel_mail_MailGlobalFiltersPanel(
   props: any,
 ) {
@@ -101,6 +102,8 @@ export default function components_panel_mail_MailGlobalFiltersPanel(
             ></div>
           </div>
         </div>
+        <ModuleAiBar module="mail" moduleTitle={t.mail.pageTitle} section={t.mail.tabs.globalFilters}
+          table={{ id: "mail-global-filters-table", fields: ["name", "estado"] }} />
       </section>
     </Fragment>
   );

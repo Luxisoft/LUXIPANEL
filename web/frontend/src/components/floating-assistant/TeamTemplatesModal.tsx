@@ -222,7 +222,7 @@ export function TeamTemplatesModal({ onClose: onCloseProp, onCreated, locale }: 
         />
 
         {/* Stepper */}
-        <ol className="flex items-center gap-1.5 border-b border-border bg-muted/30 px-4 py-2 text-[11px]">
+        <ol className="flex items-center overflow-x-auto whitespace-nowrap gap-1.5 border-b border-border bg-muted/30 px-4 py-2 text-[11px]">
           {[t.steps.category, t.steps.tags, t.steps.preview, t.steps.customize, t.steps.confirm].map(
             (label, i) => (
               <li

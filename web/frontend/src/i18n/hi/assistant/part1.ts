@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "टोकन उपयोग, स्टोरेज और इतिहास की समीक्षा करें।",
       "servers": "उन पंजीकृत सर्वरों का प्रबंधन करें जिनसे सहायक जुड़ सकता है।",
       "access": "प्रत्येक प्रोवाइडर के लिए त्वरित पहुँच और उपलब्ध अनुमतियाँ नियंत्रित करें।",
-      "general": "सामान्य प्राथमिकताएँ: डिफ़ॉल्ट टैब और नई चैट का प्रदाता/मॉडल।"
-    },
-    "general": {
-      "defaultProviderTitle": "डिफ़ॉल्ट प्रदाता",
-      "defaultProviderDescription": "प्रदाता जिसके साथ नई स्वतंत्र और प्रोजेक्ट चैट खुलती हैं।",
-      "defaultEffortTitle": "डिफ़ॉल्ट तर्क स्तर",
-      "defaultEffortDescription": "नए चैट का शुरुआती स्तर। ऑटो से स्तर अपने आप चुना जाता है।",
-      "savePreferenceError": "पसंद सहेजी नहीं जा सकी। फिर कोशिश करें।",
-      "defaultModelTitle": "डिफ़ॉल्ट मॉडल",
-      "defaultModelDescription": "नई चैट में कम्पोज़र का प्रारंभिक मॉडल। ऑटो राउटर को हर बार चुनने देता है।",
-      "useActiveProvider": "सक्रिय प्रदाता का उपयोग करें",
-      "autoModel": "ऑटो"
+      "general": "सामान्य प्राथमिकताएँ और डिफ़ॉल्ट टैब।"
     },
     "graphCard": {
       "label": "कोड ग्राफ",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "यह प्रश्न भेजा नहीं गया। इसे जाँचकर फिर से भेजें।",
     "agentShortcuts": {
       "heading": "प्रोजेक्ट के एजेंट",
       "description": "बात करने के लिए एजेंट चुनें या नीचे अपना संदेश लिखें।",
@@ -185,30 +175,22 @@ const assistantPart1 = {
     "typeMessage": "नीचे अपना संदेश लिखें।",
     "typeMessageAttach": "नीचे अपना संदेश लिखें · 📎 से फ़ाइलें संलग्न कर सकते हैं।",
     "attachmentModal": {
-      "titleMenu": "फ़ाइल संलग्न करें",
       "titleServer": "सर्वर से चुनें",
-      "menuDescription": "चुनें कि आप अपने कंप्यूटर से फ़ाइल अपलोड करना चाहते हैं या जुड़े हुए सर्वर पर उसे खोजना चाहते हैं।",
       "serverDescription": "{provider}{modelSuffix} के साथ संगत एक या अधिक फ़ाइलें सर्वर से चुनें।",
       "close": "बंद करें",
       "allowedFormats": "अनुमत फ़ॉर्मैट: {formats}.",
       "fromComputerTitle": "अपने कंप्यूटर से अपलोड करें",
-      "fromComputerDescription": "लोकल फ़ाइल चयनक खोलें और अपने डिवाइस से फ़ाइलें संलग्न करें।",
       "fromServerTitle": "सर्वर से चुनें",
-      "fromServerDescription": "फ़ोल्डर देखें, परिणाम फ़िल्टर करें और एक या अधिक फ़ाइलें चुनें।",
-      "back": "वापस",
       "upFolder": "एक फ़ोल्डर ऊपर",
       "searchPlaceholder": "फ़ाइल या फ़ोल्डर खोजें…",
       "selectedCount": "{count} चयनित",
-      "modeLabel": "मोड {mode}",
       "nameColumn": "नाम",
       "selectColumn": "चुनें",
       "loading": "लोड हो रहा है…",
-      "emptyFolder": "इस फ़ोल्डर में कोई परिणाम नहीं है।",
-      "unsupportedMime": "इस प्रोवाइडर के साथ संगत नहीं",
+      "emptyFolder": "कोई फ़ोल्डर या संगत फ़ाइल नहीं है।",
       "open": "खोलें",
       "choose": "चुनें",
       "footerServer": "संलग्न करने से पहले आप कई फ़ाइलें चुन सकते हैं।",
-      "footerMenu": "चयन वर्तमान composer में जोड़ दिया जाएगा।",
       "cancel": "रद्द करें",
       "attaching": "संलग्न किया जा रहा है…",
       "attach": "{count} संलग्न करें",
@@ -288,6 +270,7 @@ const assistantPart1 = {
     "pagerPrev": "पिछला पृष्ठ",
     "pagerNext": "अगला पृष्ठ",
     "sttStop": "श्रुतलेख रोकें",
+    "aiSelectionSaveError": "चुना गया AI सहेजा नहीं जा सका। फिर से प्रयास करें।",
     "sttStart": "आवाज़ से लिखें",
     "cancelAudio": "ऑडियो रद्द करें",
     "sendAudio": "ऑडियो भेजें",
@@ -740,33 +723,6 @@ const assistantPart1 = {
     "snippetsHelp": "इस प्रोजेक्ट की चैट में उपलब्ध टर्मिनल snippets को पहले से फ़िल्टर करें: एक श्रेणी चुनें और, वैकल्पिक रूप से, उस श्रेणी के टैग। श्रेणी नहीं = फ़िल्टर नहीं।",
     "snippetsNoAccess": "टर्मिनल snippets लोड नहीं हो सके (टर्मिनल अनुमति आवश्यक है)।",
     "snippetsNoTags": "इस श्रेणी में कोई टैग नहीं हैं।"
-  },
-  "officeConnectors": {
-    "statusConnected": "कनेक्टेड",
-    "statusError": "त्रुटि",
-    "statusConfigured": "कॉन्फ़िगर किया गया",
-    "statusDisconnected": "कनेक्ट नहीं",
-    "connectFailed": "कनेक्ट नहीं हो सका",
-    "disconnectFailed": "डिसकनेक्ट नहीं हो सका",
-    "managerTitle": "ऑफ़िस टूल कनेक्ट करें",
-    "close": "बंद करें",
-    "managerHint": "टूल कनेक्ट करने पर चैट में (अटैच के पास) एक बटन दिखेगा जिससे उसकी फ़ाइलें देख और अटैच कर सकते हैं।",
-    "howToConfigure": "{name} को कैसे कॉन्फ़िगर करें",
-    "reconfigure": "पुनः कॉन्फ़िगर करें",
-    "disconnect": "डिसकनेक्ट",
-    "connect": "कनेक्ट",
-    "requiredMark": " *",
-    "cancel": "रद्द करें",
-    "connecting": "कनेक्ट हो रहा है…",
-    "saveAndConnect": "सहेजें और कनेक्ट करें",
-    "loadFilesFailed": "फ़ाइलें लोड नहीं हो सकीं",
-    "attachFailed": "फ़ाइल संलग्न नहीं की जा सकी",
-    "searchPlaceholder": "{name} में खोजें…",
-    "search": "खोजें",
-    "loading": "लोड हो रहा है…",
-    "noResults": "कोई परिणाम नहीं।",
-    "openFolder": "फ़ोल्डर खोलें",
-    "attachToChat": "चैट में संलग्न करें"
   }
 } as const;
 

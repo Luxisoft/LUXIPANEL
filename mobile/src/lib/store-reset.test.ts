@@ -14,7 +14,7 @@ vi.mock("../api/client", () => ({
   getTickets: vi.fn(async () => []),
   luxAssistantProxy: vi.fn(async () => null),
   streamServerAssistant: vi.fn(async () => ({ ok: true })),
-  getServerAssistantProviders: vi.fn(async () => null),
+  invalidateAssistantReads: vi.fn(),
 }));
 vi.mock("../storage/portalDataCache", () => ({
   loadTicketsCache: vi.fn(async () => null),

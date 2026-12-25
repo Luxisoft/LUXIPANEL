@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Animated, Dimensions, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, type LayoutChangeEvent, type ViewToken } from "react-native";
+import { Animated, Dimensions, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, type LayoutChangeEvent, type ListViewToken } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { styles } from "./PanelCardGrid.styles";
 import {
@@ -170,7 +170,7 @@ export default function ServerWindowCarousel({
   const onActivePanelChangeRef = useRef(onActivePanelChange);
   onActivePanelChangeRef.current = onActivePanelChange;
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 60 }).current;
-  const onViewRef = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewRef = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems[0];
     if (first?.index != null) setActiveIndex(first.index);
     onActivePanelChangeRef.current?.((first?.item as PanelRow | undefined)?.id ?? null);

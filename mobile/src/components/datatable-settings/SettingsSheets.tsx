@@ -6,7 +6,7 @@ import { ConfirmationModal } from "../ui/ConfirmationModal";
  * propio: los valores/handlers viven en `SettingsPanels` y llegan por props.
  */
 import React from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, TextInput, View, type TextInputInstance } from "react-native";
 import { Plus, Save } from "lucide-react-native";
 import { styles } from "../DataTableSettingsModal.styles";
 import { FormSheet } from "../ui/FormSheet";
@@ -62,8 +62,8 @@ export function RegisterSshSheet({
   onChangeUser: (v: string) => void;
   onChangeKey: (v: string) => void;
   onSubmit: () => void;
-  sshUserRef: React.RefObject<TextInput | null>;
-  sshKeyRef: React.RefObject<TextInput | null>;
+  sshUserRef: React.RefObject<TextInputInstance | null>;
+  sshKeyRef: React.RefObject<TextInputInstance | null>;
 }) {
   return (
     <FormSheet
@@ -146,8 +146,8 @@ export function RegisterCatTagSheet({
   onChangeSelectedCategory: (v: string) => void;
   onCreateCategory: () => void;
   onCreateTag: () => void;
-  newCategoryRef: React.RefObject<TextInput | null>;
-  newTagRef: React.RefObject<TextInput | null>;
+  newCategoryRef: React.RefObject<TextInputInstance | null>;
+  newTagRef: React.RefObject<TextInputInstance | null>;
 }) {
   return (
     <FormSheet
@@ -261,7 +261,7 @@ export function SshEditSheet({
   onSave: () => void;
   onChangeLinuxUsername: (v: string) => void;
   onPatch: (patch: Partial<SshEditState>) => void;
-  editLinuxUsernameRef: React.RefObject<TextInput | null>;
+  editLinuxUsernameRef: React.RefObject<TextInputInstance | null>;
   t: Messages;
   tokens: Tokens;
   textAlign: TextAlignValue;

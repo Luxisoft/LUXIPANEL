@@ -1,140 +1,127 @@
-import { nativeOptionLabel } from '../../i18n/native-options';
-import { localizeServerError } from '../../lib/server-error-localization';
-import { nativeText } from '../../i18n/native-text';
-import { FormDrawer } from "../../components/ui/FormDrawer";
-import { moduleInputMetrics } from "../../components/ui/ModuleUi";
-import { RelatedModuleSettings } from "../../components/server/RelatedModuleSettings";
-import { Select } from "../../components/ui/Select";
-import { ServerDataTable } from "../../components/server/ServerDataTable";
-import { loadSessionState } from "../../lib/session-state";
-import { WorkspaceModuleSection } from "../main/WorkspaceModuleSection";
-import React, { useRef, useState } from "react";
-import { PanelText as Text } from "../../components/ui/PanelText";
-import { ActivityIndicator, TextInput, View } from "react-native";
-import { callServerApi, type HttpMethod } from "../../api/serverApi";
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 LUXISOFT
+import React, { useCallback, useContext, useState } from "react";
+import { View } from "react-native";
+import { callServerApi } from "../../api/serverApi";
+import { Field, InfoBox } from "../../components/server/Form";
+import { InstallDrawer, type InstallRequest } from "../../components/server/InstallDrawer";
+import { ModuleTabPanel } from "../../components/server/ModuleLayouts";
+import { ModuleLinks } from "../../components/server/ModuleLinks";
 import { ServerModuleScreen } from "../../components/server/ServerModuleScreen";
-import { ConfirmDialog, Field } from "../../components/server/Form";
+import { useAskAi } from "../../components/server/use-ask-ai";
+import { useModuleTabs } from "../../components/server/use-module-tabs";
+import { useServerActions } from "../../components/server/use-server-actions";
 import { Button } from "../../components/ui/Button";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
-import { runServerMutation, useServerResource } from "../../hooks/useServerApi";
+import { PanelText as Text } from "../../components/ui/PanelText";
+import { Select } from "../../components/ui/Select";
+import { StatusBadge } from "../../components/ui/StatusBadge";
+import { Ti, type TiName } from "../../features/app/Ti";
+import { useServerResource } from "../../hooks/useServerApi";
+import { useServerUser } from "../../hooks/useServerUser";
 import { useTheme } from "../../hooks/useTheme";
+import { nativeText as t } from "../../i18n/native-text";
+import { leaveFor } from "../../lib/module-handoff";
 import { getThemeTokens } from "../../theme/colors";
-import { firewallRuleDeletePath, type FirewallRule } from "./native-firewall-logic";
+import { NativeModuleContext } from "../main/native-module-visibility";
+import { AuditSection } from "./firewall/AuditSection";
+import { analyzePrompt, bansPrompt, rulePrompt, rulesPrompt } from "./firewall/firewall-prompts";
+import { BanDrawer, Fail2banSection, useFail2ban } from "./firewall/Fail2banSection";
+import { RuleDrawer, ruleActionLabels } from "./firewall/RuleDrawer";
+import { directionText, portText, protocolText, RulesTable, sourceText } from "./firewall/RulesTable";
+import { Section } from "./module-kit";
+import { isAnywhere, type FirewallRule, type RuleRow } from "./native-firewall-logic";
+import { fetchNativeModuleAccess } from "./native-module-access";
 
-type Jail = { name?: string; jail?: string; banned?: string[]; bannedIps?: string[]; currentlyBanned?: number };
-type Overview = { ufw?: { active?: boolean; installed?: boolean; logging?: string }; fail2ban?: { installed?: boolean; jails?: Jail[] } };
-type ConfirmAction = { title: string; message: string; method: HttpMethod; path: string; body?: unknown };
+type Status = { ufw?: { active?: boolean; installed?: boolean; logging?: string } };
+const icon = (name: TiName) => <Ti name={name} size={16} />;
 
-/** Native UFW and Fail2ban controls backed by the panel's direct REST API. */
+/** UFW rules, Fail2ban and security audit, as the web module. */
 export function NativeFirewallScreen({ panelId, token, onBack }: { panelId: string; token: string; onBack: () => void }) {
-  const { theme } = useTheme();
-  const colors = getThemeTokens(theme === "dark");
-  const overview = useServerResource<Overview>(() => callServerApi(panelId, token, "GET", "/api/firewall/status"), [panelId, token]);
-  const rulesState = useServerResource<FirewallRule[]>(() => callServerApi(panelId, token, "GET", "/api/firewall/rules"), [panelId, token]);
-  const language = loadSessionState().language;
-  const [createOpen, setCreateOpen] = useState(false);
-  const [ruleFilter, setRuleFilter] = useState("all");
-  const [logLevel, setLogLevel] = useState("low");
-  const mutationPending = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [mutationError, setMutationError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
-  const [action, setAction] = useState<"allow" | "deny" | "limit" | "reject">("allow");
-  const [proto, setProto] = useState<"any" | "tcp" | "udp">("any");
-  const [port, setPort] = useState("");
-  const [from, setFrom] = useState("any");
-  const [comment, setComment] = useState("");
-  const [jail, setJail] = useState("");
-  const [ip, setIp] = useState("");
-  const [sudoPassword, setSudoPassword] = useState("");
-  const rules = Array.isArray(rulesState.data) ? rulesState.data : [];
+  const tokens = getThemeTokens(useTheme().theme === "dark");
+  const context = useContext(NativeModuleContext);
+  const user = useServerUser(panelId, token), actions = useServerActions(panelId, token), ai = useAskAi(actions);
+  const { attempt, send, notify } = actions;
+  const [auditMissing, setAuditMissing] = useState(false);
+  const { tabs, tab, setTab } = useModuleTabs("firewall", id => id !== "audit" || !auditMissing && (!user.ready || user.hasModule("security-audit")));
+  const status = useServerResource<Status>(() => callServerApi(panelId, token, "GET", "/api/firewall/status"), [panelId, token]);
+  const rules = useServerResource<FirewallRule[]>(() => callServerApi(panelId, token, "GET", "/api/firewall/rules"), [panelId, token], { enabled: tab === "rules" });
+  const fail2ban = useFail2ban(panelId, token, tab === "fail2ban");
+  const [ruleOpen, setRuleOpen] = useState(false), [banJail, setBanJail] = useState<string | null>(null);
+  const [install, setInstall] = useState<InstallRequest | null>(null), [installs, setInstalls] = useState(0);
+  const [edgeIp, setEdgeIp] = useState("");
+  const [level, setLevel] = useState("");
+  const ufw = status.data?.ufw, jails = fail2ban.data?.jails ?? [];
+  const canManage = user.can("firewall.manage"), canCreate = user.can("firewall.rules.create"), canBan = user.can("firewall.ban");
+  const currentLevel = ufw?.logging?.match(/\b(off|low|medium|high|full)\b/i)?.[1].toLowerCase() ?? "low";
+  const reload = () => Promise.all([status.reload(), tab === "rules" ? rules.reload() : tab === "fail2ban" ? fail2ban.reload() : undefined]);
+  const openBan = (jail?: string) => { if (jails.length) setBanJail(jail ?? jails[0].name); else notify(t("Sin jaulas activas"), true); };
 
-  const reload = async () => { await Promise.all([overview.reload(), rulesState.reload()]); };
-  const mutate = async (method: HttpMethod, path: string, body?: unknown) => {
-    if (busy || mutationPending.current) return false;
-    mutationPending.current = true;
-    setBusy(true);
-    try {
-    setMutationError(null);
-    setMessage(null);
-    const result = await runServerMutation(panelId, token, () => callServerApi(panelId, token, method, path, body));
-    if (!result.ok) { setMutationError(result.error ?? nativeText("No se pudo completar la operación.")); return false; }
-    setSudoPassword("");
-    setMessage(nativeText("Cambio aplicado en el servidor."));
-    if (path === "/api/firewall/rules" && method === "POST") setCreateOpen(false);
-    await reload();
-    return true;
-    } catch (cause) { setMutationError(cause instanceof Error ? cause.message : nativeText("No se pudo completar la operación.")); return false; }
-    finally { mutationPending.current = false; setBusy(false); }
+  const setActive = (on: boolean) => send("POST", on ? "/api/firewall/enable" : "/api/firewall/disable", undefined, on ? t("Error al activar") : t("Error al desactivar"))
+    .then(() => { notify(on ? t("Firewall activado") : t("Firewall desactivado")); return status.reload(); });
+  const disable = () => actions.ask({ title: t("Desactivar firewall"), message: t("¿Desactivar el firewall? El servidor quedará sin protección de red."), confirmLabel: t("Sí, desactivar"), run: () => setActive(false) });
+  const allowCloudflare = () => actions.ask({
+    title: t("Permitir IPs de Cloudflare"), message: t("Se añadirán reglas UFW para permitir 80/443 desde los rangos oficiales de Cloudflare. ¿Continuar?"), confirmLabel: t("Continuar"), danger: false,
+    run: async () => { const data = await send<{ applied?: number }>("POST", "/api/firewall/cloudflare-allow", undefined, t("Error al aplicar reglas de Cloudflare")); notify(t("Reglas de Cloudflare aplicadas ({applied})", { applied: data?.applied ?? 0 })); await rules.reload(); },
+  });
+  const ruleAdded = async (action: string, from: string) => {
+    void rules.reload();
+    if (!["deny", "reject"].includes(action) || isAnywhere(from) || !context?.openModule) return;
+    if ((await fetchNativeModuleAccess(panelId).catch(() => new Set<string>())).has("cloudflare")) setEdgeIp(from);
   };
-  const addRule = () => {
-    const value = port.trim();
-    if (!/^[\w./:+-]{1,64}$/.test(value)) { setMutationError(nativeText("Introduce un puerto o servicio válido.")); return; }
-    void mutate("POST", "/api/firewall/rules", { action, proto, port: value, from: from.trim() || "any", ...(comment.trim() ? { comment: comment.trim() } : {}) });
-  };
-  const ban = (kind: "ban" | "unban") => {
-    if (!/^[A-Za-z0-9_.-]{1,64}$/.test(jail.trim()) || !/^[0-9a-fA-F:.]+(\/\d{1,3})?$/.test(ip.trim())) {
-      setMutationError(nativeText("Introduce una jail y una IP válidas."));
-      return;
-    }
-    void mutate("POST", `/api/firewall/fail2ban/${kind}`, { jail: jail.trim(), ip: ip.trim() });
-  };
-  const inputStyle = { ...moduleInputMetrics, borderColor: colors.border, backgroundColor: colors.bgPrimary, color: colors.textPrimary } as const;
-  const sectionStyle = { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCardSolid, padding: 15, gap: 10 } as const;
-  return <ServerModuleScreen
-    title={nativeText("Firewall")}
-    action={{get label() { return nativeText("Añadir regla"); },onPress:()=>setCreateOpen(true)}}
+  const blockAtEdge = () => { leaveFor(panelId, "cloudflare", { ip: edgeIp }); setEdgeIp(""); context?.openModule?.("cloudflare", "access"); };
+  const unsupported = useCallback(() => setAuditMissing(true), []);
+  const missing = ufw?.installed === false;
+
+  const buttons = tab === "rules" ? [
+    ...(ai ? [{ label: t("Sugerir reglas (IA)"), icon: icon("sparkles"), onPress: () => ai(rulesPrompt()) }] : []),
+    ...(canCreate ? [{ label: t("Permitir Cloudflare"), icon: icon("cloud"), onPress: allowCloudflare }] : []),
+  ] : tab === "fail2ban" && ai ? [{ label: t("Sugerir bloqueos (IA)"), icon: icon("sparkles"), onPress: () => ai(bansPrompt()) }] : [];
+  const main = tab === "rules" && canCreate ? { label: t("Nueva regla"), icon: icon("plus"), onPress: () => setRuleOpen(true) }
+    : tab === "fail2ban" && canBan ? { label: t("Bloquear IP"), icon: icon("ban"), onPress: () => openBan() } : undefined;
+  const levels = [{ value: "off", label: t("Desactivado") }, { value: "low", label: t("Bajo") }, { value: "medium", label: t("Medio") }, { value: "high", label: t("Alto") }, { value: "full", label: t("Completo") }];
+
+  return <ServerModuleScreen title={t("Firewall")} onBack={onBack} tabs={tabs} activeTab={tab} onTabChange={setTab} action={main} headerActions={buttons}
+    error={status.error ?? (tab === "rules" ? rules.error : tab === "fail2ban" ? fail2ban.error : null)} guardCode={status.guardCode} onRetry={() => void reload()}
+    refreshing={!!status.data && status.loading} onRefresh={() => void reload()}
+    aiBar={tab === "rules" ? { section: t("Reglas UFW"), describe: (row: RuleRow) => [`#${row.number}`, ruleActionLabels()[row.action] ?? row.action, portText(row), protocolText(row), sourceText(row), directionText(row), row.comment] } : null}
     settingsPages={[
-      {key:"related",get label() { return nativeText("Relacionados"); },content:<RelatedModuleSettings modules={["bitninja","cloudflare"]}/>},
-      {key:"rules",get label() { return nativeText("Reglas"); },content:<Field label={nativeText("Filtrar por acción")}><Select value={ruleFilter} onChange={setRuleFilter} options={[{value:"all",get label() { return nativeText("Todas"); }},...['ALLOW','DENY','REJECT','LIMIT'].map(value=>({value,label:nativeOptionLabel(value)}))]}/></Field>},
-      {key:"logging",get label() { return nativeText("Registro"); },content:<View style={{gap:12}}><Field label={nativeText("Nivel de registro")}><Select value={logLevel} onChange={setLogLevel} options={['off','low','medium','high','full'].map(value=>({value,label:nativeOptionLabel(value)}))}/></Field><Button label={nativeText("Guardar")} loading={busy} onPress={()=>void mutate("PUT","/api/firewall/logging",{level:logLevel})}/>{mutationError?<Text style={{color:colors.danger}}>{localizeServerError(mutationError)}</Text>:null}{message?<Text style={{color:colors.brand}}>{message}</Text>:null}</View>},
-    ]}
-    subtitle="UFW · Fail2ban"
-    onBack={onBack}
-    error={mutationError ?? overview.error ?? rulesState.error}
-    guardCode={overview.guardCode ?? rulesState.guardCode}
-    onRetry={() => void reload()}
-    onRefresh={() => void reload()}
-    refreshing={overview.loading || rulesState.loading}
-  >
-    {message ? <Text accessibilityRole="alert" style={{ color: colors.brand }}>{message}</Text> : null}
-    {(overview.loading || rulesState.loading) && !overview.data && !rulesState.data ? <ActivityIndicator color={colors.brand} /> : null}
-    <WorkspaceModuleSection views={["rules"]}><View style={sectionStyle}>
-      <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>UFW</Text>
-      <Text style={{ color: colors.textSecondary }}>{!overview.data?.ufw?.installed ? nativeText("No instalado") : overview.data.ufw.active ? nativeText("Activo") : nativeText("Detenido")} {nativeText("· Registro:")}{" "}{overview.data?.ufw?.logging ?? "—"}</Text>
-      {overview.data?.ufw?.installed ? <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        <Button label={nativeText("Activar seguro")} onPress={() => void mutate("POST", "/api/firewall/enable")} disabled={busy || !!overview.data.ufw?.active} />
-        <Button label={nativeText("Desactivar")} variant="danger" onPress={() => setConfirm({ get title() { return nativeText("Desactivar firewall"); }, get message() { return nativeText("El servidor quedará sin protección UFW. ¿Continuar?"); }, method: "POST", path: "/api/firewall/disable" })} disabled={busy || !overview.data.ufw?.active} />
-      </View> : <View style={{ gap: 8 }}>
-        <Field label={nativeText("Contraseña sudo (si se requiere)")}><TextInput value={sudoPassword} onChangeText={setSudoPassword} secureTextEntry autoCapitalize="none" style={inputStyle} /></Field>
-        <Button label={nativeText("Instalar UFW")} onPress={() => void mutate("POST", "/api/firewall/install", { ufw: true, fail2ban: false, ...(sudoPassword ? { sudoPassword } : {}) })} disabled={busy} />
-      </View>}
-    </View></WorkspaceModuleSection>
-    <WorkspaceModuleSection views={["rules"]}><View style={sectionStyle}>
-      <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>{nativeText("Reglas UFW")}</Text>
-      <ServerDataTable title={nativeText("Reglas UFW")} rows={rules.filter(rule=>ruleFilter === "all" || rule.action?.toUpperCase().includes(ruleFilter))} rowKey={rule=>String(rule.number)} columns={[
-        {id:"number",get header() { return nativeText("Nº"); },cell:rule=>String(rule.number),width:60},{id:"to",get header() { return nativeText("Destino"); },cell:rule=>rule.to??"—",width:160},{id:"action",get header() { return nativeText("Acción"); },cell:rule=>rule.action??"—",width:110},{id:"from",get header() { return nativeText("Origen"); },cell:rule=>rule.from??"any",width:160},{id:"comment",get header() { return nativeText("Comentario"); },cell:rule=>rule.comment??"—",width:200}
-      ]} rowActions={[{id:"delete",get label() { return nativeText("Eliminar"); },danger:true}]} onRowAction={(_,rule)=>{if(Number.isInteger(rule.number)&&rule.to&&rule.action)setConfirm({get title() { return nativeText("Eliminar regla"); },message:nativeText("Se eliminará la regla #{p0}. El servidor verificará su contenido antes de borrarla.", {p0: String(rule.number)}),method:"DELETE",path:firewallRuleDeletePath(rule)});}}/>
-    </View></WorkspaceModuleSection>
-    <WorkspaceModuleSection views={["fail2ban"]}><View style={sectionStyle}>
-      <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>Fail2ban</Text>
-      <Text style={{ color: colors.textSecondary }}>{overview.data?.fail2ban?.installed ? `${overview.data.fail2ban.jails?.length ?? 0} jails` : nativeText("No instalado")}</Text>
-      {!overview.data?.fail2ban?.installed ? <><Field label={nativeText("Contraseña sudo (si se requiere)")}><TextInput value={sudoPassword} onChangeText={setSudoPassword} secureTextEntry autoCapitalize="none" style={inputStyle} /></Field><Button label={nativeText("Instalar Fail2ban")} onPress={() => void mutate("POST", "/api/firewall/install", { ufw: false, fail2ban: true, ...(sudoPassword ? { sudoPassword } : {}) })} disabled={busy} /></> : <>
-        {(overview.data.fail2ban.jails ?? []).map((item, index) => <Text key={`${item.name ?? item.jail}:${index}`} style={{ color: colors.textSecondary }}>{item.name ?? item.jail ?? `Jail ${index + 1}`} · {item.currentlyBanned ?? item.banned?.length ?? item.bannedIps?.length ?? 0} {nativeText("bloqueos")}</Text>)}
-        <Field label={nativeText("Jail")}><TextInput value={jail} onChangeText={setJail} autoCapitalize="none" style={inputStyle} /></Field>
-        <Field label={nativeText("IP")}><TextInput value={ip} onChangeText={setIp} autoCapitalize="none" style={inputStyle} /></Field>
-        <View style={{ flexDirection: "row", gap: 8 }}><Button label={nativeText("Bloquear")} onPress={() => ban("ban")} disabled={busy || !jail || !ip} /><Button label={nativeText("Desbloquear")} variant="ghost" onPress={() => ban("unban")} disabled={busy || !jail || !ip} /></View>
-      </>}
-    </View></WorkspaceModuleSection>
-    <FormDrawer visible={createOpen} onClose={()=>setCreateOpen(false)} title={nativeText("Añadir regla UFW")} language={language}><View style={{gap:12}}>{mutationError?<Text accessibilityRole="alert" style={{color:colors.danger}}>{localizeServerError(mutationError)}</Text>:null}      <Text style={{ color: colors.textPrimary, fontWeight: "700" }}>{nativeText("Añadir regla")}</Text>
-      <SegmentedControl items={(["allow", "deny", "limit", "reject"] as const).map((key) => ({ key, label: nativeOptionLabel(key) }))} value={action} onChange={(key) => setAction(key as typeof action)} scroll />
-      <Field label={nativeText("Puerto o servicio")}><TextInput value={port} onChangeText={setPort} placeholder="443" placeholderTextColor={colors.textMuted} autoCapitalize="none" style={inputStyle} /></Field>
-      <SegmentedControl items={(["any", "tcp", "udp"] as const).map((key) => ({ key, label: nativeOptionLabel(key) }))} value={proto} onChange={(key) => setProto(key as typeof proto)} />
-      <Field label={nativeText("Origen")}><TextInput value={from} onChangeText={setFrom} placeholder={"any"} placeholderTextColor={colors.textMuted} autoCapitalize="none" style={inputStyle} /></Field>
-      <Field label={nativeText("Comentario")}><TextInput value={comment} onChangeText={setComment} placeholder={nativeText("Opcional")} placeholderTextColor={colors.textMuted} style={inputStyle} /></Field>
-      <Button label={nativeText("Añadir regla")} onPress={addRule} disabled={busy || !port.trim() || !overview.data?.ufw?.installed} />
-</View></FormDrawer>
-    <ConfirmDialog visible={!!confirm} title={confirm?.title ?? nativeText("Confirmar")} message={confirm?.message ?? ""} confirmLabel={nativeText("Continuar")} cancelLabel={nativeText("Cancelar")} submitting={busy} error={mutationError ?? undefined} onCancel={() => { if (!mutationPending.current) setConfirm(null); }} onConfirm={() => { if (!confirm) return; const actionToRun = confirm; void mutate(actionToRun.method, actionToRun.path, actionToRun.body).then(ok => { if (ok) setConfirm(null); }); }} />
+      ...(canManage ? [{ key: "logging", label: t("Registro UFW"), icon: icon("file-text"), content: <View style={{ gap: 12 }}>
+        <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{t("Este ajuste cambia la configuración del servidor activo.")}</Text>
+        <Field label={t("Nivel de registro")}><Select value={level || currentLevel} onChange={setLevel} options={levels} /></Field>
+        <Button label={t("Guardar nivel")} loading={actions.busy} onPress={() => void attempt(async () => { await send("PUT", "/api/firewall/logging", { level: level || currentLevel }, t("No se pudo guardar el nivel de registro.")); notify(t("Nivel de registro guardado.")); await status.reload(); setLevel(""); })} />
+      </View> }] : []),
+      { key: "related", label: t("Relacionados"), icon: icon("link"), content: <ModuleLinks links={[{ label: "Cloudflare", icon: "brand-cloudflare", module: "cloudflare" }]} /> },
+    ]}>
+    {tab === "rules" && missing ? <InfoBox tone="warn"><View style={{ gap: 8 }}>
+      <Text style={{ color: tokens.textPrimary, fontWeight: "600" }}>{t("Componentes del firewall no detectados")}</Text>
+      <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>{t("Se ejecutará el gestor de paquetes (apt/dnf/apk/...) con configuración por defecto y se habilitarán los servicios al terminar.")}</Text>
+      {canManage ? <Button size="sm" label={t("Instalar ahora")} style={{ alignSelf: "flex-start" }} onPress={() => setInstall({ title: t("Componentes del firewall no detectados"), endpoint: "/api/firewall/install", body: { ufw: true, fail2ban: true }, running: t("Instalando UFW y Fail2ban… puede tardar unos minutos."), success: t("Firewall instalado correctamente.") })} /> : null}
+    </View></InfoBox> : null}
+    {missing ? null : <Section>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <Text style={{ color: tokens.textPrimary, fontSize: 14, fontWeight: "700" }}>{t("Estado del Firewall (UFW)")}</Text>
+        {ufw ? <StatusBadge label={ufw.active ? t("Activo") : t("Inactivo")} tone={ufw.active ? "success" : "danger"} /> : null}
+      </View>
+      <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{ufw ? `Logging: ${ufw.logging ?? "—"}` : status.error ? t("No se pudo consultar el estado") : t("Verificando...")}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {ai ? <Button size="sm" variant="secondary" label={t("Análisis IA")} icon={icon("sparkles")} onPress={() => ai(analyzePrompt())} /> : null}
+        {ufw?.active && user.can("firewall.disable") ? <Button size="sm" variant="danger" label={t("Desactivar")} onPress={disable} /> : null}
+        {ufw && !ufw.active && canManage ? <Button size="sm" label={t("Activar")} loading={actions.busy} onPress={() => void attempt(() => setActive(true))} /> : null}
+      </View>
+    </Section>}
+    {tabs.some(item => item.key === "audit") ? <View style={{ display: tab === "audit" ? "flex" : "none" }}>
+      <AuditSection actions={actions} visible={tab === "audit" && user.ready} canInstall={user.admin} onInstall={setInstall} installs={installs} onUnsupported={unsupported} />
+    </View> : null}
+    {edgeIp ? <InfoBox tone="warn"><View style={{ gap: 8 }}>
+      <Text style={{ color: tokens.textPrimary, fontSize: 13 }}>{t("¿Bloquear {ip} también en el borde de Cloudflare?", { ip: edgeIp })}</Text>
+      <View style={{ flexDirection: "row", gap: 8 }}><Button size="sm" label={t("Bloquear en Cloudflare")} onPress={blockAtEdge} /><Button size="sm" variant="ghost" label={t("Descartar")} onPress={() => setEdgeIp("")} /></View>
+    </View></InfoBox> : null}
+    <ModuleTabPanel active={tab === "rules"}><RulesTable rules={Array.isArray(rules.data) ? rules.data : []} loading={rules.loading && !rules.data} actions={actions} canDelete={user.can("firewall.rules.delete")}
+      onAnalyze={ai ? (rule, protocol) => ai(rulePrompt(rule, protocol)) : undefined} onChanged={rules.reload} /></ModuleTabPanel>
+    <ModuleTabPanel active={tab === "fail2ban"}><Fail2banSection state={fail2ban} actions={actions} canBan={canBan} canManage={canManage} onInstall={setInstall} onBan={openBan} /></ModuleTabPanel>
+    <RuleDrawer visible={ruleOpen} onClose={() => setRuleOpen(false)} actions={actions} onAdded={ruleAdded} />
+    <BanDrawer jail={banJail} jails={jails} actions={actions} onClose={() => setBanJail(null)} onDone={fail2ban.reload} />
+    <InstallDrawer panelId={panelId} token={token} request={install} onClose={() => setInstall(null)} onDone={async () => { setInstalls(value => value + 1); await reload(); }} />
+    {actions.node}
   </ServerModuleScreen>;
 }

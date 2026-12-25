@@ -75,10 +75,7 @@ const nginx = {
     "labelWebSocket": "WebSocket",
     "labelForceHttps": "Forçar HTTPS",
     "btnPreview": "Pré-visualizar",
-    "btnCreate": "Criar",
-    "previewHeading": "Pré-visualização",
-    "previewPlaceholder": "Clique em «Pré-visualizar» para ver a configuração gerada.",
-    "tableTitle": "upstreams"
+    "btnCreate": "Criar"
   },
   "ssl": {
     "heading": "Certificados SSL/TLS",
@@ -321,12 +318,19 @@ const nginx = {
     },
     "upstreams": {
       "columns": {
-        "name": "Pool",
+        "name": "Nome",
+        "kind": "Tipo",
         "servers": "Servidores",
+        "ssl": "HTTPS",
         "file": "Arquivo"
       },
       "filters": {
-        "searchUpstream": "Pesquisar pool…"
+        "search": "Pesquisar domínio, servidor ou arquivo…"
+      },
+      "badges": {
+        "direct": "Direto",
+        "pool": "Grupo",
+        "other": "Outro"
       }
     }
   }

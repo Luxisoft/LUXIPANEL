@@ -12,7 +12,6 @@ import { formatAssistantMessage } from "./i18n";
 import { ProjectModal } from "./ProjectModal";
 import { AssistantFileEditorModal } from "./AssistantFileEditorModal";
 import { ImageCarousel, AttachmentsBrowser } from "./ConversationMedia";
-import { ConnectorsManagerModal, ConnectorBrowseModal } from "./OfficeConnectors";
 import { AttachmentSourceModal } from "./AttachmentSourceModal";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { useChatPane, type ChatPaneProps } from "./chat-pane/use-chat-pane";
@@ -51,18 +50,14 @@ export function ChatPane(props: ChatPaneProps) {
     addFiles,
     attachSourceOpen,
     attachments,
-    browseConnector,
     browserOpen,
     confirmDelete,
     confirmDeleteConversation,
-    connectors,
-    connectorsManagerOpen,
     convAttachments,
     convImages,
     ct,
     currentProjectId,
     editorPath,
-    fileInputRef,
     galleryIndex,
     mobileListOpen,
     modalProject,
@@ -70,15 +65,12 @@ export function ChatPane(props: ChatPaneProps) {
     model,
     projects,
     provider,
-    refreshConnectors,
     reloadProjects,
     selectedModel,
     setAttachSourceOpen,
     setAttachments,
-    setBrowseConnectorId,
     setBrowserOpen,
     setConfirmDelete,
-    setConnectorsManagerOpen,
     setCurrentProjectId,
     setEditorPath,
     setGalleryIndex,
@@ -96,7 +88,6 @@ export function ChatPane(props: ChatPaneProps) {
         <ProjectModal
           project={modalProject === "new" ? null : modalProject}
           allProjects={projects}
-          onLaunchAgent={props.onLaunchAgent}
           onClose={() => setModalProject(null)}
           onSaved={(p) => {
             void reloadProjects();
@@ -134,7 +125,10 @@ export function ChatPane(props: ChatPaneProps) {
           attachments={convAttachments}
           imageUrls={attachmentImages}
           onOpenImage={(imageIndex) => setGalleryIndex(imageIndex)}
-          onUpload={support.enabled ? () => { setBrowserOpen(false); setAttachSourceOpen(true); } : undefined}
+          accept={support.acceptAttr}
+          formats={support.label || support.acceptAttr || provider}
+          onAddFiles={support.enabled ? addFiles : undefined}
+          onPickServer={support.enabled ? () => { setBrowserOpen(false); setAttachSourceOpen(true); } : undefined}
           onAttachExisting={support.enabled ? async (attachment) => {
             const response = await fetch(resolvePanelApiPath(attachment.url), { credentials: "include", headers: scopeHeaders() });
             if (!response.ok) throw new Error(`Attachment download failed: ${response.status}`);
@@ -167,30 +161,13 @@ export function ChatPane(props: ChatPaneProps) {
         />
       )}
 
-      {/* Conectores de oficina: gestor de conexiones + navegador de archivos. */}
-      {connectorsManagerOpen && (
-        <ConnectorsManagerModal
-          connectors={connectors}
-          onClose={() => setConnectorsManagerOpen(false)}
-          onChanged={() => void refreshConnectors()}
-        />
-      )}
-      {browseConnector && (
-        <ConnectorBrowseModal
-          connector={browseConnector}
-          onClose={() => setBrowseConnectorId(null)}
-          onAttach={(file) => setAttachments((prev) => [...prev, file])}
-        />
-      )}
       {support.enabled && (
         <AttachmentSourceModal
           open={attachSourceOpen}
           support={support}
           provider={provider}
-          mode={mode}
           model={selectedModel || model}
           onClose={() => setAttachSourceOpen(false)}
-          onPickLocal={() => fileInputRef.current?.click()}
           onAttachServerFiles={addFiles}
         />
       )}

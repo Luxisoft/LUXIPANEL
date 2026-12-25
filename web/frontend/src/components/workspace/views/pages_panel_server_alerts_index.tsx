@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/server-alerts/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -84,9 +85,8 @@ export default function pages_panel_server_alerts_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav
+              <DrawerNav
                 aria-label={sa.settings.sections}
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
               >
                 <button
                   type="button"
@@ -130,7 +130,7 @@ export default function pages_panel_server_alerts_index(props: any) {
                     {sa.settings.table}
                   </span>
                 </button>
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
                 <section
                   data-salerts-settings-view="prefs"
@@ -425,7 +425,7 @@ export default function pages_panel_server_alerts_index(props: any) {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 p-4">
-                  <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+                  <p className="min-w-48 flex-1 text-sm text-muted-foreground">
                     {sa?.overview?.help??
                       "Configura tus avisos y comprueba la entrega antes de crear una programación."}
                   </p>

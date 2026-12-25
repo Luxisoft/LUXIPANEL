@@ -35,7 +35,7 @@ import {
   type TeamTask,
 } from "../../models/team-task.types.js";
 import type { AssistantAgent } from "../../models/assistant-agent.types.js";
-import { type RunAgentFn, createWorkerConversation, startWorkerRun } from "./worker-spawn.js";
+import { type RunAgentFn, createWorkerConversation, startWorkerRun, withSelectedAi } from "./worker-spawn.js";
 import { hasWorkerSlot, resetWorkerQuota } from "./worker-quota.js";
 import { preserveWorkerExecution } from "./worker-recovery.js";
 import { waitForPing, pingWaiters } from "./waiters.js";
@@ -185,7 +185,7 @@ export const teamTasksService = {
     const leader = await admitAgentWork(input.executor, binding.agentId, binding.projectId, input.user);
     try {
       const worker = await admitAgentWork(input.executor, input.worker.id, leader.projectId, input.user);
-      try { return await this.assignAdmittedTask({ ...input, worker: worker.agent ?? input.worker, projectId: worker.projectId }); }
+      try { return await this.assignAdmittedTask({ ...input, worker: await withSelectedAi(input.executor, worker.agent ?? input.worker), projectId: worker.projectId }); }
       finally { worker.release(); }
     } finally { leader.release(); }
   },

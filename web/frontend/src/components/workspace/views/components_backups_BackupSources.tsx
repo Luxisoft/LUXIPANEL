@@ -32,8 +32,7 @@ export default function components_backups_BackupSources(props: any) {
       labelDatabases: string;
       dbAll: string;
       dbPick: string;
-      dbChoose: string;
-      dbNone: string;
+      dbSearch: string;
       labelMail: string;
       labelPanelConfig: string;
       foldersTitle: string;
@@ -99,7 +98,7 @@ export default function components_backups_BackupSources(props: any) {
                 {s.labelDatabases}
               </label>
             </div>
-            <div id={`${prefix}-db-detail`} className="space-y-1.5 pl-6">
+            <div id={`${prefix}-db-detail`} className="space-y-1.5 @sm:pl-6">
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="radio"
@@ -121,21 +120,33 @@ export default function components_backups_BackupSources(props: any) {
                 />
                 {s.dbPick}
               </label>
-              <div id={`${prefix}-db-pick`} className="hidden space-y-1.5 pt-1">
-                <button
-                  type="button"
-                  id={`${prefix}-db-choose`}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium hover:bg-accent"
-                >
-                  <i className="ti ti-database-cog text-sm"></i>
-                  {s.dbChoose}
-                </button>
-                <div
-                  id={`${prefix}-db-chips`}
-                  className="flex flex-wrap gap-1 text-xs text-muted-foreground"
-                >
-                  {s.dbNone}
+              <div id={`${prefix}-db-pick`} className="hidden space-y-2 pt-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    id={`${prefix}-db-search`}
+                    type="search"
+                    autoComplete="off"
+                    placeholder={s.dbSearch}
+                    aria-label={s.dbSearch}
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                  <span
+                    id={`${prefix}-db-count`}
+                    aria-live="polite"
+                    className="shrink-0 text-xs text-muted-foreground"
+                  ></span>
                 </div>
+                <div
+                  id={`${prefix}-db-list`}
+                  role="group"
+                  aria-label={s.labelDatabases}
+                  className="max-h-72 space-y-3 overflow-y-auto rounded-lg border border-border bg-background p-2 text-sm"
+                ></div>
+                <p
+                  id={`${prefix}-db-error`}
+                  role="alert"
+                  className="hidden text-xs text-destructive"
+                ></p>
               </div>
             </div>
           </div>

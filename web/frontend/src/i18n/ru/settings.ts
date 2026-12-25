@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "Настройки панели",
-    "subtitle": "Глобальные настройки LuxiPanel",
-    "autosave": "Автосохранение"
+    "subtitle": "Глобальные настройки LuxiPanel"
   },
   "tabs": {
     "general": "Общие",
@@ -124,20 +123,20 @@ const settings = {
       "r2Hint": "Учётные данные R2 уровня учётной записи используются резервным копированием: установите ключи один раз здесь и просто выберите бакет в резервном копировании.",
       "s3Hint": "Учётные данные S3, используемые резервным копированием: установите ключи один раз здесь и просто выберите бакет в резервном копировании."
     },
-    "connector": {
-      "connect": "Сохранить и подключиться",
-      "disconnect": "Отключиться",
-      "connected": "Подключено",
-      "configured": "Настроено",
-      "notConnected": "Не подключено",
-      "unavailable": "Требуется включение модуля ИИ-агенты",
-      "setupGuide": "Руководство по настройке"
-    },
     "help": {
       "tabConfig": "Настройка",
       "tabHelp": "Помощь",
       "openLink": "Открыть ссылку",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "Откройте dashboard.hcaptcha.com, создайте сайт и добавьте домен этой панели.",
+            "Скопируйте ключ сайта и секретный ключ своей учётной записи.",
+            "Вставьте оба ключа на вкладке «Настройка» и сохраните."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "Панель hCaptcha"
+        },
         "cloudflare": {
           "steps": [
             "Перейдите на dash.cloudflare.com → «Мой профиль» → «API-токены».",
@@ -157,15 +156,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Токены доступа Expo"
         },
-        "openclaw": {
-          "steps": [
-            "Перейдите на openclaw.ai и войдите в систему.",
-            "Сгенерируйте или скопируйте API key из панели OpenClaw.",
-            "Вставьте его в поле «Настройка» (при необходимости скорректируйте endpoint и модель по умолчанию)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "Перейдите на github.com → «Settings» → «Developer settings» → «Personal access tokens».",
@@ -174,15 +164,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "Токены GitHub"
-        },
-        "bitninja": {
-          "steps": [
-            "Перейдите в панель BitNinja (admin.bitninja.io) и войдите в систему.",
-            "Скопируйте License Key из раздела лицензий/серверов.",
-            "Вставьте его в поле «Настройка»."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [
@@ -306,6 +287,11 @@ const settings = {
       "verifying": "Проверка...",
       "btnManage": "Управление"
     },
+    "qr": {
+      "name": "QR-код",
+      "desc": "Входите на компьютере, сканируя код приложением LUXIPANEL, уже вошедшим на этот сервер.",
+      "note": "Нужен другой активный метод."
+    },
     "twoFaStatus": {
       "groupTitle": "Статус 2FA для этого аккаунта",
       "badgeDisabled": "Отключено",
@@ -316,11 +302,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "Движки кэша по модулям",
-    "sectionDesc1": "Состояние и настройка планового сбора данных на сервере клиента.",
-    "sectionDescBold": "Активен/Неактивен зависит от родительского модуля",
+    "intro": "Панель хранит копию данных каждого модуля, чтобы он открывался быстрее. Здесь вы выбираете, через сколько секунд обновлять эту копию. Модули включаются и отключаются в разделе {link}.",
     "modulesLink": "Модули",
-    "sectionDesc2": ": при отключении модуля его сбор данных останавливается; при повторном включении — возобновляется. Здесь регулируется только частота. DataTables считывают предобработанные данные из выделенного Redis на этом сервере; если он отключён или данные устарели — происходит откат к обычному JSON.",
     "loading": "Загрузка…",
     "tableHeaders": {
       "module": "Модуль / коллекция",
@@ -331,9 +314,7 @@ const settings = {
       "duration": "Длительность",
       "size": "Размер",
       "hitRatio": "Доля попаданий"
-    },
-    "managedInPre": " (управляется в ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -429,7 +410,6 @@ const settings = {
     "saving": "Сохранение…",
     "savedStatus": "{module}/{collection} обновлён",
     "saveError": "Ошибка сохранения {module}/{collection}: {message}",
-    "loadedSummary": "{count} кэшируемых коллекций в {modules} модулях. Изменения вступят в силу при следующем запуске сборщика (≤60с).",
     "loadError": "Ошибка: {message}"
   },
   "labels": {

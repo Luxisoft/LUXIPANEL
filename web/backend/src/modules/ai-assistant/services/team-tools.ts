@@ -655,7 +655,7 @@ export async function buildTeamTools(ctx: TeamToolsCtx): Promise<BuiltTeamTools 
     const dirs = (a.projectPaths ?? []).slice(0, 3).join(", ");
     const parts = [
       `- id: ${a.id} · ${a.name}${a.description?.trim() ? ` — ${a.description.trim()}` : ""}`,
-      `  Rol: ${role?.name ?? "(sin rol)"} · Proveedor/modelo: ${a.providerId}/${a.model || "default"}`,
+      `  Rol: ${role?.name ?? "(sin rol)"}`,
       `  Herramientas: ${tools}`,
     ];
     if (projects || dirs) parts.push(`  Proyectos: ${projects || "—"}${dirs ? ` · Directorios: ${dirs}` : ""}`);

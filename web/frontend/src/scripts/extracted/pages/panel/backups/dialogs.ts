@@ -3,7 +3,7 @@
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260927b";
 import { openConfirm } from "/scripts/extracted/lib/confirm.js";
 import { fmt, showToast, t } from "./dom";
-import { collectSources } from "./sources";
+import { collectSources, refreshSources, validateSources } from "./sources";
 import { loadBackups, loadSchedules } from "./history";
 import { getDefaultRetainCount } from "./settings";
 import { hydrateSources } from "./sources";
@@ -52,12 +52,13 @@ export function bindDialogs() {
     else showToast(t("toasts.errorDelete", "Error al eliminar"), false);
   };
 
-  document.getElementById("btn-backup-now")?.addEventListener("click", () => openDialog("dialog-backup"));
+  document.getElementById("btn-backup-now")?.addEventListener("click", () => { openDialog("dialog-backup"); refreshSources("bk"); });
   document.getElementById("backup-close")?.addEventListener("click", () => (document.getElementById("dialog-backup") as HTMLDialogElement).close());
   document.getElementById("backup-cancel")?.addEventListener("click", () => (document.getElementById("dialog-backup") as HTMLDialogElement).close());
 
   document.getElementById("form-backup")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!validateSources("bk")) return;
     document.getElementById("backup-progress")!.classList.remove("hidden");
     const body = {
       label: (document.getElementById("backup-label") as HTMLInputElement).value,
@@ -150,6 +151,7 @@ export function bindDialogs() {
 
   document.getElementById("form-schedule")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!validateSources("sch")) return;
     const editId = (document.getElementById("sched-edit-id") as HTMLInputElement).value;
     const body = {
       name: (document.getElementById("sched-label") as HTMLInputElement).value,

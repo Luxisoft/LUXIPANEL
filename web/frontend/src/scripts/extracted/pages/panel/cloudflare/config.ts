@@ -26,6 +26,28 @@ export async function loadConfig() {
   }
 }
 
+/** The token is edited in Settings, so check it again when this view returns. */
+export async function refreshConfig() {
+  const res = await api.get<CfConfig>("/api/cloudflare/config");
+  if (!res.ok) return;
+  const tokenSet = !!res.data?.tokenSet;
+  if (tokenSet === state.tokenSet && (res.data?.tokenPreview ?? "") === state.tokenPreview) return;
+  if (tokenSet) await loadConfig();
+  else forgetToken();
+}
+
+function forgetToken() {
+  state.tokenSet = false;
+  state.tokenPreview = "";
+  state.zones = [];
+  state.zoneId = null;
+  const sel = $("cf-zone") as HTMLSelectElement | null;
+  if (sel) sel.innerHTML = `<option value="">${esc(t("zones.select", "Selecciona una zona"))}</option>`;
+  updateZoneBadges();
+  updateConfigUI();
+  setTab("config");
+}
+
 export function updateConfigUI() {
   const notice = $("cf-no-token");
   if (notice) {
@@ -85,13 +107,5 @@ export async function clearToken() {
     return;
   }
   showToast(t("config.cleared", "Token eliminado"));
-  state.tokenSet = false;
-  state.tokenPreview = "";
-  state.zones = [];
-  state.zoneId = null;
-  const sel = $("cf-zone") as HTMLSelectElement | null;
-  if (sel) sel.innerHTML = `<option value="">${esc(t("zones.select", "Selecciona una zona"))}</option>`;
-  updateZoneBadges();
-  updateConfigUI();
-  setTab("config");
+  forgetToken();
 }

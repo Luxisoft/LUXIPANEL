@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "パネル設定",
-    "subtitle": "LUXIPANELのグローバル設定",
-    "autosave": "自動保存"
+    "subtitle": "LUXIPANELのグローバル設定"
   },
   "tabs": {
     "general": "一般",
@@ -124,20 +123,20 @@ const settings = {
       "r2Hint": "アカウントレベルのR2認証情報はバックアップによって再利用されます。キーを一度ここに設定すると、バックアップでバケットを選択するだけです。",
       "s3Hint": "S3認証情報はバックアップによって再利用されます。キーを一度ここに設定すると、バックアップでバケットを選択するだけです。"
     },
-    "connector": {
-      "connect": "保存して接続",
-      "disconnect": "切断",
-      "connected": "接続済み",
-      "configured": "構成済み",
-      "notConnected": "未接続",
-      "unavailable": "AIエージェントモジュールが有効である必要があります",
-      "setupGuide": "セットアップガイド"
-    },
     "help": {
       "tabConfig": "構成",
       "tabHelp": "ヘルプ",
       "openLink": "リンクを開く",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "dashboard.hcaptcha.com を開き、サイトを作成してこのパネルのドメインを追加します。",
+            "サイトキーとアカウントのシークレットキーをコピーします。",
+            "両方を「構成」タブに貼り付けて保存します。"
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "hCaptcha ダッシュボード"
+        },
         "cloudflare": {
           "steps": [
             "dash.cloudflare.com にアクセスし、「マイプロフィール」→「API トークン」を開きます。",
@@ -157,15 +156,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Expoアクセストークン"
         },
-        "openclaw": {
-          "steps": [
-            "openclaw.ai にログインします。",
-            "OpenClaw のダッシュボードから API キーを生成またはコピーします。",
-            "「構成」タブに貼り付けます（エンドポイントやデフォルトモデルが異なる場合は調整してください）。"
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "github.com →「Settings」→「Developer settings」→「Personal access tokens」を開きます。",
@@ -174,15 +164,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "GitHubトークン"
-        },
-        "bitninja": {
-          "steps": [
-            "BitNinja パネル（admin.bitninja.io）にログインします。",
-            "ライセンス/サーバーセクションからライセンスキーをコピーします。",
-            "「構成」タブに貼り付けます。"
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [
@@ -306,6 +287,11 @@ const settings = {
       "verifying": "確認中...",
       "btnManage": "管理"
     },
+    "qr": {
+      "name": "QRコード",
+      "desc": "このサーバーにログイン済みのLUXIPANELアプリでコードをスキャンし、PCにログインします。",
+      "note": "有効な別の方法が必要です。"
+    },
     "twoFaStatus": {
       "groupTitle": "このアカウントの 2FA 状態",
       "badgeDisabled": "無効",
@@ -316,11 +302,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "モジュール別キャッシュエンジン",
-    "sectionDesc1": "クライアントサーバーでのスケジュール収集の状態と調整。",
-    "sectionDescBold": "有効/無効は親モジュールに依存",
+    "intro": "パネルは各モジュールのデータのコピーを保存し、より速く開けるようにします。ここでは、そのコピーを何秒ごとに更新するかを選びます。モジュールの有効化と無効化は{link}で行います。",
     "modulesLink": "モジュール",
-    "sectionDesc2": "：モジュールを無効にすると収集が停止し、再度有効にするとスケジュールが再設定されます。ここでは頻度のみ調整できます。DataTablesはそのサーバーの専用Redisから事前加工されたデータを読み込みます。停止中または古すぎる場合は通常のJSONにフォールバックします。",
     "loading": "読み込み中…",
     "tableHeaders": {
       "module": "モジュール / コレクション",
@@ -331,9 +314,7 @@ const settings = {
       "duration": "所要時間",
       "size": "サイズ",
       "hitRatio": "ヒット率"
-    },
-    "managedInPre": "（管理元：",
-    "managedInPost": "）"
+    }
   },
   "system": {
     "factoryReset": {
@@ -429,7 +410,6 @@ const settings = {
     "saving": "保存中…",
     "savedStatus": "{module}/{collection} を更新しました",
     "saveError": "{module}/{collection} の保存エラー: {message}",
-    "loadedSummary": "{modules} モジュールに {count} 件のキャッシュ可能なコレクションがあります。変更はコレクターの次回実行時（≤60秒）に反映されます。",
     "loadError": "エラー: {message}"
   },
   "labels": {

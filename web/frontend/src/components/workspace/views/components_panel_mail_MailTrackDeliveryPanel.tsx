@@ -2,6 +2,7 @@
 // Internal component migrated from src/components/panel-mail/MailTrackDeliveryPanel.astro.
 import { SlotFragment as Fragment } from "../view-context";
 import { ModuleCard } from "../ModuleContent";
+import ModuleAiBar from "../ModuleAiBar";
 import {
   useViewContext,
   splitSlots,
@@ -294,6 +295,7 @@ export default function components_panel_mail_MailTrackDeliveryPanel(
             </p>
           </ModuleCard>
         </ModuleCard>
+        <ModuleAiBar module="mail" moduleTitle={t.mail.pageTitle} section={t.mail.tabs.trackDelivery} />
       </section>
     </Fragment>
   );

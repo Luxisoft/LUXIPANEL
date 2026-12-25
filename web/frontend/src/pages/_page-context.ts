@@ -21,7 +21,7 @@
  * return a `Response` to `return` (Astro frontmatter cannot early-return from a
  * helper), so the call site reads:
  *
- *     const denied = moduleAccessRedirect(Astro, "openclaw");
+ *     const denied = moduleAccessRedirect(Astro, "cloudflare");
  *     if (denied) return denied;
  *
  * NOTE: the underlying primitives (`getMessages`, `localeFromCookieHeader`,

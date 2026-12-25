@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { ScopedNativeModal as Modal } from "../screens/main/native-module-context";;
 import { styles } from "./SupportChatWidget.styles";
@@ -169,7 +170,7 @@ export function SupportChatWidget({
    * escuchando los eventos del teclado y empujando el campo por encima de él.
    */
   const [kbHeight, setKbHeight] = React.useState(0);
-  const scrollRef = React.useRef<ScrollView>(null);
+  const scrollRef = React.useRef<ScrollViewInstance>(null);
   // ── Hub: panel activo (chat / tickets / detalle / nuevo) ──────────────────
   const [hubPanel, setHubPanel] = React.useState<HubPanel>("chat");
   const [activeTicketId, setActiveTicketId] = React.useState<string | null>(null);

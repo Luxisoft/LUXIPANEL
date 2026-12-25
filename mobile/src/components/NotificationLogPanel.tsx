@@ -170,7 +170,7 @@ export default function NotificationLogPanel({
       style={styles.list}
       contentContainerStyle={entries.length === 0 ? styles.emptyContent : styles.listContent}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tokens.brand} colors={[tokens.brand]} />}
-      ListFooterComponent={pager}
+      ListFooterComponent={pager ?? undefined}
       ListEmptyComponent={
         <View style={styles.empty}>
           <Bell size={30} color={tokens.textMuted} />

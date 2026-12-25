@@ -32,6 +32,8 @@ export interface EffectiveLoginMethods {
   password: boolean;
   passkey: boolean;
   recovery: boolean;
+  /** Extra way in for someone already signed in on the app; never the only one. */
+  qr: boolean;
   hcaptchaEnabled: boolean;
   hcaptchaSitekey: string;
 }
@@ -47,6 +49,7 @@ export async function resolveEffectiveLoginMethods(): Promise<EffectiveLoginMeth
     password: settings.loginAllowPassword,
     passkey: settings.loginAllowPasskey,
     recovery: settings.loginAllowRecovery,
+    qr: settings.loginAllowQr,
     hcaptchaEnabled: settings.hcaptchaEnabled,
     hcaptchaSitekey: settings.hcaptchaSitekey,
   };

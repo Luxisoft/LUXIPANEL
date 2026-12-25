@@ -18,16 +18,15 @@ export type AgentsTabMessages = {
     headerTitleNew: string; headerDescNew: string; headerTitleEdit: string; headerDescEdit: string;
     /** Header back-arrow label while the editor is open (cancels the form). */
     backToList: string;
-    tabGeneral: string; tabModel: string; tabHierarchy: string; tabTools: string; tabResources: string; tabAccess: string;
+    tabGeneral: string; tabMultiAgent: string; tabHierarchy: string; tabTools: string; tabResources: string; tabAccess: string;
     aiHelpTitle: string; aiHelpDesc: string; aiHelpSelect: string; aiHelpFromDesc: string; aiHelpFromDescTitle: string; aiHelpGenerating: string;
     fieldName: string; namePlaceholder: string; fieldDescription: string; descPlaceholder: string;
     fieldSystemPrompt: string; systemPromptPlaceholder: string; fieldAvatar: string;
     avatarRandomize: string; avatarAuto: string;
     avatarAttrs: Record<AvatarAttr, string>;
-    fieldProvider: string; fieldModel: string; modelPlaceholder: string;
     realtimeLabel: string; realtimeDesc: string; realtimeUnavailable: string;
     multiAgentLabel: string; multiAgentDescPre: string; multiAgentDescBold: string; multiAgentDescPost: string;
-    multiAgentCopies: string; multiAgentCopiesHint: string; multiAgentProvidersPre: string; multiAgentProvidersPost: string; multiAgentApiHint: string;
+    multiAgentCopies: string; multiAgentCopiesHint: string; multiAgentApiHint: string;
     roleHeading: string; roleAssigned: string; roleNone: string; roleHint: string;
     parentAgent: string; parentNone: string; parentHintPre: string; parentHintBold: string; parentHintPost: string;
     connectionsLabel: string; connectionsEmpty: string; connectionsHint: string;
@@ -155,7 +154,7 @@ export const agentsTabFallback: AgentsTabMessages = {
     headerTitleNew: "Nuevo agente", headerDescNew: "Configura un nuevo agente de IA",
     headerTitleEdit: "Editando agente", headerDescEdit: "Modifica la configuración del agente",
     backToList: "Volver a agentes",
-    tabGeneral: "General", tabModel: "Modelo", tabHierarchy: "Jerarquía",
+    tabGeneral: "General", tabMultiAgent: "Multi-agente", tabHierarchy: "Jerarquía",
     tabTools: "Herramientas", tabResources: "Recursos", tabAccess: "Accesos",
     aiHelpTitle: "Ayuda de IA",
     aiHelpDesc: "Elige un perfil y la IA redactará nombre, descripción, prompt y herramientas de forma profesional.",
@@ -173,8 +172,6 @@ export const agentsTabFallback: AgentsTabMessages = {
       mouth: "Boca", skinColor: "Color de piel", clothing: "Ropa", clothesColor: "Color de ropa",
       accessories: "Accesorio", facialHair: "Vello facial", facialHairColor: "Color del vello",
     },
-    fieldProvider: "Proveedor", fieldModel: "Modelo",
-    modelPlaceholder: "(por defecto del proveedor)",
     realtimeLabel: "Comunicación en tiempo real (sesión de baja latencia)",
     realtimeDesc: "Sesión bidireccional de audio/texto en streaming (según el proveedor: OpenAI Realtime o Gemini Live).",
     realtimeUnavailable: "El proveedor \"{providerId}\" no ofrece sesión en tiempo real. Disponible solo con codex (OpenAI) o gemini.",
@@ -182,9 +179,7 @@ export const agentsTabFallback: AgentsTabMessages = {
     multiAgentDescPre: "El agente se ", multiAgentDescBold: "multiplica por X",
     multiAgentDescPost: ": la tarea se divide en X partes y cada copia (mismo prompt, herramientas y proveedor) resuelve una en paralelo; luego se sintetiza una sola respuesta.",
     multiAgentCopies: "Número de copias (X)", multiAgentCopiesHint: "copias del agente (2–8)",
-    multiAgentProvidersPre: "Opcional — repartir las copias entre varios proveedores (el principal ",
-    multiAgentProvidersPost: " siempre participa; marca otros para distribuirlas):",
-    multiAgentApiHint: "Solo se usan proveedores en modo API con API key. El multi-agente requiere modo API.",
+    multiAgentApiHint: "El multi-agente requiere modo API.",
     roleHeading: "Rol y jerarquía", roleAssigned: "Rol asignado", roleNone: "Sin rol",
     roleHint: "El rol aporta un prompt base y herramientas por defecto; el agente lo refina. Gestiona roles desde la lista de agentes.",
     parentAgent: "Agente superior (subordinación)", parentNone: "Ninguno (nivel superior)",

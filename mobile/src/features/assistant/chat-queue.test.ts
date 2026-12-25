@@ -5,7 +5,7 @@ vi.mock("../../api/client", () => ({
   luxAssistantProxy: vi.fn(async () => null),
   luxAssistantProxyOk: vi.fn(async () => true),
   streamServerAssistant: vi.fn(),
-  getServerAssistantProviders: vi.fn(async () => null),
+  invalidateAssistantReads: vi.fn(),
 }));
 vi.mock("./attachments", () => ({ deleteLocalFile: vi.fn(async () => {}), guessMime: vi.fn() }));
 vi.mock("../../lib/chat-session-store", () => ({ saveChatSession: vi.fn(), loadChatSession: vi.fn() }));

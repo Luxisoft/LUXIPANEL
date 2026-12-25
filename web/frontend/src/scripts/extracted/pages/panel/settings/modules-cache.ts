@@ -11,6 +11,7 @@
 import { patchMarkup } from "/scripts/extracted/lib/keyed-list.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { SCRIPT_INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
+import { escapeHtml } from "/scripts/extracted/lib/escape.js";
 import { createPageI18n } from "/scripts/extracted/lib/page-i18n.js";
 
 // ── i18n ────────────────────────────────────────────────────────────────────
@@ -82,199 +83,146 @@ function fmtHitRatio(ratio: number, observed: number): string {
   return `${(ratio * 100).toFixed(0)}%`;
 }
 
-// ── Agrupación por módulo con collapse ──────────────────────────────────────
-// Las colecciones se agrupan bajo una fila-cabecera por módulo (chevron +
-// resumen). El set de módulos expandidos persiste por pestaña.
-const EXPANDED_KEY = "lxp-cache-modules-expanded";
+// ── Lista: un desplegable por módulo y una fila por colección ─────────────────
+let rows: RowDTO[] = [];
 
-function loadExpandedGroups(): Set<string> {
+const keyOf = (row: RowDTO) => `${row.module}/${row.collection}`;
+
+function groupMarkup(module: string, items: RowDTO[]): string {
+  const active = items.filter((r) => r.enabled).length;
+  const total = items.length === 1 ? t("modulesCache.collectionSingular", "colección") : t("modulesCache.collectionPlural", "colecciones");
+  const on = active === 1 ? t("modulesCache.activeSingular", "activa") : t("modulesCache.activePlural", "activas");
+  return `<details data-key="group:${escapeHtml(module)}" data-cache-module="${escapeHtml(module)}" data-patch-children class="group overflow-hidden rounded-(--radius) border border-border bg-card">
+    <summary data-key="summary" class="flex cursor-pointer select-none list-none items-center gap-3 p-3 transition-colors hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30 [&::-webkit-details-marker]:hidden">
+      <span class="min-w-0 flex-1">
+        <span class="block break-words text-sm font-semibold capitalize">${escapeHtml(module)}</span>
+        <span class="mt-0.5 block text-xs text-muted-foreground">${items.length} ${escapeHtml(total)} · ${active} ${escapeHtml(on)}</span>
+      </span>
+      <i class="ti ti-chevron-down shrink-0 text-base text-muted-foreground transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
+    </summary>${items.map(rowMarkup).join("")}
+  </details>`;
+}
+
+// Los módulos abiertos se recuerdan mientras dura la sesión del navegador.
+const OPEN_KEY = "lxp:settings:cache-modules-open";
+
+function openModules(): Set<string> {
   try {
-    const parsed = JSON.parse(sessionStorage.getItem(EXPANDED_KEY) ?? "[]");
-    return new Set(Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : []);
+    const saved: unknown = JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? "[]");
+    return new Set(Array.isArray(saved) ? saved.map(String) : []);
   } catch {
     return new Set();
   }
 }
 
-const expandedGroups = loadExpandedGroups();
-
-function persistExpandedGroups() {
-  try {
-    sessionStorage.setItem(EXPANDED_KEY, JSON.stringify([...expandedGroups]));
-  } catch {
-    /* sessionStorage no disponible — el estado vive solo en memoria */
-  }
+function wireModule(el: HTMLDetailsElement) {
+  const module = el.dataset.cacheModule!;
+  el.open = openModules().has(module);
+  el.addEventListener("toggle", () => {
+    const open = openModules();
+    if (el.open) open.add(module);
+    else open.delete(module);
+    try { sessionStorage.setItem(OPEN_KEY, JSON.stringify([...open])); } catch { /* storage blocked: not remembered */ }
+  });
 }
 
-function toggleGroup(module: string, header: HTMLTableRowElement) {
-  const wasOpen = expandedGroups.has(module);
-  if (wasOpen) expandedGroups.delete(module);
-  else expandedGroups.add(module);
-  persistExpandedGroups();
-  const chevron = header.querySelector(".cache-group-chevron");
-  if (chevron) {
-    chevron.className = `ti ti-chevron-${wasOpen ? "right" : "down"} cache-group-chevron text-xs text-muted-foreground`;
-  }
-  document
-    .querySelectorAll<HTMLTableRowElement>(`#cache-modules-rows tr[data-group-member="${module}"]`)
-    .forEach((row) => row.classList.toggle("hidden", wasOpen));
-}
-
-function makeGroupRow(module: string, rows: RowDTO[]): HTMLTableRowElement {
-  const open = expandedGroups.has(module);
-  const active = rows.filter((r) => r.enabled).length;
-  const bytes = rows.reduce((acc, r) => acc + (r.engineStat?.bytes ?? 0), 0);
-
-  const tr = document.createElement("tr");
-  tr.className = "cache-group-row cursor-pointer select-none border-b border-border/40 bg-muted/30 hover:bg-muted/50";
-  tr.dataset.group = module;
-  tr.dataset.key = `group:${module}`;
-
-  const td = document.createElement("td");
-  td.colSpan = SKELETON_CELLS;
-  td.className = "py-2 pr-3";
-  td.innerHTML = `<div class="flex items-center gap-2">
-    <i class="ti ti-chevron-${open ? "down" : "right"} cache-group-chevron text-xs text-muted-foreground"></i>
-    <span class="text-xs font-semibold capitalize">${module}</span>
-    <span class="text-[10px] text-muted-foreground">${rows.length} ${rows.length === 1 ? t("modulesCache.collectionSingular", "colección") : t("modulesCache.collectionPlural", "colecciones")} · ${active} ${active === 1 ? t("modulesCache.activeSingular", "activa") : t("modulesCache.activePlural", "activas")}${bytes > 0 ? ` · ${fmtBytes(bytes)}` : ""}</span>
+function rowMarkup(row: RowDTO): string {
+  // El estado deriva del módulo padre (/panel/modules): aquí solo se informa.
+  const [title, label, tone] = row.enabled
+    ? [t("modulesCache.enabledTitle", "Recolección programada vía dispatcher del servidor cliente"), t("modulesCache.badgeEnabled", "Activa"), "bg-emerald-500"]
+    : [t("modulesCache.disabledTitle", "Módulo padre desactivado en /panel/modules — la recolección queda pausada"), t("modulesCache.badgeDisabled", "Inactiva"), "bg-muted-foreground/50"];
+  const interval = t("modules.tableHeaders.interval", "Intervalo (s)");
+  const facts = [
+    [t("modules.tableHeaders.lastRefresh", "Último refresco"), fmtAgo(row.lastCollectedAt)],
+    [t("modules.tableHeaders.duration", "Duración"), fmtDuration(row.engineStat?.wallMs ?? row.engineStat?.durationMs)],
+    [t("modules.tableHeaders.size", "Tamaño"), fmtBytes(row.engineStat?.bytes)],
+    [t("modules.tableHeaders.hitRatio", "Tasa de aciertos"), fmtHitRatio(row.panelMetrics.hitRatio, row.panelMetrics.observed)],
+  ].map(([name, value]) => `<span class="whitespace-nowrap">${escapeHtml(name!)}: <span class="text-foreground/80">${escapeHtml(value!)}</span></span>`).join("");
+  return `<div data-key="${escapeHtml(keyOf(row))}" data-cache-row class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border p-3">
+    <div class="min-w-0 flex-[1_1_16rem]">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="min-w-0 break-words text-sm font-medium">${escapeHtml(row.collection)}</span>
+        <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title="${escapeHtml(title!)}"><span class="size-1.5 rounded-full ${tone}" aria-hidden="true"></span>${escapeHtml(label!)}</span>
+        <span class="text-xs text-muted-foreground">${escapeHtml(row.source === "system-collector" ? row.collector ?? "collector" : "sidecar")}</span>
+      </div>
+      <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">${facts}</div>
+    </div>
+    <div class="flex items-center gap-2">
+      <label class="flex items-center gap-2 text-xs text-muted-foreground">${escapeHtml(interval)}
+        <input type="number" class="interval-input h-9 w-24 rounded-md border border-input bg-background px-2 text-right text-sm text-foreground" title="default ${row.defaultIntervalSeconds}s"
+          min="${MIN_S}" max="${MAX_S}" step="30" value="${row.intervalSeconds}"></label>
+      <button type="button" hidden class="save-row inline-flex h-9 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">${saveLabel()}</button>
+    </div>
   </div>`;
-  tr.appendChild(td);
-  return tr;
 }
 
-function makeRow(row: RowDTO): HTMLTableRowElement {
-  const tr = document.createElement("tr");
-  tr.className = "border-b border-border/40 last:border-0";
-  tr.dataset.module = row.module;
-  tr.dataset.collection = row.collection;
-  tr.dataset.key = `${row.module}/${row.collection}`;
-  // Miembro de su grupo: nace oculto si el módulo está colapsado (también
-  // cubre el replaceWith() tras guardar una fila).
-  tr.dataset.groupMember = row.module;
-  if (!expandedGroups.has(row.module)) tr.classList.add("hidden");
-
-  const cellLabel = document.createElement("td");
-  cellLabel.className = "py-2.5 pr-3";
-  cellLabel.innerHTML = `<div class="font-medium">${row.module}/${row.collection}</div>
-    <div class="text-[10px] text-muted-foreground">default ${row.defaultIntervalSeconds}s</div>`;
-  tr.appendChild(cellLabel);
-
-  const cellSource = document.createElement("td");
-  cellSource.className = "py-2.5 pr-3";
-  if (row.source === "system-collector") {
-    cellSource.innerHTML = `<span class="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600">
-      <i class="ti ti-cpu text-[10px]"></i>${row.collector ?? "collector"}</span>`;
-  } else {
-    cellSource.innerHTML = `<span class="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-600">
-      <i class="ti ti-copy text-[10px]"></i>sidecar</span>`;
-  }
-  tr.appendChild(cellSource);
-
-  // Badge informativo. El estado enabled deriva del módulo padre
-  // (/api/admin/modules → toggle en /panel/modules) y NO es editable
-  // desde aquí. Si se desactiva el módulo en el catálogo, la recolección
-  // se apaga automáticamente; al reactivarlo, se vuelve a programar.
-  const cellEnabled = document.createElement("td");
-  cellEnabled.className = "py-2.5 pr-3";
-  cellEnabled.innerHTML = row.enabled
-    ? `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400" title="${t("modulesCache.enabledTitle", "Recolección programada vía dispatcher del servidor cliente")}"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>${t("modulesCache.badgeEnabled", "Activa")}</span>`
-    : `<span class="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground" title="${t("modulesCache.disabledTitle", "Módulo padre desactivado en /panel/modules — la recolección queda pausada")}"><span class="h-1.5 w-1.5 rounded-full bg-muted-foreground"></span>${t("modulesCache.badgeDisabled", "Inactiva")}</span>`;
-  tr.appendChild(cellEnabled);
-
-  const cellInterval = document.createElement("td");
-  cellInterval.className = "py-2.5 pr-3";
-  cellInterval.innerHTML = `<input type="number" class="interval-input h-7 w-24 rounded-md border border-input bg-background px-2 text-xs text-right"
-    min="${MIN_S}" max="${MAX_S}" step="30" value="${row.intervalSeconds}">`;
-  tr.appendChild(cellInterval);
-
-  const cellLast = document.createElement("td");
-  cellLast.className = "py-2.5 pr-3 text-muted-foreground";
-  cellLast.textContent = fmtAgo(row.lastCollectedAt);
-  tr.appendChild(cellLast);
-
-  const cellDuration = document.createElement("td");
-  cellDuration.className = "py-2.5 pr-3 text-muted-foreground";
-  cellDuration.textContent = fmtDuration(row.engineStat?.wallMs ?? row.engineStat?.durationMs);
-  tr.appendChild(cellDuration);
-
-  const cellBytes = document.createElement("td");
-  cellBytes.className = "py-2.5 pr-3 text-muted-foreground";
-  cellBytes.textContent = fmtBytes(row.engineStat?.bytes);
-  tr.appendChild(cellBytes);
-
-  const cellHit = document.createElement("td");
-  cellHit.className = "py-2.5 pr-3 text-muted-foreground";
-  cellHit.textContent = fmtHitRatio(row.panelMetrics.hitRatio, row.panelMetrics.observed);
-  tr.appendChild(cellHit);
-
-  const cellActions = document.createElement("td");
-  cellActions.className = "py-2.5 text-right";
-  cellActions.innerHTML = `<button type="button" class="save-row inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
-    <i class="ti ti-device-floppy text-[11px]"></i>${t("modulesCache.buttonSave", "Guardar")}</button>`;
-  tr.appendChild(cellActions);
-  return tr;
-}
+const saveLabel = () => `<i class="ti ti-device-floppy text-sm" aria-hidden="true"></i>${escapeHtml(t("modulesCache.buttonSave", "Guardar"))}`;
 
 function setStatus(message: string, kind: "info" | "error" | "ok" = "info") {
   const el = $<HTMLDivElement>("cache-modules-status");
   if (!el) return;
   el.textContent = message;
-  el.className = `text-xs mb-3 ${
+  el.className = `empty:hidden text-xs ${
     kind === "error" ? "text-red-500" :
     kind === "ok"    ? "text-emerald-500" :
                         "text-muted-foreground"
   }`;
 }
 
-function wireRowEvents(tr: HTMLTableRowElement, row: RowDTO) {
-  // El toggle de enabled ya no existe — solo intervalSeconds es editable.
-  const intervalEl = tr.querySelector<HTMLInputElement>(".interval-input");
-  const save = tr.querySelector<HTMLButtonElement>(".save-row");
-  if (!intervalEl || !save) return;
-
-  const markDirty = () => { save.disabled = false; };
-  intervalEl.addEventListener("input", markDirty);
+function wireRow(el: HTMLElement, row: RowDTO) {
+  const input = el.querySelector<HTMLInputElement>(".interval-input");
+  const save = el.querySelector<HTMLButtonElement>(".save-row");
+  if (!input || !save) return;
+  // «Guardar» solo existe mientras el intervalo difiere del guardado.
+  const sync = () => { save.hidden = input.value === input.defaultValue; };
+  input.addEventListener("input", sync);
 
   save.addEventListener("click", async () => {
-    const interval = Math.max(MIN_S, Math.min(MAX_S, Math.round(Number(intervalEl.value) || 0)));
-    intervalEl.value = String(interval);
+    const interval = Math.max(MIN_S, Math.min(MAX_S, Math.round(Number(input.value) || 0)));
+    input.value = String(interval);
     save.disabled = true;
-    save.innerHTML = `<i class="ti ti-loader-2 animate-spin text-[11px]"></i>${t("modulesCache.saving", "Guardando…")}`;
+    save.innerHTML = `<i class="ti ti-loader-2 animate-spin text-sm" aria-hidden="true"></i>${escapeHtml(t("modulesCache.saving", "Guardando…"))}`;
+    const names = { module: row.module, collection: row.collection };
     try {
       const res = await api.put<RowDTO>(
         `${ENDPOINT}/${encodeURIComponent(row.module)}/${encodeURIComponent(row.collection)}`,
         { intervalSeconds: interval },
       );
       if (!res || !res.ok || !res.data) throw new Error(res?.error || "save failed");
-      const fresh = makeRow(res.data);
-      wireRowEvents(fresh, res.data);
-      tr.replaceWith(fresh);
-      setStatus(fmt(t("modulesCache.savedStatus", "{module}/{collection} actualizado"), { module: row.module, collection: row.collection }), "ok");
+      const saved = res.data;
+      rows = rows.map((item) => keyOf(item) === keyOf(saved) ? saved : item);
+      render();
+      setStatus(fmt(t("modulesCache.savedStatus", "{module}/{collection} actualizado"), names), "ok");
     } catch (err) {
-      save.disabled = false;
-      save.innerHTML = `<i class="ti ti-device-floppy text-[11px]"></i>${t("modulesCache.buttonSave", "Guardar")}`;
       const message = err instanceof Error ? err.message : String(err);
-      setStatus(fmt(t("modulesCache.saveError", "Error guardando {module}/{collection}: {message}"), { module: row.module, collection: row.collection, message }), "error");
+      setStatus(fmt(t("modulesCache.saveError", "Error guardando {module}/{collection}: {message}"), { ...names, message }), "error");
+    } finally {
+      // The node survives when the save failed or changed nothing.
+      save.disabled = false;
+      save.innerHTML = saveLabel();
+      sync();
     }
   });
 }
 
-const SKELETON_ROWS = 8;
-const SKELETON_CELLS = 9; // # de columnas reales en la tabla
+/** Patches in place: an interval being typed in another row is kept. */
+function render(): void {
+  const list = $<HTMLDivElement>("cache-modules-list");
+  if (!list) return;
+  const byModule = new Map<string, RowDTO[]>();
+  for (const row of rows) byModule.set(row.module, [...(byModule.get(row.module) ?? []), row]);
+  const html = [...byModule].map(([module, items]) => groupMarkup(module, items)).join("");
+  const byKey = new Map(rows.map((row) => [keyOf(row), row]));
+  for (const el of patchMarkup(list, html) as HTMLElement[]) {
+    if (el.matches("[data-cache-module]")) wireModule(el as HTMLDetailsElement);
+    const row = byKey.get(el.dataset.key ?? "");
+    if (row) wireRow(el, row);
+  }
+}
 
 function showSkeletonRows() {
-  const tbody = $<HTMLTableSectionElement>("cache-modules-rows");
-  if (!tbody) return;
-  let html = "";
-  for (let i = 0; i < SKELETON_ROWS; i++) {
-    html += '<tr class="border-b border-border/40 last:border-0">';
-    for (let c = 0; c < SKELETON_CELLS; c++) {
-      const w = c === 0 ? "w-40" : c === 1 ? "w-20" : c === 8 ? "w-16" : "w-14";
-      html += `<td class="py-3 pr-3"><div class="h-3.5 ${w} rounded bg-muted animate-pulse"></div></td>`;
-    }
-    html += "</tr>";
-  }
-  tbody.innerHTML = html;
+  const list = $<HTMLDivElement>("cache-modules-list");
+  if (list) list.innerHTML = '<div class="rounded-xl border border-border p-3"><div class="h-4 w-40 animate-pulse rounded bg-muted"></div><div class="mt-2 h-3 w-64 max-w-full animate-pulse rounded bg-muted"></div></div>'.repeat(6);
 }
 
 let loadInFlight: Promise<void> | null = null;
@@ -287,39 +235,18 @@ async function loadModules() {
   if (loadInFlight) return loadInFlight;
   loadInFlight = (async () => {
     loadI18n();
-    const tbody = $<HTMLTableSectionElement>("cache-modules-rows");
-    if (!tbody) return;
+    const list = $<HTMLDivElement>("cache-modules-list");
+    if (!list) return;
     // Skeleton visual en vez de texto "Cargando…"; con datos, se quedan.
     if (!hasRealData()) showSkeletonRows();
     setStatus("");
     try {
       const res = await api.get<RowDTO[]>(ENDPOINT);
       if (!res || !res.ok || !Array.isArray(res.data)) throw new Error(res?.error || "no data");
-      const sorted = [...res.data].sort((a, b) => {
-        if (a.module === b.module) return a.collection.localeCompare(b.collection);
-        return a.module.localeCompare(b.module);
-      });
-      const byModule = new Map<string, RowDTO[]>();
-      for (const row of sorted) {
-        const list = byModule.get(row.module) ?? [];
-        list.push(row);
-        byModule.set(row.module, list);
-      }
-      let html = "";
-      for (const [module, rows] of byModule) {
-        html += makeGroupRow(module, rows).outerHTML + rows.map((row) => makeRow(row).outerHTML).join("");
-      }
-      const rowsByKey = new Map(sorted.map((row) => [`${row.module}/${row.collection}`, row]));
-      for (const tr of patchMarkup(tbody, html) as HTMLTableRowElement[]) {
-        const row = rowsByKey.get(tr.dataset.key ?? "");
-        if (row) wireRowEvents(tr, row);
-        else tr.addEventListener("click", () => toggleGroup(tr.dataset.group ?? "", tr));
-      }
-      setStatus(
-        fmt(t("modulesCache.loadedSummary", "{count} colecciones cacheables en {modules} módulos. Los cambios se aplican en la siguiente vuelta del recolector (≤60s)."), { count: sorted.length, modules: byModule.size }),
-      );
+      rows = [...res.data].sort((a, b) => a.module.localeCompare(b.module) || a.collection.localeCompare(b.collection));
+      render();
     } catch (err) {
-      if (!hasRealData()) tbody.innerHTML = "";
+      if (!hasRealData()) list.innerHTML = "";
       const message = err instanceof Error ? err.message : String(err);
       setStatus(fmt(t("modulesCache.loadError", "Error: {message}"), { message }), "error");
     } finally {
@@ -330,7 +257,7 @@ async function loadModules() {
 }
 
 // Cooldown evita refetch en clicks rápidos sobre el mismo tab. El
-// emptiness-check del tbody asegura que un DOM fresco post-swap SPA
+// emptiness-check de la lista asegura que un DOM fresco post-swap SPA
 // (sin filas reales — el skeleton no cuenta como dato) sí se refetcha.
 // `loadInFlight` blinda contra múltiples triggers concurrentes (antes
 // había 2 GET / entrada: uno de `lxp:settings-tab:activated` con
@@ -343,10 +270,7 @@ function isModulesTabVisible(): boolean {
 }
 
 function hasRealData(): boolean {
-  const tbody = $<HTMLTableSectionElement>("cache-modules-rows");
-  if (!tbody || tbody.children.length === 0) return false;
-  // Skeleton rows tienen `.animate-pulse` adentro → no cuentan como data.
-  return !tbody.querySelector(".animate-pulse");
+  return !!$("cache-modules-list")?.querySelector("[data-cache-row]");
 }
 
 function maybeLoad(): void {

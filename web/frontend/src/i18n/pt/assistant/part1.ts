@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Revise uso de tokens, armazenamento e histórico.",
       "servers": "Gerencie os servidores registrados aos quais o assistente pode se conectar.",
       "access": "Controle acessos rápidos e permissões disponíveis por provedor.",
-      "general": "Preferências gerais: abas padrão e o provedor/modelo dos novos chats."
-    },
-    "general": {
-      "defaultProviderTitle": "Provedor padrão",
-      "defaultProviderDescription": "Provedor com que abrem os novos chats avulsos e de projeto.",
-      "defaultEffortTitle": "Raciocínio padrão",
-      "defaultEffortDescription": "Nível inicial em novos chats. Auto permite a seleção automática.",
-      "savePreferenceError": "Não foi possível salvar a preferência. Tente novamente.",
-      "defaultModelTitle": "Modelo padrão",
-      "defaultModelDescription": "Modelo inicial do compositor em novos chats. Auto deixa o roteador escolher por turno.",
-      "useActiveProvider": "Usar provedor ativo",
-      "autoModel": "Auto"
+      "general": "Preferências gerais e abas padrão."
     },
     "graphCard": {
       "description": "Abre o grafo interativo do código (codebase-memory) num novo separador.",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "Esta pergunta não chegou a ser enviada. Revise e envie novamente.",
     "agentShortcuts": {
       "heading": "Agentes do projeto",
       "description": "Selecione um agente para conversar ou escreva sua mensagem abaixo.",
@@ -187,30 +177,22 @@ const assistantPart1 = {
     "typeMessage": "Escreva a sua mensagem abaixo.",
     "typeMessageAttach": "Escreva a sua mensagem abaixo · pode anexar ficheiros com 📎.",
     "attachmentModal": {
-      "titleMenu": "Anexar ficheiro",
       "titleServer": "Selecionar do servidor",
-      "menuDescription": "Escolha se quer enviar um ficheiro do seu computador ou procurá-lo no servidor ligado.",
       "serverDescription": "Explore o servidor e selecione um ou mais ficheiros compatíveis com {provider}{modelSuffix}.",
       "close": "Fechar",
       "allowedFormats": "Formatos permitidos: {formats}.",
       "fromComputerTitle": "Enviar do seu computador",
-      "fromComputerDescription": "Abra o seletor local e anexe ficheiros do seu dispositivo.",
       "fromServerTitle": "Escolher do servidor",
-      "fromServerDescription": "Navegue pelas pastas, filtre os resultados e selecione um ou mais ficheiros.",
-      "back": "Voltar",
       "upFolder": "Subir uma pasta",
       "searchPlaceholder": "Procurar ficheiro ou pasta…",
       "selectedCount": "{count} selecionado(s)",
-      "modeLabel": "Modo {mode}",
       "nameColumn": "Nome",
       "selectColumn": "Selecionar",
       "loading": "A carregar…",
-      "emptyFolder": "Não há resultados nesta pasta.",
-      "unsupportedMime": "Não compatível com este fornecedor",
+      "emptyFolder": "Não há pastas nem arquivos compatíveis.",
       "open": "Abrir",
       "choose": "Escolher",
       "footerServer": "Pode selecionar vários ficheiros antes de anexar.",
-      "footerMenu": "A seleção será adicionada ao composer atual.",
       "cancel": "Cancelar",
       "attaching": "A anexar…",
       "attach": "Anexar {count}",
@@ -288,6 +270,7 @@ const assistantPart1 = {
     "pagerPrev": "Página anterior",
     "pagerNext": "Próxima página",
     "sttStop": "Parar ditado",
+    "aiSelectionSaveError": "Não foi possível salvar a IA escolhida. Tente novamente.",
     "sttStart": "Ditar por voz",
     "cancelAudio": "Cancelar áudio",
     "sendAudio": "Enviar áudio",
@@ -740,33 +723,6 @@ const assistantPart1 = {
     "snippetsHelp": "Pré-filtra os snippets de terminal disponíveis nos chats deste projeto: escolha uma categoria e, opcionalmente, etiquetas dessa categoria. Sem categoria = sem filtro.",
     "snippetsNoAccess": "Não foi possível carregar os snippets de terminal (requer permissão de terminal).",
     "snippetsNoTags": "Esta categoria não tem etiquetas."
-  },
-  "officeConnectors": {
-    "statusConnected": "Conectado",
-    "statusError": "Erro",
-    "statusConfigured": "Configurado",
-    "statusDisconnected": "Desconectado",
-    "connectFailed": "Falha ao conectar",
-    "disconnectFailed": "Falha ao desconectar",
-    "managerTitle": "Conectar ferramentas de escritório",
-    "close": "Fechar",
-    "managerHint": "Ao conectar uma ferramenta, aparece um botão no chat (ao lado de anexar) para consultar e anexar seus arquivos.",
-    "howToConfigure": "Como configurar {name}",
-    "reconfigure": "Reconfigurar",
-    "disconnect": "Desconectar",
-    "connect": "Conectar",
-    "requiredMark": " *",
-    "cancel": "Cancelar",
-    "connecting": "Conectando…",
-    "saveAndConnect": "Salvar e conectar",
-    "loadFilesFailed": "Falha ao carregar arquivos",
-    "attachFailed": "Falha ao anexar arquivo",
-    "searchPlaceholder": "Pesquisar em {name}…",
-    "search": "Pesquisar",
-    "loading": "Carregando…",
-    "noResults": "Nenhum resultado.",
-    "openFolder": "Abrir pasta",
-    "attachToChat": "Anexar ao chat"
   }
 } as const;
 

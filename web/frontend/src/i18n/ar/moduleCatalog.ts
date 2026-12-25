@@ -19,10 +19,6 @@ const moduleCatalog = {
     "name": "جدار الحماية",
     "description": "إدارة قواعد UFW وحظر عناوين IP."
   },
-  "bitninja": {
-    "name": "BitNinja",
-    "description": "وكيل أمني شامل: WAF وحماية anti-DoS وكشف البرمجيات الخبيثة وسمعة عناوين IP."
-  },
   "assistant": {
     "name": "وكلاء الذكاء الاصطناعي",
     "description": "مساعد مدعوم بالذكاء الاصطناعي للتشخيص والأتمتة."
@@ -67,10 +63,6 @@ const moduleCatalog = {
     "name": "Webhooks",
     "description": "إشعارات HTTP لأحداث اللوحة."
   },
-  "openclaw": {
-    "name": "OpenClaw",
-    "description": "الاتصال بـ OpenClaw AI مع محدِّد النموذج."
-  },
   "hosting": {
     "name": "الاستضافة",
     "description": "المواقع والمضيفات الافتراضية وعمليات النشر الموجَّهة."
@@ -82,30 +74,6 @@ const moduleCatalog = {
   "module-dev": {
     "name": "وحداتي",
     "description": "دورة حياة وحداتك في السوق: حالة المراجعة والإرساليات والاختبارات والمعاينة الخاصة."
-  },
-  "filesystem-mcp": {
-    "name": "Filesystem MCP",
-    "description": "MCP لعمليات نظام الملفات."
-  },
-  "github-mcp": {
-    "name": "GitHub MCP",
-    "description": "MCP للعمليات على API الخاص بـ GitHub."
-  },
-  "google-drive": {
-    "name": "Google Drive",
-    "description": "ابحث عن مستندات Google Drive وأرفقها من محادثة المساعد."
-  },
-  "onedrive": {
-    "name": "OneDrive",
-    "description": "الوصول إلى ملفات Microsoft OneDrive / SharePoint من المحادثة."
-  },
-  "dropbox": {
-    "name": "Dropbox",
-    "description": "ابحث عن ملفات Dropbox وأرفقها من المحادثة."
-  },
-  "notion": {
-    "name": "Notion",
-    "description": "استعرض صفحات وقواعد بيانات Notion من المحادثة."
   }
 } as const;
 

@@ -19,6 +19,7 @@ import { createModuleLogger } from "../../../shared/logger/index.js";
 import { quoteCmd, type Executor } from "../../../shared/executor/index.js";
 import { packageInstaller, type InstallResult } from "../../../shared/system/index.js";
 import type { UfwRule, UfwStatus } from "../models/index.js";
+import { runFirewallCommand } from "./run-firewall-command.js";
 
 const log = createModuleLogger("ufw");
 
@@ -67,7 +68,7 @@ export const ufwService = {
   },
 
   async setLoggingWithExecutor(executor: Executor, level: "off" | "low" | "medium" | "high" | "full"): Promise<void> {
-    await executor.exec(quoteCmd("sudo", ["ufw", "logging", level]));
+    await runFirewallCommand(executor, ["ufw", "logging", level]);
   },
 
   /**
@@ -95,30 +96,45 @@ export const ufwService = {
   /** Apply the safe baseline (deny in / allow out + SSH/HTTP/HTTPS) and enable. */
   async secureBaselineWithExecutor(executor: Executor): Promise<void> {
     for (const args of this._baselineSteps()) {
-      await executor.exec(quoteCmd("sudo", args));
+      await runFirewallCommand(executor, args);
     }
     log.info({ target: executor.target.id }, "UFW secure baseline applied + enabled via executor");
   },
 
   /** Disable UFW. */
   async disableWithExecutor(executor: Executor): Promise<void> {
-    await executor.exec(quoteCmd("sudo", ["ufw", "disable"]));
+    await runFirewallCommand(executor, ["ufw", "disable"]);
     log.info({ target: executor.target.id }, "UFW disabled via executor");
   },
 
   // ── argv builders (single source of truth, reused by write-behind steps) ──
 
   /**
-   * Simple allow/deny/limit/reject rule.
+   * Allow/deny/limit/reject rule.
+   *
+   * UFW only accepts a source in its full form (`proto tcp from <ip> to any
+   * port 22`); `from <ip> 22/tcp` is rejected as "Wrong number of arguments".
+   *
+   * Blocking one address goes first: UFW applies the first rule that matches,
+   * so after an existing `allow 22` it would never take effect.
    * @param action  "allow" | "deny" | "limit" | "reject"
-   * @param port    Port or service name (e.g. "22", "80/tcp", "Nginx Full")
-   * @param from    Source IP or "any"
+   * @param port    Port, range or service, with optional protocol ("80/tcp");
+   *                empty means every port and needs a source
+   * @param from    Source IP/CIDR or "any"
    * @param comment Optional comment
    */
   _addRuleArgv(action: string, port: string, from = "any", comment?: string): string[] {
-    const argv = ["ufw", safe(action)];
-    if (from !== "any") argv.push("from", safe(from));
-    argv.push(safe(port));
+    const argv = ["ufw"];
+    if (from === "any") {
+      argv.push(safe(action), safe(port));
+    } else {
+      const [service = "", proto] = port.split("/");
+      if (action === "deny" || action === "reject") argv.push("prepend");
+      argv.push(safe(action));
+      if (proto) argv.push("proto", safe(proto));
+      argv.push("from", safe(from));
+      if (service) argv.push("to", "any", "port", safe(service));
+    }
     // quoteArg neutralizes the comment; strip only the redundant single quotes.
     if (comment) argv.push("comment", comment.replace(/'/g, ""));
     return argv;
@@ -157,7 +173,7 @@ export const ufwService = {
     from = "any",
     comment?: string,
   ): Promise<void> {
-    await executor.exec(quoteCmd("sudo", this._addRuleArgv(action, port, from, comment)));
+    await runFirewallCommand(executor, this._addRuleArgv(action, port, from, comment));
     log.info({ action, port, from, target: executor.target.id }, "UFW rule added via executor");
   },
 
@@ -168,19 +184,33 @@ export const ufwService = {
     ports: string,
     comment?: string,
   ): Promise<void> {
-    await executor.exec(quoteCmd("sudo", this._allowTcpArgv(cidr, ports, comment)));
+    await runFirewallCommand(executor, this._allowTcpArgv(cidr, ports, comment));
     log.info({ cidr, ports, target: executor.target.id }, "UFW full-form tcp allow rule added via executor");
   },
 
   /** Delete a rule by position via the executor. */
   async deleteRuleWithExecutor(executor: Executor, ruleNumber: number): Promise<void> {
-    await executor.exec(quoteCmd("sudo", this._deleteRuleArgv(ruleNumber)));
+    await runFirewallCommand(executor, this._deleteRuleArgv(ruleNumber));
     log.info({ ruleNumber, target: executor.target.id }, "UFW rule deleted via executor");
+  },
+
+  /**
+   * Servers with an older cache engine store a rule with a long destination
+   * shifted one column (the address as the action). Put it back together.
+   */
+  repairShiftedRules(rules: UfwRule[]): UfwRule[] {
+    return rules.map((rule) => {
+      if (/^(ALLOW|DENY|REJECT|LIMIT)\b/i.test(rule.action)) return rule;
+      const line = `[${rule.number}] ${rule.to} ${rule.action} ${rule.from}${rule.comment ? ` # ${rule.comment}` : ""}`;
+      return this._parseRules(line)[0] ?? rule;
+    });
   },
 
   _parseRules(output: string): UfwRule[] {
     const rules: UfwRule[] = [];
-    const lineRe = /^\[\s*(\d+)\]\s+(.+?)\s{2,}(.+?)\s{2,}(.+?)(?:\s+#\s*(.+))?$/;
+    // Anchored on the action: a destination wider than its column (an address,
+    // port and interface) leaves a single space before it, not two.
+    const lineRe = /^\[\s*(\d+)\]\s+(.+?)\s+((?:ALLOW|DENY|REJECT|LIMIT)(?:\s+(?:IN|OUT|FWD))?)\s+(.+?)(?:\s+#\s*(.+))?\s*$/;
     for (const line of output.split("\n")) {
       const m = line.match(lineRe);
       if (!m) continue;

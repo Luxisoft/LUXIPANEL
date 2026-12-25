@@ -102,9 +102,9 @@ registry.registerPath({
       content: {
         "application/json": {
           schema: z.object({
-            port: z.number().int().or(z.string()),
+            port: z.string().optional(),
             proto: z.enum(["tcp", "udp", "any"]).optional(),
-            action: z.enum(["allow", "deny"]),
+            action: z.enum(["allow", "deny", "limit", "reject"]),
             from: z.string().optional(),
           }),
         },
@@ -114,6 +114,22 @@ registry.registerPath({
   responses: {
     200: { description: "Rule added", content: { "application/json": { schema: SuccessResponseSchema } } },
   },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/firewall/fail2ban",
+  tags: ["Firewall"],
+  summary: "Fail2ban state (installed, running) and its jails",
+  responses: { 200: { description: "Fail2ban state" } },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/firewall/fail2ban/start",
+  tags: ["Firewall"],
+  summary: "Start Fail2ban and enable it at boot",
+  responses: { 200: { description: "Service started", content: { "application/json": { schema: SuccessResponseSchema } } } },
 });
 
 registry.registerPath({

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/databases/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -56,7 +57,7 @@ export default function pages_panel_databases_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52">
+              <DrawerNav data-rubber-tabs aria-orientation="vertical">
                 <button
                   type="button"
                   data-db-settings-nav="tabla"
@@ -81,7 +82,7 @@ export default function pages_panel_databases_index(props: any) {
                     </button>
                   </Fragment>
                 )}
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
                 <section data-db-settings-view="tabla" className="space-y-5">
                   <div>

@@ -11,7 +11,7 @@
 
 import { describe, it, expect } from "vitest";
 import { quoteCmd } from "../../../shared/executor/index.js";
-import { execCmds, mockExecutor } from "../../../shared/executor/__fixtures__/mock-executor.js";
+import { execCmds, handlerExecutor, mockExecutor } from "../../../shared/executor/__fixtures__/mock-executor.js";
 import { fail2banService } from "./fail2ban.service.js";
 
 // Real `fail2ban-client status sshd` output.
@@ -32,6 +32,7 @@ describe("fail2banService._parseJailStatus (characterization)", () => {
   it("extracts currently/total banned counts", () => {
     expect(status.currentlyBanned).toBe(3);
     expect(status.totalBanned).toBe(12);
+    expect(status).toMatchObject({ currentlyFailed: 1, totalFailed: 7 });
   });
 
   it("splits the banned IP list on whitespace", () => {
@@ -66,6 +67,37 @@ describe("fail2banService.listJailsWithExecutor (characterization)", () => {
 
   it("returns [] when there is no jail list", async () => {
     expect(await fail2banService.listJailsWithExecutor(mockExecutor("Status\n"))).toEqual([]);
+  });
+});
+
+describe("fail2banService.getOverviewWithExecutor", () => {
+  const server = (status: { stdout?: string; stderr?: string; exitCode?: number }, installed = true) => handlerExecutor((cmd) =>
+    cmd.includes("status") ? (cmd.includes("sshd") ? { stdout: JAIL_STATUS } : status)
+      : { stdout: installed ? "yes" : "no" });
+
+  it("returns every jail of a running service", async () => {
+    const overview = await fail2banService.getOverviewWithExecutor(server({ stdout: "`- Jail list:\tsshd\n" }));
+    expect(overview).toMatchObject({ installed: true, running: true, error: null, jails: [{ name: "sshd", currentlyBanned: 3 }] });
+  });
+
+  it("tells a stopped service from one without jails", async () => {
+    expect(await fail2banService.getOverviewWithExecutor(server({ exitCode: 255, stderr: "ERROR   Failed to access socket path: /var/run/fail2ban/fail2ban.sock. Is fail2ban running?" })))
+      .toEqual({ installed: true, running: false, error: null, jails: [] });
+    expect(await fail2banService.getOverviewWithExecutor(server({ stdout: "Status\n`- Jail list:\t\n" })))
+      .toEqual({ installed: true, running: true, error: null, jails: [] });
+  });
+
+  it("reports missing privileges and a missing package", async () => {
+    expect((await fail2banService.getOverviewWithExecutor(server({ exitCode: 1, stderr: "sudo: a password is required" }))).error).toBe("sudo: a password is required");
+    expect(await fail2banService.getOverviewWithExecutor(server({}, false))).toMatchObject({ installed: false, running: false });
+  });
+
+  it("keeps the prefix of a range, dots in jail names and the reason of a failed ban", async () => {
+    const executor = mockExecutor();
+    await fail2banService.banWithExecutor("web.auth", "203.0.113.0/24", executor);
+    expect(execCmds(executor)).toEqual([quoteCmd("sudo", ["fail2ban-client", "set", "web.auth", "banip", "203.0.113.0/24"])]);
+    const refused = handlerExecutor(() => ({ exitCode: 255, stderr: "2026-12-23 12:00:00,123 fail2ban                [99]: ERROR   NOK: ('nope',)\nSorry but the jail 'nope' does not exist" }));
+    await expect(fail2banService.banWithExecutor("nope", "203.0.113.4", refused)).rejects.toThrow("nope");
   });
 });
 

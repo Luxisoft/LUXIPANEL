@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
-import { type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useModalClose } from "@/components/ui/use-deferred-close";
+import { useDrawerSection } from "@/components/ui/use-drawer-section";
 
 /**
  * ModalNavbar (React) — the React twin of ModalNavbar.astro. Renders the same
@@ -63,10 +64,12 @@ export function ModalNavbar({
 }: ModalNavbarProps) {
   // Inside a ModalShell the ✕ plays the shell's exit animation (200ms
   // ease-out, motion standard) before running the consumer's `onClose`.
+  const header = useRef<HTMLDivElement>(null);
+  const section = useDrawerSection(header);
   const shellClose = useModalClose();
   const handleClose = shellClose ? () => shellClose.requestClose(onClose) : onClose;
   return (
-    <div data-aux-header className={cn("flex h-14 items-center gap-3 border-b border-border px-4", className)}>
+    <div ref={header} data-aux-header className={cn("flex h-14 items-center gap-3 border-b border-border px-4", className)}>
       {onBack && (
         <button
           type="button"
@@ -80,9 +83,9 @@ export function ModalNavbar({
       )}
 
       <div className="flex min-w-0 items-center gap-2">
-        {leading ?? (icon && <i className={cn("ti shrink-0 text-lg text-primary", icon)} />)}
-        <h3 id={titleId} className="truncate text-base font-semibold" title={description}>
-          {title}
+        {section?.icon ? <i className={cn("ti shrink-0 text-lg text-primary", section.icon)} /> : leading ?? (icon && <i className={cn("ti shrink-0 text-lg text-primary", icon)} />)}
+        <h3 id={titleId} className="truncate text-base font-semibold" title={section && typeof title === "string" ? title : description}>
+          {section?.title ?? title}
         </h3>
       </div>
 

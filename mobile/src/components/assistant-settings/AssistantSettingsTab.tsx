@@ -1,34 +1,24 @@
 import React, { useState } from "react";
 import { Text, View } from "react-native";
-import { Bot, SlidersHorizontal, Plug, Boxes, ChartNoAxesCombined, Server, ShieldCheck } from "lucide-react-native";
+import { Bot, SlidersHorizontal, Boxes, ChartNoAxesCombined, ShieldCheck } from "lucide-react-native";
 import { getMessages } from "../../i18n";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
 import { SettingsColumns, SettingsSectionBody } from "../ui/ModuleSettingsDrawer";
-import { ServerAssistantProviders } from "../ServerAssistantProviders";
-import { strings as assistantStrings } from "../assistant/strings";
-import { chatStore } from "../../features/assistant/chat-store";
-import { chatController } from "../../features/assistant/chat-controller";
 import { s } from "./styles";
-import { AgentsModule } from "./agents/AgentsModule";
 import { DashboardSubTab } from "./DashboardSubTab";
 import { AccessSubTab } from "./AccessSubTab";
 import { GeneralSubTab } from "./GeneralSubTab";
 import { ModulesSubTab } from "./ModulesSubTab";
 import { ServersSubTab } from "./ServersSubTab";
-import { AutoRoutingSettings } from "./AutoRoutingSettings";
-import { TranslationSettings } from "./TranslationSettings";
-import { VoiceSettings } from "./VoiceSettings";
-import { NotifySettings } from "./NotifySettings";
-import { SkillsSettings } from "./SkillsSettings";
 
 // Navigation follows the current AssistantSettingsModal SECTION_ORDER.
-type SettingsSubTab = "general" | "agents" | "providers" | "modules" | "stats" | "servers" | "access";
+type SettingsSubTab = "general" | "modules" | "stats" | "servers" | "access";
 
 /**
  * Tab "Ajustes del asistente". Réplica nativa del AssistantSettingsModal de
- * LUXIPANEL: 6 secciones (General · Agentes · Proveedores · Módulos ·
- * Estadísticas · Accesos), todas contra `/api/ai/*` por el túnel
+ * LUXIPANEL: General · Módulos · Estadísticas · Accesos (los agentes
+ * se gestionan en el drawer de cada proyecto; los proveedores, en Ajustes → Credenciales), todas contra `/api/ai/*` por el túnel
  * SSO del panel activo (`panelId`). Sin un panel activo, muestra un placeholder.
  */
 export function AssistantSettingsTab({
@@ -55,8 +45,6 @@ export function AssistantSettingsTab({
   // Same vertical navigation/content split as the web settings drawer.
   const sections: { value: SettingsSubTab; label: string }[] = [
     { value: "general", label: t.tabGeneral },
-    { value: "agents", label: t.tabAgents },
-    { value: "providers", label: t.tabProviders },
     { value: "modules", label: t.tabModules },
     { value: "stats", label: t.tabStats },
     { value: "access", label: t.tabAccess },
@@ -75,52 +63,14 @@ export function AssistantSettingsTab({
     );
   }
 
-  const icons = [SlidersHorizontal, Bot, Plug, Boxes, ChartNoAxesCombined, ShieldCheck];
+  const icons = [SlidersHorizontal, Boxes, ChartNoAxesCombined, ShieldCheck];
   return (
     <SettingsColumns language={language} value={sub} onChange={key => setSub(key as SettingsSubTab)} sections={sections.map((section, index) => {
       const Icon = icons[index];
       return { key: section.value, label: section.label, icon: <Icon size={20} color={tokens.textMuted} /> };
     })}>
         <SettingsSectionBody active={sub === "general"}>
-          <GeneralSubTab panelId={panelId} token={token} t={t} tokens={tokens} />
-        </SettingsSectionBody>
-        <SettingsSectionBody active={sub === "agents"}>
-          <AgentsModule
-            panelId={panelId}
-            token={token}
-            language={language}
-            t={t}
-            tokens={tokens}
-            onLaunchAgent={(agent) => {
-              // Ligar el agente al chat NUEVO y arrancarlo, luego cerrar el
-              // drawer y navegar a la pantalla del chat (fase A5).
-              chatController.newConversation(panelId);
-              if (agent.providerId) chatController.setProvider(panelId, agent.providerId);
-              chatStore.patchSession(panelId, { agentId: agent.id, agentName: agent.name ?? null });
-              onCloseDrawer?.();
-              onOpenChat?.(panelId);
-            }}
-          />
-        </SettingsSectionBody>
-        <SettingsSectionBody active={sub === "providers"}>
-          <ServerAssistantProviders
-            panelId={panelId}
-            token={token}
-            t={assistantStrings(language)}
-            tokens={tokens}
-            onProvidersChanged={() => {}}
-            // Vista "Todos" (paridad ProvidersTab.tsx:205-215): bloques globales
-            // ARRIBA de las tarjetas de proveedor, en el mismo orden que la web.
-            topSections={
-              <>
-                <AutoRoutingSettings panelId={panelId} token={token} t={t} tokens={tokens} />
-                <TranslationSettings panelId={panelId} token={token} t={t} tokens={tokens} />
-                <VoiceSettings panelId={panelId} token={token} t={t} tokens={tokens} />
-                <NotifySettings panelId={panelId} token={token} t={t} tokens={tokens} />
-                <SkillsSettings panelId={panelId} token={token} t={t} tokens={tokens} />
-              </>
-            }
-          />
+          <GeneralSubTab panelId={panelId} token={token} language={language} t={t} tokens={tokens} />
         </SettingsSectionBody>
         <SettingsSectionBody active={sub === "modules"}>
           <ModulesSubTab panelId={panelId} token={token} t={t} tokens={tokens} />

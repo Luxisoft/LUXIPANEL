@@ -46,6 +46,12 @@ describe("versioned hosting policy", () => {
     expect(policy.actions).toContain("files.read");
     expect(policy.actions).not.toContain("files.*");
   });
+  it("drops the permissions of removed modules from a role saved before the removal", () => {
+    const saved = validateRolePermissions({ sidebar: ["files", "bitninja"], views: ["panel.files", "panel.google-drive"], actions: ["files.read", "openclaw.config", "notion.*"] });
+    expect(saved.sidebar).toEqual(["files"]);
+    expect(saved.views).toEqual(["panel.files"]);
+    expect(saved.actions).toEqual(["files.read"]);
+  });
   it("rejects unknown IDs, relative paths and a default outside the scope", () => {
     expect(() => validateRolePermissions({ actions: ["made-up.root"] })).toThrow();
     expect(() => validateRolePermissions({ fileAccess: { allowPaths: ["relative"] } })).toThrow();

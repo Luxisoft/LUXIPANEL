@@ -4,8 +4,8 @@ import { projectForAgent } from "./project-modal/agent-scope";
 import type { AssistantAgent, AssistantProject } from "./assistant-api";
 const agent = { id: "a", name: "Ana", description: "Auditoría de datos", specialty: "Seguridad", technologies: ["PostgreSQL"], providerId: "codex", roleId: "security", teamId: "other-team", projectIds: ["wrong-first", "root"], capabilities: { canExecute: true }, context: { projectId: "child", membership: "inherited" } } as AssistantAgent;
 it("searches all catalog fields accent-insensitively and combines filters", () => {
-  for (const query of ["ana", "auditoria", "seguridad", "POSTGRESQL", "Ana datos"]) expect(filterMarket([agent], { ...emptyMarketFilters, query, provider: "codex", role: "security", assignment: "assigned" }, "child")).toEqual([agent]);
-  expect(filterMarket([agent], { ...emptyMarketFilters, provider: "claude" }, "child")).toEqual([]);
+  for (const query of ["ana", "auditoria", "seguridad", "POSTGRESQL", "Ana datos"]) expect(filterMarket([agent], { ...emptyMarketFilters, query, role: "security", assignment: "assigned" }, "child")).toEqual([agent]);
+  expect(filterMarket([agent], { ...emptyMarketFilters, role: "design" }, "child")).toEqual([]);
   expect(filterMarket([agent], { ...emptyMarketFilters, technology: "mysql" }, "child")).toEqual([]);
 });
 it("uses contextual membership independently of global teams", () => {

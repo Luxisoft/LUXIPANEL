@@ -2,7 +2,7 @@
  * admin-users — sección Usuarios de AdminScreen (extraída sin cambio de comportamiento).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, Pressable, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { Pencil, Trash2, Ban, CheckCircle2 } from "lucide-react-native";
 import { styles } from "./AdminScreen.styles";
 import {
@@ -61,8 +61,8 @@ export function UsersSection({ token, language, tokens }: { token: string; langu
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState({ open: false, title: "", message: "", busy: false, action: null as null | (() => Promise<void>) });
-  const nameRef = useRef<TextInput>(null);
-  const emailRef = useRef<TextInput>(null);
+  const nameRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
 
   useEffect(() => {
     void getAdminRoles(token).then((r) => setRoles(r.roles.map((x) => ({ id: x.id, key: x.key, name: x.name })))).catch(() => {});

@@ -22,7 +22,6 @@ export const SIDEBAR_ITEMS = [
   "monitor",
   "files",
   "firewall",
-  "bitninja",
   "assistant",
   "dns",
   "backups",
@@ -33,7 +32,6 @@ export const SIDEBAR_ITEMS = [
   "settings",
   "preferences",
   "hosting",
-  "openclaw",
   "repository-store",
   // Shell features (not modules) that are individually gatable per group.
   "notifications",
@@ -47,7 +45,6 @@ export const VIEW_IDS = [
   "panel.monitor",
   "panel.files",
   "panel.firewall",
-  "panel.bitninja",
   "panel.assistant",
   "panel.dns",
   "panel.backups",
@@ -59,7 +56,6 @@ export const VIEW_IDS = [
   "panel.settings",
   "panel.preferences",
   "panel.hosting",
-  "panel.openclaw",
   "panel.repository-store",
   "panel.notifications",
   "panel.search",
@@ -600,7 +596,6 @@ export const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   monitor: "Menú: monitor del servidor",
   files: "Menú: explorador de archivos",
   firewall: "Menú: firewall (reglas y bloqueos)",
-  bitninja: "Menú: BitNinja (agente de seguridad)",
   assistant: "Menú: asistente IA",
   dns: "Menú: NGINX / sitios y dominios",
   backups: "Menú: copias de seguridad",
@@ -612,7 +607,6 @@ export const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   settings: "Menú: ajustes del panel",
   preferences: "Menú: preferencias personales",
   hosting: "Menú: hosting",
-  openclaw: "Menú: OpenClaw",
   "repository-store": "Menú: tienda de repositorios",
   notifications: "Menú: notificaciones",
   search: "Menú: búsqueda global",
@@ -623,7 +617,6 @@ export const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   "panel.monitor": "Abrir la página de monitor",
   "panel.files": "Abrir la página de archivos",
   "panel.firewall": "Abrir la página de firewall",
-  "panel.bitninja": "Abrir la página de BitNinja",
   "panel.assistant": "Abrir la página del asistente IA",
   "panel.dns": "Abrir la página de NGINX",
   "panel.backups": "Abrir la página de backups",
@@ -635,7 +628,6 @@ export const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   "panel.settings": "Abrir la página de ajustes",
   "panel.preferences": "Abrir la página de preferencias",
   "panel.hosting": "Abrir la página de hosting",
-  "panel.openclaw": "Abrir la página de OpenClaw",
   "panel.repository-store": "Abrir la tienda de repositorios",
   "panel.notifications": "Abrir la página de notificaciones",
   "panel.search": "Abrir la búsqueda global",
@@ -781,11 +773,17 @@ export function deriveModulesFromPermissions(raw: unknown): string[] {
   return modules;
 }
 
+// Roles saved before these modules were removed still carry their permissions, and
+// installed desktop/mobile apps send them back on edit: drop them instead of failing.
+const RETIRED_MODULES = new Set(["bitninja", "openclaw", "google-drive", "onedrive", "dropbox", "notion", "filesystem-mcp", "github-mcp"]);
+const isRetiredPermission = (id: unknown) => typeof id === "string" && RETIRED_MODULES.has(id.replace(/^panel\./, "").replace(/\..*$/, ""));
+
 /** Strict write validation; legacy readers remain tolerant during migration. */
 export function validateRolePermissions(raw: unknown): RolePermissionsData {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid permission matrix");
-  const input = raw as Record<string, unknown>, catalog = getRolePermissionsCatalog();
+  const input: Record<string, unknown> = { ...(raw as Record<string, unknown>) }, catalog = getRolePermissionsCatalog();
   for (const field of ["sidebar", "views", "actions"] as const) {
+    if (Array.isArray(input[field])) input[field] = (input[field] as unknown[]).filter(id => !isRetiredPermission(id));
     const values = input[field];
     if (values === undefined) continue;
     const allowed = field === "sidebar" ? catalog.sidebarItems : catalog[field];
@@ -802,7 +800,7 @@ export function validateRolePermissions(raw: unknown): RolePermissionsData {
     if (value !== undefined && (!value || typeof value !== "object" || Array.isArray(value))) throw new Error("Invalid security policy");
     if (value && (value as Record<string, unknown>).allowAll !== undefined && typeof (value as Record<string, unknown>).allowAll !== "boolean") throw new Error("Invalid allowAll flag");
   }
-  const result = normalizeRolePermissions(raw), start = result.fileAccess.defaultPath;
+  const result = normalizeRolePermissions(input), start = result.fileAccess.defaultPath;
   if (start && (!result.fileAccess.allowAll && !result.fileAccess.allowPaths.some(root => matchesPathPrefix(start, root)) || result.fileAccess.denyPaths.some(root => matchesPathPrefix(start!, root)))) throw new Error("Default path is outside allowed paths");
   const command = input.commandPolicy as Record<string, unknown> | undefined;
   if (command?.groups !== undefined && (!Array.isArray(command.groups) || command.groups.some(g => typeof g !== "string" || !COMMAND_GROUP_SET.has(g)))) throw new Error("Unknown command group");

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Dimensions, Keyboard, Platform, View } from "react-native";
+import { Dimensions, Keyboard, Platform, View, type ViewInstance } from "react-native";
 import { terminalKeyboardOverlap } from "../lib/terminal-layout";
 
 /** Anchor the accessory bar to the visible keyboard without relying on the
  * keyboard mode of the installed development client or subtracting IME twice. */
 export function useTerminalKeyboard(screenTopInset = 0) {
-  const surfaceRef = useRef<View>(null);
+  const surfaceRef = useRef<ViewInstance>(null);
   const [frame, setFrame] = useState<number | null>(() => Keyboard.metrics?.()?.screenY ?? null);
   const [overlap, setOverlap] = useState(0);
   const raf = useRef<number | null>(null);

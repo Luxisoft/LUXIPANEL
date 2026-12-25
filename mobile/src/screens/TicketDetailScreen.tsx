@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
-import { Animated, FlatList, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Animated, FlatList, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { styles } from "./TicketDetailScreen.styles";
 import * as DocumentPicker from "expo-document-picker";
 import { CalendarDays, Clock3, Lock } from "lucide-react-native";
@@ -223,7 +223,7 @@ export function TicketDetailScreen({
   const uploads = useTicketUploads(() => tokenRef.current, language, maxFileBytes);
   const shouldShowUploadList = uploads.entries.length > 1;
   // Campo de respuesta señalado como inválido (vacío al enviar): borde rojo + foco.
-  const replyRef = useRef<TextInput>(null);
+  const replyRef = useRef<TextInputInstance>(null);
   const [replyInvalid, setReplyInvalid] = React.useState(false);
 
   const { userEmail, savedAccounts } = useAuth();

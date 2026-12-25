@@ -10,7 +10,8 @@ import { useModuleVisibility } from "@/components/workspace/module-visibility";
 import { acquireChatStream } from "@/lib/chat-event-stream";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChatI18nProvider, mergeChatMessages } from "./i18n";
-import { ConversationList } from "./ConversationList";
+import { ConversationList, viewOf, type MessengerView } from "./ConversationList";
+import { MessengerActions, MessengerTabs } from "./MessengerChrome";
 import { useViewEnterReplay } from "@/components/ui/ViewTransition";
 import { MessageThread } from "./MessageThread";
 import { NewChatDialog } from "./NewChatDialog";
@@ -100,6 +101,7 @@ export default function ChatModule({
   // Al cambiar de conversación (y en móvil al pasar lista → hilo) el hilo entra
   // con la transición de vista del panel; el hilo permanece montado.
   const threadViewRef = useViewEnterReplay<HTMLDivElement>(activeId);
+  const [view, setView] = useState<MessengerView>("people");
   const [msgByConv, setMsgByConv] = useState<Record<string, ChatMessage[]>>({});
   const [loadingConvs, setLoadingConvs] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
@@ -147,6 +149,12 @@ export default function ChatModule({
 
   const active = useMemo(() => conversations.find((c) => c.id === activeId) ?? null, [conversations, activeId]);
 
+  const unread = useMemo(() => {
+    const count = { people: 0, groups: 0 };
+    for (const c of conversations) if (c.unread) count[viewOf(c)]++;
+    return count;
+  }, [conversations]);
+
   const refreshConversations = useCallback(async () => {
     const list = await messengerApi.listConversations();
     setConversations(list);
@@ -175,7 +183,9 @@ export default function ChatModule({
   // mirror (the topbar script reads the same localStorage blob).
   useEffect(() => {
     void (async () => {
-      await refreshConversations();
+      const list = await refreshConversations();
+      const linked = list.find((c) => c.id === initialConvId);
+      if (linked) setView(viewOf(linked));
       if (initialConvId) void openConversation(initialConvId);
     })();
     void refreshDirectory();
@@ -521,6 +531,7 @@ export default function ChatModule({
         // displayTitle/presence) — refetch the list so the row + header show
         // proper initials/title instead of a "?" placeholder.
         await refreshConversations();
+        setView(payload.kind === "dm" ? "people" : "groups");
         void openConversation(conv.id);
       }
     },
@@ -559,66 +570,72 @@ export default function ChatModule({
       {/* Bloque E — apariencia: las utilidades `[[data-density=…]_&]` y
           `[[data-fontsize=…]_&]` de los hijos cuelgan de estos atributos. */}
       <div
-        className="flex h-full min-h-0 min-w-0 w-full [[data-fontsize=lg]_&]:text-base [[data-fontsize=sm]_&]:text-[13px]"
+        data-messenger
+        data-thread-open={activeId ? "" : undefined}
+        className="flex h-full min-h-0 min-w-0 w-full flex-col [[data-fontsize=lg]_&]:text-base [[data-fontsize=sm]_&]:text-[13px]"
         data-density={prefs.appearance.density}
         data-fontsize={prefs.appearance.fontSize}
       >
-        <div className={`h-full min-w-0 w-full lg:w-auto ${activeId ? "hidden lg:flex" : "flex"} lg:shrink-0`}>
-          <ConversationList
-            conversations={conversations}
-            activeId={activeId}
-            me={me}
-            locale={locale}
-            loading={loadingConvs}
-            directory={directory}
-            directoryLoading={directoryLoading}
-            displayNames={displayNames}
-            latestPageSize={prefs.groups.latestPageSize}
-            groupsCollapsedByDefault={prefs.groups.collapsedByDefault}
-            callConvIds={callConvIds}
-            onSelect={(id) => void openConversation(id)}
-            onNew={() => setShowNew(true)}
-            onOpenSettings={() => setSettingsSection("general")}
-            onOpenGroup={(g) => void handleOpenGroup(g)}
-            onOpenMember={(m) => void handleOpenMember(m)}
-          />
-        </div>
-        <div ref={threadViewRef} className={`h-full min-h-0 min-w-0 flex-1 ${activeId ? "flex" : "hidden lg:flex"}`}>
-          {active ? (
-            <MessageThread
-              conversation={active}
-              messages={msgByConv[active.id] ?? []}
+        <MessengerTabs view={view} unread={unread} onChange={setView} />
+        <MessengerActions visible={moduleVisible} onOpenSettings={() => setSettingsSection("general")} onNew={() => setShowNew(true)} />
+        <div className="flex min-h-0 min-w-0 flex-1">
+          <div className={`flex h-full min-w-0 w-full min-[1025px]:w-auto min-[1025px]:shrink-0 ${activeId ? "max-[1025px]:hidden" : ""}`}>
+            <ConversationList
+              key={view}
+              view={view}
+              conversations={conversations}
+              activeId={activeId}
               me={me}
               locale={locale}
-              loading={loadingMsgs && !(msgByConv[active.id]?.length)}
-              directory={displayNames}
-              enterSends={prefs.general.enterSends}
-              onSend={handleSend}
-              onEdit={(id, body) => void handleEdit(id, body)}
-              onDelete={(id) => void handleDelete(id)}
-              onBack={() => {
-                setActiveId(null);
-                setActiveConversation(null);
-              }}
-              onOpenMedia={() => setShowMedia(true)}
-              onCall={() => void handleCall()}
-              activeCall={activeCall}
-              callEnabled={callSupport.ok}
-              callBusy={callBusy}
+              loading={loadingConvs}
+              directory={directory}
+              directoryLoading={directoryLoading}
+              displayNames={displayNames}
+              latestPageSize={prefs.groups.latestPageSize}
+              groupsCollapsedByDefault={prefs.groups.collapsedByDefault}
+              callConvIds={callConvIds}
+              onSelect={(id) => void openConversation(id)}
+              onOpenGroup={(g) => void handleOpenGroup(g)}
+              onOpenMember={(m) => void handleOpenMember(m)}
             />
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-muted-foreground">
-              <i className="ti ti-messages text-5xl opacity-40" />
-              <p className="text-sm">{i18n.selectConversation}</p>
-              <button
-                type="button"
-                onClick={() => setShowNew(true)}
-                className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                <i className="ti ti-pencil-plus" /> {i18n.newConversation}
-              </button>
-            </div>
-          )}
+          </div>
+          <div ref={threadViewRef} className={`flex h-full min-h-0 min-w-0 flex-1 ${activeId ? "" : "max-[1025px]:hidden"}`}>
+            {active ? (
+              <MessageThread
+                conversation={active}
+                messages={msgByConv[active.id] ?? []}
+                me={me}
+                locale={locale}
+                loading={loadingMsgs && !(msgByConv[active.id]?.length)}
+                directory={displayNames}
+                enterSends={prefs.general.enterSends}
+                onSend={handleSend}
+                onEdit={(id, body) => void handleEdit(id, body)}
+                onDelete={(id) => void handleDelete(id)}
+                onBack={() => {
+                  setActiveId(null);
+                  setActiveConversation(null);
+                }}
+                onOpenMedia={() => setShowMedia(true)}
+                onCall={() => void handleCall()}
+                activeCall={activeCall}
+                callEnabled={callSupport.ok}
+                callBusy={callBusy}
+              />
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-muted-foreground">
+                <i className="ti ti-messages text-5xl opacity-40" />
+                <p className="text-sm">{i18n.selectConversation}</p>
+                <button
+                  type="button"
+                  onClick={() => setShowNew(true)}
+                  className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  <i className="ti ti-message-plus" /> {i18n.newConversation}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
       {showNew && (

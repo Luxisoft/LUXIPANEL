@@ -1,6 +1,6 @@
 import { useConfirmation } from "../ui/useConfirmation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Image, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Switch, Text, TextInput, View, type TextInputInstance } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { AlertTriangle, Copy, KeyRound, QrCode, RefreshCw, ShieldCheck, ShieldOff, Smartphone, Trash2 } from "lucide-react-native";
 import {
@@ -120,7 +120,7 @@ export function SecurityTab({
   const [totpError, setTotpError] = useState("");
   // Código TOTP señalado como inválido (vacío/incompleto al activar): borde rojo + foco.
   const [totpCodeInvalid, setTotpCodeInvalid] = useState(false);
-  const totpCodeRef = React.useRef<TextInput>(null);
+  const totpCodeRef = React.useRef<TextInputInstance>(null);
   const [loading, setLoading] = useState(false);
   const passkeyAvailable = isPasskeySupported();
   const stepUp = useStepUp();

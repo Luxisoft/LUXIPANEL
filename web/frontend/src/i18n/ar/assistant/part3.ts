@@ -31,9 +31,6 @@ const assistantPart3 = {
     "backup.list_jobs": {
       "title": "قائمة النسخ الاحتياطية المُهيأة"
     },
-    "bitninja.status": {
-      "title": "حالة BitNinja"
-    },
     "cloudflare.status": {
       "title": "حالة Cloudflare"
     },
@@ -340,12 +337,6 @@ const assistantPart3 = {
     "obsidian.sync_containers": {
       "title": "مزامنة حاويات السياق"
     },
-    "openclaw.config": {
-      "title": "إعداد OpenClaw"
-    },
-    "openclaw.test_connection": {
-      "title": "اختبار اتصال OpenClaw"
-    },
     "security-audit.last_report": {
       "title": "آخر تقرير تدقيق"
     },
@@ -529,6 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "الوسائط",
     "attachToChat": "إرفاق بالمحادثة",
     "uploadToChat": "رفع ملفات إلى المحادثة",
+    "uploadHint": "اسحبها إلى هنا أو اختر مصدرها",
     "attachFailed": "تعذّر إرفاق الملف بالمحادثة."
   },
   "teamBoard": {
@@ -586,8 +578,6 @@ const assistantPart3 = {
   "agentInfo": {
     "roleLabel": "الدور",
     "roleTooltip": "دور الوكيل: {role}",
-    "providerLabel": "المزوّد",
-    "providerModelTooltip": "المزوّد {provider} · النموذج {model}",
     "projectLabel": "المشروع",
     "projectTooltip": "المشروع: {project}"
   },

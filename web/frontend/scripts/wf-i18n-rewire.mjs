@@ -33,7 +33,7 @@ DO NOT extract / leave untouched: class names, id, data-* keys, icon classes
 (ti ti-*), <option> value= codes, activeModule=, URLs/hrefs/paths, shell
 commands, code samples, numbers, console.log/console.error debug text, and brand
 / tech tokens that are identical in every language (LUXIPANEL, LUXISOFT, NGINX,
-CPU, RAM, SSL, TLS, DNS, SSH, UFW, Fail2ban, BitNinja, TOTP, Passkey, API, API
+CPU, RAM, SSL, TLS, DNS, SSH, UFW, Fail2ban, TOTP, Passkey, API, API
 Key, SMTP, IMAP, DKIM, SPF, DMARC, S3, R2, AWS, MB, GB, KB, RX, TX, HTTP(S),
 URL, JSON, cron, PID, UID, GID, systemd, SIGTERM). Leave purely technical text.
 If a string interpolates a runtime value, use a {placeholder} token in the i18n
@@ -120,7 +120,6 @@ const GROUPS = [
   { id: 'cron', ns: 'cron', model: 'sonnet', files: ['src/pages/panel/cron/index.astro','src/scripts/extracted/pages/panel/cron/index-script1.ts'] },
   { id: 'nginx', ns: 'nginx', model: 'sonnet', files: ['src/pages/panel/nginx/index.astro','src/scripts/extracted/pages/panel/nginx/index-script1.ts'] },
   { id: 'backups', ns: 'backups', model: 'sonnet', files: ['src/pages/panel/backups/index.astro','src/scripts/extracted/pages/panel/backups/index-script1.ts'] },
-  { id: 'bitninja', ns: 'bitninja', model: 'sonnet', files: ['src/pages/panel/bitninja/index.astro','src/scripts/extracted/pages/panel/bitninja/index-script1.ts'] },
   { id: 'webhooks', ns: 'webhooks', model: 'sonnet', files: ['src/pages/panel/webhooks/index.astro','src/scripts/extracted/pages/panel/webhooks/index-script1.ts'] },
   { id: 'modules', ns: 'modules', model: 'sonnet', files: ['src/pages/panel/modules/index.astro','src/scripts/extracted/pages/panel/modules/index-script1.ts'] },
   { id: 'preferences', ns: 'preferences', model: 'sonnet', files: ['src/pages/panel/preferences/index.astro','src/scripts/extracted/pages/panel/preferences/index-script1.ts'] },

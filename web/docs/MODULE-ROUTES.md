@@ -283,21 +283,6 @@ Referencia estática generada el 2026-10-13. Cada enlace lleva al archivo fuente
 | GET | `/api/backups/:id` | [backup.routes.ts:48](../backend/src/modules/backup/routes/backup.routes.ts) |
 | DELETE | `/api/backups/:id` | [backup.routes.ts:49](../backend/src/modules/backup/routes/backup.routes.ts) |
 
-## bitninja
-
-| Declaración | Ruta / expresión | Fuente |
-|---|---|---|
-| USE | `/api/bitninja` | [bitninja.routes.ts:13](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-| GET | `/api/bitninja/status` | [bitninja.routes.ts:15](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-| GET | `/api/bitninja/logs` | [bitninja.routes.ts:16](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-| GET | `/api/bitninja/config` | [bitninja.routes.ts:18](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-| PUT | `/api/bitninja/config` | [bitninja.routes.ts:19](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-| DELETE | `/api/bitninja/config` | [bitninja.routes.ts:20](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-| POST | `/api/bitninja/packages` | [bitninja.routes.ts:23](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-| POST | `/api/bitninja/license` | [bitninja.routes.ts:24](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-| POST | `/api/bitninja/service` | [bitninja.routes.ts:25](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-| POST | `/api/bitninja/components` | [bitninja.routes.ts:26](../backend/src/modules/bitninja/routes/bitninja.routes.ts) |
-
 ## chat
 
 | Declaración | Ruta / expresión | Fuente |
@@ -589,9 +574,11 @@ Referencia estática generada el 2026-10-13. Cada enlace lleva al archivo fuente
 | POST | `/api/firewall/rules` | [firewall.routes.ts:29](../backend/src/modules/firewall/routes/firewall.routes.ts) |
 | DELETE | `/api/firewall/rules/:number` | [firewall.routes.ts:30](../backend/src/modules/firewall/routes/firewall.routes.ts) |
 | POST | `/api/firewall/cloudflare-allow` | [firewall.routes.ts:32](../backend/src/modules/firewall/routes/firewall.routes.ts) |
-| GET | `/api/firewall/fail2ban/jails` | [firewall.routes.ts:35](../backend/src/modules/firewall/routes/firewall.routes.ts) |
-| POST | `/api/firewall/fail2ban/unban` | [firewall.routes.ts:36](../backend/src/modules/firewall/routes/firewall.routes.ts) |
-| POST | `/api/firewall/fail2ban/ban` | [firewall.routes.ts:37](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| GET | `/api/firewall/fail2ban` | [firewall.routes.ts:35](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| POST | `/api/firewall/fail2ban/start` | [firewall.routes.ts:36](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| GET | `/api/firewall/fail2ban/jails` | [firewall.routes.ts:37](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| POST | `/api/firewall/fail2ban/unban` | [firewall.routes.ts:38](../backend/src/modules/firewall/routes/firewall.routes.ts) |
+| POST | `/api/firewall/fail2ban/ban` | [firewall.routes.ts:39](../backend/src/modules/firewall/routes/firewall.routes.ts) |
 
 ## hosting
 
@@ -741,17 +728,6 @@ Referencia estática generada el 2026-10-13. Cada enlace lleva al archivo fuente
 | POST | `/api/mail/:accountId/messages/:uid/decrypt` | [mail.routes.ts:157](../backend/src/modules/mail/routes/mail.routes.ts) |
 | GET | `/api/mail/:accountId/contacts` | [mail.routes.ts:160](../backend/src/modules/mail/routes/mail.routes.ts) |
 
-## mcp
-
-| Declaración | Ruta / expresión | Fuente |
-|---|---|---|
-| USE | `/api/mcp` | [index.ts:24](../backend/src/modules/mcp/index.ts) |
-| POST | `/:id/install` | [mcp.routes.ts:26](../backend/src/modules/mcp/routes/mcp.routes.ts) |
-| POST | `/:id/test-connection` | [mcp.routes.ts:32](../backend/src/modules/mcp/routes/mcp.routes.ts) |
-| POST | `/:id/uninstall` | [mcp.routes.ts:41](../backend/src/modules/mcp/routes/mcp.routes.ts) |
-| POST | `/:id/tools` | [mcp.routes.ts:47](../backend/src/modules/mcp/routes/mcp.routes.ts) |
-| POST | `/:id/call-tool/:toolName` | [mcp.routes.ts:54](../backend/src/modules/mcp/routes/mcp.routes.ts) |
-
 ## module-dev
 
 | Declaración | Ruta / expresión | Fuente |
@@ -883,16 +859,6 @@ Referencia estática generada el 2026-10-13. Cada enlace lleva al archivo fuente
 | GET | `/api/obsidian/vaults/:id/search` | [obsidian.routes.ts:37](../backend/src/modules/obsidian/routes/obsidian.routes.ts) |
 | GET | `/api/obsidian/vaults/:id/links` | [obsidian.routes.ts:38](../backend/src/modules/obsidian/routes/obsidian.routes.ts) |
 | POST | `/api/obsidian/vaults/:id/assistant-context` | [obsidian.routes.ts:41](../backend/src/modules/obsidian/routes/obsidian.routes.ts) |
-
-## openclaw
-
-| Declaración | Ruta / expresión | Fuente |
-|---|---|---|
-| USE | `/api/openclaw` | [openclaw.routes.ts:16](../backend/src/modules/openclaw/routes/openclaw.routes.ts) |
-| GET | `/api/openclaw/config` | [openclaw.routes.ts:18](../backend/src/modules/openclaw/routes/openclaw.routes.ts) |
-| PUT | `/api/openclaw/config` | [openclaw.routes.ts:19](../backend/src/modules/openclaw/routes/openclaw.routes.ts) |
-| DELETE | `/api/openclaw/api-key` | [openclaw.routes.ts:20](../backend/src/modules/openclaw/routes/openclaw.routes.ts) |
-| POST | `/api/openclaw/test` | [openclaw.routes.ts:21](../backend/src/modules/openclaw/routes/openclaw.routes.ts) |
 
 ## search
 

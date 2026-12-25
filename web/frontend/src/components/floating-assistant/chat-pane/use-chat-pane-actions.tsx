@@ -18,6 +18,7 @@ import { prepareImageForUpload } from "../image-compress";
 import { chatUiState } from "../chat-ui-state";
 import { preloadMonaco } from "../CodeBlock";
 import { PAGE, MAX_ATTACH_BYTES, MAX_DECODE_BYTES, formatMb, buildAgentMessages } from "./helpers";
+import { unsentQuestion } from "./unsent-question";
 import { type ChatPaneProps } from "./vm-types";
 import { type useChatPaneState } from "./use-chat-pane-state";
 import { type useChatPaneDerived } from "./use-chat-pane-derived";
@@ -27,7 +28,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
   provider,
   mode,
   model,
-  initialModel,
   uiMode = "simple",
   voice,
   approvalMode = "manual",
@@ -37,7 +37,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
   openAgentId,
   openConversationAgentId,
   openNonce,
-  onLaunchAgent,
   seedText,
   seedAutoSend,
   seedNewChat,
@@ -66,9 +65,7 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     draft,
     dragDepthRef,
     editPendingTrim,
-    fileInputRef,
     hasMore,
-    initialModelFor,
     live,
     loadedCount,
     loadingMore,
@@ -78,7 +75,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     selectedModel,
     setActiveId,
     setAttachError,
-    setAttachSourceOpen,
     setAttachments,
     setChatLoading,
     setConfirmDelete,
@@ -91,8 +87,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     setLoadedCount,
     setLoadingMore,
     setMobileListOpen,
-    setSelectedModel,
-    setSelectedEffort,
     setSlashIndex,
     setSlashOpen,
     slashIndex,
@@ -125,9 +119,9 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     // reset activeId back to null — the chat would flash empty ("nuevo chat") on
     // the first open, then work on later clicks. Writing it here keeps the
     // snapshot consistent so the restore effect re-affirms (never clobbers) it.
-    chatUiState.patchPane(provider, { activeId: id });
+    chatUiState.patchPane({ activeId: id });
     // Restore the agent this conversation is bound to (if any) from its meta so
-    // continuing the thread keeps applying the agent's prompt/tools/provider.
+    // continuing the thread keeps applying the agent's prompt/tools.
     setCurrentAgentId(convos.find((c) => c.id === id)?.agentId ?? null);
     setMobileListOpen(false);
     setEditPendingTrim(false);
@@ -180,6 +174,16 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
       if (!chatEngine.isBackgroundRunning(id)) {
         await chatEngine.refreshBackgroundRuns().catch(() => undefined);
       }
+      // A chat whose question never arrived would look like a new one: offer
+      // the question again instead of an unexplained welcome screen.
+      if (!items.length && !chatEngine.isBackgroundRunning(id)) {
+        const meta = convos.find((c) => c.id === id) ?? await assistantConversationsApi.get(id).catch(() => null);
+        const question = unsentQuestion(meta?.preview);
+        if (question && s.conversationOptions.isCurrent(id) && !chatEngine.get(id)?.turns.length) {
+          setDraft((current) => current || question);
+          setAttachError(ct.unsentQuestion ?? null);
+        }
+      }
       const last = items[items.length - 1];
       const lastCli = last?.role === "assistant" ? !!last.cli : undefined;
       const runCli = chatEngine.backgroundCli(id);
@@ -204,11 +208,7 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     // finally cannot clear loading after resetNew invalidates that selection.
     setChatLoading(false);
     setCurrentAgentId(opts?.preserveAgent ? currentAgentId : null);
-    // A new agent chat starts on its configured model. Loose/project chats
-    // retain the per-server default as their initial composer choice.
-    const nextModel = opts?.preserveAgent ? "" : initialModelFor(null, null);
-    s.conversationOptions.resetNew(nextModel);
-    chatUiState.patchConversationChoice(provider, null, { model: nextModel, effort: "Auto" });
+    s.conversationOptions.resetNew();
     setHasMore(false);
     setLoadedCount(0);
     setDraft("");
@@ -248,7 +248,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     setConfirmDelete(null);
     try {
       await assistantConversationsApi.remove(id);
-      chatUiState.deleteConversationChoice(provider, id);
       if (activeId === id) newConversation();
       void reloadList(search);
     } catch {
@@ -293,7 +292,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
        *  Lo usa el effect del bridge externo tras `assistantConversationsApi.create`. */
       conversationIdOverride?: string | null;
       attachmentsOverride?: ChatAttachment[];
-      reasoningEffort?: "low" | "medium" | "high" | "xhigh" | "max";
     },
   ) {
     // All entry points (suggestions, answers, retry, composer and queue) pass
@@ -307,13 +305,16 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
       return !(latest?.blocked ?? d.agentInputBlocked) || freshAssistant;
     };
     const stillCurrent = () => canSend() && (!admitted || (
-      d.agentAdmissionRef.current.binding === admitted.binding
+      // A new assistant chat replaces the open one, so that binding must change.
+      (freshAssistant || d.agentAdmissionRef.current.binding === admitted.binding)
       && admitted.scope === JSON.stringify([resolveTargetScope(), scopeHeaders(true)])
     ));
     if (!stillCurrent()) return;
     const voiceInput = !!opts?.attachmentsOverride?.some(a => a.voice);
-    if (chatInputLocked(chatKey) && !voiceInput && !opts?.planDecision) return;
-    if (!await s.conversationOptions.beforeSend() || !stillCurrent()) return;
+    if (chatInputLocked(chatKey) && !freshAssistant && !voiceInput && !opts?.planDecision) return;
+    if (!await (props.selectionSettled?.() ?? true)) return;
+    // These options belong to the chat being left; the new one has its own.
+    if ((!freshAssistant && !await s.conversationOptions.beforeSend()) || !stillCurrent()) return;
     const text = (explicitText ?? draft).trim();
     // No `streaming` guard: if a run is in flight the engine appends this as an
     // ADDENDUM to the active bubble (default) or QUEUES it as a separate turn
@@ -330,7 +331,7 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     const lastLiveTurn = liveTurns[liveTurns.length - 1];
     const lastWasStopped = lastLiveTurn?.role === "assistant" && lastLiveTurn.stopped === true;
     // Capture and clear the edit flag before any async work so it's atomic.
-    const willTrim = (editPendingTrim || lastWasStopped) && !opts?.forceNew;
+    const willTrim = (editPendingTrim || lastWasStopped) && !opts?.forceNew && !freshAssistant;
 
     let convId: string | null;
     let key: string;
@@ -361,7 +362,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
         if (!stillCurrent()) return;
         convId = meta.id;
         key = meta.id;
-        chatUiState.moveNewConversationChoice(provider, meta.id);
         setActiveId(meta.id);
         void reloadList(search);
       } catch {
@@ -374,6 +374,7 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
 
     if (!stillCurrent()) return;
     if (!voiceInput) setDraft("");
+    setAttachError(null);
     if (editPendingTrim) setEditPendingTrim(false);
 
     // Edit mode: drop the stopped user turn + assistant turn before resending.
@@ -403,10 +404,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
       projectId: effectiveProjectIdFinal,
       agentId: effectiveAgentId,
       messages,
-      // Per-turn model override from the composer selector. "" = Auto → omit so
-      // the backend auto-router picks the model/effort per turn.
-      model: selectedModel || undefined,
-      effort: opts?.reasoningEffort,
       // Explicit "Encolar" button → queue as a separate follow-up turn; default
       // send while running → addendum to the active bubble (engine decides).
       queue: opts?.queue ?? false,
@@ -418,7 +415,10 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
       attachments: sentAttachments,
       // Respuesta afirmativa a un ask plan-approval (botón "Aprobar plan").
       ...(opts?.planDecision ? { planDecision: opts.planDecision } : {}),
-      onSettled: () => void reloadList(search),
+      onSettled: () => {
+        void reloadList(search);
+        if (/^\/(provider|model)\b/.test(text)) props.onSelectionCommand?.();
+      },
     });
   }
 
@@ -529,17 +529,6 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     return next.length > 0;
   }
 
-  async function onFilesPicked(files: FileList | null) {
-    if (!files) return;
-    await addFiles(Array.from(files));
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  function openAttachSourceModal() {
-    setAttachError(null);
-    setAttachSourceOpen(true);
-  }
-
   /** Paste image clippings / screenshots from the clipboard (desktop/web). */
   async function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     if (!support.enabled) return;
@@ -601,10 +590,8 @@ export function useChatPaneActions(props: ChatPaneProps, s: ReturnType<typeof us
     onChatDragLeave,
     onChatDragOver,
     onChatDrop,
-    onFilesPicked,
     onKeyDown,
     onPaste,
-    openAttachSourceModal,
     openConversation,
     renameConversation,
     send,

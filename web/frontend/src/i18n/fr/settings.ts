@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "Paramètres du panneau",
-    "subtitle": "Configuration globale de LuxiPanel",
-    "autosave": "Sauvegarde automatique"
+    "subtitle": "Configuration globale de LuxiPanel"
   },
   "tabs": {
     "general": "Général",
@@ -124,20 +123,20 @@ const settings = {
       "r2Hint": "Identifiant R2 au niveau du compte réutilisable par Sauvegardes : définissez les clés une seule fois ici et choisissez simplement un bucket dans Sauvegardes.",
       "s3Hint": "Identifiant S3 réutilisable par Sauvegardes : définissez les clés une seule fois ici et choisissez simplement un bucket dans Sauvegardes."
     },
-    "connector": {
-      "connect": "Enregistrer et connecter",
-      "disconnect": "Déconnecter",
-      "connected": "Connecté",
-      "configured": "Configuré",
-      "notConnected": "Non connecté",
-      "unavailable": "Nécessite l'activation du module Agents IA",
-      "setupGuide": "Guide de configuration"
-    },
     "help": {
       "tabConfig": "Configurer",
       "tabHelp": "Aide",
       "openLink": "Ouvrir le lien",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "Accédez à dashboard.hcaptcha.com, créez un site et ajoutez le domaine de ce panneau.",
+            "Copiez la clé du site et la clé secrète de votre compte.",
+            "Collez les deux dans l'onglet « Configurer » et enregistrez."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "Tableau de bord hCaptcha"
+        },
         "cloudflare": {
           "steps": [
             "Accédez à dash.cloudflare.com → « Mon profil » → « Tokens API ».",
@@ -157,15 +156,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Jetons d'accès Expo"
         },
-        "openclaw": {
-          "steps": [
-            "Accédez à openclaw.ai et connectez-vous.",
-            "Générez ou copiez votre clé API depuis le tableau de bord OpenClaw.",
-            "Collez-la dans « Configurer » (ajustez le point de terminaison et le modèle par défaut s'ils diffèrent)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "Accédez à github.com → « Paramètres » → « Paramètres des développeurs » → « Tokens d'accès personnels ».",
@@ -174,15 +164,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "Jetons GitHub"
-        },
-        "bitninja": {
-          "steps": [
-            "Accédez au tableau de bord BitNinja (admin.bitninja.io) et connectez-vous.",
-            "Copiez votre License Key depuis la section licences/serveurs.",
-            "Collez-la dans « Configurer »."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [
@@ -306,6 +287,11 @@ const settings = {
       "verifying": "Vérification...",
       "btnManage": "Gérer"
     },
+    "qr": {
+      "name": "Code QR",
+      "desc": "Connectez-vous sur l’ordinateur en scannant un code avec l’application LUXIPANEL déjà connectée à ce serveur.",
+      "note": "Nécessite une autre méthode active."
+    },
     "twoFaStatus": {
       "groupTitle": "État 2FA pour ce compte",
       "badgeDisabled": "Désactivé",
@@ -316,11 +302,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "Moteurs de cache par module",
-    "sectionDesc1": "État et réglage de la collecte planifiée sur le serveur client.",
-    "sectionDescBold": "Actif/Inactif découle du module parent",
+    "intro": "Le panneau garde une copie des données de chaque module pour l'ouvrir plus vite. Choisissez ici toutes les combien de secondes cette copie est mise à jour. Les modules s'activent ou se désactivent dans {link}.",
     "modulesLink": "Modules",
-    "sectionDesc2": ": désactiver un module éteint sa collecte ; le réactiver la replanifie. Seule la fréquence est ajustée ici. Les DataTables lisent des données pré-formatées depuis Redis dédié sur ce serveur ; si celui-ci est éteint ou trop ancien, on bascule sur le JSON normal.",
     "loading": "Chargement…",
     "tableHeaders": {
       "module": "Module / collection",
@@ -331,9 +314,7 @@ const settings = {
       "duration": "Durée",
       "size": "Taille",
       "hitRatio": "Taux de succès"
-    },
-    "managedInPre": " (géré dans ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -429,7 +410,6 @@ const settings = {
     "saving": "Enregistrement…",
     "savedStatus": "{module}/{collection} mis à jour",
     "saveError": "Erreur lors de l'enregistrement de {module}/{collection} : {message}",
-    "loadedSummary": "{count} collections cachéables dans {modules} modules. Les modifications s'appliquent au prochain cycle du collecteur (≤60s).",
     "loadError": "Erreur : {message}"
   },
   "labels": {

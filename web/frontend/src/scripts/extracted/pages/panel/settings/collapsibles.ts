@@ -69,6 +69,9 @@ export function initCollapsibles(): void {
       });
     }
   });
+  expandLinkedCard();
+}
+export function expandLinkedCard(): void {
   // Deep-link `#cred-<id>`: expandir la tarjeta enlazada para que el scroll/foco
   // del script de credenciales caiga sobre contenido visible.
   const hash = window.location.hash;
@@ -77,6 +80,7 @@ export function initCollapsibles(): void {
     const trig = card?.querySelector<HTMLElement>("[data-lxp-collapse-toggle]");
     if (card && trig && trig.getAttribute("aria-expanded") !== "true") {
       lxpSetCollapsed(card, trig, false);
+      lxpCloseGroupSiblings(card);
     }
   }
 }

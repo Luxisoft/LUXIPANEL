@@ -11,7 +11,6 @@ import {
 import ModalNavbar from "./components_ui_ModalNavbar";
 import { GitCredentialFields } from "../credentials/GitCredentialFields";
 import { AssistantCredentialSettings } from "../credentials/AssistantCredentialSettings";
-import { useCredentialsLayout } from "../use-credentials-layout";
 import { DIALOG_CHROME } from "@/lib/ui-classes";
 export default function components_settings_SettingsCredentialsPanel(
   props: any,
@@ -29,10 +28,8 @@ export default function components_settings_SettingsCredentialsPanel(
     credGuides,
     TOKEN_CREDENTIALS,
     STORAGE_CREDENTIALS,
-    CONNECTOR_CREDENTIALS,
     MANAGED_CREDENTIALS,
   }=Astro.props;
-  useCredentialsLayout(Boolean(cred));
 
   return (
     <Fragment>
@@ -51,7 +48,7 @@ export default function components_settings_SettingsCredentialsPanel(
               {t.settings.credentials.empty}
             </div>
 
-            <div id="cred-grid" className="grid gap-4 lg:grid-cols-2">
+            <div id="cred-grid" className="grid gap-4">
               {TOKEN_CREDENTIALS.map((c: any) => (
                 <Fragment>
                   <div
@@ -76,50 +73,9 @@ export default function components_settings_SettingsCredentialsPanel(
                       aria-expanded="false"
                     >
                       <div className="flex size-11 flex-none items-center justify-center rounded-lg bg-muted/60 transition-colors group-hover:bg-muted">
-                        {c.id==="openclaw"? (
-                          <Fragment>
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 120 120"
-                              width="1em"
-                              height="1em"
-                              fill="currentColor"
-                              className="text-base text-foreground"
-                              aria-hidden="true"
-                            >
-                              <mask id="oc-claw-eyes">
-                                <rect width="120" height="120" fill="#fff" />
-                                <circle cx="45" cy="35" r="5.5" fill="#000" />
-                                <circle cx="75" cy="35" r="5.5" fill="#000" />
-                              </mask>
-                              <g mask="url(#oc-claw-eyes)">
-                                <path d="M60 10 C30 10 15 35 15 55 C15 75 30 95 45 100 L45 110 L55 110 L55 100 C55 100 60 102 65 100 L65 110 L75 110 L75 100 C90 95 105 75 105 55 C105 35 90 10 60 10Z" />
-                                <path d="M20 45 C5 40 0 50 5 60 C10 70 20 65 25 55 C28 48 25 45 20 45Z" />
-                                <path d="M100 45 C115 40 120 50 115 60 C110 70 100 65 95 55 C92 48 95 45 100 45Z" />
-                              </g>
-                              <path
-                                d="M45 15 Q35 5 30 8"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="3"
-                                strokeLinecap="round"
-                              />
-                              <path
-                                d="M75 15 Q85 5 90 8"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="3"
-                                strokeLinecap="round"
-                              />
-                            </svg>
-                          </Fragment>
-                        ):(
-                          <Fragment>
-                            <i
+                        <i
                               className={`ti ${c.icon} text-base text-foreground`}
                             ></i>
-                          </Fragment>
-                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <h3 className="truncate text-sm font-semibold">
@@ -139,18 +95,18 @@ export default function components_settings_SettingsCredentialsPanel(
                       ></i>
                     </div>
                     <div className="m-4 overflow-hidden rounded-xl bg-muted/30">
-                      <div className="cred-tabs flex gap-4 border-b border-border px-5">
+                      <div className="cred-tabs flex gap-1 border-b border-border px-5">
                         <button
                           type="button"
                           data-cred-tab="config"
-                          className="cred-tab -mb-px border-b-2 border-primary py-2.5 text-xs font-medium text-foreground"
+                          className="cred-tab rounded-md border-b-2 border-primary px-3 py-1.5 text-xs font-medium text-foreground"
                         >
                           {credHelp.tabConfig}
                         </button>
                         <button
                           type="button"
                           data-cred-tab="help"
-                          className="cred-tab -mb-px border-b-2 border-transparent py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                          className="cred-tab rounded-md border-b-2 border-transparent px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                         >
                           {credHelp.tabHelp}
                         </button>
@@ -327,18 +283,18 @@ export default function components_settings_SettingsCredentialsPanel(
                       ></i>
                     </div>
                     <div className="m-4 overflow-hidden rounded-xl bg-muted/30">
-                      <div className="cred-tabs flex gap-4 border-b border-border px-5">
+                      <div className="cred-tabs flex gap-1 border-b border-border px-5">
                         <button
                           type="button"
                           data-cred-tab="config"
-                          className="cred-tab -mb-px border-b-2 border-primary py-2.5 text-xs font-medium text-foreground"
+                          className="cred-tab rounded-md border-b-2 border-primary px-3 py-1.5 text-xs font-medium text-foreground"
                         >
                           {credHelp.tabConfig}
                         </button>
                         <button
                           type="button"
                           data-cred-tab="help"
-                          className="cred-tab -mb-px border-b-2 border-transparent py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                          className="cred-tab rounded-md border-b-2 border-transparent px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                         >
                           {credHelp.tabHelp}
                         </button>
@@ -479,90 +435,6 @@ export default function components_settings_SettingsCredentialsPanel(
                 </Fragment>
               ))}
 
-              {CONNECTOR_CREDENTIALS.map((c: any) => (
-                <Fragment>
-                  <div
-                    id={`cred-card-${c.id}`}
-                    className="cred-card rounded-xl border border-border bg-card overflow-hidden transition-shadow"
-                    data-lxp-collapse
-                    data-cred-connector
-                    data-cred-id={c.id}
-                  >
-                    <div
-                      className="cred-collapse-head group flex cursor-pointer select-none items-center gap-x-4 px-5 py-4 transition-colors hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30"
-                      data-lxp-collapse-toggle
-                      role="button"
-                      tabIndex={0}
-                      aria-expanded="false"
-                    >
-                      <div className="flex size-11 flex-none items-center justify-center rounded-lg bg-muted/60 transition-colors group-hover:bg-muted">
-                        <i
-                          className={`ti ${c.icon} text-base text-foreground`}
-                        ></i>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-sm font-semibold">
-                          {c.label}
-                        </h3>
-                        <p className="cred-state mt-0.5 text-xs text-muted-foreground">
-                          {t.settings.credentials.connector.notConnected}
-                        </p>
-                      </div>
-                      <span className="cred-badge inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                        <i className="ti ti-circle-x text-xs"></i>{" "}
-                        {t.settings.credentials.connector.notConnected}
-                      </span>
-                      <i
-                        className="ti ti-chevron-down shrink-0 text-base text-muted-foreground transition-transform duration-200"
-                        data-lxp-collapse-chevron
-                      ></i>
-                    </div>
-                    <div className="m-4 overflow-hidden rounded-xl bg-muted/30">
-                      <div className="cred-tabs flex gap-4 border-b border-border px-5">
-                        <button
-                          type="button"
-                          data-cred-tab="config"
-                          className="cred-tab -mb-px border-b-2 border-primary py-2.5 text-xs font-medium text-foreground"
-                        >
-                          {credHelp.tabConfig}
-                        </button>
-                        <button
-                          type="button"
-                          data-cred-tab="help"
-                          className="cred-tab -mb-px border-b-2 border-transparent py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-                        >
-                          {credHelp.tabHelp}
-                        </button>
-                      </div>
-                      <div
-                        className="cred-pane space-y-3 p-5"
-                        data-pane="config"
-                      >
-                        <div className="cred-connector-fields grid grid-cols-2 gap-3"></div>
-                        <p className="cred-connector-err hidden text-[11px] text-destructive"></p>
-                        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                          <button className="cred-connect inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-                            <i className="ti ti-plug-connected text-base"></i>{" "}
-                            {t.settings.credentials.connector.connect}
-                          </button>
-                          <button className="cred-disconnect hidden items-center gap-2 rounded-lg border border-destructive/30 bg-background px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">
-                            <i className="ti ti-plug-off text-base"></i>{" "}
-                            {t.settings.credentials.connector.disconnect}
-                          </button>
-                        </div>
-                      </div>
-                      <div
-                        className="cred-pane hidden space-y-3 p-5"
-                        data-pane="help"
-                      >
-                        <ol className="cred-help-steps list-decimal space-y-2 pl-4 text-xs leading-relaxed text-muted-foreground"></ol>
-                        <div className="cred-help-link"></div>
-                      </div>
-                    </div>
-                  </div>
-                </Fragment>
-              ))}
-
               {MANAGED_CREDENTIALS.map((c: any) => (
                 <Fragment>
                   <div
@@ -603,13 +475,12 @@ export default function components_settings_SettingsCredentialsPanel(
                   </div>
                 </Fragment>
               ))}
-            </div>
 
-            {isAdmin&&<>
+              {isAdmin&&<>
               {/** ── hCaptcha (site key + secret; protege el login del panel) ── */}
               <div
                 id="cred-card-hcaptcha"
-                className="rounded-xl border border-border bg-card overflow-hidden"
+                className="cred-card rounded-xl border border-border bg-card overflow-hidden transition-shadow"
                 data-lxp-collapse
               >
                 <div
@@ -626,13 +497,13 @@ export default function components_settings_SettingsCredentialsPanel(
                     <h3 className="truncate text-sm font-semibold">
                       {t.settings.credentials.hcaptcha.title}
                     </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {t.settings.credentials.hcaptcha.desc}
+                    <p className="cred-state mt-0.5 text-xs text-muted-foreground">
+                      {t.settings.credentials.hcaptcha.statusMissing}
                     </p>
                   </div>
                   <span
                     id="cred-hcaptcha-status"
-                    className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                    className="cred-badge inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
                   >
                     <i className="ti ti-circle-x text-xs"></i>{" "}
                     {t.settings.credentials.hcaptcha.statusMissing}
@@ -643,7 +514,26 @@ export default function components_settings_SettingsCredentialsPanel(
                   ></i>
                 </div>
                 <div className="m-4 overflow-hidden rounded-xl bg-muted/30">
-                  <div className="space-y-4 p-5">
+                  <div className="cred-tabs flex gap-1 border-b border-border px-5">
+                    <button
+                      type="button"
+                      data-cred-tab="config"
+                      className="cred-tab rounded-md border-b-2 border-primary px-3 py-1.5 text-xs font-medium text-foreground"
+                    >
+                      {credHelp.tabConfig}
+                    </button>
+                    <button
+                      type="button"
+                      data-cred-tab="help"
+                      className="cred-tab rounded-md border-b-2 border-transparent px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      {credHelp.tabHelp}
+                    </button>
+                  </div>
+                  <div className="cred-pane space-y-4 p-5" data-pane="config">
+                    <p className="text-xs text-muted-foreground">
+                      {t.settings.credentials.hcaptcha.desc}
+                    </p>
                     <div className="space-y-1.5">
                       <label
                         htmlFor="cred-hcaptcha-sitekey"
@@ -706,9 +596,30 @@ export default function components_settings_SettingsCredentialsPanel(
                       </button>
                     </div>
                   </div>
+                  <div className="cred-pane hidden space-y-3 p-5" data-pane="help">
+                    <ol className="list-decimal space-y-2 pl-4 text-xs leading-relaxed text-muted-foreground">
+                      {(credGuides.hcaptcha?.steps??[]).map((step: string) => (
+                        <li key={step}>{step}</li>
+                      ))}
+                    </ol>
+                    {credGuides.hcaptcha?.docUrl&&(
+                      <a
+                        href={credGuides.hcaptcha.docUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+                      >
+                        <i className="ti ti-external-link text-sm"></i>{" "}
+                        {credGuides.hcaptcha.docLabel||credHelp.openLink}
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
+              </>}
+            </div>
 
+            {isAdmin&&<>
               {/** ── Credenciales Git (gestión movida desde el módulo Files) ── */}
 
               {/** GitHub · SSH manager (migrado desde el módulo repository-store) */}

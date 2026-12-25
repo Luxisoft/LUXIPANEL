@@ -33,6 +33,8 @@ export type ProviderModelCatalog = {
 
 const TTL_MS = 5 * 60_000;
 const REQUEST_TIMEOUT_MS = 7_000;
+/** Claude Code cold-starts slower than the Codex app-server on small hosts. */
+const CLAUDE_CLI_TIMEOUT_MS = 17_000;
 const MAX_PAGES = 10;
 const MAX_CLI_MODELS = 500;
 const cache = new Map<string, { expiresAt: number; catalog: ProviderModelCatalog }>();
@@ -102,6 +104,51 @@ child.stdout.on("data", (chunk) => {
   }
 });
 send({ id: 1, method: "initialize", params: { clientInfo: { name: "luxipanel", title: "LUXIPANEL", version: "1.0.0" }, capabilities: { experimentalApi: true } } });
+`;
+
+/**
+ * Claude Code lists the signed-in account's models in its `initialize` control
+ * response. No prompt is sent, so the probe consumes no usage. That response
+ * also carries account details: only the model fields below leave the process.
+ */
+const CLAUDE_MODEL_LIST_PROBE = String.raw`
+const { spawn } = require("node:child_process");
+const bin = process.argv[1] || "claude";
+const child = spawn(bin, ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config"], { stdio: ["pipe", "pipe", "ignore"] });
+let buffer = "";
+let completed = false;
+const finish = (payload, code = 0) => {
+  if (completed) return;
+  completed = true;
+  clearTimeout(timeout);
+  process.stdout.write(JSON.stringify(payload) + "\n");
+  process.exitCode = code;
+  child.kill("SIGTERM");
+  const kill = setTimeout(() => child.kill("SIGKILL"), 500);
+  kill.unref();
+};
+const fail = (reason) => finish({ ok: false, reason: String(reason || "cli_catalog_failed").slice(0, 180) }, 1);
+const timeout = setTimeout(() => fail("cli_catalog_timeout"), 15000);
+child.on("error", (error) => fail(error.message));
+child.on("exit", (code) => { if (!completed) fail("cli_catalog_exit_" + String(code)); });
+child.stdin.on("error", () => {});
+child.stdout.on("data", (chunk) => {
+  buffer += chunk;
+  for (;;) {
+    const newline = buffer.indexOf("\n");
+    if (newline < 0) break;
+    const line = buffer.slice(0, newline);
+    buffer = buffer.slice(newline + 1);
+    let message;
+    try { message = JSON.parse(line); } catch { continue; }
+    if (!message || message.type !== "control_response") continue;
+    const envelope = message.response || {};
+    const models = envelope.response && envelope.response.models;
+    if (envelope.subtype !== "success" || !Array.isArray(models)) return fail("cli_model_list_invalid");
+    return finish({ ok: true, models: models.filter(Boolean).map((m) => ({ value: m.value, resolvedModel: m.resolvedModel, displayName: m.displayName, supportedEffortLevels: m.supportedEffortLevels })) });
+  }
+});
+child.stdin.write(JSON.stringify({ type: "control_request", request_id: "models", request: { subtype: "initialize" } }) + "\n");
 `;
 
 function labelForModel(id: string): string {
@@ -256,8 +303,9 @@ function cliModelId(item: Record<string, unknown>): string | undefined {
 }
 
 function cliReasoningEfforts(item: Record<string, unknown>): ProviderModelOption["reasoningEfforts"] {
-  if (!Array.isArray(item.supportedReasoningEfforts)) return undefined;
-  const values = item.supportedReasoningEfforts
+  const supported = item.supportedReasoningEfforts ?? item.supportedEffortLevels;
+  if (!Array.isArray(supported)) return undefined;
+  const values = supported
     .map((entry) => typeof entry === "string"
       ? entry
       : entry && typeof entry === "object" && typeof (entry as Record<string, unknown>).reasoningEffort === "string"
@@ -267,7 +315,7 @@ function cliReasoningEfforts(item: Record<string, unknown>): ProviderModelOption
   return values.length ? [...new Set(values)] : undefined;
 }
 
-function parseCodexCliModels(stdout: string): ProviderModelOption[] {
+function readProbeModels(stdout: string): unknown[] {
   // Login shells are allowed to print benign diagnostics. The probe itself emits
   // one JSON line, so accept the last valid record instead of assuming stdout is
   // completely silent on every supported Linux distribution.
@@ -277,10 +325,31 @@ function parseCodexCliModels(stdout: string): ProviderModelOption[] {
   if (!payload?.ok || !Array.isArray(payload.models)) {
     throw new Error(typeof payload?.reason === "string" ? payload.reason : "cli_catalog_invalid");
   }
+  return payload.models;
+}
 
+/** Collapse Claude Code's aliases onto concrete ids. Its `default` entry only
+ * marks which model the account starts on; the label comes from the real entry. */
+function normalizeClaudeCliModels(entries: unknown[]): Record<string, unknown>[] {
+  const byId = new Map<string, Record<string, unknown>>();
+  let defaultId: string | undefined;
+  for (const candidate of entries) {
+    if (!candidate || typeof candidate !== "object") continue;
+    const entry = candidate as Record<string, unknown>;
+    const resolved = entry.resolvedModel ?? entry.value;
+    if (typeof resolved !== "string" || !resolved || resolved === "default") continue;
+    const isDefaultAlias = entry.value === "default";
+    if (isDefaultAlias) defaultId = resolved;
+    if (byId.has(resolved) && (isDefaultAlias || byId.get(resolved)!.displayName)) continue;
+    byId.set(resolved, { ...entry, model: resolved, displayName: isDefaultAlias ? undefined : entry.displayName });
+  }
+  return [...byId.entries()].map(([id, entry]) => ({ ...entry, isDefault: id === defaultId }));
+}
+
+function parseCliModels(entries: unknown[]): ProviderModelOption[] {
   const seen = new Set<string>();
   const models: ProviderModelOption[] = [];
-  for (const candidate of payload.models) {
+  for (const candidate of entries) {
     if (!candidate || typeof candidate !== "object") continue;
     const entry = candidate as Record<string, unknown>;
     if (entry.hidden === true) continue;
@@ -308,15 +377,18 @@ async function listCliModels(
   providerId: AssistantProviderId,
   binPath: string | undefined,
 ): Promise<ProviderModelOption[]> {
-  // Codex exposes `model/list` on its authenticated app-server. Other supported
-  // CLIs do not expose a reliable non-interactive entitlement inventory, so they
-  // must remain unavailable rather than inheriting a marketing/static list.
-  if (providerId !== "codex") throw new Error("cli_catalog_not_supported");
-  const bin = binPath?.trim() || "codex";
-  const command = `node -e ${quoteArg(CODEX_MODEL_LIST_PROBE)} ${quoteArg(bin)}`;
-  const result = await executor.exec(loginShell(command), { timeoutMs: REQUEST_TIMEOUT_MS + 2_000 });
+  // Codex and Claude Code can report the signed-in account's models without
+  // running a prompt. Other CLIs expose no reliable inventory, so they must
+  // remain unavailable rather than inheriting a marketing/static list.
+  if (providerId !== "codex" && providerId !== "claude") throw new Error("cli_catalog_not_supported");
+  const probe = providerId === "claude" ? CLAUDE_MODEL_LIST_PROBE : CODEX_MODEL_LIST_PROBE;
+  const bin = binPath?.trim() || providerId;
+  const command = `node -e ${quoteArg(probe)} ${quoteArg(bin)}`;
+  const timeoutMs = providerId === "claude" ? CLAUDE_CLI_TIMEOUT_MS : REQUEST_TIMEOUT_MS + 2_000;
+  const result = await executor.exec(loginShell(command), { timeoutMs });
   if (result.exitCode !== 0) throw new Error(`cli_catalog_exit_${result.exitCode}`);
-  return parseCodexCliModels(result.stdout);
+  const entries = readProbeModels(result.stdout);
+  return parseCliModels(providerId === "claude" ? normalizeClaudeCliModels(entries) : entries);
 }
 
 function cacheKey(executor: Executor, config: AssistantConfig, providerId: AssistantProviderId): string {

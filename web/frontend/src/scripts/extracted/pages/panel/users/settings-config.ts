@@ -13,7 +13,7 @@
  */
 
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
-import { csvDocument, summarizeVisibleUsers, type UserSession, type VisibleUser } from "./settings-insights";
+import { accessPageOf, csvDocument, summarizeVisibleUsers, type UserSession, type VisibleUser } from "./settings-insights";
 import { loadI18n, t, fmt } from "./dom";
 
 const m = (key: string, fallback: string) => t(`settingsUi.dynamic.${key}`, fallback);
@@ -35,6 +35,7 @@ let insightsLoaded = false;
 let insightsFetchedAt = 0;
 let insightsInFlight: Promise<void> | null = null;
 let insightsGeneration = 0;
+let accessPage = 0;
 
 function setText(id: string, value: string): void {
   const element = document.getElementById(id);
@@ -73,14 +74,16 @@ function renderInsights(): void {
   if (!sessionsAvailable) return;
   if (summary.recent.length === 0) {
     const empty = document.createElement("p");
-    empty.className = "rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground";
+    empty.className = "py-3 text-sm text-muted-foreground";
     empty.textContent = m("noSessions", "No hay sesiones interactivas ni accesos SSH recientes disponibles para estas cuentas.");
     list.append(empty);
     return;
   }
-  for (const row of summary.recent.slice(0, 25)) {
+  const access = accessPageOf(summary.recent, accessPage);
+  accessPage = access.page;
+  for (const row of access.rows) {
     const card = document.createElement("div");
-    card.className = "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5";
+    card.className = "flex flex-wrap items-center justify-between gap-2 border-b border-border py-2.5";
     const name = document.createElement("strong");
     name.className = "text-sm font-medium";
     name.textContent = row.username;
@@ -92,12 +95,34 @@ function renderInsights(): void {
     card.append(name, details);
     list.append(card);
   }
-  if (summary.recent.length > 25) {
-    const note = document.createElement("p");
-    note.className = "text-xs text-muted-foreground";
-    note.textContent = fmt(m("recentShown", "Se muestran los 25 accesos más recientes de {total}."), { total: summary.recent.length });
-    list.append(note);
-  }
+  if (access.pageCount > 1) list.append(accessPager(access.page, access.pageCount));
+}
+
+function accessPager(page: number, pageCount: number): HTMLElement {
+  const pager = document.createElement("div");
+  pager.className = "flex items-center justify-between pt-3 text-xs text-muted-foreground";
+  const step = (delta: -1 | 1, icon: string, label: string) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "grid size-11 place-items-center rounded-md border border-border hover:bg-accent disabled:opacity-40";
+    button.dataset.accessPage = delta < 0 ? "previous" : "next";
+    button.disabled = delta < 0 ? page === 0 : page >= pageCount - 1;
+    button.setAttribute("aria-label", label);
+    button.innerHTML = `<i class="ti ti-chevron-${icon}" aria-hidden="true"></i>`;
+    button.addEventListener("click", () => {
+      accessPage = page + delta;
+      renderInsights();
+      // The list is rebuilt: keep keyboard focus on the same control.
+      const next = document.querySelector<HTMLButtonElement>(`#users-access-list [data-access-page="${button.dataset.accessPage}"]`);
+      (next?.disabled ? document.querySelector<HTMLButtonElement>("#users-access-list [data-access-page]:not(:disabled)") : next)?.focus();
+    });
+    return button;
+  };
+  const position = document.createElement("span");
+  position.className = "tabular-nums";
+  position.textContent = `${page + 1} / ${pageCount}`;
+  pager.append(step(-1, "left", m("previousPage", "Anterior")), position, step(1, "right", m("nextPage", "Siguiente")));
+  return pager;
 }
 
 async function loadInsights(force = false): Promise<void> {

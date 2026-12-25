@@ -6,7 +6,7 @@ import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
 import { ADMIN_MODULES_PATH, MODULES_INSTALLED_PATH } from "@/lib/api-routes";
 import { S } from "./cred-state";
 import { loadTokenCard } from "./cred-token-cards";
-import { loadConnectorCard, loadStorageCard } from "./cred-provider-cards";
+import { loadStorageCard } from "./cred-provider-cards";
 
 // ── gating por módulos habilitados ───────────────────────────────────────────
 // `user.modules` (JWT) es el catálogo del ROL, no los módulos habilitados del
@@ -71,12 +71,10 @@ function bumpCredBadge() {
  *  y suma al contador global. Robustos a cambios visuales del badge. */
 function countFromCard(card: HTMLElement) {
   const badge = card.querySelector<HTMLElement>(".cred-badge");
-  // emerald-500 (en connector.status-icon) o emerald-600 (en token stateEl/badge)
+  // emerald-600 (en token stateEl/badge)
   const configured =
     (badge?.classList.contains("text-emerald-600") ?? false) ||
-    (badge?.classList.contains("border-emerald-500/30") ?? false) ||
-    // Conector: su tarjeta usa "ti-circle-check text-emerald-500" en el icono
-    Boolean(card.querySelector(".ti-circle-check.text-emerald-500"));
+    (badge?.classList.contains("border-emerald-500/30") ?? false);
   if (configured) credConfiguredCount += 1;
 }
 
@@ -85,21 +83,18 @@ export async function loadAll() {
   if (!root) return;
   // Refresca cachés por carga (datos pueden haber cambiado entre navegaciones).
   S.providerCredsCache = null;
-  S.connectorsCache = null;
   credConfiguredCount = 0;
   const batch = await api.get<{ enabledModules: string[]; statuses: Record<string, unknown> }>("/api/settings/connector-status");
   const snapshot = batch.ok ? batch.data : null;
   const enabled = snapshot ? new Set(snapshot.enabledModules) : await fetchEnabledModuleIds();
   if (snapshot) {
     S.providerCredsCache = snapshot.statuses["/api/backups/provider-creds"] as typeof S.providerCredsCache ?? null;
-    S.connectorsCache = (snapshot.statuses["/api/ai/connectors"] as { connectors?: typeof S.connectorsCache })?.connectors ?? null;
   }
   const visible = gateCards(enabled);
   await Promise.all(
     visible.map(async (card) => {
       if (card.hasAttribute("data-cred-card")) await loadTokenCard(card, snapshot?.statuses[card.dataset.credBase ?? ""] as Record<string, unknown> | undefined);
       else if (card.hasAttribute("data-cred-storage")) await loadStorageCard(card);
-      else if (card.hasAttribute("data-cred-connector")) await loadConnectorCard(card);
       countFromCard(card);
     }),
   );

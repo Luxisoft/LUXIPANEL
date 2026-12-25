@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/users/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -70,8 +71,8 @@ export default function pages_panel_users_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+              <DrawerNav
+                aria-orientation="vertical"
                 role="tablist"
                 aria-label={us.title}
               >
@@ -134,7 +135,7 @@ export default function pages_panel_users_index(props: any) {
                     {us.access}
                   </span>
                 </button>
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 space-y-6 overflow-y-auto p-5">
                 <section
                   id="users-settings-view-users"

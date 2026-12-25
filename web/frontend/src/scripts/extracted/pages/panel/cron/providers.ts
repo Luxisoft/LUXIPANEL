@@ -3,11 +3,11 @@ import { t } from "./dom";
 
   // Models per provider — mirrors the AI Assistant's PROVIDER_MODELS.
   export const PROVIDER_MODELS: Record<string, string[]> = {
-    claude: ["claude-fable-5", "claude-opus-4-8", "claude-opus-4-7", "claude-sonnet-4-6", "claude-haiku-4-5"],
-    codex: ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.6"],
-    gemini: ["gemini-3.5-flash", "gemini-3.1-pro-preview", "gemini-2.5-pro", "gemini-2.5-flash"],
-    deepseek: ["deepseek-chat", "deepseek-reasoner"],
-    minimax: ["MiniMax-M3[1m]", "MiniMax-M2.7", "MiniMax-M2.5-highspeed", "MiniMax-M2.1"],
+    claude: ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5"],
+    codex: ["gpt-6-astra", "gpt-6-sol", "gpt-6-luna"],
+    gemini: ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview", "gemini-3.7-flash"],
+    deepseek: ["deepseek-flash", "deepseek-v4-pro"],
+    minimax: ["MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.7-highspeed"],
   };
   // Built with t() at module-eval time — loadI18n() runs later in init(), so the
   // fallbacks are what render here. Keep this a const (NOT a getter) to preserve

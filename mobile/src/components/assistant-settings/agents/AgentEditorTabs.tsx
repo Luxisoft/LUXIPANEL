@@ -2,7 +2,7 @@
 // Copyright (C) 2026 LUXISOFT
 /**
  * Sub-pestañas del editor de agentes (extraídas de `AgentEditor.tsx`):
- * general | model | hierarchy | tools | resources | access. Sin estado propio
+ * general | multi | hierarchy | tools | resources | access. Sin estado propio
  * (el `draft` lo posee AgentsModule y fluye por props vía `set`/`onChangeDraft`).
  */
 import { profileCopy } from "../agent-profiles/copy";
@@ -15,13 +15,10 @@ import type {
   AgentRole,
   AgentTeam,
   AgentResolvedModule,
-  AssistantProviderId,
   AssistantProject,
   AssistantSkill,
   RegisteredServerView,
 } from "../types";
-import { REALTIME_PROVIDERS } from "../types";
-import { PROVIDER_META, PROVIDER_MODELS, PROVIDER_ORDER, ProviderIcon } from "../../ProviderIcon";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
 import { Select } from "../../ui/Select";
@@ -212,9 +209,9 @@ export function GeneralTab({
   );
 }
 
-// ── Model ────────────────────────────────────────────────────────────────────
+// ── Multi ────────────────────────────────────────────────────────────────────
 
-export function ModelTab({
+export function MultiAgentTab({
   draft,
   set,
   tokens,
@@ -225,38 +222,9 @@ export function ModelTab({
   tokens: ThemeTokens;
   str: AgentsStrings;
 }) {
-  const models = PROVIDER_MODELS[draft.providerId] ?? [];
-  const modelOptions = [
-    { value: "", label: str.editor.modelPlaceholder },
-    ...(draft.model && !models.includes(draft.model) ? [{ value: draft.model, label: draft.model }] : []),
-    ...models.map((m) => ({ value: m, label: m })),
-  ];
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={[s.field, { flex: 1 }]}>
-          <Label text={str.editor.fieldProvider} tokens={tokens} />
-          <Select
-            value={draft.providerId}
-            options={PROVIDER_ORDER.map((id) => ({ value: id, label: PROVIDER_META[id]?.label ?? id }))}
-            onChange={(v) => {
-              const pid = v as AssistantProviderId;
-              const keepModel = (PROVIDER_MODELS[pid] ?? []).includes(draft.model);
-              set({
-                providerId: pid,
-                model: keepModel ? draft.model : "",
-                realtime: REALTIME_PROVIDERS.includes(pid) ? draft.realtime : false,
-              });
-            }}
-          />
-        </View>
-        <View style={[s.field, { flex: 1 }]}>
-          <Label text={str.editor.fieldModel} tokens={tokens} />
-          <Select value={draft.model} placeholder={str.editor.modelPlaceholder} options={modelOptions} onChange={(v) => set({ model: v })} />
-        </View>
-      </View>
-
-      {/* Multi-agente + multi-proveedor */}
+      {/* La IA (proveedor, modelo y razonamiento) se elige solo en el chat. */}
       <SectionCard tokens={tokens}>
         <CheckRow
           on={draft.agentMode === "multi"}
@@ -284,41 +252,6 @@ export function ModelTab({
                 />
               </View>
               <Text style={[s.toggleHint, { color: tokens.textMuted }]}>{str.editor.multiAgentCopiesHint}</Text>
-            </View>
-            <Text style={[s.toggleHint, { color: tokens.textMuted }]}>
-              {str.editor.multiAgentProvidersPre}
-              <Text style={{ fontWeight: "700" }}>{draft.providerId}</Text>
-              {str.editor.multiAgentProvidersPost}
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {PROVIDER_ORDER.filter((p) => p !== draft.providerId).map((p) => {
-                const on = draft.providerIds.includes(p);
-                return (
-                  <Pressable
-                    key={p}
-                    onPress={() =>
-                      set({
-                        providerIds: on ? draft.providerIds.filter((x) => x !== p) : [...draft.providerIds, p],
-                      })
-                    }
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 6,
-                      borderWidth: 1,
-                      borderRadius: 8,
-                      paddingHorizontal: 8,
-                      paddingVertical: 5,
-                      borderColor: on ? tokens.brand : tokens.border,
-                      backgroundColor: on ? tokens.brandDim : "transparent",
-                    }}
-                  >
-                    <CheckBox on={on} tokens={tokens} />
-                    <ProviderIcon id={p} size={12} color={tokens.textSecondary} />
-                    <Text style={[s.badgeText, { color: tokens.textSecondary, textTransform: "capitalize" }]}>{p}</Text>
-                  </Pressable>
-                );
-              })}
             </View>
             <Hint text={str.editor.multiAgentApiHint} tokens={tokens} />
           </View>

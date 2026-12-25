@@ -1,50 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 
-// Tests de la lógica pura de proveedores (fase A4): visión del modelo activo y
-// elección del proveedor preferido para un chat nuevo.
+// Archivos que acepta la IA activa: misma tabla que `attachmentSupport` de la web.
 import { describe, expect, it } from "vitest";
-import { composerImageSupported, resolvePreferredProvider } from "./providers";
+import { attachmentFormats, attachmentTypes } from "./providers";
 
-describe("composerImageSupported", () => {
-  it("deepseek es text-only en ambos modos", () => {
-    expect(composerImageSupported("deepseek", null)).toBe(false);
-    expect(composerImageSupported("deepseek", { mode: "cli", model: "deepseek-chat" })).toBe(false);
+const formats = (provider: string, mode: "api" | "cli", model = "") => attachmentFormats(attachmentTypes(provider, { mode, model }));
+
+describe("attachmentTypes", () => {
+  it("un CLI lee imágenes, documentos y texto, salvo DeepSeek", () => {
+    expect(formats("codex", "cli", "o3-mini")).toBe("PNG, JPG, GIF, WebP, PDF, DOCX, TXT, MD");
+    expect(formats("deepseek", "cli", "deepseek-chat")).toBe("");
   });
 
-  it("sin config conocida cae al placeholder rico (true)", () => {
-    expect(composerImageSupported("claude", null)).toBe(true);
+  it("sin configuración conocida se comporta como un CLI", () => {
+    expect(attachmentTypes("claude", null)).toEqual(attachmentTypes("claude", { mode: "cli", model: "" }));
+    expect(attachmentTypes("deepseek", null)).toEqual([]);
   });
 
-  it("modo CLI acepta imágenes (el agente lee archivos del working dir)", () => {
-    expect(composerImageSupported("openai", { mode: "cli", model: "o3-mini" })).toBe(true);
-  });
-
-  it("modo API filtra modelos sin visión por nombre", () => {
-    expect(composerImageSupported("openai", { mode: "api", model: "o3-mini" })).toBe(false);
-    expect(composerImageSupported("minimax", { mode: "api", model: "MiniMax-M1" })).toBe(false);
-    expect(composerImageSupported("claude", { mode: "api", model: "claude-sonnet-5" })).toBe(true);
-  });
-});
-
-describe("resolvePreferredProvider", () => {
-  const providers = ["claude", "gemini", "openai"];
-
-  it("respeta el actual si sigue siendo usable (chat restaurado)", () => {
-    expect(resolvePreferredProvider({ current: "gemini", defaultChatProvider: "claude", providers })).toBe("gemini");
-  });
-
-  it("sin actual usable manda defaultChatProvider, luego activeProvider, luego el 1.º", () => {
-    expect(resolvePreferredProvider({ current: "", defaultChatProvider: "openai", activeProvider: "gemini", providers })).toBe("openai");
-    expect(resolvePreferredProvider({ current: "", activeProvider: "gemini", providers })).toBe("gemini");
-    expect(resolvePreferredProvider({ current: "", providers })).toBe("claude");
-  });
-
-  it("ignora candidatos fuera de la lista de usables", () => {
-    expect(resolvePreferredProvider({ current: "copilot", defaultChatProvider: "grok", activeProvider: "gemini", providers })).toBe("gemini");
-  });
-
-  it("sin proveedores devuelve cadena vacía", () => {
-    expect(resolvePreferredProvider({ current: "claude", providers: [] })).toBe("");
+  it("una API depende de lo que ve su modelo", () => {
+    expect(formats("claude", "api", "claude-sonnet-5")).toBe("PNG, JPG, GIF, WebP, PDF");
+    expect(formats("codex", "api", "gpt-6")).toBe("PNG, JPG, GIF, WebP");
+    expect(formats("codex", "api", "o3-mini")).toBe("");
+    expect(formats("minimax", "api", "MiniMax-M1")).toBe("");
+    expect(formats("minimax", "api", "MiniMax-M3")).toBe("PNG, JPG, GIF, WebP");
+    expect(formats("deepseek", "api", "deepseek-flash")).toBe("PNG, JPG, GIF, WebP");
+    expect(formats("grok", "api", "grok-3")).toBe("");
   });
 });

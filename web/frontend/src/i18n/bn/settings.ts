@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "প্যানেল সেটিংস",
-    "subtitle": "LuxiPanel-এর গ্লোবাল কনফিগারেশন",
-    "autosave": "স্বয়ংক্রিয় সেভ"
+    "subtitle": "LuxiPanel-এর গ্লোবাল কনফিগারেশন"
   },
   "tabs": {
     "general": "সাধারণ",
@@ -124,20 +123,20 @@ const settings = {
       "r2Hint": "অ্যাকাউন্ট-স্তরের R2 শংসাপত্র ব্যাকআপ দ্বারা পুনরায় ব্যবহৃত হয়: একবার কী এখানে সেট করুন এবং শুধুমাত্র ব্যাকআপে একটি বাকেট বেছে নিন।",
       "s3Hint": "S3 শংসাপত্র ব্যাকআপ দ্বারা পুনরায় ব্যবহৃত হয়: একবার কী এখানে সেট করুন এবং শুধুমাত্র ব্যাকআপে একটি বাকেট বেছে নিন।"
     },
-    "connector": {
-      "connect": "সংরক্ষণ করুন এবং সংযোগ করুন",
-      "disconnect": "সংযোগ বিচ্ছিন্ন করুন",
-      "connected": "সংযুক্ত",
-      "configured": "কনফিগার করা হয়েছে",
-      "notConnected": "সংযুক্ত নয়",
-      "unavailable": "AI এজেন্ট মডিউল সক্ষম হওয়া প্রয়োজন",
-      "setupGuide": "সেটআপ গাইড"
-    },
     "help": {
       "tabConfig": "কনফিগার",
       "tabHelp": "সাহায্য",
       "openLink": "লিঙ্ক খুলুন",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "dashboard.hcaptcha.com-এ যান, একটি সাইট তৈরি করুন এবং এই প্যানেলের ডোমেইন যোগ করুন।",
+            "সাইট কী এবং আপনার অ্যাকাউন্টের গোপন কী কপি করুন।",
+            "দুটিই «কনফিগার» ট্যাবে পেস্ট করে সংরক্ষণ করুন।"
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "hCaptcha ড্যাশবোর্ড"
+        },
         "cloudflare": {
           "steps": [
             "dash.cloudflare.com-এ প্রবেশ করুন → «আমার প্রোফাইল» → «API Tokens»।",
@@ -157,15 +156,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Expo অ্যাক্সেস টোকেন"
         },
-        "openclaw": {
-          "steps": [
-            "openclaw.ai-এ প্রবেশ করুন এবং লগইন করুন।",
-            "OpenClaw ড্যাশবোর্ড থেকে আপনার API key তৈরি বা কপি করুন।",
-            "«কনফিগার»-এ পেস্ট করুন (প্রয়োজনে endpoint ও ডিফল্ট মডেল পরিবর্তন করুন)।"
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "github.com → «Settings» → «Developer settings» → «Personal access tokens»-এ যান।",
@@ -174,15 +164,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "GitHub টোকেন"
-        },
-        "bitninja": {
-          "steps": [
-            "BitNinja প্যানেলে (admin.bitninja.io) প্রবেশ করুন এবং লগইন করুন।",
-            "লাইসেন্স/সার্ভার বিভাগ থেকে আপনার License Key কপি করুন।",
-            "«কনফিগার»-এ পেস্ট করুন।"
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [
@@ -306,6 +287,11 @@ const settings = {
       "verifying": "যাচাই করা হচ্ছে...",
       "btnManage": "পরিচালনা করুন"
     },
+    "qr": {
+      "name": "QR কোড",
+      "desc": "এই সার্ভারে সাইন ইন করা LUXIPANEL অ্যাপ দিয়ে কোড স্ক্যান করে কম্পিউটারে ঢুকুন।",
+      "note": "আরেকটি সক্রিয় পদ্ধতি প্রয়োজন।"
+    },
     "twoFaStatus": {
       "groupTitle": "এই অ্যাকাউন্টের 2FA অবস্থা",
       "badgeDisabled": "নিষ্ক্রিয়",
@@ -316,11 +302,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "মডিউল অনুযায়ী ক্যাশ ইঞ্জিন",
-    "sectionDesc1": "ক্লায়েন্ট সার্ভারে নির্ধারিত সংগ্রহের অবস্থা ও সমন্বয়।",
-    "sectionDescBold": "সক্রিয়/নিষ্ক্রিয় মূল মডিউল থেকে নির্ধারিত হয়",
+    "intro": "দ্রুত খোলার জন্য প্যানেল প্রতিটি মডিউলের ডেটার একটি কপি রাখে। কত সেকেন্ড পরপর সেই কপি আপডেট হবে তা এখানে ঠিক করুন। মডিউল সক্রিয় বা নিষ্ক্রিয় করতে {link} খুলুন।",
     "modulesLink": "মডিউল",
-    "sectionDesc2": ": একটি মডিউল নিষ্ক্রিয় করলে তার সংগ্রহ বন্ধ হয়; পুনরায় সক্রিয় করলে আবার নির্ধারিত হয়। এখানে শুধু ফ্রিকোয়েন্সি সমন্বয় করা হয়। DataTables সেই সার্ভারের ডেডিকেটেড Redis থেকে প্রি-ফর্মড ডেটা পড়ে; বন্ধ বা অনেক পুরনো হলে সাধারণ JSON-এ পড়ে।",
     "loading": "লোড হচ্ছে…",
     "tableHeaders": {
       "module": "মডিউল / সংগ্রহ",
@@ -331,9 +314,7 @@ const settings = {
       "duration": "সময়কাল",
       "size": "আকার",
       "hitRatio": "হিট অনুপাত"
-    },
-    "managedInPre": " (",
-    "managedInPost": "-এ পরিচালিত)"
+    }
   },
   "system": {
     "factoryReset": {
@@ -429,7 +410,6 @@ const settings = {
     "saving": "সংরক্ষণ হচ্ছে…",
     "savedStatus": "{module}/{collection} আপডেট হয়েছে",
     "saveError": "{module}/{collection} সংরক্ষণে ত্রুটি: {message}",
-    "loadedSummary": "{modules} মডিউলে {count}টি ক্যাশযোগ্য কালেকশন। পরিবর্তনগুলো কালেক্টরের পরবর্তী চক্রে প্রয়োগ হবে (≤60s)।",
     "loadError": "ত্রুটি: {message}"
   },
   "labels": {

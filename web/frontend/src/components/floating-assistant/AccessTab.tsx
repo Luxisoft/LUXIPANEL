@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { useModuleCatalog } from "./use-module-catalog";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CompactPager } from "@/components/ui/CompactPager";
 import {
   assistantApi,
   assistantAuditApi,
-  assistantModulesApi,
   humanizeToolName,
   PROVIDER_ORDER,
   type ApprovalConfigState,
-  type AuditEntry,
+  type AuditPage,
   type AssistantProviderId,
   type ResolvedModule,
 } from "./assistant-api";
@@ -71,16 +71,192 @@ function isProviderId(p: string): p is AssistantProviderId {
   return PROVIDER_ID_SET.has(p);
 }
 
+const PAGE_SIZE = 10;
+const VIEWS = [["recent", "ti-history"], ["approval", "ti-shield-check"]] as const;
+type View = (typeof VIEWS)[number][0];
+
 export function AccessTab() {
   const i18n = useAssistantI18n() as ReturnType<typeof useAssistantI18n> & {
     accessTab?: Partial<AccessTabMessages>;
+    conversationMedia?: { previous?: string; next?: string };
   };
   const t = mergeNamespaces(accessTabFallback, i18n.accessTab);
-  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
+  const pager = { prevLabel: i18n.conversationMedia?.previous, nextLabel: i18n.conversationMedia?.next };
+  const [view, setView] = useState<View>("recent");
+  const tabs = useRef<HTMLDivElement>(null);
 
+  return (
+    <div className="px-3 @xl:px-0">
+      <div
+        ref={tabs}
+        role="tablist"
+        aria-label={t.permissionsTitle}
+        className="flex gap-1 overflow-x-auto border-b border-border"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          const next = view === "recent" ? 1 : 0;
+          setView(VIEWS[next][0]);
+          tabs.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+        }}
+      >
+        {VIEWS.map(([id, icon]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`assistant-access-tab-${id}`}
+            aria-selected={view === id}
+            aria-controls="assistant-access-panel"
+            tabIndex={view === id ? 0 : -1}
+            onClick={() => setView(id)}
+            className={`-mb-px inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-xs font-medium transition-colors ${
+              view === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <i className={`ti ${icon} text-sm`} aria-hidden></i>
+            {id === "recent" ? t.recentInvocations : t.autoApproveTitle}
+          </button>
+        ))}
+      </div>
+      <div id="assistant-access-panel" role="tabpanel" aria-labelledby={`assistant-access-tab-${view}`}>
+        {view === "recent" ? <RecentInvocations t={t} pager={pager} /> : <AutoApproval t={t} pager={pager} />}
+      </div>
+    </div>
+  );
+}
+
+interface ViewProps {
+  t: AccessTabMessages;
+  pager: { prevLabel?: string; nextLabel?: string };
+}
+
+/** One server page at a time; the previous page stays visible while loading. */
+function RecentInvocations({ t, pager }: ViewProps) {
+  const [query, setQuery] = useState<{ page: number; provider: string | null }>({ page: 0, provider: null });
+  const [data, setData] = useState<AuditPage | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setErr(null);
+    assistantAuditApi
+      .page({ limit: PAGE_SIZE, offset: query.page * PAGE_SIZE, provider: query.provider })
+      .then((next) => {
+        if (cancelled) return;
+        const last = Math.max(0, Math.ceil(next.total / PAGE_SIZE) - 1);
+        // The log keeps a bounded number of entries, so a page can disappear.
+        if (query.page > last) { setQuery({ ...query, page: last }); return; }
+        setData(next);
+        setLoading(false);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setErr((e as Error).message);
+        setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [query, reloadKey]);
+
+  const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
+  return (
+    <div className="py-3">
+      <p className="text-xs text-muted-foreground">{t.permissionsDescription}</p>
+      <div className="mt-3 flex items-center gap-1 border-b border-border pb-2">
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+          {[null, ...(data?.providers ?? [])].map((id) => (
+            <button
+              key={id ?? "all"}
+              type="button"
+              aria-pressed={query.provider === id}
+              onClick={() => { if (query.provider !== id) setQuery({ page: 0, provider: id }); }}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                query.provider === id ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent"
+              }`}
+            >
+              {id && isProviderId(id) && <ProviderIcon id={id} className="text-sm" />}
+              <span className={id ? "capitalize" : undefined}>{id ?? t.all}</span>
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setReloadKey((k) => k + 1)}
+          className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-accent"
+          aria-label={t.refreshAriaLabel}
+          title={t.refreshAriaLabel}
+        >
+          <i className={`ti ti-refresh ${loading ? "animate-spin" : ""}`} aria-hidden></i>
+        </button>
+      </div>
+
+      {err && <p role="alert" className="py-3 text-xs text-amber-500">{err}</p>}
+      {!data && !err && <p role="status" className="py-3 text-xs text-muted-foreground">{t.loading}</p>}
+      {data && data.entries.length === 0 && (
+        <p className="py-3 text-xs text-muted-foreground">{query.provider ? t.emptyProvider : t.emptyRecent}</p>
+      )}
+      {data && data.entries.length > 0 && (
+        <ul aria-busy={loading} className="divide-y divide-border">
+          {data.entries.map((e) => {
+            const isCross = e.kind === "cross-server";
+            return (
+              <li key={String(e.id ?? e.ts)} className="py-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <i
+                  className={`ti ${e.success ? "ti-check text-emerald-500" : "ti-x text-amber-500"}`}
+                  aria-hidden
+                ></i>
+                {isCross && <i className="ti ti-arrows-cross text-sky-500" aria-hidden title={t.crossServerTitle}></i>}
+                <span className="font-mono truncate">{e.tool}</span>
+              </div>
+              <span className="text-[10px] text-muted-foreground shrink-0">
+                {new Date(e.ts).toLocaleTimeString()} · {e.durationMs}ms
+              </span>
+            </div>
+
+            {isCross && (
+              <div className="mt-1 space-y-0.5 rounded bg-sky-500/5 px-1.5 py-1 text-[10px]">
+                <div className="flex items-center gap-1 flex-wrap">
+                  <i className="ti ti-server text-sky-500" aria-hidden></i>
+                  <span className="font-medium">{e.targetServerName || e.targetServerId}</span>
+                  {e.targetHost && <span className="text-muted-foreground">· IP {e.targetHost}</span>}
+                  {e.linuxUser && <span className="text-muted-foreground">· {e.linuxUser}</span>}
+                </div>
+              </div>
+            )}
+
+            <p className="text-[10px] text-muted-foreground mt-0.5">
+              <span className="rounded bg-muted px-1 py-0.5 mr-1">{e.provider}</span>
+              {(e.username || e.userId) && (
+                <span className="opacity-70">{t.byUser} {e.username || e.userId}</span>
+              )}
+            </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {pageCount > 1 && (
+        <CompactPager
+          touch
+          page={query.page}
+          pageCount={pageCount}
+          onPrev={() => setQuery({ ...query, page: query.page - 1 })}
+          onNext={() => setQuery({ ...query, page: query.page + 1 })}
+          className="border-t border-border px-0 pt-3"
+          {...pager}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The "never ask again" allowlist. It arrives whole with the assistant config. */
+function AutoApproval({ t, pager }: ViewProps) {
   // "Aprobación automática": the approval config's never-ask-again allowlist.
   const [approval, setApproval] = useState<ApprovalConfigState | null>(null);
   const [approvalErr, setApprovalErr] = useState<string | null>(null);
@@ -133,209 +309,53 @@ export function AccessTab() {
     }
   }
 
-  useEffect(() => {
-    let cancelled = false;
-    setEntries(null);
-    assistantAuditApi
-      .list(100)
-      .then((rows) => {
-        if (!cancelled) setEntries(rows);
-      })
-      .catch((e) => {
-        if (!cancelled) setErr((e as Error).message);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey]);
-
-  const availableProviders = useMemo(() => {
-    if (!entries) return [];
-    const seen = new Set<string>();
-    const arr: string[] = [];
-    for (const e of entries) {
-      if (e.provider && !seen.has(e.provider)) { seen.add(e.provider); arr.push(e.provider); }
-    }
-    return arr;
-  }, [entries]);
-
-  const visibleEntries = useMemo(() => {
-    if (!entries) return [];
-    if (!selectedProvider) return entries;
-    return entries.filter((e) => e.provider === selectedProvider);
-  }, [entries, selectedProvider]);
-
+  const [page, setPage] = useState(0);
+  const tools = approval?.autoApproveTools ?? [];
+  const pageCount = Math.max(1, Math.ceil(tools.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount - 1);
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {availableProviders.length > 0 && (
-        <div className="flex shrink-0 gap-1 border-b border-border bg-muted/20 px-2 py-1.5 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setSelectedProvider(null)}
-            className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
-              selectedProvider === null
-                ? "bg-card shadow-sm text-foreground"
-                : "text-muted-foreground hover:bg-card/50"
-            }`}
-          >
-            {t.all}
-          </button>
-          {availableProviders.map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setSelectedProvider(id)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
-                selectedProvider === id
-                  ? "bg-card shadow-sm text-foreground"
-                  : "text-muted-foreground hover:bg-card/50"
-              }`}
-            >
-              {isProviderId(id) && <ProviderIcon id={id} className="text-sm" />}
-              <span className="capitalize">{id}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
-        <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
-          <p className="font-medium">{t.permissionsTitle}</p>
-          <p className="text-muted-foreground mt-1">
-            {t.permissionsDescription}
-          </p>
-        </div>
-
-        {/* ── Aprobación automática (allowlist "no preguntar más") ── */}
-        <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-medium">
-              <i className="ti ti-shield-check mr-1 text-emerald-500" aria-hidden></i>
-              {t.autoApproveTitle}
-            </p>
-            {approval?.mode === "auto" && (
-              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-500">
-                {t.autoApproveModeAuto}
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-muted-foreground">{t.autoApproveDescription}</p>
-          {approvalErr && <p className="mt-1 text-amber-500">{approvalErr}</p>}
-          {approval === null && !approvalErr && (
-            <p className="mt-2 text-muted-foreground">{t.loading}</p>
-          )}
-          {approval !== null && approval.autoApproveTools.length === 0 && (
-            <p className="mt-2 text-muted-foreground">{t.autoApproveEmpty}</p>
-          )}
-          {approval !== null && approval.autoApproveTools.length > 0 && (
-            <ul className="mt-2 space-y-1">
-              {approval.autoApproveTools.map((tool) => {
-                const title = toolTitles.get(tool) ?? humanizeToolName(tool).label;
-                return (
-                  <li
-                    key={tool}
-                    className="flex items-center gap-2 rounded-md border border-border/60 bg-background px-2 py-1"
-                  >
-                    <div className="min-w-0 flex-1">
-                      {title && title !== tool && (
-                        <span className="mr-1.5 text-foreground">{title}</span>
-                      )}
-                      <span className="font-mono text-[10px] text-muted-foreground">{tool}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void revokeAutoApprove(tool)}
-                      disabled={revoking !== null}
-                      className="shrink-0 rounded-md border border-red-500/30 px-2 py-0.5 text-[11px] text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
-                    >
-                      {revoking === tool
-                        ? <i className="ti ti-loader-2 animate-spin" aria-hidden></i>
-                        : t.autoApproveRevoke}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t.recentInvocations}
-          </p>
-          <button
-            type="button"
-            onClick={() => setReloadKey((k) => k + 1)}
-            className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent"
-            aria-label={t.refreshAriaLabel}
-            title={t.refreshAriaLabel}
-          >
-            <i className="ti ti-refresh" aria-hidden></i>
-          </button>
-        </div>
-
-        {err && <p className="text-xs text-amber-500">{err}</p>}
-
-        {entries === null && !err && (
-          <p className="text-xs text-muted-foreground">{t.loading}</p>
-        )}
-
-        {entries && entries.length === 0 && (
-          <p className="text-xs text-muted-foreground">{t.emptyRecent}</p>
-        )}
-
-        {entries && entries.length > 0 && visibleEntries.length === 0 && (
-          <p className="text-xs text-muted-foreground">{t.emptyProvider}</p>
-        )}
-
-        {visibleEntries.length > 0 && (
-          <ul className="space-y-1">
-            {visibleEntries.map((e) => {
-              const isCross = e.kind === "cross-server";
-              return (
-              <li
-                key={String(e.id ?? e.ts)}
-                className={`rounded-md border px-2 py-1.5 text-xs ${
-                  isCross ? "border-sky-500/40 bg-sky-500/5" : "border-border bg-card"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <i
-                      className={`ti ${e.success ? "ti-check text-emerald-500" : "ti-x text-amber-500"}`}
-                      aria-hidden
-                    ></i>
-                    {isCross && <i className="ti ti-arrows-cross text-sky-500" aria-hidden title={t.crossServerTitle}></i>}
-                    <span className="font-mono truncate">{e.tool}</span>
-                  </div>
-                  <span className="text-[10px] text-muted-foreground shrink-0">
-                    {new Date(e.ts).toLocaleTimeString()} · {e.durationMs}ms
-                  </span>
+    <div className="py-3 text-xs">
+      <p className="text-muted-foreground">{t.autoApproveDescription}</p>
+      {approval?.mode === "auto" && <p className="mt-2 text-amber-500">{t.autoApproveModeAuto}</p>}
+      {approvalErr && <p role="alert" className="mt-2 text-amber-500">{approvalErr}</p>}
+      {approval === null && !approvalErr && <p role="status" className="mt-3 text-muted-foreground">{t.loading}</p>}
+      {approval !== null && tools.length === 0 && <p className="mt-3 text-muted-foreground">{t.autoApproveEmpty}</p>}
+      {tools.length > 0 && (
+        <ul className="mt-3 divide-y divide-border border-t border-border">
+          {tools.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE).map((tool) => {
+            const title = toolTitles.get(tool) ?? humanizeToolName(tool).label;
+            return (
+              <li key={tool} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  {title && title !== tool && <p className="text-foreground">{title}</p>}
+                  <p className="break-all font-mono text-[10px] text-muted-foreground">{tool}</p>
                 </div>
-
-                {isCross && (
-                  <div className="mt-1 space-y-0.5 rounded bg-sky-500/5 px-1.5 py-1 text-[10px]">
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <i className="ti ti-server text-sky-500" aria-hidden></i>
-                      <span className="font-medium">{e.targetServerName || e.targetServerId}</span>
-                      {e.targetHost && <span className="text-muted-foreground">· IP {e.targetHost}</span>}
-                      {e.linuxUser && <span className="text-muted-foreground">· {e.linuxUser}</span>}
-                    </div>
-                  </div>
-                )}
-
-                <p className="text-[10px] text-muted-foreground mt-0.5">
-                  <span className="rounded bg-muted px-1 py-0.5 mr-1">{e.provider}</span>
-                  {(e.username || e.userId) && (
-                    <span className="opacity-70">{t.byUser} {e.username || e.userId}</span>
-                  )}
-                </p>
+                <button
+                  type="button"
+                  onClick={() => void revokeAutoApprove(tool)}
+                  disabled={revoking !== null}
+                  className="min-h-9 shrink-0 rounded-md border border-red-500/30 px-3 text-[11px] text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+                >
+                  {revoking === tool
+                    ? <i className="ti ti-loader-2 animate-spin" aria-hidden></i>
+                    : t.autoApproveRevoke}
+                </button>
               </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+            );
+          })}
+        </ul>
+      )}
+      {pageCount > 1 && (
+        <CompactPager
+          touch
+          page={current}
+          pageCount={pageCount}
+          onPrev={() => setPage(current - 1)}
+          onNext={() => setPage(current + 1)}
+          className="border-t border-border px-0 pt-3"
+          {...pager}
+        />
+      )}
     </div>
   );
 }

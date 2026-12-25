@@ -5,6 +5,7 @@ const read = (row: any, key: string): any => {
   if (key.startsWith("length:")) return read(row,key.slice(7))?.length ?? 0;
   if (key.startsWith("at:")) return "@" + String(read(row,key.slice(3)) ?? "");
   if (key.startsWith("coalesce:")) return key.slice(9).split(",").map(part=>read(row,part)).find(Boolean) ?? "";
+  if (key.startsWith("concat:")) return key.slice(7).split(",").map(part=>read(row,part) ?? "").join(" ");
   if (key === "webhookStatus") return !row.enabled ? "paused" : Number(row.failureCount)>0 ? "failing" : "active";
   if (key === "serverAuth") return row.authType === "password" ? "password" : "key";
   if (key === "serverStatus") return row.hostFingerprint ? "approved" : row.hostFingerprintPending ? "pending" : "untested";

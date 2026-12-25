@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { registerStoreReset } from "./store-reset";
 
 /**
- * Persistencia A DISCO del hilo de chat activo POR PANEL (conversación + proveedor).
+ * Persistencia A DISCO del hilo de chat activo POR PANEL (su conversación).
  *
  * En segundo plano normal basta el `CHAT_STORE` en memoria del pane (sobrevive
  * mientras el SO no mate el proceso). Esto cubre el caso duro: si el SO descarta
@@ -17,7 +17,6 @@ const KEY = "lp.app.chatSessions.v1";
 
 export type PersistedChatSession = {
   conversationId: string | null;
-  provider: string;
 };
 
 type Store = Record<string, PersistedChatSession>;
@@ -53,7 +52,7 @@ export async function loadChatSession(panelId: string): Promise<PersistedChatSes
 export async function saveChatSession(panelId: string, session: PersistedChatSession): Promise<void> {
   const all = await readAll();
   const cur = all[panelId];
-  if (cur && cur.conversationId === session.conversationId && cur.provider === session.provider) return;
+  if (cur && cur.conversationId === session.conversationId) return;
   await writeAll({ ...all, [panelId]: session });
 }
 

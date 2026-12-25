@@ -22,7 +22,9 @@ export function guessMime(name: string): string {
   if (ext === "gif") return "image/gif";
   if (ext === "webp") return "image/webp";
   if (ext === "pdf") return "application/pdf";
-  if (ext === "txt" || ext === "log" || ext === "md") return "text/plain";
+  if (ext === "txt" || ext === "log") return "text/plain";
+  if (ext === "md") return "text/markdown";
+  if (ext === "docx") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   if (ext === "json") return "application/json";
   return "application/octet-stream";
 }
@@ -54,20 +56,30 @@ export type PickedDocuments = {
   oversize: boolean;
   /** Algún archivo no se pudo leer (o el picker falló). */
   failed: boolean;
+  /** Algún archivo no es de un tipo que la IA activa acepte. */
+  unsupported: boolean;
 };
 
 /** Abre el picker de documentos (selección múltiple) y devuelve los adjuntos
  *  leídos en base64, por archivo: los ilegibles/gigantes se descartan uno a uno
  *  sin tirar el resto. Cancelación → todo vacío. */
-export async function pickDocuments(): Promise<PickedDocuments> {
+export async function pickDocuments(types: string[]): Promise<PickedDocuments> {
   try {
-    const res = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true });
-    if (res.canceled) return { attachments: [], oversize: false, failed: false };
+    const res = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: types });
+    if (res.canceled) return { attachments: [], oversize: false, failed: false, unsupported: false };
     const attachments: LocalFileAttachment[] = [];
     let oversize = false;
     let failed = false;
+    let unsupported = false;
     // Secuencial a propósito: no codificar N archivos a base64 a la vez.
     for (const asset of res.assets ?? []) {
+      // El tipo que declara el teléfono puede ser genérico: decide también la extensión.
+      const mime = [asset.mimeType, guessMime(asset.name ?? "")].find(type => !!type && types.includes(type));
+      if (!mime) {
+        unsupported = true;
+        await deleteLocalFile(asset.uri);
+        continue;
+      }
       // Tamaño conocido por el picker: descarta ANTES de leer (base64 ≈ 4/3 del
       // binario) para no cargar en memoria algo que el límite va a rechazar. El
       // picker YA copió el archivo a la caché → hay que borrar esa copia.
@@ -80,7 +92,7 @@ export async function pickDocuments(): Promise<PickedDocuments> {
         attachments.push({
           name: asset.name ?? "archivo",
           dataBase64: await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 }),
-          mime: asset.mimeType ?? guessMime(asset.name ?? ""),
+          mime,
           // El temporal SOBREVIVE al pick: de él sale la miniatura. Lo borra el
           // store cuando el adjunto sale del composer (`setAttachments`).
           localUri: asset.uri,
@@ -90,9 +102,9 @@ export async function pickDocuments(): Promise<PickedDocuments> {
         await deleteLocalFile(asset.uri);
       }
     }
-    return { attachments, oversize, failed };
+    return { attachments, oversize, failed, unsupported };
   } catch {
-    return { attachments: [], oversize: false, failed: true };
+    return { attachments: [], oversize: false, failed: true, unsupported: false };
   }
 }
 

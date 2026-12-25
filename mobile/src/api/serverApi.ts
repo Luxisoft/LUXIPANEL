@@ -272,7 +272,7 @@ export function invalidateServerCache(panelId?: string): void {
  */
 const unsupportedBootstrap = new Map<string, number>();
 export async function callServerApi<T = unknown>(panelId: string, token: string, method: HttpMethod, path: string, body?: unknown, opts?: { timeoutMs?: number }): Promise<GatewayResponse<T>> {
-  const catalogKey = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config", "/api/ai/connectors": "connectors" } as Record<string, string>)[path];
+  const catalogKey = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config" } as Record<string, string>)[path];
   const scope = JSON.stringify([panelId, getDirectSessionRevision(panelId)]);
   if (method === "GET" && catalogKey && (unsupportedBootstrap.get(scope) ?? 0) <= Date.now()) {
     const response = await uncachedServerApi<{ catalogs?: Record<string, unknown> }>(panelId, token, "GET", "/api/ai/bootstrap", undefined, opts);

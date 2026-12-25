@@ -10,6 +10,8 @@ import { asyncHandler } from "../../../shared/types/index.js";
 import { getExecutor } from "../../../shared/executor/index.js";
 import { NotFoundError, ConflictError } from "../../../shared/errors/index.js";
 import { eventBus, Events } from "../../../shared/events/index.js";
+import type { UfwRule } from "../models/index.js";
+import { isIpOrCidr } from "../models/address.model.js";
 import { ufwService } from "../services/ufw.service.js";
 import { cloudflareIpsService } from "../services/cloudflare-ips.service.js";
 import { serveCachedDataTable } from "../../../shared/remote-cache/serve-cached-datatable.js";
@@ -20,10 +22,15 @@ import { apiErrorMessage } from "../../../shared/i18n/errors.js";
 
 const addRuleSchema = z.object({
   action: z.enum(["allow", "deny", "limit", "reject"]),
-  port: z.string().min(1).max(64).regex(/^[\w./:+-]+$/, "Invalid port/service"),
+  /** Empty means every port, which only makes sense for a given source. */
+  port: z.string().max(64).regex(/^[\w./:+-]*$/, "Invalid port/service").default(""),
   proto: z.enum(["tcp", "udp", "any"]).default("any"),
-  from: z.string().max(45).default("any"),
+  from: z.string().trim().max(49).default("any").refine((value) => value === "any" || isIpOrCidr(value), "Invalid IP/CIDR"),
   comment: z.string().max(128).optional(),
+}).superRefine((rule, ctx) => {
+  if (!rule.port && rule.from === "any") ctx.addIssue({ code: "custom", path: ["port"], message: "Required without a source IP" });
+  // UFW refuses a range that does not say which protocol it is for.
+  if (/^\d+:\d+$/.test(rule.port) && rule.proto === "any") ctx.addIssue({ code: "custom", path: ["proto"], message: "A port range needs tcp or udp" });
 });
 
 /** Fold an explicit proto into the UFW port spec (`80` + `tcp` → `80/tcp`).
@@ -31,6 +38,7 @@ const addRuleSchema = z.object({
  *  services (`ssh`) and `any` proto pass through unchanged. */
 function portSpec(port: string, proto: "tcp" | "udp" | "any"): string {
   if (proto === "any" || port.includes("/")) return port;
+  if (!port) return `/${proto}`;
   if (!/^[0-9]+(:[0-9]+)?$/.test(port)) return port;
   return `${port}/${proto}`;
 }
@@ -57,14 +65,11 @@ export const rulesController = {
   /** GET /api/firewall/rules — cache-first via collector-firewall.py. */
   list: asyncHandler(async (_req: Request, res: Response) => {
     const executor = getExecutor(_req);
-    const cached = await serveCachedDataTable<Record<string, unknown>>({
+    const cached = await serveCachedDataTable<UfwRule>({
       executor, module: CACHE_KEYS.firewall.rules.module, collection: CACHE_KEYS.firewall.rules.collection,
-      liveLoader: async () => {
-        const { rules } = await ufwService.getStatusWithExecutor(executor);
-        return rules as unknown as Record<string, unknown>[];
-      },
+      liveLoader: async () => (await ufwService.getStatusWithExecutor(executor)).rules,
     });
-    res.json({ ok: true, data: cached.rows });
+    res.json({ ok: true, data: ufwService.repairShiftedRules(cached.rows) });
   }),
 
   /** POST /api/firewall/rules — add a new UFW rule (write-behind queue). */

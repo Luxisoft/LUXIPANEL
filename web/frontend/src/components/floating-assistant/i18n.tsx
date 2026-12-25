@@ -485,17 +485,13 @@ export type AssistantMessages = {
     loading: string;
     tokensChipTitle: string;
   };
-  /** Compact agent metadata chips (role pill + provider/model pill) shared by
+  /** Compact agent metadata chips (role pill) shared by
    *  the Dashboard rows and the chat top bar. */
   agentInfo: {
     /** Short label for the role pill / aria. */
     roleLabel: string;
     /** Role pill tooltip: "Rol del agente: {role}". */
     roleTooltip: string;
-    /** Short label for the provider chip / aria. */
-    providerLabel: string;
-    /** Provider+model pill tooltip: "Proveedor {provider} · Modelo {model}". */
-    providerModelTooltip: string;
   };
 };
 
@@ -511,7 +507,7 @@ export const assistantMessagesFallback: AssistantMessages = {
 
 // Deep-merge the fetched locale messages over the Spanish fallback. The assistant
 // namespace has ~35 top-level keys (modulesTab, serversTab, projectModal,
-// officeConnectors, the top-level scalars, …); a per-key merge that only listed a
+// the top-level scalars, …); a per-key merge that only listed a
 // few of them left the rest stuck on the Spanish fallback in every non-es locale.
 // This fills EVERY key from the fetched locale and only falls back to Spanish for
 // keys the locale genuinely lacks.
@@ -530,9 +526,9 @@ export function mergeAssistantMessages(next: Partial<AssistantMessages>): Assist
  * Generic deep-merge helper for any partial namespace merge.
  *
  * Roughly 18 floating-assistant files contained near-identical helpers like:
- *   `function useOfficeConnectorsMessages() {
- *      const i18n = useAssistantI18n() as ... & { officeConnectors?: Partial<...> };
- *      return { ...officeConnectorsFallback, ...i18n.officeConnectors };
+ *   `function useProjectModalMessages() {
+ *      const i18n = useAssistantI18n() as ... & { projectModal?: Partial<...> };
+ *      return { ...projectModalFallback, ...i18n.projectModal };
  *    }`
  * — a flat merge that loses nested translations. This helper does the same
  * thing the audit flagged: deep-merge the locale-resolved slice on top of

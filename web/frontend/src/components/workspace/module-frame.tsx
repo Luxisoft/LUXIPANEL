@@ -8,6 +8,7 @@ import { mountNativeRowContextMenus } from "./native-row-context-menu";
 import { mountNativeModuleControls } from "./native-module-controls";
 export default function ModuleFrame({
   children,
+  title,
   activeModule,
   flush = false,
   fullBleed = false,
@@ -23,6 +24,9 @@ export default function ModuleFrame({
 }) {
   const { scope, url, messages } = useViewContext();
   const ownLayout = hasOwnModuleLayout(scope.root.dataset.internalModule ?? activeModule);
+  useLayoutEffect(() => {
+    if (title) scope.root.dataset.moduleTitle = title;
+  }, [scope, title]);
   useLayoutEffect(() => {
     if (!ownLayout) return;
     for (const name of ["data-module-uniform-content", "data-module-layout", "data-module-workspace"]) scope.root.removeAttribute(name);
@@ -53,7 +57,7 @@ export default function ModuleFrame({
     <>
       <div data-module-toolbar>
         {slots["title-actions"]}
-        {activeModule === "mail" && !slots["title-actions"] && (
+        {scope.root.dataset.internalModule === "mail" && !slots["title-actions"] && (
           <button id="mail-settings-modal-trigger" type="button">
             <i className="ti ti-settings" aria-hidden />
           </button>

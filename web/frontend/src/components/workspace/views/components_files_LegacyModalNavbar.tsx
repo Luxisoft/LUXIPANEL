@@ -50,8 +50,12 @@ import {
  */
 import { getMessages } from "../view-context";
 import { localeFromRequest } from "../view-context";
+import { useRef } from "react";
+import { useDrawerSection } from "@/components/ui/use-drawer-section";
 export default function components_ui_ModalNavbar(props: any) {
   const context = useViewContext();
+  const header = useRef<HTMLDivElement>(null);
+  const section = useDrawerSection(header);
   const slots = splitSlots(props.children);
   const Astro = context.forView(props, slots);
   const document = context.scope.document;
@@ -88,7 +92,7 @@ export default function components_ui_ModalNavbar(props: any) {
 
   return (
     <Fragment>
-      <div className="flex h-14 items-center gap-3 border-b border-border px-4">
+      <div ref={header} className="flex h-14 items-center gap-3 border-b border-border px-4">
         {showBack &&
           (backHref ? (
             <Fragment>
@@ -117,7 +121,9 @@ export default function components_ui_ModalNavbar(props: any) {
           ))}
 
         <div className="flex min-w-0 items-center gap-2">
-          {hasLeading ? (
+          {section?.icon ? (
+            <i className={`ti ${section.icon} shrink-0 text-lg text-primary`}></i>
+          ) : hasLeading ? (
             <Fragment>{slots["leading"]}</Fragment>
           ) : (
             icon && (
@@ -129,9 +135,9 @@ export default function components_ui_ModalNavbar(props: any) {
           <h3
             id={titleId}
             className="truncate text-base font-semibold"
-            title={description}
+            title={section ? title : description}
           >
-            {title}
+            {section?.title ?? title}
           </h3>
         </div>
 

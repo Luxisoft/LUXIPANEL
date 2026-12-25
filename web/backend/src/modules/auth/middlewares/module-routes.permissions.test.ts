@@ -18,7 +18,6 @@ const modules = [
   ["monitor", "monitor", "monitorRouter", "/api/monitor"],
   ["files", "files", "filesRouter", "/api/files"],
   ["firewall", "firewall", "firewallRouter", "/api/firewall"],
-  ["bitninja", "bitninja", "bitninjaRouter", "/api/bitninja"],
   ["backup", "backups", "backupRouter", "/api/backups"],
   ["cron", "cron", "cronRouter", "/api/cron"],
   ["databases", "databases", "databasesRouter", "/api/databases"],
@@ -26,7 +25,6 @@ const modules = [
   ["cloudflare", "cloudflare", "cloudflareRouter", "/api/cloudflare"],
   ["expo", "expo", "expoRouter", "/api/expo"],
   ["nginx", "dns", "nginxRouter", "/api/nginx"],
-  ["openclaw", "openclaw", "openclawRouter", "/api/openclaw"],
   ["server-alerts", "server-alerts", "serverAlertsRouter", "/api/server-alerts"],
   ["webhooks", "webhooks", "webhooksRouter", "/api/webhooks"],
   ["module-dev", "module-dev", "moduleDevRouter", "/api/module-dev"],
@@ -57,7 +55,7 @@ async function appFor(directory: string, slug: string, exportName: string, views
 }
 
 describe("actual HTTP module routers", () => {
-  it.each(modules.filter(row => ["firewall", "bitninja", "monitor"].includes(row[0])))("%s stays administrator-only even with a read grant", async (directory, slug, name, prefix) => {
+  it.each(modules.filter(row => ["firewall", "monitor"].includes(row[0])))("%s stays administrator-only even with a read grant", async (directory, slug, name, prefix) => {
     const app = await appFor(directory, slug, name, [`panel.${slug}`]);
     expect((await request(app).get(`${prefix}/__permission_probe/missing`)).status).toBe(403);
   });
@@ -71,7 +69,7 @@ describe("actual HTTP module routers", () => {
     const app = await appFor(directory, slug, name, [`panel.${slug}`], false);
     expect((await request(app).get(`${prefix}/__permission_probe/missing`)).status).toBe(403);
   });
-  it.each(modules.filter((row) => !["files", "mail", "webhooks", "module-dev", "cron", "users", "terminal", "ai-assistant", "firewall", "bitninja", "monitor"].includes(row[0])))("%s permits its view without requiring a visible menu", async (directory, slug, name, prefix) => {
+  it.each(modules.filter((row) => !["files", "mail", "webhooks", "module-dev", "cron", "users", "terminal", "ai-assistant", "firewall", "monitor"].includes(row[0])))("%s permits its view without requiring a visible menu", async (directory, slug, name, prefix) => {
     const app = await appFor(directory, slug, name, [`panel.${slug}`]);
     expect((await request(app).get(`${prefix}/__permission_probe/missing`)).status).toBe(204);
   });

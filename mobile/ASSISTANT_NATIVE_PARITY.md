@@ -94,7 +94,6 @@ Proveedores · Agentes (roles/jerarquía) · Dashboard (stats/costo) · Access
 - Selector modo aprobación.
 - Adjuntos: pegar imagen, navegador de adjuntos, carrusel/lightbox.
 - Voz: grabación + waveform + transcripción.
-- Conectores Office (Drive/OneDrive): manager + browse.
 
 ### Fase 6 — Header en navbar SUPERIOR  ⬜
 Integrar en el navbar superior (contexto chat): tokens Σ, medidor de ventana de

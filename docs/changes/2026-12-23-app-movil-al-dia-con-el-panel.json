@@ -1,0 +1,13 @@
+{
+  "title": "La app móvil recibe la interfaz actual del panel",
+  "changes": [
+    "El proveedor, el modelo y el razonamiento de la IA se eligen una sola vez y son los mismos en la app y en la web; el modo de aprobación se guarda en cada chat.",
+    "Los módulos comparten título, pestañas y acciones, y las tablas permiten seleccionar varias filas, filtrar, ordenar y elegir columnas.",
+    "Mensajes separa Personas y Grupos con sus avisos sin leer, y mantiene el cuadro de escritura siempre visible.",
+    "En Multimedia se sube un archivo al chat en un solo paso desde el teléfono, o se elige del servidor viendo solo carpetas y archivos compatibles.",
+    "Expo muestra una tarjeta por proyecto y el código QR para probarlo con Expo Go o con la app de desarrollo.",
+    "Accesos del asistente muestra el registro en páginas de diez con filtro por proveedor, sin enseñar comandos ni credenciales.",
+    "Ajustes permite cambiar cada cuánto se actualizan los datos guardados de cada módulo.",
+    "La app avisa antes de cerrar sesión o cambiar de panel si hay cambios sin guardar."
+  ]
+}

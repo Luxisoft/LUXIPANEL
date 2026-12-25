@@ -138,7 +138,7 @@ vi.mock("./team-tasks.service.js", () => ({
   teamTasksService: { markCollected: vi.fn(async () => undefined) },
 }));
 vi.mock("../repositories/assistant-config.repository.js", () => ({
-  assistantConfigRepository: { load: vi.fn(async () => ({ translation: { enabled: false }, approval: { mode: "manual" } })) },
+  assistantConfigRepository: { load: vi.fn(async () => ({ activeProvider: "codex", translation: { enabled: false }, approval: { mode: "manual" } })) },
 }));
 vi.mock("./translation.service.js", () => ({
   translationService: { translate: vi.fn(async (_c: unknown, t: string) => t), detectLanguage: vi.fn(async () => "en") },
@@ -310,7 +310,7 @@ describe("initAgentMessageListener", () => {
 
     expect(conversationsRepository.create).toHaveBeenCalledOnce();
     const args = vi.mocked(conversationsRepository.create).mock.calls[0]!;
-    expect(args[1]).toBe("claude"); // recipient's own provider
+    expect(args[1]).toBe("codex"); // the shared selection, not the recipient's saved provider
     expect(String(args[2])).toMatch(/^Handoff de Santiago:/);
     expect(args[3]).toBeNull(); // loose (no project)
     expect(args[4]).toBe("a-mateo"); // bound to the recipient agent

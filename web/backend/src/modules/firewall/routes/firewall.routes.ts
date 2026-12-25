@@ -32,6 +32,8 @@ router.delete("/api/firewall/rules/:number", requireActionPermission("firewall.r
 router.post("/api/firewall/cloudflare-allow", requireActionPermission("firewall.rules.create"), csrfProtection, rulesController.cloudflareAllow);
 
 // ---- Fail2ban ----
+router.get("/api/firewall/fail2ban", statusController.fail2ban);
+router.post("/api/firewall/fail2ban/start", requireActionPermission("firewall.manage"), csrfProtection, statusController.startFail2ban);
 router.get("/api/firewall/fail2ban/jails", statusController.jails);
 router.post("/api/firewall/fail2ban/unban", requireActionPermission("firewall.ban"), csrfProtection, statusController.unban);
 router.post("/api/firewall/fail2ban/ban", requireActionPermission("firewall.ban"), csrfProtection, statusController.ban);

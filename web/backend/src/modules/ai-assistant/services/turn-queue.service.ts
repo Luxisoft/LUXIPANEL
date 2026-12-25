@@ -30,6 +30,7 @@ import { getContextUser, runWithExecutor, type Executor } from "../../../shared/
 import { eventBus, Events } from "../../../shared/events/index.js";
 import { conversationsRepository } from "../repositories/conversations.repository.js";
 import { agentsRepository } from "../repositories/agents.repository.js";
+import { assistantConfigRepository } from "../repositories/assistant-config.repository.js";
 import type { MessageAttachmentRef } from "../repositories/conversations.repository.js";
 import { attachmentsRepository } from "../repositories/attachments.repository.js";
 import { agentQueueRepository } from "../repositories/agent-queue.repository.js";
@@ -41,7 +42,7 @@ import { teamTasksService } from "./team-tasks.service.js";
 import { cliJobTracker } from "./cli-job-tracker.service.js";
 import { isTerminalTaskStatus } from "../models/team-task.types.js";
 import type { AgentMessage } from "../models/agent-message.types.js";
-import { PROVIDER_IDS, type ApprovalMode, type AssistantProviderId } from "../models/assistant-config.types.js";
+import { PROVIDER_IDS, resolveSelectedAi, type ApprovalMode, type AssistantProviderId } from "../models/assistant-config.types.js";
 import type { AskQuestion } from "../models/ask.types.js";
 import { stripAskBlock } from "./ask-protocol.js";
 import { mintCrossMcpToken, mintGraphMcpToken } from "./mcp-run-tokens.js";
@@ -154,7 +155,6 @@ export function startConversationRun(args: {
   conversationId: string;
   messages: AgentTurnMessage[];
   provider?: AssistantProviderId;
-  /** Per-turn model override (in-chat picker). Not persisted by the agent. */
   model?: string;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
   projectId?: string | null;
@@ -372,7 +372,9 @@ async function drainNextTurn(executor: Executor, conversationId: string): Promis
   try {
   // Keep the turn queued until its history and run context are ready. The
   // receipt makes a later delivery safe after an interrupted history write.
-  const next = candidate;
+  // It runs on the AI selected NOW, not on the one selected when it was queued.
+  const { provider, model, effort } = resolveSelectedAi(await assistantConfigRepository.load(executor));
+  const next = { ...candidate, provider, model, effort };
 
   // Persist queued turns exactly as entered; the agent receives the same text.
   if (next.auto || next.isWorker) {
@@ -688,13 +690,14 @@ export function initAgentMessageListener(): void {
         //    par. Solo se CREA un buzón cuando nada de lo anterior aplica —
         //    nunca un chat nuevo mientras hay relación de equipo o run en curso.
         const resolved = await resolveAgentMessageDelivery(executor, message);
+        const selected = resolveSelectedAi(await assistantConfigRepository.load(executor));
         let target: AgentMessageDeliveryTarget;
         if (resolved) {
           target = resolved;
         } else {
           const created = await conversationsRepository.create(
             executor,
-            recipient.providerId,
+            selected.provider,
             mailboxTitle(message.fromAgentName, message.text),
             recipientContext.projectId,
             recipient.id,
@@ -710,7 +713,7 @@ export function initAgentMessageListener(): void {
           { messageId: storedMessageId, tool: "agents.read_message" }));
         const provider = (PROVIDER_IDS as readonly string[]).includes(target.provider ?? "")
           ? (target.provider as AssistantProviderId)
-          : recipient.providerId;
+          : selected.provider;
 
         // 3. Run en curso en el destino → steering en vivo (FIFO de la CLI):
         //    el agente lo lee en el mismo turno; NO se encola (evita duplicar).

@@ -16,16 +16,17 @@ import { mountModuleAiFooter } from "@/lib/module-ai-footer";
 import { MODULE_REGISTRY } from "./module-registry";
 import { disposeChatStreams } from "@/lib/chat-event-stream";
 import { INTERNAL_ROUTE_CHANGED_EVENT } from "@/lib/panel-routes";
+import { ASSISTANT_REQUEST_EVENT, type AssistantRequestBusEntry } from "@/lib/assistant-request";
 import { ModuleVisibilityContext } from "./module-visibility";
 import { describeModule, type ModuleDescriptor } from "./module-descriptor";
 import {
   createControllerScope,
   type ControllerScope,
 } from "./controller-scope";
-import { createViewContext, InternalViewContext } from "./view-context";
+import { canSeeSidebar, createViewContext, InternalViewContext } from "./view-context";
 import { mountInboxTopbar } from "./inbox-topbar";
 import { mountModuleTopbar } from "./module-topbar";
-import ModuleTopbar from "./ModuleTopbar";
+import ModuleShell from "./ModuleShell";
 
 type Entry = {
   mounted?: boolean;
@@ -184,6 +185,8 @@ export default function InternalModuleHost({
   const generation = useRef(0);
   const navigationSerial = useRef(0);
   const parentRoute = useRef<string | null>(null);
+  /** An opener can name what it opens, such as the mailbox address. */
+  const namedTitle = useRef<{ key: string; title: string } | null>(null);
   const [mailAccounts, setMailAccounts] = useState<
     Array<{ id: number; address: string }>
   >([]);
@@ -291,6 +294,19 @@ export default function InternalModuleHost({
       });
     if (opener.current?.isConnected) opener.current.focus();
   }, []);
+  // The answer to a question asked from a module appears in the chat behind it.
+  const canAsk = canSeeSidebar(user, "assistant");
+  useEffect(() => {
+    if (!canAsk) return;
+    const showAnswer = (event: Event) => {
+      const entry = (event as CustomEvent<AssistantRequestBusEntry>).detail;
+      if (entry?.request?.kind !== "prompt" || !activeRef.current) return;
+      parentRoute.current = null; // Go to the chat, not to the module that opened this one.
+      close();
+    };
+    window.addEventListener(ASSISTANT_REQUEST_EVENT, showAnswer);
+    return () => window.removeEventListener(ASSISTANT_REQUEST_EVENT, showAnswer);
+  }, [canAsk, close]);
   const open = useCallback(
     (
       input: string | URL,
@@ -319,7 +335,9 @@ export default function InternalModuleHost({
       activeRef.current = descriptor.key;
       setActiveKey(descriptor.key);
       setTitle(
-        link?.getAttribute("aria-label") ||
+        (namedTitle.current?.key === descriptor.key && namedTitle.current.title) ||
+          scopes.current.get(descriptor.key)?.root.dataset.moduleTitle ||
+          link?.getAttribute("aria-label") ||
           link?.textContent?.trim() ||
           labels.module,
       );
@@ -378,9 +396,7 @@ export default function InternalModuleHost({
     );
     const entry = entriesRef.current.get(key);
     if (entry) {
-      const localizedTitle = entry.descriptor.id === "module-dev/logs" ? (entry.messages as any)?.moduleDev?.logs?.title : Object.values(entry.messages || {}).find(
-        (value: any) => value?.pageTitle,
-      )?.pageTitle;
+      const localizedTitle = namedTitle.current?.key === key ? namedTitle.current.title : scope.root.dataset.moduleTitle;
       if (localizedTitle) setTitle(localizedTitle);
     }
     if (entry)
@@ -441,7 +457,10 @@ export default function InternalModuleHost({
       const input = detail?.url;
       if (input && open(input)) {
         parentRoute.current = detail.parent || null;
-        if (detail.title) setTitle(detail.title);
+        if (detail.title) {
+          setTitle(detail.title);
+          if (activeRef.current) namedTitle.current = { key: activeRef.current, title: detail.title };
+        }
         setMailAccounts(Array.isArray(detail.accounts) ? detail.accounts : []);
       }
     };
@@ -457,6 +476,8 @@ export default function InternalModuleHost({
         return;
       if (document.querySelector('dialog[open]:not([style*="display: none"])'))
         return;
+      // An open dropdown closes first.
+      if (drawer.current?.querySelector("[popover]:popover-open")) return;
       event.preventDefault();
       event.stopPropagation();
       close();
@@ -535,8 +556,8 @@ export default function InternalModuleHost({
         aria-modal="true"
         aria-labelledby="workspace-quick-title"
       >
-        <ModuleTopbar title={title} moduleKey={activeKey} settingsAvailable={settingsAvailable} onSettings={settings} onClose={() => close()}
-          labels={{ search: topbarLabels?.search, filters: topbarLabels?.filters ?? "Filters", actions: active?.messages?.components?.dataTable?.actions ?? "Actions", context: topbarLabels?.context ?? "Context", tools: topbarLabels?.tools ?? "Tools", settings: labels.settings, close: labels.close }}
+        <ModuleShell title={title} moduleKey={activeKey} settingsAvailable={settingsAvailable} onSettings={settings} onClose={() => close()}
+          labels={{ search: topbarLabels?.search, filters: topbarLabels?.filters ?? "Filters", actions: active?.messages?.components?.dataTable?.actions ?? "Actions", settings: labels.settings, close: labels.close }}
           context={active?.descriptor.id === "mail/[id]/inbox" &&
             mailAccounts.length > 1 && (
               <select data-inbox-account-picker
@@ -549,6 +570,7 @@ export default function InternalModuleHost({
                   if (account) {
                     open(`/panel/mail/${account.id}/inbox`);
                     setTitle(account.address);
+                    if (activeRef.current) namedTitle.current = { key: activeRef.current, title: account.address };
                   }
                 }}
               >
@@ -559,7 +581,12 @@ export default function InternalModuleHost({
                 ))}
               </select>
             )}
-        />
+          footer={<footer
+            ref={footer}
+            id="workspace-quick-footer"
+            className="lxp-workspace-quick-footer"
+          />}
+        >
         <div className="lxp-workspace-quick-body">
           {active && !active.View && !active.error && (
             <div className="lxp-workspace-quick-loading" role="status">
@@ -608,11 +635,7 @@ export default function InternalModuleHost({
               />
             ))}
         </div>
-        <footer
-          ref={footer}
-          id="workspace-quick-footer"
-          className="lxp-workspace-quick-footer"
-        />
+        </ModuleShell>
       </section>
     </div>
   );

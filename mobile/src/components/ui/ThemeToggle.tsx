@@ -1,14 +1,14 @@
 import React, { useRef } from "react";
 import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import type { ThemeOrigin } from "../../theme/theme-transition";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type ViewInstance } from "react-native";
 import { Moon, Sun } from "lucide-react-native";
 import type { ThemeMode } from "../../features/app/types";
 import { getThemeTokens } from "../../theme/colors";
 import { styles } from "./ThemeToggle.styles";
 
 export function ThemeToggle({ theme, onToggle }: { theme: ThemeMode; onToggle: (origin?: ThemeOrigin) => void }) {
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewInstance>(null);
   const isDark = theme === "dark";
   const tokens = getThemeTokens(isDark);
 

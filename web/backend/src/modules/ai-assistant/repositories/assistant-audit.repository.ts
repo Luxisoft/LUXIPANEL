@@ -49,6 +49,12 @@ export interface AuditEntry {
   command?: string;
 }
 
+export interface AuditPage {
+  entries: AuditEntry[];
+  total: number;
+  providers: string[];
+}
+
 const MODULE = "assistant";
 const COLLECTION = "audit";
 const store = makeKvStore<AuditEntry>({ module: MODULE, collection: COLLECTION, idStrategy: "uuid" });
@@ -84,23 +90,36 @@ export const assistantAuditRepository = {
   },
 
   async list(executor?: Executor | null, limit = 100): Promise<AuditEntry[]> {
-    const ds = store(executor);
-    const all = await ds.list();
-    // Opportunistically purge legacy plaintext from this target's persisted
-    // audit file. The response is sanitized even if the write cannot complete.
-    if (all.some(hasUnsafeFields)) {
-      try {
-        await ds.transaction(async (current) => ({
-          next: Object.fromEntries(Object.entries(current).map(([id, entry]) => [id, sanitize(entry)])),
-          result: undefined,
-        }));
-      } catch (err) {
-        log.warn({ err }, "Failed to scrub legacy audit fields");
-      }
-    }
-    return [...all]
-      .map(sanitize)
-      .sort((a, b) => (a.ts < b.ts ? 1 : -1))
-      .slice(0, limit);
+    return (await readSorted(executor)).slice(0, limit);
+  },
+
+  /** One page of the newest entries, optionally narrowed to one provider.
+   * `providers` always covers the whole log so filters survive paging. */
+  async page(executor: Executor | null | undefined, query: { limit: number; offset: number; provider?: string }): Promise<AuditPage> {
+    const all = await readSorted(executor);
+    const providers = [...new Set(all.map(entry => entry.provider).filter(Boolean))];
+    const matching = query.provider ? all.filter(entry => entry.provider === query.provider) : all;
+    return { entries: matching.slice(query.offset, query.offset + query.limit), total: matching.length, providers };
   },
 };
+
+/** Newest first, without the secret fields older versions could persist. */
+async function readSorted(executor?: Executor | null): Promise<AuditEntry[]> {
+  const ds = store(executor);
+  const all = await ds.list();
+  // Opportunistically purge legacy plaintext from this target's persisted
+  // audit file. The response is sanitized even if the write cannot complete.
+  if (all.some(hasUnsafeFields)) {
+    try {
+      await ds.transaction(async (current) => ({
+        next: Object.fromEntries(Object.entries(current).map(([id, entry]) => [id, sanitize(entry)])),
+        result: undefined,
+      }));
+    } catch (err) {
+      log.warn({ err }, "Failed to scrub legacy audit fields");
+    }
+  }
+  return [...all]
+    .map(sanitize)
+    .sort((a, b) => (a.ts === b.ts ? 0 : a.ts < b.ts ? 1 : -1));
+}

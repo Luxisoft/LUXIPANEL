@@ -1,4 +1,4 @@
-import * as Notifications from "expo-notifications";
+import { loadNotifications } from "./notifications";
 import { useCallback, useEffect, useState } from "react";
 import { publishChatPreferences } from "./chat-activity";
 import { userRequest } from "../api/serverUserApi";
@@ -68,8 +68,9 @@ export function useServerPreferences(serverId: string, visible: boolean) {
     [recovery, setRecovery] = useState(false),
     [codes, setCodes] = useState<string[]>([]),
     [audit, setAudit] = useState<
-      Array<{ id: string; eventType: string; createdAt: string }>
+      Array<{ id: string; eventType: string; createdAt: string; ip?: string | null; severity?: string }>
     >([]);
+  const [securityLoaded, setSecurityLoaded] = useState(false);
   const [enrollment, setEnrollment] = useState<{
     id: string;
     expiresAt: number;
@@ -94,6 +95,7 @@ export function useServerPreferences(serverId: string, visible: boolean) {
     if (results[2].status === "fulfilled")
       setRecovery(results[2].value.hasActiveCodes);
     if (results[3].status === "fulfilled") setAudit(results[3].value);
+    setSecurityLoaded(true);
     const failed = results.find((result) => result.status === "rejected");
     if (failed?.status === "rejected")
       setError(
@@ -103,6 +105,8 @@ export function useServerPreferences(serverId: string, visible: boolean) {
   useEffect(() => {
     if (!visible || loaded) return;
     let alive = true;
+    // Apart from the profile: a server without messaging still shows its account security.
+    void refreshSecurity();
     void Promise.all([
       request<{
         username: string;
@@ -125,7 +129,6 @@ export function useServerPreferences(serverId: string, visible: boolean) {
           statusMessage: presenceValue.statusMessage ?? "",
         });
         setLoaded(true);
-        void refreshSecurity();
       })
       .catch((err) => {
         if (alive) setError(err instanceof Error ? err.message : "Error");
@@ -196,7 +199,8 @@ export function useServerPreferences(serverId: string, visible: boolean) {
   const saveUi = () => perform(() => request("PUT", "/api/preferences/ui", ui));
   const saveChat = () =>
     perform(async () => {
-      if (chat.general?.desktopNotifications) {
+      const Notifications = loadNotifications();
+      if (Notifications && chat.general?.desktopNotifications) {
         const permission = await Notifications.getPermissionsAsync();
         if (permission.status !== "granted") await Notifications.requestPermissionsAsync();
       }
@@ -246,6 +250,7 @@ export function useServerPreferences(serverId: string, visible: boolean) {
     });
   return {
     loaded,
+    securityLoaded,
     busy,
     error,
     notice,

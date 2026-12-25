@@ -55,6 +55,9 @@ const {
   themeColorDark,
 } = await loadLayoutRuntimeContext(Astro.request, Astro.locals.uiBootstrap);
 const isLoginPage = pageVariant === "login";
+// The real login covers the whole screen up to 1024px, so its background is not
+// even loaded there. The settings preview keeps showing it at any width.
+const fullScreenOnMobile = shellId === "login-shell";
 // Hide the theme/language toggle row on /login when the page is being
 // rendered inside the desktop or mobile-app wrapper — those wrappers ship
 // their own theme/language controls and the duplicates are confusing.
@@ -92,7 +95,9 @@ const { effect: activeEffect, props: activeEffectProps } = resolveLoginEffect(ef
           <div class="absolute inset-0">
             {isLoginPage ? (
               loginBackgroundEnabled && activeEffect ? (
-                <LoginEffectIsland client:load effectId={activeEffect.id} effectProps={activeEffectProps} />
+                fullScreenOnMobile
+                  ? <LoginEffectIsland client:media="(min-width: 1025px)" effectId={activeEffect.id} effectProps={activeEffectProps} />
+                  : <LoginEffectIsland client:load effectId={activeEffect.id} effectProps={activeEffectProps} />
               ) : (
                 <div class="h-full w-full" style={`background:${loginBackgroundFallbackColor}`}></div>
               )

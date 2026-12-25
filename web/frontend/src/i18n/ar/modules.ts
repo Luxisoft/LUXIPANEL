@@ -9,8 +9,6 @@ const modules = {
   },
   "tabs": {
     "all": "الكل",
-    "modules": "الوحدات",
-    "integrations": "التكاملات",
     "visible": "المرئية"
   },
   "stats": {
@@ -47,8 +45,6 @@ const modules = {
     "metaAuthor": "المؤلف",
     "metaCreatedAt": "تاريخ الإنشاء",
     "metaUpdatedAt": "آخر تحديث",
-    "kindIntegration": "تكامل",
-    "kindModule": "وحدة",
     "tagFree": "مجاني",
     "tagLicense": "يتطلب ترخيصاً",
     "statusVisible": "ظاهر في القائمة",

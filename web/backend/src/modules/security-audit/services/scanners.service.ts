@@ -2,7 +2,7 @@
 // Copyright (C) 2026 LUXISOFT
 import { createModuleLogger } from "../../../shared/logger/index.js";
 import type { ScanFinding } from "../models/audit-report.model.js";
-import { packageInstaller, sudoShell, type InstallResult } from "../../../shared/system/index.js";
+import { packageInstaller, type InstallResult } from "../../../shared/system/index.js";
 import type { Executor } from "../../../shared/executor/index.js";
 
 const log = createModuleLogger("security-audit:scanners");
@@ -11,10 +11,8 @@ const log = createModuleLogger("security-audit:scanners");
  *  stream from an untrusted target; without a cap a noisy/hostile box could push
  *  unbounded findings into the report sidecar (memory + SSH write amplification). */
 const MAX_FINDINGS_PER_SCANNER = 200;
-/** Timeout (ms) for a BitNinja status scan over the executor. */
-const BITNINJA_SCAN_TIMEOUT_MS = 60_000;
 
-export type Scanner = "bitninja" | "lynis" | "rkhunter" | "chkrootkit";
+export type Scanner = "lynis" | "rkhunter" | "chkrootkit";
 
 /** One regex→finding rule for {@link runRegexScanner}. */
 interface ScannerMapping {
@@ -35,7 +33,7 @@ interface ScannerMapping {
 async function runRegexScanner(
   executor: Executor,
   opts: {
-    scanner: Exclude<Scanner, "bitninja">;
+    scanner: Scanner;
     command: string;
     timeoutMs: number;
     mappings: ScannerMapping[];
@@ -80,47 +78,6 @@ async function runRegexScanner(
 }
 
 export const scannersService = {
-  async runBitNinja(executor: Executor): Promise<ScanFinding[]> {
-    const findings: ScanFinding[] = [];
-    try {
-      const exec = await executor.exec("bitninjacli --status-all 2>&1 || true", {
-        timeoutMs: BITNINJA_SCAN_TIMEOUT_MS,
-      });
-      const result = exec.stdout ?? "";
-
-      // BitNinja is a protection agent, not a one-shot scanner: surface its
-      // runtime state. `--status-all` only emits the modules JSON when the
-      // agent is running, so JSON-shaped output (a `{`/`[`) means protection
-      // is live; anything else (empty / "not running") is a finding.
-      const running = /[[{]/.test(result) && !/not running|no daemon|inactive|stopped/i.test(result);
-      if (running) {
-        findings.push({
-          severity: "info",
-          scanner: "bitninja",
-          title: "BitNinja activo",
-          description: result.trim() || "El agente de BitNinja está protegiendo el servidor.",
-        });
-      } else {
-        findings.push({
-          severity: "high",
-          scanner: "bitninja",
-          title: "BitNinja no está activo",
-          description: result.trim() || "El agente de BitNinja no está corriendo.",
-        });
-      }
-      log.info("BitNinja status checked");
-    } catch (err) {
-      log.error({ err }, "BitNinja status check failed");
-      findings.push({
-        severity: "info",
-        scanner: "bitninja",
-        title: "BitNinja no disponible",
-        description: "BitNinja no está instalado o no se pudo ejecutar",
-      });
-    }
-    return findings;
-  },
-
   async runLynis(executor: Executor): Promise<ScanFinding[]> {
     return runRegexScanner(executor, {
       scanner: "lynis",
@@ -181,77 +138,20 @@ export const scannersService = {
   },
 
   async getInstalledMap(executor: Executor): Promise<Record<Scanner, boolean>> {
-    const [bitninja, lynis, rkhunter, chkrootkit] = await Promise.all([
-      packageInstaller.isCommandAvailable(executor, "bitninjacli"),
+    const [lynis, rkhunter, chkrootkit] = await Promise.all([
       packageInstaller.isCommandAvailable(executor, "lynis"),
       packageInstaller.isCommandAvailable(executor, "rkhunter"),
       packageInstaller.isCommandAvailable(executor, "chkrootkit"),
     ]);
-    return { bitninja, lynis, rkhunter, chkrootkit };
-  },
-
-  /**
-   * BitNinja is a commercial security suite — NOT a distro package. It ships
-   * its own installer (`get.bitninja.io/install.sh`) and requires a license
-   * key. We download the script to a temp file first and then run
-   * `sudo bash <file> --license_key=…`: piping `curl | sudo bash` would
-   * collide on stdin with the `sudo -S` password stream (the pipe-into-sudo
-   * trap), so the script MUST come from a file, leaving stdin for the password.
-   */
-  async installBitNinja(
-    executor: Executor,
-    opts: { sudoPassword?: string; licenseKey?: string } = {},
-  ): Promise<InstallResult> {
-    const licenseKey = (opts.licenseKey ?? "").trim();
-    if (!licenseKey) {
-      return {
-        ok: false,
-        manager: null,
-        packages: ["bitninja"],
-        exitCode: 1,
-        output: "BitNinja requiere una clave de licencia (license key) para instalarse.",
-      };
-    }
-    // License keys are alphanumeric tokens; reject anything that could break
-    // out of the single-quoted shell argument.
-    if (!/^[A-Za-z0-9_-]+$/.test(licenseKey)) {
-      return {
-        ok: false,
-        manager: null,
-        packages: ["bitninja"],
-        exitCode: 1,
-        output: "Clave de licencia de BitNinja inválida (solo se permiten letras, números, '-' y '_').",
-      };
-    }
-
-    const result = await sudoShell(
-      executor,
-      (sudo) =>
-        `tmp=$(mktemp) && curl -fsSL https://get.bitninja.io/install.sh -o "$tmp" && ` +
-        `${sudo} bash "$tmp" --license_key='${licenseKey}'; rc=$?; rm -f "$tmp"; exit $rc`,
-      { sudoPassword: opts.sudoPassword, timeoutMs: 600_000 },
-    );
-
-    if (result.ok) log.info({ target: executor.target.id }, "BitNinja installed");
-    return {
-      ok: result.ok,
-      manager: null,
-      packages: ["bitninja"],
-      exitCode: result.exitCode,
-      output: result.output,
-      code: result.code,
-    };
+    return { lynis, rkhunter, chkrootkit };
   },
 
   async installScanner(
     executor: Executor,
     scanner: Scanner,
-    opts: { sudoPassword?: string; licenseKey?: string } = {},
+    opts: { sudoPassword?: string } = {},
   ): Promise<InstallResult> {
-    if (scanner === "bitninja") {
-      return this.installBitNinja(executor, opts);
-    }
-    const specs: Record<Exclude<Scanner, "bitninja">, Parameters<typeof packageInstaller.install>[1]> = {
+    const specs: Record<Scanner, Parameters<typeof packageInstaller.install>[1]> = {
       lynis: {
         apt: ["lynis"],
         dnf: ["lynis"],
@@ -284,14 +184,13 @@ export const scannersService = {
 
     log.info({ target: executor.target.id }, "Starting all security scanners");
 
-    const [bitninja, lynis, rkhunter, chkrootkit] = await Promise.all([
-      this.runBitNinja(executor),
+    const [lynis, rkhunter, chkrootkit] = await Promise.all([
       this.runLynis(executor),
       this.runRkhunter(executor),
       this.runChkrootkit(executor),
     ]);
 
-    allFindings.push(...bitninja, ...lynis, ...rkhunter, ...chkrootkit);
+    allFindings.push(...lynis, ...rkhunter, ...chkrootkit);
     log.info({ total: allFindings.length }, "All scanners completed");
 
     return allFindings;

@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Consulter l'utilisation des jetons, le stockage et l'historique.",
       "servers": "Gérer les serveurs enregistrés auxquels l'assistant peut se connecter.",
       "access": "Contrôler les accès rapides et les autorisations disponibles par fournisseur.",
-      "general": "Préférences générales : onglets par défaut et fournisseur/modèle des nouveaux chats."
-    },
-    "general": {
-      "defaultProviderTitle": "Fournisseur par défaut",
-      "defaultProviderDescription": "Fournisseur avec lequel s'ouvrent les nouveaux chats libres et de projet.",
-      "defaultEffortTitle": "Raisonnement par défaut",
-      "defaultEffortDescription": "Niveau initial des nouveaux chats. Auto permet la sélection automatique.",
-      "savePreferenceError": "Impossible d’enregistrer la préférence. Réessayez.",
-      "defaultModelTitle": "Modèle par défaut",
-      "defaultModelDescription": "Modèle initial du composeur pour les nouveaux chats. Auto laisse le routeur choisir à chaque tour.",
-      "useActiveProvider": "Utiliser le fournisseur actif",
-      "autoModel": "Auto"
+      "general": "Préférences générales et onglets par défaut."
     },
     "graphCard": {
       "label": "Graphe du code",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "Cette question n’a pas été envoyée. Vérifiez-la et renvoyez-la.",
     "agentShortcuts": {
       "heading": "Agents du projet",
       "description": "Choisissez un agent ou écrivez votre message ci-dessous.",
@@ -187,30 +177,22 @@ const assistantPart1 = {
     "typeMessage": "Écrivez votre message ci-dessous.",
     "typeMessageAttach": "Écrivez votre message ci-dessous · vous pouvez joindre des fichiers avec 📎.",
     "attachmentModal": {
-      "titleMenu": "Joindre un fichier",
       "titleServer": "Sélectionner depuis le serveur",
-      "menuDescription": "Choisissez si vous voulez téléverser un fichier depuis votre ordinateur ou le rechercher sur le serveur connecté.",
       "serverDescription": "Parcourez le serveur et sélectionnez un ou plusieurs fichiers compatibles avec {provider}{modelSuffix}.",
       "close": "Fermer",
       "allowedFormats": "Formats autorisés : {formats}.",
       "fromComputerTitle": "Téléverser depuis votre ordinateur",
-      "fromComputerDescription": "Ouvrez le sélecteur local et joignez des fichiers depuis votre appareil.",
       "fromServerTitle": "Choisir depuis le serveur",
-      "fromServerDescription": "Parcourez les dossiers, filtrez les résultats et sélectionnez un ou plusieurs fichiers.",
-      "back": "Retour",
       "upFolder": "Monter d'un dossier",
       "searchPlaceholder": "Rechercher un fichier ou un dossier…",
       "selectedCount": "{count} sélectionné(s)",
-      "modeLabel": "Mode {mode}",
       "nameColumn": "Nom",
       "selectColumn": "Sélectionner",
       "loading": "Chargement…",
-      "emptyFolder": "Aucun résultat dans ce dossier.",
-      "unsupportedMime": "Incompatible avec ce fournisseur",
+      "emptyFolder": "Aucun dossier ni fichier compatible.",
       "open": "Ouvrir",
       "choose": "Choisir",
       "footerServer": "Vous pouvez sélectionner plusieurs fichiers avant de les joindre.",
-      "footerMenu": "La sélection sera ajoutée au composeur actuel.",
       "cancel": "Annuler",
       "attaching": "Ajout en cours…",
       "attach": "Joindre {count}",
@@ -288,6 +270,7 @@ const assistantPart1 = {
     "pagerPrev": "Page précédente",
     "pagerNext": "Page suivante",
     "sttStop": "Arrêter la dictée",
+    "aiSelectionSaveError": "Impossible d’enregistrer l’IA choisie. Réessayez.",
     "sttStart": "Dicter par voix",
     "cancelAudio": "Annuler l'audio",
     "sendAudio": "Envoyer l'audio",
@@ -740,33 +723,6 @@ const assistantPart1 = {
     "snippetsHelp": "Préfiltre les snippets de terminal disponibles dans les chats de ce projet : choisissez une catégorie et, éventuellement, des étiquettes de cette catégorie. Sans catégorie = sans filtre.",
     "snippetsNoAccess": "Impossible de charger les snippets de terminal (permission de terminal requise).",
     "snippetsNoTags": "Cette catégorie n'a pas d'étiquettes."
-  },
-  "officeConnectors": {
-    "statusConnected": "Connecté",
-    "statusError": "Erreur",
-    "statusConfigured": "Configuré",
-    "statusDisconnected": "Non connecté",
-    "connectFailed": "Impossible de se connecter",
-    "disconnectFailed": "Impossible de déconnecter",
-    "managerTitle": "Connecter les outils bureautiques",
-    "close": "Fermer",
-    "managerHint": "Lors de la connexion d'un outil, un bouton apparaît dans le chat (à côté de la pièce jointe) pour consulter et joindre ses fichiers.",
-    "howToConfigure": "Comment configurer {name}",
-    "reconfigure": "Reconfigurer",
-    "disconnect": "Déconnecter",
-    "connect": "Connecter",
-    "requiredMark": " *",
-    "cancel": "Annuler",
-    "connecting": "Connexion…",
-    "saveAndConnect": "Enregistrer et connecter",
-    "loadFilesFailed": "Impossible de charger les fichiers",
-    "attachFailed": "Impossible de joindre le fichier",
-    "searchPlaceholder": "Rechercher dans {name}…",
-    "search": "Rechercher",
-    "loading": "Chargement…",
-    "noResults": "Aucun résultat.",
-    "openFolder": "Ouvrir le dossier",
-    "attachToChat": "Joindre au chat"
   }
 } as const;
 

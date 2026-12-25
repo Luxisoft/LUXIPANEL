@@ -8,7 +8,7 @@ import React, { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import type { ThemeTokens } from "../../../theme/colors";
-import type { AssistantStrings } from "../types";
+import { nativeText } from "../../../i18n/native-text";
 import { styles } from "./pager.styles";
 
 // Paginación de 5/página en cada nivel de los árboles (top + anidados), como en
@@ -17,18 +17,18 @@ export const AGENTS_PER_PAGE = 5;
 
 /** Pie de paginación de una lista de proyectos/subproyectos (chevron izq/der con
  *  estado deshabilitado), espejo del `ProjectsPager` de la web. */
-export function ProjectsPagerRN({ page, pageCount, t, tokens, onPrev, onNext }: {
-  page: number; pageCount: number; t: AssistantStrings; tokens: ThemeTokens; onPrev: () => void; onNext: () => void;
+export function ProjectsPagerRN({ page, pageCount, tokens, onPrev, onNext }: {
+  page: number; pageCount: number; tokens: ThemeTokens; onPrev: () => void; onNext: () => void;
 }) {
   const canPrev = page > 0;
   const canNext = page < pageCount - 1;
   return (
     <View style={styles.pagerRow}>
-      <Pressable onPress={onPrev} disabled={!canPrev} accessibilityLabel={t.pagerPrev ?? "Página anterior"} hitSlop={6} style={[styles.pagerBtn, { opacity: canPrev ? 1 : 0.35 }]}>
+      <Pressable onPress={onPrev} disabled={!canPrev} accessibilityRole="button" accessibilityLabel={nativeText("Página anterior")} hitSlop={6} style={[styles.pagerBtn, { opacity: canPrev ? 1 : 0.35 }]}>
         <ChevronLeft size={14} color={tokens.textMuted} />
       </Pressable>
       <Text style={[styles.pagerText, { color: tokens.textMuted }]}>{`${page + 1} / ${pageCount}`}</Text>
-      <Pressable onPress={onNext} disabled={!canNext} accessibilityLabel={t.pagerNext ?? "Página siguiente"} hitSlop={6} style={[styles.pagerBtn, { opacity: canNext ? 1 : 0.35 }]}>
+      <Pressable onPress={onNext} disabled={!canNext} accessibilityRole="button" accessibilityLabel={nativeText("Página siguiente")} hitSlop={6} style={[styles.pagerBtn, { opacity: canNext ? 1 : 0.35 }]}>
         <ChevronRight size={14} color={tokens.textMuted} />
       </Pressable>
     </View>

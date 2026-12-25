@@ -97,7 +97,7 @@ describe("targets por evento", () => {
       provider: "claude",
       agentId: "agent-9",
       conversationTitle: "Auditoría del servidor",
-      preview: "Riesgo: medio · Amenazas: BitNinja no está instalado",
+      preview: "Riesgo: medio · Amenazas: Fail2ban no está instalado",
     });
     expect(row.source).toBe("ai");
     expect(row.target).toEqual({
@@ -109,7 +109,7 @@ describe("targets por evento", () => {
       },
     });
     expect(row.link).toBe("/panel?c=conv-1&provider=claude");
-    expect(row.message).toBe("«Auditoría del servidor» — Riesgo: medio · Amenazas: BitNinja no está instalado");
+    expect(row.message).toBe("«Auditoría del servidor» — Riesgo: medio · Amenazas: Fail2ban no está instalado");
   });
 
   it("IA sin conversationId → solo /panel", () => {

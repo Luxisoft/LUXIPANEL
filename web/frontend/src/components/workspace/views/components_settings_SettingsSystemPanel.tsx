@@ -25,7 +25,7 @@ export default function components_settings_SettingsSystemPanel(props: any) {
         {/** Factory reset */}
         <div className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="p-5">
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 mb-5 flex items-start gap-3">
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 flex items-start gap-3">
               <i className="ti ti-alert-triangle text-amber-500 mt-0.5 shrink-0"></i>
               <div className="text-sm">
                 <p className="font-medium text-amber-500 mb-0.5">
@@ -44,13 +44,6 @@ export default function components_settings_SettingsSystemPanel(props: any) {
                 </p>
               </div>
             </div>
-            <button
-              id="btn-factory-reset"
-              className="inline-flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm font-medium text-red-500 hover:bg-red-500/20 transition-colors"
-            >
-              <i className="ti ti-refresh text-base"></i>
-              {t.settings.system.factoryReset.btnReset}
-            </button>
           </div>
         </div>
 
@@ -60,19 +53,11 @@ export default function components_settings_SettingsSystemPanel(props: any) {
           className="rounded-xl border border-border bg-card overflow-hidden hidden"
         >
           <div className="p-5">
-            <div id="backup-list" className="space-y-2 mb-4">
+            <div id="backup-list" className="space-y-2">
               <p className="text-sm text-muted-foreground">
                 {t.settings.system.backupRestore.loading}
               </p>
             </div>
-            <button
-              id="btn-restore-backup"
-              disabled
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-500/10 px-4 py-2.5 text-sm font-medium text-blue-500 hover:bg-blue-500/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed border border-blue-500/30"
-            >
-              <i className="ti ti-database-import text-base"></i>
-              {t.settings.system.backupRestore.btnRestore}
-            </button>
           </div>
         </div>
 
@@ -94,6 +79,26 @@ export default function components_settings_SettingsSystemPanel(props: any) {
               {t.settings.system.noBackup.descAfter}
             </p>
           </div>
+        </div>
+
+        {/** Both restore actions close the tab, side by side. */}
+        <div className="flex items-stretch gap-2 border-t border-border pt-4" data-restore-actions>
+          <button
+            id="btn-factory-reset"
+            className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:flex-none rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm font-medium text-red-500 hover:bg-red-500/20 transition-colors"
+          >
+            <i className="ti ti-refresh text-base"></i>
+            {t.settings.system.factoryReset.btnReset}
+          </button>
+          <button
+            id="btn-restore-backup"
+            disabled
+            hidden
+            className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:flex-none rounded-xl bg-blue-500/10 px-4 py-2.5 text-sm font-medium text-blue-500 hover:bg-blue-500/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed border border-blue-500/30"
+          >
+            <i className="ti ti-database-import text-base"></i>
+            {t.settings.system.backupRestore.btnRestore}
+          </button>
         </div>
       </div>
     </Fragment>

@@ -283,7 +283,7 @@ export function ChannelDrawer({
               <View style={styles.loadMoreWrap}>
                 <Button label={jt(dict, "channel.loadMore")} variant="ghost" size="sm" loading={loadingMore} onPress={loadEarlier} />
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={<Text style={[styles.empty, { color: tokens.textMuted }]}>{jt(dict, "channel.empty")}</Text>}
         />

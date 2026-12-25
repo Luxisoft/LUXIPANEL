@@ -18,7 +18,7 @@ import { teamTasksService, validateWorkerProject } from "./team-tasks.service.js
 import { agentService } from "./agent.service.js";
 import type { AssistantAgent } from "../models/assistant-agent.types.js";
 import type { ConversationMeta } from "../repositories/conversations/types.js";
-import { PROVIDER_IDS, DEFAULT_PROVIDER_ID } from "../models/assistant-config.types.js";
+import { PROVIDER_IDS, DEFAULT_PROVIDER_ID, resolveSelectedAi } from "../models/assistant-config.types.js";
 import { agentRunRegistry } from "./agent-run-registry.js";
 import { isTerminalTaskStatus, toTaskView } from "../models/team-task.types.js";
 import { claimLiveVoice, releaseLiveVoice, liveVoiceSession } from "./realtime-state.js";
@@ -300,9 +300,10 @@ export const realtimeService = {
     const worker = task.workerAgentId ? await agentsRepository.get(task.workerAgentId).catch(() => null)
       : workerMeta && !workerMeta.agentId && !workerMeta.projectId && !task.projectId ? generalWorker(workerMeta) : null;
     if (!worker) { s.seen.delete(key); throw new ValidationError("El agente ya no está disponible."); }
+    const { provider } = resolveSelectedAi(await assistantConfigRepository.load(executor));
     const queued = await enqueueAgentTurn(executor, {
       conversationId: task.workerConversationId, userText: question.text + ": " + question.options[choice],
-      provider: worker.providerId, agentId: worker.id ?? null, projectId: task.projectId,
+      provider, agentId: worker.id ?? null, projectId: task.projectId,
       user, userId: String(user.userId), withContext: true, isWorker: true,
       forcedCwd: task.isolation?.cwd ?? null,
       ...(last.askKind === "plan-approval" && choice === 0 ? { planDecision: "approve" as const } : {}),

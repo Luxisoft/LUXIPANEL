@@ -62,7 +62,6 @@ const panelLayout = {
     "monitor": "Monitoraggio",
     "files": "File",
     "firewall": "Firewall",
-    "bitninja": "BitNinja",
     "users": "Utenti",
     "assistant": "Agenti IA",
     "terminal": "Terminale",
@@ -80,7 +79,6 @@ const panelLayout = {
     "ssl": "SSL",
     "webhooks": "Webhook",
     "hosting": "Hosting",
-    "openclaw": "OpenClaw",
     "preferences": "Le mie preferenze",
     "moduleDev": "Dev moduli",
     "expo": "Expo",
@@ -292,7 +290,6 @@ const panelLayout = {
     "repository-store.tab.cloned": "Clonati",
     "repository-store.tab.update": "Aggiornamenti",
     "modules.tab.installed": "Installati",
-    "modules.tab.integrations": "Integrazioni",
     "settings.tab.general": "Generale",
     "settings.tab.layout": "Design e identità visiva",
     "settings.tab.security": "Sicurezza",
@@ -342,11 +339,6 @@ const panelLayout = {
       "audit": "Verifica",
       "rules": "Regole UFW",
       "fail2ban": "Fail2ban"
-    },
-    "bitninja": {
-      "status": "Stato",
-      "components": "Componenti",
-      "logs": "Record"
     },
     "mail": {
       "emails": "Email",
@@ -427,9 +419,6 @@ const panelLayout = {
       "webhooks": "Webhook",
       "keys": "Chiavi",
       "discovered": "Rilevati"
-    },
-    "openclaw": {
-      "assistant": "Assistente"
     },
     "hosting": {
       "accounts": "Account",

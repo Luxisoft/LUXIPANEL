@@ -111,7 +111,7 @@ export function canSeeSidebar(user: SessionUser, item: string) {
   return (
     isAdmin(user) ||
     Boolean(
-      user.permissions?.sidebar.some(
+      user.permissions?.sidebar?.some(
         (value) => value === item || value === "*",
       ),
     )

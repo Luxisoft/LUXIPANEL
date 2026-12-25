@@ -1,3 +1,4 @@
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { ModuleSection } from "../ModuleSections";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/backups/index.astro.
@@ -80,9 +81,8 @@ export default function pages_panel_backups_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav
+              <DrawerNav
                 aria-label={t.backups.settings.sections}
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
               >
                 <button
                   type="button"
@@ -118,7 +118,7 @@ export default function pages_panel_backups_index(props: any) {
                     {t.backups.settings.tables}
                   </span>
                 </button>
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
                 <section
                   data-backups-settings-view="local"
@@ -150,7 +150,7 @@ export default function pages_panel_backups_index(props: any) {
                       <button
                         type="button"
                         id="s-backup-dir-browse"
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 text-sm font-medium hover:bg-accent"
+                        className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 text-sm font-medium hover:bg-accent"
                       >
                         <i
                           className="ti ti-folder-search text-base"
@@ -702,112 +702,75 @@ export default function pages_panel_backups_index(props: any) {
         </form>
       </dialog>
 
-      {/** Folder picker for the local backup destination */}
+      {/** Folder picker: folders to back up (several) or the local destination (one). */}
       <dialog data-aux-drawer
         id="dialog-path-browser"
-        className="w-full max-w-md rounded-2xl border border-border bg-card p-0 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+        className="w-full max-w-xl rounded-2xl border border-border bg-card p-0 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
       >
         <ModalNavbar
           title={t.backups.pathBrowserDialog.title}
+          titleId="path-browser-title"
           closeId="path-browser-close"
         />
-        <div data-aux-body>
-
-        </div>
-        <div data-aux-footer className="px-5 py-3 space-y-2">
-          <div className="flex items-center gap-2">
+        {/* The list takes the height left; on very short screens the body scrolls. */}
+        <div data-aux-body className="flex flex-col gap-4">
+          <div className="flex min-w-0 shrink-0 items-center gap-2">
             <button
+              type="button"
               id="path-browser-up"
-              className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent"
+              title={t.backups.pathBrowserDialog.btnUp}
+              aria-label={t.backups.pathBrowserDialog.btnUp}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40"
             >
-              <i className="ti ti-arrow-up"></i>{" "}
-              {t.backups.pathBrowserDialog.btnUp}
+              <i className="ti ti-arrow-up" aria-hidden="true"></i>
             </button>
             <code
               id="path-browser-current"
-              className="flex-1 truncate rounded-md bg-muted/40 px-2 py-1 text-xs"
+              className="min-w-0 flex-1 truncate rounded-lg bg-muted/50 px-3 py-2 text-xs"
             >
               /
             </code>
           </div>
+          <input
+            id="path-browser-search"
+            type="search"
+            autoComplete="off"
+            placeholder={t.backups.pathBrowserDialog.search}
+            aria-label={t.backups.pathBrowserDialog.search}
+            className="h-10 w-full shrink-0 rounded-xl border border-border bg-background px-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+          />
           <div
             id="path-browser-error"
-            className="hidden rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            role="alert"
+            className="hidden shrink-0 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
           ></div>
-          <ul
-            id="path-browser-list"
-            className="max-h-64 overflow-y-auto rounded-lg border border-border divide-y divide-border text-sm"
-          ></ul>
-          <div className="flex gap-2 pt-1">
-            <button
-              type="button"
-              id="path-browser-cancel"
-              className="flex-1 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-accent"
-            >
-              {t.backups.pathBrowserDialog.btnCancel}
-            </button>
-            <button
-              type="button"
-              id="path-browser-select"
-              className="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-            >
-              {t.backups.pathBrowserDialog.btnSelect}
-            </button>
+          <div className="flex min-h-48 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-background">
+            <div className="shrink-0 border-b border-border/70 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              {t.backups.pathBrowserDialog.nameColumn}
+            </div>
+            <ul
+              id="path-browser-list"
+              className="flex min-h-0 flex-1 basis-0 flex-col overflow-y-auto text-sm"
+            ></ul>
           </div>
         </div>
-      </dialog>
-
-      {/** Database picker (choose specific databases to back up) */}
-      <dialog data-aux-drawer
-        id="dialog-db-picker"
-        className="w-full max-w-md rounded-2xl border border-border bg-card p-0 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
-      >
-        <ModalNavbar
-          title={t.backups.dbPickerDialog.title}
-          closeId="db-picker-close"
-        />
-        <div data-aux-body>
-          <div className="db-picker-body flex min-h-0 flex-1 flex-col gap-2 px-5 py-3">
-            <div
-              id="db-picker-error"
-              role="alert"
-              className="hidden shrink-0 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            ></div>
-            <div
-              id="db-picker-list"
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto text-sm"
-            >
-              <p className="px-1 py-2 text-xs text-muted-foreground">
-                {t.backups.dbPickerDialog.loading}
-              </p>
-            </div>
-            <div className="flex shrink-0 gap-2 border-t border-border pt-3">
-              <button
-                type="button"
-                id="db-picker-retry"
-                className="hidden rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-accent"
-              >
-                {t.backups.dbPickerDialog.btnRetry??"Reintentar"}
-              </button>
-              <button
-                type="button"
-                id="db-picker-cancel"
-                className="flex-1 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-accent"
-              >
-                {t.backups.dbPickerDialog.btnCancel}
-              </button>
-              <button
-                type="button"
-                id="db-picker-select"
-                disabled
-                className="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {t.backups.dbPickerDialog.btnSelect}
-              </button>
-            </div>
-          </div>
+        <div data-aux-footer>
+          <p id="path-browser-count" aria-live="polite" className="mr-auto text-xs text-muted-foreground"></p>
+          <button
+            type="button"
+            id="path-browser-cancel"
+            className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-accent"
+          >
+            {t.backups.pathBrowserDialog.btnCancel}
+          </button>
+          <button
+            type="button"
+            id="path-browser-select"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          >
+            {t.backups.pathBrowserDialog.btnSelect}
+          </button>
         </div>
-
       </dialog>
 
       {/** Cloud storage create/edit dialog */}

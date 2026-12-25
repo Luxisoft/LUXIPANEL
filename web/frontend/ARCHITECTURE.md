@@ -42,7 +42,9 @@ src/
   que el drawer flotante). El antiguo Tablero (KPIs/widgets/atajos,
   `dashboard-v2.js`, namespace i18n `dashboard`) se eliminó el 2026-08-25;
   `pages/panel/assistant/index.astro` redirige a `/`. `lib/panel-routes.ts`
-  `pathIsAssistantView` incluye `/` para que los FABs se oculten en la home.
+  `pathIsAssistantView` incluye `/` para que el asistente flotante se oculte en la
+  home. La consola no tiene botón flotante global: se abre desde el chat o el menú
+  de módulos, y sus botones flotantes propios solo existen dentro de Terminal.
 - **`pages/panel/assistant/market.astro`** — entrada directa al Market. El
   middleware conserva la normalización `/panel/assistant/market` →
   `/assistant/market`, exige sesión y permiso `panel.assistant`, y reescribe
@@ -60,7 +62,7 @@ src/
 - **`pages/panel/<feature>/`** — una carpeta por módulo del backend:
   `files`, `terminal`, `dns`, `ssl`, `mail`, `firewall`, `backups`, `cron`,
   `monitor`, `clamav`, `hosting`, `webhooks`, `users`, `assistant`,
-  `openclaw`, `modules`, `repository-store`, `preferences`, `settings`,
+  `modules`, `repository-store`, `preferences`, `settings`,
   `docs`. Espejo de los módulos de `LUXIPANEL/backend`.
 - **`components/`** — `ui/` (design system), `layout/`, `auth/`,
   `panel-files/` (explorador, Monaco), `floating-terminal/` (terminal flotante).
@@ -80,30 +82,61 @@ acciones usan una fila de ancho completo que se adapta sin scroll horizontal.
 
 El frontend sirve el login y workspace del panel instalado. El backend autentica Linux y ejecuta operaciones locales o SSH directo. No configurar MANAGED_BY_LICENSE_SERVER ni un bridge central de LP. El control API KEY vincula servicios de cuenta mediante una clave con nombre; las funciones protegidas pueden exigir validación online. App móvil consume APIs directas; Desktop abre esta interfaz web en una vista aislada.
 
+## Accesos del asistente y de usuarios: 10 por página
+
+`AccessTab` separa «Últimas invocaciones» y «Aprobación automática» en pestañas y
+solo carga la que está abierta. Las invocaciones piden páginas de 10 a
+`GET /api/ai/audit` (`limit`, `offset`, `provider`); la respuesta incluye `total`
+y `providers`, así que los filtros no dependen de la página visible. La página
+anterior se conserva hasta recibir la nueva y las respuestas atrasadas se
+descartan. La aprobación automática llega completa con la configuración y se
+pagina en pantalla. Usuarios → Configuración → Accesos usa el mismo tamaño de
+página sobre los datos ya cargados, necesarios para el resumen y el CSV.
+
 ## Drawers de módulos: tablas y navegación
 
 Todas las vistas del registro y sus componentes internos omiten títulos de presentación que repiten el módulo o la
 pestaña seleccionada, junto con sus subtítulos genéricos. El nombre accesible se
-mantiene en `ModuleTopbar`; controles, avisos, instrucciones operativas y títulos
+mantiene en `ModuleShell`; controles, avisos, instrucciones operativas y títulos
 de tarjetas que distinguen funciones se conservan. Los contenedores sin título
 no reservan una fila vacía cuando sus acciones pasan al topbar. Esto incluye
 cabeceras h3/h4 y textos introductorios anidados en las pestañas; las etiquetas
 interactivas y el contenido funcional mantienen su significado.
 
 
-`ModuleTopbar`, compartido por `InternalModuleHost` y la revisión visual, mantiene
-una fila de 56 px con tres bloques permanentes: navegación 25%, búsqueda/filtros
-45% y acciones/estado/herramientas 30%. Los separadores y espacios vacíos se
-conservan al cambiar de pestaña. Cada bloque se mide de forma independiente y
-mantiene visibles los controles que caben; solo los sobrantes pasan al dropdown.
-El buscador se expande hasta los filtros o el botón de desbordamiento; sin buscador,
-los filtros de un campo reparten el ancho disponible del centro.
-Los hosts independientes conservan los nodos React/nativos y sus valores.
-El dropdown ordena los controles en una lista vertical con etiquetas y separadores.
-Los grupos visibles y el desplegable de navegación conservan Rubber Segment
-de React Bits. Los slots con `display:contents` no reciben indicadores propios;
-el indicador decorativo no participa en el cálculo del espacio.
-Cerrar permanece visible dentro del bloque derecho. En móvil sigue una sola fila.
+`ModuleShell`, compartido por `InternalModuleHost` y la revisión visual, da a todos
+los drawers de módulo el mismo esqueleto, en cualquier tamaño:
+
+- **Barra superior** (56 px): icono y título de la pestaña activa, y cerrar.
+- **Menú izquierdo** (`lxp-drawer-nav`): pestañas del módulo y, al final, su
+  configuración. En tablet y móvil (≤1024 px) no ocupa columna: `DrawerNav`
+  convierte ese mismo `<nav>` en un desplegable que abre un botón flotante abajo a
+  la derecha, sin duplicar entradas. Sin al menos dos opciones no hay botón.
+- **Cabecera del contenido**: búsqueda y filtros a la izquierda, acciones, estado y
+  herramientas a la derecha. Sin controles no ocupa espacio; lo que no cabe pasa al
+  desplegable de cada grupo.
+
+Los controles llegan por los mismos slots `data-module-header-*-slot`: las pestañas
+y acciones son proxies del nodo original y los campos nativos se trasladan y se
+restauran al ocultar el módulo. `module-icons.ts` da icono a las pestañas que no lo
+traen. Los slots con `display:contents` no reciben indicador Rubber propio.
+Archivos y Terminal conservan su diseño propio: en escritorio (>1024 px) no llevan
+menú izquierdo ni barra de título, y una sola barra reúne sus carpetas o sesiones,
+Configuración y cerrar. En tablet y móvil usan la barra y el botón flotante comunes.
+El cambio es solo CSS, sin remontar el módulo, y su interior no se normaliza. La bandeja y
+redactar no llevan menú: sus carpetas ya lo son, o son una sola tarea.
+Los drawers de configuración usan también `DrawerNav`, y `useDrawerSection`
+pone en su barra el nombre y el icono de la sección activa.
+
+En tablet y móvil (≤1024 px) las cajas decorativas pierden borde y relleno y las
+secciones se separan con una línea (`data-module-divided`, y las reglas generales de
+`modal-drawer.css` para diálogos). Conservan su caja los avisos, tarjetas
+seleccionables, zonas de soltar, código y tablas; `data-keep-box` la fuerza. Dentro
+de un drawer las columnas dependen del contenedor (`@xl:`), no de la pantalla.
+Revisión: `node scripts/qa-drawer-frame.mjs` (módulos) y
+`node scripts/qa-react-drawers.mjs` (asistente y chat), por módulos y nunca junto a
+una compilación.
+
 `DataTable.toolbarTargets` mantiene los destinos separados y el toolbar legado.
 Los controles nativos conservan su propiedad de scope y se restauran al ocultar
 el módulo.
@@ -313,7 +346,7 @@ Reglas adicionales:
   Si NO se agrega, el `.ts` no se compila y se sirve un `.js` viejo
   committed → confusión total al debuggear. Validar con
   `grep -c "INIT_COOLDOWN_MS" public/scripts/extracted/pages/panel/<mod>/index-script1.js`.
-- **Scripts pre-built sin `.ts` (clamav, openclaw)**: el `.js` está
+- **Scripts pre-built sin `.ts` (clamav)**: el `.js` está
   committed en `public/scripts/extracted/pages/panel/<mod>/`. Editar el
   `.js` directamente y copiar a `dist/client/`. NO agregar a
   `build-extracted.mjs` mientras no haya `.ts` fuente — esbuild fallaría.
@@ -439,7 +472,8 @@ completos en `frontend/src/components/floating-assistant/README.md` y
     `target.agentId = null` y `projectId = null` (conversación **NORMAL**,
     no ligada a un agente personalizado). Campos: `prompt`, `submit`
     (`"auto"` envía, `"prefill"` deja el texto cargado sin enviar),
-    `providerId?`, `origin`, `conversation:"new"`.
+    `origin`, `conversation:"new"`. `providerId?` se acepta por compatibilidad,
+    sin efecto: responde la IA elegida en el chat.
   - `"navigate"` — salta a una pestaña del Asistente (`tab` ∈
     `chat | market | agentes | providers | modules | stats | access`).
   - **Agentes IA → Market** presenta los perfiles reutilizables y sus asignaciones
@@ -634,8 +668,15 @@ La sesión se vincula al target y al chat de origen. Navegar también hacia un c
 La limpieza anterior usaba las dimensiones físicas del canvas mientras seguía activo el transform de devicePixelRatio. Con DPR inferior a 1 no borraba la franja inferior/derecha: los píxeles reaparecían al siguiente clic. click-sparks.ts borra ahora con transform identidad y restaura la escala de dibujo tanto en cada frame como al vencer el plazo. La regla [hidden] fuerza ocultar la capa y PanelLayout carga reactbits-kit con una nueva versión de caché. La regresión cubre DPR 0.5, 0.75, 1, 1.25 y 2, además de navegación, pérdida de foco y frames detenidos.
 
 
+### Selección única de IA (2026-12-22)
+`ChatTab` monta un solo `ChatPane` y `useAiSelection` guarda proveedor, modelo y razonamiento para todos los chats, proyectos y agentes. Cambiarlos no mueve el chat abierto, el borrador ni los adjuntos; si el guardado falla, vuelve el valor anterior y se avisa. El envío espera a que termine un cambio en curso. Abrir un chat o un agente no cambia la IA. `useConversationOptions` conserva por chat solo aprobación y velocidad. General, el editor de agentes, las plantillas de equipo y las tarjetas no repiten estos campos. `useProviderAvailability` solo vuelve a comprobar catálogos si cambian credenciales o transporte.
+
+### Selectores de proyecto y agente (2026-12-22)
+`useProjectPicker` es la única fuente del selector de proyecto. `ChatSidebar` lo muestra en el menú izquierdo, debajo de «Nuevo proyecto»; el chatbox ya no lo repite. Hasta 1024 px, `ChatNavbar` pone el selector de agentes en la fila de configuración e historial y el chatbox no muestra agente ni texto del proyecto. Donde no existe el menú o esa fila (vista incrustada o flotante), ambos siguen en el chatbox. `ContextSelect` es el desplegable común.
+En esa misma anchura los accesos a agentes forman una cuadrícula que crece hacia abajo y usa solo el scroll del chat; la bienvenida abre por arriba. El topbar ordena servidor, versiones (solo icono, con un punto si hay novedad), mensajes, notificaciones y buscar; el uso de CLI va en la fila siguiente.
+
 ### Selector de agente e historial por proyecto (2026-10-16)
-La barra de mensajes (`ChatMain` / `PromptBar`) ofrece los miembros efectivos ejecutables del proyecto seleccionado con el formato `[Puesto] Nombre`, usando cargo/rol contextual cuando existe. Seleccionar un miembro inicia un chat nuevo con su proveedor/configuración, conserva el proyecto o subproyecto y el borrador sin enviar (incluidos adjuntos en memoria), y filtra el historial por ese agente. La opción «Todos los agentes» conserva su etiqueta, inicia un chat sin agente y muestra únicamente conversaciones sin agente asignado. Abrir una conversación existente conserva su agente y contexto; los botones de nuevo chat del lateral verifican la pertenencia y capacidad en el proyecto de destino antes de conservar el miembro seleccionado.
+La barra de mensajes (`ChatMain` / `PromptBar`) ofrece los miembros efectivos ejecutables del proyecto seleccionado con el formato `[Puesto] Nombre`, usando cargo/rol contextual cuando existe. Seleccionar un miembro inicia un chat nuevo con ese miembro sobre la IA elegida en el chat, conserva el proyecto o subproyecto y el borrador sin enviar (incluidos adjuntos en memoria), y filtra el historial por ese agente. La opción «Todos los agentes» conserva su etiqueta, inicia un chat sin agente y muestra únicamente conversaciones sin agente asignado. Abrir una conversación existente conserva su agente y contexto; los botones de nuevo chat del lateral verifican la pertenencia y capacidad en el proyecto de destino antes de conservar el miembro seleccionado.
 `ChatSidebar` conserva `SelectedProjectConvos`: carpetas de subproyectos y conversaciones anidadas, sin desplegables por agente. `project-history` aplica proyecto, agente y búsqueda a todos los cursores y contadores, en todos los proveedores; sin miembro seleccionado envía `withAgent=false`, también dentro de proyectos. Con un filtro, solo aparecen ramas con coincidencias (también las pendientes de paginar); sin filtro se conserva el árbol completo. Los buzones antiguos sin proyecto solo se muestran para el agente seleccionado bajo la única raíz propietaria del equipo, sin modificar los datos guardados. Un cambio de servidor, sesión, equipo o filtro invalida resultados y respuestas pendientes; tampoco se reinsertan metadatos de un chat abierto fuera del ámbito.
 `TurnView` conserva las tareas, identidad y aprobaciones del chat. Las herramientas API comparten una única consola plegada, con el mismo bloque compacto de progreso que las ejecuciones CLI. Mientras trabaja, los mensajes públicos de avance se muestran en `ThoughtLine`; al terminar se conserva la respuesta completa. Los detalles de herramientas y avisos automáticos se pueden desplegar, y los errores y permisos siguen accesibles. La etiqueta API/CLI refleja el modo real de ejecución. Las herramientas anidadas de una consola CLI no se duplican. La misma vista se utiliza en el chat principal y en el asistente flotante.
 
@@ -762,9 +803,8 @@ Las pestañas mixtas limitan el modo de tabla a su propio viewport; las tarjetas
 formularios hermanos conservan borde y relleno. Las pestañas puramente tabulares
 siguen a ancho completo. QA con cuerpo real: `--spacing-audit`.
 
-Archivos conserva su presentación anterior completa: topbar propio, buscador en
-el cuerpo, árbol, pestañas y diálogos originales. No participa en los tres bloques
-del topbar ni en `ModuleContent` y la normalización de tarjetas y espacios.
+Archivos conserva por dentro su buscador, árbol, pestañas y diálogos originales.
+No participa en `ModuleContent` ni en la normalización de tarjetas y espacios.
 
 La revisión de contenido `--content-review` recorre todas las vistas y paneles
 semánticos del cuerpo, guarda capturas y un informe en `.cache`, y comprueba
@@ -776,9 +816,10 @@ de código junto a tablas también determinan una pestaña mixta; los grupos de
 botones no se usan como tarjeta exterior. Los wrappers de pestañas trasladadas al
 topbar se colapsan sin alterar los nodos ni sus listeners.
 
-Module configuration drawers are separate from main module drawers. Preserve
-their original navigation, responsive menu labels, titles and spacing. Main
-topbar/content normalization must exclude `dialog`, `[data-lxp-module-settings]`
+Module configuration drawers use the same frame: `DrawerNav` (left menu; a floating
+button with a dropdown at 1024 px and below) and the active section in the title bar.
+Never write the `<nav>` by hand: leave room for the button at the end of the scroll. Keep their IDs, events and responsive labels.
+Main content normalization must exclude `dialog`, `[data-lxp-module-settings]`
 and `[data-view-settings-modal]`, including portalled React settings. Shared
 auxiliary drawer padding must not affect module settings. Validate settings
 separately with `scripts/qa-module-drawers.mjs --settings-audit` and
@@ -789,11 +830,11 @@ submenú mantiene estado seleccionado o `aria-current`, aunque su drawer esté
 abierto. La carga inicial SSR y la reconstrucción de módulos instalados conservan
 este comportamiento en escritorio y móvil; hover y foco siguen disponibles.
 
-Files and Terminal have their own complete presentation. Keep their original
-headers, edge-to-edge workspaces, live tab controls and mobile navigation. They
-must never use the three shared topbar blocks, ModuleContent cards, spacing
-normalization or individual native-control extraction. Use hasOwnModuleLayout
-for these exclusions; preserve configuration drawer isolation as well.
+Files and Terminal have no title bar or left menu on desktop: one bar holds their
+tabs, settings and close. Tablet and phone use the shared frame. Keep their edge-to-edge
+workspaces, live tab controls and mobile navigation. They must never use
+ModuleContent cards, spacing normalization or individual native-control
+extraction. Use hasOwnModuleLayout for these exclusions.
 
 Las nuevas sesiones de Terminal usan el directorio predeterminado del servidor,
 sin heredar la carpeta activa ni rutas guardadas de Files. Navegar por Files no

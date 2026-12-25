@@ -15,7 +15,7 @@
  * pide re-medición global (su propio layout cambió).
  */
 import React, { useCallback, useEffect, useRef } from "react";
-import { Dimensions, Keyboard, Platform, View, type StyleProp, type ViewStyle } from "react-native";
+import { Dimensions, Keyboard, Platform, View, type StyleProp, type ViewStyle, type ViewInstance } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { bindSurface, subscribeSurfaceMeasure, unbindSurface } from "./surface-registry";
 
@@ -33,7 +33,7 @@ export function SessionSurfaceTarget({
   active?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const viewRef = useRef<View | null>(null);
+  const viewRef = useRef<ViewInstance | null>(null);
   // Vivo mientras la pantalla está enfocada Y la pestaña activa: gate de publish.
   const publishableRef = useRef(false);
   const rafRef = useRef<number | null>(null);

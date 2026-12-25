@@ -133,7 +133,6 @@ export default function FloatingAssistantDrawer({ locale }: { locale: string }) 
         requestId: entry.requestId,
         prompt,
         submit: entry.request.kind === "prompt" ? entry.request.submit : "prefill",
-        providerId: entry.request.kind === "prompt" ? entry.request.providerId ?? null : null,
         serverEntries: entry.request.kind === "prompt" ? entry.request.serverEntries : undefined,
       });
       setOpen(true);
@@ -270,14 +269,13 @@ export default function FloatingAssistantDrawer({ locale }: { locale: string }) 
         denyWithToast("disabled");
         return;
       }
-      const detail = (ev as CustomEvent<{ prompt?: string; autoSend?: boolean; newChat?: boolean; provider?: string }>).detail;
+      const detail = (ev as CustomEvent<{ prompt?: string; autoSend?: boolean; newChat?: boolean }>).detail;
       const prompt = (detail?.prompt ?? "").trim();
       if (!prompt) return;
       setSeed((prev) => ({
         text: prompt,
         autoSend: !!detail?.autoSend,
         newChat: !!detail?.newChat,
-        provider: detail?.provider ?? null,
         nonce: (prev?.nonce ?? 0) + 1,
       }));
       requestOpen("chat");

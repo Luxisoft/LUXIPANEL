@@ -31,9 +31,6 @@ const assistantPart3 = {
     "backup.list_jobs": {
       "title": "Список настроенных резервных копий"
     },
-    "bitninja.status": {
-      "title": "Статус BitNinja"
-    },
     "cloudflare.status": {
       "title": "Статус Cloudflare"
     },
@@ -340,12 +337,6 @@ const assistantPart3 = {
     "obsidian.sync_containers": {
       "title": "Синхронизировать контейнеры контекста"
     },
-    "openclaw.config": {
-      "title": "Конфигурация OpenClaw"
-    },
-    "openclaw.test_connection": {
-      "title": "Проверить подключение OpenClaw"
-    },
     "security-audit.last_report": {
       "title": "Последний отчёт аудита"
     },
@@ -529,6 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "Медиа",
     "attachToChat": "Прикрепить к чату",
     "uploadToChat": "Загрузить файлы в чат",
+    "uploadHint": "Перетащите их сюда или выберите источник",
     "attachFailed": "Не удалось прикрепить файл к чату."
   },
   "teamBoard": {
@@ -586,8 +578,6 @@ const assistantPart3 = {
   "agentInfo": {
     "roleLabel": "Роль",
     "roleTooltip": "Роль агента: {role}",
-    "providerLabel": "Провайдер",
-    "providerModelTooltip": "Провайдер {provider} · Модель {model}",
     "projectLabel": "Проект",
     "projectTooltip": "Проект: {project}"
   },

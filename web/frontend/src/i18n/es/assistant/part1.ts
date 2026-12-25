@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "Revisa uso de tokens, almacenamiento e historial.",
       "servers": "Gestiona los servidores registrados a los que puede conectarse el asistente.",
       "access": "Controla accesos rápidos y permisos disponibles por proveedor.",
-      "general": "Preferencias generales: pestañas por defecto y proveedor/modelo de los chats nuevos."
-    },
-    "general": {
-      "defaultProviderTitle": "Proveedor por defecto",
-      "defaultProviderDescription": "Proveedor con el que abren los chats nuevos sueltos y de proyecto.",
-      "defaultEffortTitle": "Razonamiento por defecto",
-      "defaultEffortDescription": "Nivel inicial en chats nuevos. Auto permite la selección automática.",
-      "savePreferenceError": "No se pudo guardar la preferencia. Inténtalo de nuevo.",
-      "defaultModelTitle": "Modelo por defecto",
-      "defaultModelDescription": "Modelo inicial del composer en chats nuevos. Auto deja que el router elija por turno.",
-      "useActiveProvider": "Usar proveedor activo",
-      "autoModel": "Auto"
+      "general": "Preferencias generales y pestañas por defecto."
     },
     "graphCard": {
       "label": "Grafo de código",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "Esta pregunta no llegó a enviarse. Revísala y envíala de nuevo.",
     "agentShortcuts": {
       "heading": "Agentes del proyecto",
       "description": "Selecciona un agente para conversar o escribe tu mensaje abajo.",
@@ -188,30 +178,22 @@ const assistantPart1 = {
     "typeMessage": "Escribe tu mensaje abajo.",
     "typeMessageAttach": "Escribe tu mensaje abajo · puedes adjuntar archivos con 📎.",
     "attachmentModal": {
-      "titleMenu": "Adjuntar archivo",
       "titleServer": "Seleccionar desde el servidor",
-      "menuDescription": "Elige si quieres subir un archivo desde tu equipo o buscarlo en el servidor conectado.",
       "serverDescription": "Explora el servidor y selecciona uno o varios archivos compatibles con {provider}{modelSuffix}.",
       "close": "Cerrar",
       "allowedFormats": "Formatos permitidos: {formats}.",
       "fromComputerTitle": "Subir desde tu equipo",
-      "fromComputerDescription": "Abre el selector local y adjunta archivos desde tu dispositivo.",
       "fromServerTitle": "Elegir desde el servidor",
-      "fromServerDescription": "Navega carpetas, filtra resultados y selecciona uno o varios archivos.",
-      "back": "Volver",
       "upFolder": "Subir carpeta",
       "searchPlaceholder": "Buscar archivo o carpeta…",
       "selectedCount": "{count} seleccionado(s)",
-      "modeLabel": "Modo {mode}",
       "nameColumn": "Nombre",
       "selectColumn": "Seleccionar",
       "loading": "Cargando…",
-      "emptyFolder": "No hay resultados en esta carpeta.",
-      "unsupportedMime": "No compatible con este proveedor",
+      "emptyFolder": "No hay carpetas ni archivos compatibles.",
       "open": "Abrir",
       "choose": "Elegir",
       "footerServer": "Puedes seleccionar varios archivos antes de adjuntar.",
-      "footerMenu": "La selección se agregará al composer actual.",
       "cancel": "Cancelar",
       "attaching": "Adjuntando…",
       "attach": "Adjuntar {count}",
@@ -319,6 +301,7 @@ const assistantPart1 = {
     "pagerPrev": "Página anterior",
     "pagerNext": "Página siguiente",
     "sttStop": "Detener dictado",
+    "aiSelectionSaveError": "No se pudo guardar la IA elegida. Inténtalo de nuevo.",
     "sttStart": "Dictar por voz",
     "cancelAudio": "Cancelar audio",
     "sendAudio": "Enviar audio",

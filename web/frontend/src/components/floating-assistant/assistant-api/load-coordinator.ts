@@ -57,5 +57,5 @@ export function shareAssistantReads<T extends object>(client: T, group: string):
 export const runAssistantRepair = coordinator.repair;
 if (typeof window !== "undefined") {
   for (const event of ["luxipanel:target-changed", "luxipanel:logout", "luxipanel:session-ended", "luxipanel:session-started", "luxipanel:permissions-changed"]) window.addEventListener(event, coordinator.reset);
-  for (const event of ["lxp:assistant:agents-updated", "lxp:assistant:projects-updated", "lxp:assistant:connectors-updated", "lxp:assistant:conversations-updated"]) window.addEventListener(event, coordinator.invalidate);
+  for (const event of ["lxp:assistant:agents-updated", "lxp:assistant:projects-updated", "lxp:assistant:conversations-updated"]) window.addEventListener(event, coordinator.invalidate);
 }

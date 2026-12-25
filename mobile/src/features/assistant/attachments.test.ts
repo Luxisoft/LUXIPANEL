@@ -27,6 +27,8 @@ vi.mock("expo-clipboard", () => ({
 import { MAX_ATTACHMENT_BASE64 } from "./attachment-limits";
 import { guessMime, pickDocuments, readClipboardImage } from "./attachments";
 
+const TYPES = ["image/png", "application/pdf", "text/plain"];
+
 beforeEach(() => {
   vi.clearAllMocks();
   readAsStringAsync.mockResolvedValue("QUJD");
@@ -38,7 +40,7 @@ describe("guessMime", () => {
     expect(guessMime("foto.PNG")).toBe("image/png");
     expect(guessMime("a.jpeg")).toBe("image/jpeg");
     expect(guessMime("informe.pdf")).toBe("application/pdf");
-    expect(guessMime("notas.md")).toBe("text/plain");
+    expect(guessMime("notas.md")).toBe("text/markdown");
     expect(guessMime("raro.xyz")).toBe("application/octet-stream");
     expect(guessMime("sin-extension")).toBe("application/octet-stream");
   });
@@ -50,7 +52,7 @@ describe("pickDocuments", () => {
       canceled: false,
       assets: [{ name: "foto.png", uri: "file:///cache/foto.png", mimeType: "image/png", size: 1024 }],
     });
-    const res = await pickDocuments();
+    const res = await pickDocuments(TYPES);
     expect(res).toMatchObject({ oversize: false, failed: false });
     expect(res.attachments).toEqual([
       { name: "foto.png", dataBase64: "QUJD", mime: "image/png", localUri: "file:///cache/foto.png" },
@@ -65,15 +67,31 @@ describe("pickDocuments", () => {
     getDocumentAsync.mockResolvedValue({
       canceled: false,
       assets: [
-        { name: "gigante.bin", uri: "file:///cache/gigante.bin", size: big },
+        { name: "gigante.pdf", uri: "file:///cache/gigante.pdf", size: big },
         { name: "ok.txt", uri: "file:///cache/ok.txt", mimeType: "text/plain", size: 10 },
       ],
     });
-    const res = await pickDocuments();
+    const res = await pickDocuments(TYPES);
     expect(res.oversize).toBe(true);
     expect(res.attachments.map((a) => a.name)).toEqual(["ok.txt"]);
     expect(readAsStringAsync).toHaveBeenCalledTimes(1);
-    expect(deleteAsync).toHaveBeenCalledExactlyOnceWith("file:///cache/gigante.bin", { idempotent: true });
+    expect(deleteAsync).toHaveBeenCalledExactlyOnceWith("file:///cache/gigante.pdf", { idempotent: true });
+  });
+
+  it("ofrece solo los tipos admitidos y descarta el resto sin leerlo", async () => {
+    getDocumentAsync.mockResolvedValue({
+      canceled: false,
+      assets: [
+        { name: "video.mp4", uri: "file:///cache/video.mp4", mimeType: "video/mp4", size: 10 },
+        // Algunos proveedores de archivos declaran un tipo genérico.
+        { name: "informe.pdf", uri: "file:///cache/informe.pdf", mimeType: "application/octet-stream", size: 10 },
+      ],
+    });
+    const res = await pickDocuments(TYPES);
+    expect(getDocumentAsync).toHaveBeenCalledWith(expect.objectContaining({ type: TYPES, multiple: true }));
+    expect(res).toMatchObject({ unsupported: true, attachments: [{ name: "informe.pdf", mime: "application/pdf" }] });
+    expect(readAsStringAsync).toHaveBeenCalledTimes(1);
+    expect(deleteAsync).toHaveBeenCalledExactlyOnceWith("file:///cache/video.mp4", { idempotent: true });
   });
 
   it("borra el temporal del archivo ilegible y conserva el resto", async () => {
@@ -83,14 +101,14 @@ describe("pickDocuments", () => {
     getDocumentAsync.mockResolvedValue({
       canceled: false,
       assets: [
-        { name: "roto.bin", uri: "file:///cache/roto.bin", size: 10 },
+        { name: "roto.pdf", uri: "file:///cache/roto.pdf", size: 10 },
         { name: "ok.txt", uri: "file:///cache/ok.txt", size: 10 },
       ],
     });
-    const res = await pickDocuments();
+    const res = await pickDocuments(TYPES);
     expect(res.failed).toBe(true);
     expect(res.attachments.map((a) => a.name)).toEqual(["ok.txt"]);
-    expect(deleteAsync).toHaveBeenCalledExactlyOnceWith("file:///cache/roto.bin", { idempotent: true });
+    expect(deleteAsync).toHaveBeenCalledExactlyOnceWith("file:///cache/roto.pdf", { idempotent: true });
   });
 
   it("un borrado que falla no tumba el pick", async () => {
@@ -98,20 +116,20 @@ describe("pickDocuments", () => {
     readAsStringAsync.mockRejectedValueOnce(new Error("EACCES"));
     getDocumentAsync.mockResolvedValue({
       canceled: false,
-      assets: [{ name: "roto.bin", uri: "file:///cache/roto.bin", size: 10 }],
+      assets: [{ name: "roto.pdf", uri: "file:///cache/roto.pdf", size: 10 }],
     });
-    await expect(pickDocuments()).resolves.toMatchObject({ attachments: [], failed: true });
+    await expect(pickDocuments(TYPES)).resolves.toMatchObject({ attachments: [], failed: true });
   });
 
   it("cancelar no adjunta ni borra nada", async () => {
     getDocumentAsync.mockResolvedValue({ canceled: true });
-    expect(await pickDocuments()).toEqual({ attachments: [], oversize: false, failed: false });
+    expect(await pickDocuments(TYPES)).toEqual({ attachments: [], oversize: false, failed: false, unsupported: false });
     expect(deleteAsync).not.toHaveBeenCalled();
   });
 
   it("el picker que revienta se reporta como fallo, no como excepción", async () => {
     getDocumentAsync.mockRejectedValue(new Error("boom"));
-    expect(await pickDocuments()).toEqual({ attachments: [], oversize: false, failed: true });
+    expect(await pickDocuments(TYPES)).toEqual({ attachments: [], oversize: false, failed: true, unsupported: false });
   });
 });
 

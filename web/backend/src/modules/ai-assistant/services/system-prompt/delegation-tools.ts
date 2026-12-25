@@ -13,6 +13,7 @@ import type { Executor } from "../../../../shared/executor/index.js";
 import type { SessionUser } from "../../../../shared/types/index.js";
 import type { AssistantAgent } from "../../models/assistant-agent.types.js";
 import { assistantConfigRepository } from "../../repositories/assistant-config.repository.js";
+import { resolveSelectedAi } from "../../models/assistant-config.types.js";
 import { conversationsRepository } from "../../repositories/conversations.repository.js";
 import type { AgentTool } from "../../../../shared/agent-capability/index.js";
 import { MAX_DELEGATION_DEPTH } from "../agent-targets.js";
@@ -64,7 +65,7 @@ export function buildDelegateTool(ctx: {
     title: "Delegar a otro agente",
     description:
       "Delegate a self-contained task to one of YOUR subordinate or connected agents and get a compact TOON result back. " +
-      "Use it to coordinate work: each target agent runs with its own role, system prompt, tools and provider, then returns TOON with kind, summary, data and refs with only new facts. " +
+      "Use it to coordinate work: each target agent runs with its own role, system prompt and tools, then returns TOON with kind, summary, data and refs with only new facts. " +
       "Only the agent ids listed in your system prompt under 'Agentes a los que puedes delegar' are valid. The delegate cannot ask the user interactively.",
     kind: "action",
     dangerous: false,
@@ -106,7 +107,6 @@ export function buildDelegateTool(ctx: {
           projectId: ctx.projectId ?? undefined,
           withContext: false,
           delegationDepth: depth + 1,
-          ...(config.defaultChatEffort ? { effort: config.defaultChatEffort } : {}),
           signal: subSignal,
           ...(ctx.forcedCwd ? { forcedCwd: ctx.forcedCwd } : {}),
           ...(ctx.approvalModeOverride ? { approvalModeOverride: ctx.approvalModeOverride } : {}),
@@ -120,11 +120,12 @@ export function buildDelegateTool(ctx: {
           if (!executor || !target) throw new Error("El agente ya terminó, pero no se pudo guardar su informe extenso. No repitas la tarea; verifica el resultado antes de continuar.");
           // Save complete evidence BEFORE emitting a compact reference. No AI
           // summarizer, silent slicing, extra execution or background delivery.
-          const meta = await conversationsRepository.create(executor, target.providerId, task, ctx.projectId ?? null, targetId);
+          const { provider } = resolveSelectedAi(config);
+          const meta = await conversationsRepository.create(executor, provider, task, ctx.projectId ?? null, targetId);
           const conversationId = String(meta.id);
           await conversationsRepository.appendMessages(executor, conversationId, [
-            { role: "user", content: taskText, provider: target.providerId, auto: true, ts: new Date().toISOString() },
-            { role: "assistant", content: answer, provider: target.providerId, ts: new Date().toISOString() },
+            { role: "user", content: taskText, provider, auto: true, ts: new Date().toISOString() },
+            { role: "assistant", content: answer, provider, ts: new Date().toISOString() },
           ]);
           report = coordinationEnvelope(answer, "result", { from: targetId }, { conversationId });
         }

@@ -164,10 +164,30 @@ describe('login method selection', () => {
   password.checked = true; enforceAtLeastOneMethod(); expect(passkey.disabled).toBe(false);
   passkey.checked = false; enforceAtLeastOneMethod(); expect(password.disabled).toBe(true); expect(passkey.disabled).toBe(false);
  });
+ it('does not let QR replace the last method that opens a first session', async () => {
+  const {enforceAtLeastOneMethod} = await import('./security');
+  document.body.insertAdjacentHTML('beforeend', '<input type="checkbox" id="s-login-allow-qr" checked>');
+  const [password] = checks(); password.checked = true; enforceAtLeastOneMethod();
+  expect(password.disabled).toBe(true);
+  expect((document.getElementById('s-login-allow-qr') as HTMLInputElement).disabled).toBe(false);
+ });
  it('restores only the last unchecked method without enabling the others', async () => {
   const {enforceAtLeastOneMethod} = await import('./security'); const passkey = checks()[1];
   passkey.addEventListener('change', enforceAtLeastOneMethod); passkey.dispatchEvent(new Event('change'));
   expect(checks().map(c => c.checked)).toEqual([false, true, false]); expect(passkey.disabled).toBe(true);
   expect(document.getElementById('login-methods-warning')?.classList.contains('hidden')).toBe(false);
+ });
+ it('paints the hCaptcha card like the other credential cards',async()=>{
+  document.body.innerHTML='<div id="cred-card-hcaptcha"><p class="cred-state text-muted-foreground"></p><span id="cred-hcaptcha-status" class="cred-badge"></span><p id="cred-hcaptcha-secret-hint" class="hidden"></p></div>';
+  const {setHcaptchaSecretConfigured}=await import('./security');
+  const state=document.querySelector('.cred-state')!,badge=document.querySelector('.cred-badge')!,hint=document.getElementById('cred-hcaptcha-secret-hint')!;
+  setHcaptchaSecretConfigured(true);
+  expect([state.textContent,badge.textContent?.trim()]).toEqual(['Configured','Configured']);
+  expect(state.classList.contains('text-emerald-600')&&badge.classList.contains('text-emerald-600')).toBe(true);
+  expect(hint.classList.contains('hidden')).toBe(false);
+  setHcaptchaSecretConfigured(false);
+  expect([state.textContent,badge.textContent?.trim()]).toEqual(['Not configured','Not configured']);
+  expect(badge.matches('.cred-badge.text-muted-foreground')).toBe(true);
+  expect(hint.classList.contains('hidden')).toBe(true);
  });
 });

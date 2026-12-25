@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 // Credentials tab — DOM binding for all card variants (token / managed /
-// storage / connector) and per-card Configurar/Ayuda sub-tabs.
+// storage) and per-card Configurar/Ayuda sub-tabs.
 import { highlightBorderTabs, setPaneVisibilityByData, tabDirectionOf } from "/scripts/extracted/lib/tabs.js";
 import { clearTokenCard, saveTokenCard, testTokenCard, wireManagedCard } from "./cred-token-cards";
-import { clearStorageCard, connectConnector, disconnectConnector, saveStorageCard } from "./cred-provider-cards";
+import { clearStorageCard, saveStorageCard } from "./cred-provider-cards";
 
 // ── binding + carga perezosa ─────────────────────────────────────────────────
 // E-03: mismo cuerpo que `setHostingTab` (hosting/index-script1); compartido en
@@ -73,12 +73,5 @@ export function bindCards() {
         if (icon) icon.className = `ti ${show ? "ti-eye-off" : "ti-eye"} text-base`;
       });
     }
-  });
-  // Office connector cards (Google Drive / OneDrive / Dropbox / Notion).
-  root.querySelectorAll<HTMLElement>("[data-cred-connector]").forEach((card) => {
-    if (card.dataset.credBound === "1") return;
-    card.dataset.credBound = "1";
-    card.querySelector<HTMLButtonElement>(".cred-connect")?.addEventListener("click", () => void connectConnector(card));
-    card.querySelector<HTMLButtonElement>(".cred-disconnect")?.addEventListener("click", () => void disconnectConnector(card));
   });
 }

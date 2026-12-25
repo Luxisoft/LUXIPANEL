@@ -18,19 +18,28 @@ const firewall = {
     "btnInstallScanner": "Установить",
     "scanProgress": "Прогресс сканирования",
     "scanAi": "Анализ ИИ: 0%",
-    "noReports": "Нет завершённых аудитов. Запустите новый, чтобы начать."
+    "noReports": "Нет завершённых аудитов. Запустите новый, чтобы начать.",
+    "scannerInstalled": "Установлен",
+    "scannerMissing": "Не установлен",
+    "scannerUnknown": "Не удалось проверить"
   },
   "ufwRules": {
     "title": "Правила UFW",
     "btnNewRule": "Новое правило",
-    "loading": "Загрузка правил...",
     "btnAllowCloudflare": "Разрешить Cloudflare",
-    "searchLabel": "Поиск правила",
     "searchPlaceholder": "Поиск порта, IP или комментария…"
   },
   "fail2ban": {
     "btnBanIp": "Заблокировать IP",
-    "loading": "Загрузка jail-ов..."
+    "missingTitle": "Fail2ban не установлен",
+    "missingDescription": "Блокирует IP с многократными неудачными входами. Установите его, чтобы защитить этот сервер.",
+    "stoppedTitle": "Fail2ban остановлен",
+    "stoppedDescription": "Пока он не запущен, IP не блокируются.",
+    "errorTitle": "Не удалось получить состояние Fail2ban",
+    "btnStart": "Запустить",
+    "starting": "Запуск Fail2ban…",
+    "started": "Fail2ban работает.",
+    "installing": "Установка Fail2ban… это может занять несколько минут."
   },
   "ruleDialog": {
     "title": "Новое правило UFW",
@@ -47,7 +56,8 @@ const firewall = {
     "labelComment": "Комментарий (необязательно)",
     "placeholderComment": "Входящий SMTP",
     "btnCancel": "Отмена",
-    "btnAdd": "Добавить правило"
+    "btnAdd": "Добавить правило",
+    "portHint": "Пусто: все порты для этого IP."
   },
   "banDialog": {
     "title": "Заблокировать IP вручную",
@@ -74,8 +84,6 @@ const firewall = {
   "labels": {
     "active": "Активен",
     "inactive": "Неактивен",
-    "bannedCount": "{count} заблокировано",
-    "moreIps": "+{n} ещё",
     "installingText": "Установка UFW и Fail2ban… это может занять несколько минут.",
     "installSuccessText": "Фаервол успешно установлен.",
     "cfEdgeBlockQuestion": "Заблокировать {ip} также на уровне Cloudflare?",
@@ -88,19 +96,15 @@ const firewall = {
     "recommendations": "Рекомендации",
     "findingsTitle": "Результаты ({n})",
     "moreFindingsCount": "+{n} ещё",
-    "from": "от",
-    "any": "любой",
-    "scanBitNinjaProgress": "BitNinja: {pct}%",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%"
   },
   "empty": {
-    "noRules": "Нет правил",
     "noJails": "Нет активных jail"
   },
   "actions": {
-    "unban": "Разбанить",
+    "unban": "Разблокировать",
     "blockInCloudflare": "Заблокировать в Cloudflare",
     "dismiss": "Закрыть"
   },
@@ -112,7 +116,9 @@ const firewall = {
     "disableFwBtn": "Да, отключить",
     "cfAllowMsg": "Будут добавлены правила UFW для разрешения 80/443 с официальных диапазонов Cloudflare. Продолжить?",
     "cfAllowTitle": "Разрешить IP Cloudflare",
-    "cfAllowBtn": "Продолжить"
+    "cfAllowBtn": "Продолжить",
+    "sshWarning": "Это затрагивает доступ по SSH: вы можете потерять связь с сервером.",
+    "unbanMsg": "Разблокировать {ip} в {jail}?"
   },
   "toasts": {
     "ruleDeleted": "Правило удалено",
@@ -136,24 +142,22 @@ const firewall = {
     "reportOf": "Отчёт от {date}"
   },
   "errors": {
-    "addRule": "Ошибка добавления правила"
+    "addRule": "Ошибка добавления правила",
+    "portOrIp": "Укажите порт или исходный IP.",
+    "rangeProtocol": "Для диапазона портов выберите TCP или UDP."
   },
   "runtime": {
     "statusError": "Не удалось проверить состояние",
     "rulesLoadError": "Не удалось загрузить правила.",
-    "noMatchingRules": "Нет правил, соответствующих фильтру.",
     "loggingSaved": "Уровень журналирования сохранён.",
     "loggingSaveError": "Не удалось сохранить уровень журналирования."
   },
   "settingsUi": {
-    "rulesView": "Просмотр правил",
     "ufwLog": "Журнал UFW",
     "related": "Связанные",
     "title": "Настройки брандмауэра",
-    "description": "Личные фильтры и журнал UFW активного сервера.",
+    "description": "Журнал UFW активного сервера и связанные модули.",
     "sectionsLabel": "Разделы настроек брандмауэра",
-    "showActions": "Показать действия",
-    "all": "Все",
     "limit": "Ограничить",
     "serverSettingHint": "Этот параметр меняет конфигурацию активного сервера.",
     "logLevel": "Уровень журналирования",
@@ -164,6 +168,23 @@ const firewall = {
     "full": "Полный",
     "saveLevel": "Сохранить уровень",
     "relatedModules": "Связанные модули"
+  },
+  "table": {
+    "number": "№",
+    "source": "Источник",
+    "direction": "Направление",
+    "comment": "Комментарий",
+    "in": "Входящее",
+    "out": "Исходящее",
+    "forward": "Пересылка",
+    "all": "Все",
+    "blockedIps": "Заблокированные IP",
+    "jails": "Группы блокировки",
+    "searchIp": "Поиск IP…",
+    "searchJail": "Поиск группы…",
+    "bannedNow": "Заблокировано сейчас",
+    "bannedTotal": "Всего заблокировано",
+    "failed": "Неудачные попытки"
   }
 } as const;
 

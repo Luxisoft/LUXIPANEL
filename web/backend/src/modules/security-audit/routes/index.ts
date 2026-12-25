@@ -16,9 +16,8 @@ router.use(requireModule("firewall"));
 
 router.post("/start", csrfProtection, auditController.start);
 router.get("/scanners", auditController.scannersStatus);
-// Installing a scanner runs privileged (sudo) package installs — and for
-// BitNinja `sudo bash <remote script>`. That is root-equivalent execution, so
-// gate it on admin (parity with modules/sudo), not merely firewall access.
+// Installing a scanner runs privileged (sudo) package installs.
+// That is root-equivalent execution, so gate it on admin (parity with modules/sudo), not merely firewall access.
 router.post("/scanners/:name/install", requireModule("admin"), csrfProtection, auditController.installScanner);
 router.get("/reports", auditController.listReports);
 router.get("/report/:id", auditController.getReport);

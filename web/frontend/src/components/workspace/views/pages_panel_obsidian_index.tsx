@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/obsidian/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -45,8 +46,7 @@ export default function pages_panel_obsidian_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav
-                className="flex w-14 shrink-0 flex-col gap-1 border-r border-border bg-muted/20 p-2 @xl:w-48"
+              <DrawerNav
                 aria-label={ui.settingsTitle}
               >
                 <button
@@ -95,7 +95,7 @@ export default function pages_panel_obsidian_index(props: any) {
                     </button>
                   </Fragment>
                 )}
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-4 py-5 @xl:px-7">
                 <section
                   data-obs-settings-panel="appearance"
@@ -389,7 +389,7 @@ export default function pages_panel_obsidian_index(props: any) {
 
           <section
             id="obs-editor-pane"
-            className="hidden min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card lg:flex"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card max-lg:hidden!"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-2">

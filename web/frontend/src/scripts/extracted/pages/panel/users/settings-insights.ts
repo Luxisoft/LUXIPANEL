@@ -50,6 +50,13 @@ export function summarizeVisibleUsers(users: VisibleUser[], sessions: Record<str
   };
 }
 
+/** Ten accesses at a time; a page that no longer exists falls back to the last. */
+export function accessPageOf(rows: AccessRow[], page: number, size = 10) {
+  const pageCount = Math.max(1, Math.ceil(rows.length / size));
+  const current = Math.min(Math.max(0, page), pageCount - 1);
+  return { page: current, pageCount, rows: rows.slice(current * size, (current + 1) * size) };
+}
+
 /** Quote CSV cells and neutralize spreadsheet formulas in user-controlled text. */
 export function csvCell(value: unknown): string {
   const raw = String(value ?? "");

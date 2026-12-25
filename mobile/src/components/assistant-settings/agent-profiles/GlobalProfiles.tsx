@@ -58,7 +58,7 @@ export function GlobalProfiles({ panelId, token, locale, mode, projects, modules
   return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={{ padding: 14, gap: 14 }} keyboardShouldPersistTaps="handled">
       <Text style={[text, { fontSize: 18, fontWeight: "600" }]}>{mode === "bazaar" ? t.bazaar : t.mine}</Text><Text style={muted}>{t.intro}</Text>
-      <Input accessibilityLabel={t.search} placeholder={t.search} value={query} onChangeText={setQuery} />
+      <Input draft={false} accessibilityLabel={t.search} placeholder={t.search} value={query} onChangeText={setQuery} />
       <Select accessibilityLabel={t.choose} placeholder={t.choose} value={selected} onChange={setSelected} options={projects.map(p => ({ value: p.id, label: p.title }))} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button label={t.retry} disabled={busy} onPress={() => void load()} />{mode === "mine" && <Button label={t.new} disabled={busy} onPress={() => setDraft({ id: randomUUID(), revision: 0, manifest: emptyGlobalManifest() })} />}</View>
       {error ? <Text accessibilityRole="alert" style={{ color: tokens.danger }}>{error}</Text> : null}{notice ? <Text style={text}>{notice}</Text> : null}

@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "पैनल सेटिंग्स",
-    "subtitle": "LUXIPANEL का वैश्विक कॉन्फ़िगरेशन",
-    "autosave": "स्वतः सहेजना"
+    "subtitle": "LUXIPANEL का वैश्विक कॉन्फ़िगरेशन"
   },
   "tabs": {
     "general": "सामान्य",
@@ -124,20 +123,20 @@ const settings = {
       "r2Hint": "खाता-स्तर R2 साख बैकअप द्वारा पुनः उपयोग की जाती है: कुंजी को एक बार यहाँ सेट करें और बैकअप में कोई बाल्टी चुनें।",
       "s3Hint": "S3 साख बैकअप द्वारा पुनः उपयोग की जाती है: कुंजी को एक बार यहाँ सेट करें और बैकअप में कोई बाल्टी चुनें।"
     },
-    "connector": {
-      "connect": "सहेजें और कनेक्ट करें",
-      "disconnect": "डिस्कनेक्ट करें",
-      "connected": "कनेक्ट किया गया",
-      "configured": "कॉन्फ़िगर किया गया",
-      "notConnected": "कनेक्ट नहीं किया गया",
-      "unavailable": "AI एजेंट मॉड्यूल सक्षम होना आवश्यक है",
-      "setupGuide": "सेटअप गाइड"
-    },
     "help": {
       "tabConfig": "कॉन्फ़िगर",
       "tabHelp": "मदद",
       "openLink": "लिंक खोलें",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "dashboard.hcaptcha.com पर जाएँ, एक साइट बनाएँ और इस पैनल का डोमेन जोड़ें।",
+            "साइट कुंजी और अपने खाते की गुप्त कुंजी कॉपी करें।",
+            "दोनों को «कॉन्फ़िगर» टैब में पेस्ट करके सहेजें।"
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "hCaptcha डैशबोर्ड"
+        },
         "cloudflare": {
           "steps": [
             "dash.cloudflare.com → «मेरी प्रोफ़ाइल» → «API टोकन» पर जाएँ।",
@@ -157,15 +156,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Expo एक्सेस टोकन"
         },
-        "openclaw": {
-          "steps": [
-            "openclaw.ai पर जाएँ और लॉग इन करें।",
-            "OpenClaw के पैनल से अपनी API key जनरेट करें या कॉपी करें।",
-            "«कॉन्फ़िगर» में पेस्ट करें (यदि endpoint और डिफ़ॉल्ट मॉडल भिन्न हों तो समायोजित करें)।"
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "github.com → «Settings» → «Developer settings» → «Personal access tokens» पर जाएँ।",
@@ -174,15 +164,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "GitHub टोकन"
-        },
-        "bitninja": {
-          "steps": [
-            "BitNinja पैनल (admin.bitninja.io) पर जाएँ और लॉग इन करें।",
-            "लाइसेंस/सर्वर अनुभाग से अपनी License Key कॉपी करें।",
-            "«कॉन्फ़िगर» में पेस्ट करें।"
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [
@@ -306,6 +287,11 @@ const settings = {
       "verifying": "सत्यापित हो रहा है...",
       "btnManage": "प्रबंधित करें"
     },
+    "qr": {
+      "name": "QR कोड",
+      "desc": "इस सर्वर में साइन इन LUXIPANEL ऐप से कोड स्कैन करके कंप्यूटर पर प्रवेश करें।",
+      "note": "एक और सक्रिय तरीका चाहिए।"
+    },
     "twoFaStatus": {
       "groupTitle": "इस खाते के लिए 2FA स्थिति",
       "badgeDisabled": "निष्क्रिय",
@@ -316,11 +302,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "मॉड्यूल के अनुसार कैश इंजन",
-    "sectionDesc1": "क्लाइंट सर्वर पर शेड्यूल्ड संग्रह की स्थिति और समायोजन।",
-    "sectionDescBold": "सक्रिय/निष्क्रिय मूल मॉड्यूल से निर्धारित होता है",
+    "intro": "पैनल हर मॉड्यूल के डेटा की एक प्रति रखता है ताकि वह तेज़ी से खुले। यहाँ आप चुनते हैं कि वह प्रति कितने सेकंड में अपडेट हो। मॉड्यूल को {link} में सक्रिय या निष्क्रिय किया जाता है।",
     "modulesLink": "मॉड्यूल",
-    "sectionDesc2": ": किसी मॉड्यूल को निष्क्रिय करने पर उसका संग्रह बंद हो जाता है; पुनः सक्रिय करने पर पुनः शेड्यूल हो जाता है। यहाँ केवल आवृत्ति समायोजित होती है। DataTables उस सर्वर के समर्पित Redis से पूर्व-संसाधित डेटा पढ़ती हैं; यदि बंद हो या बहुत पुराना हो तो सामान्य JSON पर वापस आ जाता है।",
     "loading": "लोड हो रहा है…",
     "tableHeaders": {
       "module": "मॉड्यूल / संग्रह",
@@ -331,9 +314,7 @@ const settings = {
       "duration": "अवधि",
       "size": "आकार",
       "hitRatio": "हिट अनुपात"
-    },
-    "managedInPre": " (में प्रबंधित ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -429,7 +410,6 @@ const settings = {
     "saving": "सहेजा जा रहा है…",
     "savedStatus": "{module}/{collection} अपडेट हुआ",
     "saveError": "{module}/{collection} सहेजने में त्रुटि: {message}",
-    "loadedSummary": "{modules} मॉड्यूल में {count} कैशयोग्य संग्रह। बदलाव अगले संग्रहकर्ता चक्र में लागू होंगे (≤60s)।",
     "loadError": "त्रुटि: {message}"
   },
   "labels": {

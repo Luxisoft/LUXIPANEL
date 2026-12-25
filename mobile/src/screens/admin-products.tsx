@@ -2,7 +2,7 @@
  * admin-products — sección Productos Wompi de AdminScreen (extraída sin cambio de comportamiento).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, Pressable, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { Pencil, Trash2, Ban, CheckCircle2 } from "lucide-react-native";
 import { styles } from "./AdminScreen.styles";
 import {
@@ -69,8 +69,8 @@ export function ProductsSection({ token, language, tokens }: { token: string; la
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState({ open: false, title: "", message: "", busy: false, action: null as null | (() => Promise<void>) });
-  const nameRef = useRef<TextInput>(null);
-  const usdRef = useRef<TextInput>(null);
+  const nameRef = useRef<TextInputInstance>(null);
+  const usdRef = useRef<TextInputInstance>(null);
 
   useEffect(() => { void getExchangeRate().then(setRate); }, []);
   useEffect(() => {

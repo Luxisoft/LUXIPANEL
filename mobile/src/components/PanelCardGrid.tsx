@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, FlatList, Pressable, Text, TextInput, View, type ViewToken } from "react-native";
+import { Animated, FlatList, Pressable, Text, TextInput, View, type ListViewToken } from "react-native";
 import { styles } from "./PanelCardGrid.styles";
 import { Cpu, HardDrive, MemoryStick, Search, Server, SlidersHorizontal, Star } from "lucide-react-native";
 import type { PanelRow, ServerMetricsState } from "../features/app/viewModels";
@@ -154,7 +154,7 @@ export default function PanelCardGrid({
   const onActivePanelChangeRef = useRef(onActivePanelChange);
   onActivePanelChangeRef.current = onActivePanelChange;
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
-  const onViewRef = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewRef = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems[0];
     onActivePanelChangeRef.current?.((first?.item as PanelRow | undefined)?.id ?? null);
   });
@@ -377,8 +377,8 @@ export default function PanelCardGrid({
             data={filtered}
             keyExtractor={(item) => item.id}
             renderItem={renderItem}
-            ListHeaderComponent={ListHeaderComponent}
-            ListFooterComponent={ListFooterComponent}
+            ListHeaderComponent={ListHeaderComponent ?? undefined}
+            ListFooterComponent={ListFooterComponent ?? undefined}
             contentContainerStyle={[styles.listContent, hideInternalControls ? styles.listContentNoBottomBar : null]}
             showsVerticalScrollIndicator={false}
             onViewableItemsChanged={onViewRef.current}

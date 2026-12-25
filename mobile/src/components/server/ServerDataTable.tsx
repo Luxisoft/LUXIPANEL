@@ -5,9 +5,9 @@ import { TableSettingsContent } from "./TableSettingsContent";
  * (`frontend/src/components/ui/DataTable.tsx`) para las pantallas de módulos.
  *
  * Misma ESTRUCTURA que el web: toolbar (búsqueda + filtros select + acciones
- * bulk al seleccionar + engranaje "Configurar tabla"), tabla con SCROLL
- * HORIZONTAL y columna de acciones STICKY a la derecha (+ checkbox sticky a la
- * izquierda), header ordenable, celdas con nodos arbitrarios (status-dot / pills
+ * de búsqueda), tabla con SCROLL HORIZONTAL y columna de acciones STICKY a la
+ * derecha (+ casillas a la izquierda; el botón junto a «seleccionar página»
+ * reúne acciones en lote, del módulo, copiar/exportar y configuración), header ordenable, celdas con nodos arbitrarios (status-dot / pills
  * los provee la pantalla), paginación, drawer de formularios de columnas, loading skeleton y
  * empty. Estilo = tokens de la app. Driven por props/callbacks (sin el bus DOM).
  *
@@ -15,7 +15,7 @@ import { TableSettingsContent } from "./TableSettingsContent";
  * La tabla ya está PAGINADA (10–100 filas), así que el problema nunca fue el nº
  * de nodos sino cuántas veces se re-renderizan. Reglas que hay que mantener:
  *
- * 1. Los defaults de props (`filters`, `rowActions`, `quickActions`,
+ * 1. Los defaults de props (`filters`, `rowActions`, `bulkActions`,
  *    `pageSizeOptions`) son constantes de módulo. Si se escriben como literales
  *    (`filters = []`) cambian de identidad en cada render y el `useMemo` de
  *    filtrado deja de memoizar: refiltra y REORDENA todas las filas (miles, en
@@ -31,8 +31,8 @@ import { TableSettingsContent } from "./TableSettingsContent";
  * rompería el scroll y anularía la propia virtualización. La paginación ya acota
  * el nº de filas montadas.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Pressable, ScrollView, View, type ViewInstance } from "react-native";
 import { PanelText as Text } from "../ui/PanelText";
 import { TableColumnDialog } from "./TableColumnDialog";
 import { TableRowMenu, type TableMenuAnchor } from "./TableRowMenu";
@@ -40,7 +40,13 @@ import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens, withAlpha } from "../../theme/colors";
 import { getMessages, formatMessage } from "../../i18n";
 import { loadSessionState } from "../../lib/session-state";
-import { Columns3, ListOrdered } from "lucide-react-native";
+import { Columns3, Copy, Download, ListOrdered, MoreVertical, Wrench } from "lucide-react-native";
+import { NativeModuleContext } from "../../screens/main/native-module-visibility";
+import { localizeServerError } from "../../lib/server-error-localization";
+import { reuseRows, runBulk } from "../../lib/bulk-action";
+import { cellText, copyCells, shareCsv } from "../../lib/table-export";
+import { ConfirmationModal } from "../ui/ConfirmationModal";
+import { ModuleActionsContext } from "./module-actions";
 import { ModuleSettingsDrawer, SettingsColumns } from "../ui/ModuleSettingsDrawer";
 import { useRegisterModuleSettingsPage } from "./module-settings-pages";
 import { FormSheet } from "../ui/FormSheet";
@@ -56,11 +62,11 @@ import {
   visibleColumnsOf,
   type ServerColumn,
   type ServerFilter,
-  type ServerQuickAction,
+  type ServerBulkAction,
   type ServerRowAction,
   type ServerSort,
 } from "./server-table-logic";
-import { TablerSearch, TablerTool, TablerChevronLeft, TablerChevronRight } from "../../features/app/tabler-icons";
+import { TablerSearch, TablerChevronLeft, TablerChevronRight } from "../../features/app/tabler-icons";
 import {
   Checkbox,
   SelectCell,
@@ -74,7 +80,6 @@ import {
   HEAD_H,
   SELECT_W,
   ACTIONS_W,
-  iconBtn,
   headCell,
   pagerBtn,
   noop,
@@ -82,16 +87,18 @@ import {
 
 // Los tipos viven en `server-table-logic` (lógica pura testeable) y se
 // re-exportan para no tocar los imports de las pantallas.
-export type { ServerColumn, ServerFilter, ServerRowAction, ServerQuickAction } from "./server-table-logic";
+export type { ServerColumn, ServerFilter, ServerRowAction, ServerBulkAction } from "./server-table-logic";
 
 const SEARCH_DEBOUNCE_MS = 160;
 
 /** Defaults ESTABLES: ver nota (1) de rendimiento arriba. */
 const NO_FILTERS: ServerFilter<never>[] = [];
 const NO_ROW_ACTIONS: ServerRowAction[] = [];
-const NO_QUICK_ACTIONS: ServerQuickAction[] = [];
+const NO_BULK_ACTIONS: ServerBulkAction<never>[] = [];
 const DEFAULT_PAGE_SIZES = [10, 25, 50, 100];
 const EMPTY_VALUES: Record<string, string> = {};
+
+const noSubscription = () => () => {};
 
 /** Retrasa la propagación de `value` para no refiltrar el dataset en cada tecla. */
 function useDebouncedValue<T>(value: T, delayMs: number): T {
@@ -129,16 +136,17 @@ export function ServerDataTable<Row>({
   hiddenActionIds,
   onHiddenActionsUpdate,
   columns,
-  rows,
+  rows: rowsProp,
   rowKey: rowKeyProp,
   filters = NO_FILTERS as unknown as ServerFilter<Row>[],
   rowActions = NO_ROW_ACTIONS,
-  quickActions = NO_QUICK_ACTIONS,
-  selectable = false,
+  bulkActions = NO_BULK_ACTIONS as unknown as ServerBulkAction<Row>[],
+  rowName,
+  onBulkDone,
+  onSortChange,
   loading = false,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   onRowAction,
-  onQuickAction,
   onRowPress: onRowPressProp,
   compact = true,
   rowHeight = compact ? 48 : 52,
@@ -157,13 +165,17 @@ export function ServerDataTable<Row>({
   rows: Row[];
   rowKey: (row: Row) => string;
   filters?: ServerFilter<Row>[];
-  rowActions?: ServerRowAction[];
-  quickActions?: ServerQuickAction[];
-  selectable?: boolean;
+  rowActions?: ServerRowAction<Row>[];
+  bulkActions?: ServerBulkAction<Row>[];
+  /** How a row is called in confirmations and errors; its key by default. */
+  rowName?: (row: Row) => string;
+  /** Refreshes once, after every selected row was handled. */
+  onBulkDone?: () => unknown;
+  /** The server orders the rows: the table shows them as they arrive. */
+  onSortChange?: (sort: ServerSort) => void;
   loading?: boolean;
   pageSizeOptions?: number[];
   onRowAction?: (actionId: string, row: Row) => void;
-  onQuickAction?: (actionId: string, rows: Row[]) => void;
   /** Tap sobre la fila (zona de datos) — p. ej. navegar a una carpeta. */
   onRowPress?: (row: Row) => void;
   /** Dense web drawer presentation, with details available in table settings. */
@@ -179,12 +191,19 @@ export function ServerDataTable<Row>({
   // Las pantallas pasan estos callbacks como arrows inline; los estabilizamos
   // aquí para no obligarlas a envolver cada uno en `useCallback`.
   const rowKey = useStableFn<[Row], string>(rowKeyProp);
+  const previousRows = useRef(rowsProp);
+  const rows = useMemo(() => reuseRows(previousRows.current, rowsProp, rowKeyProp), [rowsProp]);
+  useEffect(() => { previousRows.current = rows; }, [rows]);
+  const nameOf = rowName ?? rowKeyProp;
   const onRowPressStable = useStableFn<[Row], void>(onRowPressProp ?? noop);
   const onRowPress = onRowPressProp ? onRowPressStable : undefined;
 
   const [searchValues, setSearchValues] = useState<Record<string, string>>(EMPTY_VALUES);
   const [selectValues, setSelectValues] = useState<Record<string, string>>(EMPTY_VALUES);
   const [sort, setSort] = useState<ServerSort>(null);
+  const serverSorted = !!onSortChange, localSort = serverSorted ? null : sort;
+  const sorted = useRef<ServerSort>(null), onSort = useStableFn<[ServerSort], void>(onSortChange ?? noop);
+  useEffect(() => { if (sorted.current !== sort) { sorted.current = sort; onSort(sort); } }, [sort, onSort]);
   const [page, setPage] = useState(0);
   const [localPageSize, setPageSize] = useState(pageSizeOptions[0] ?? 10);
   const pageSize = pageSizeOverride ?? localPageSize;
@@ -212,8 +231,8 @@ export function ServerDataTable<Row>({
   const visibleColumns = useMemo(() => visibleColumnsOf(orderedColumns, hidden), [orderedColumns, hidden]);
 
   const filtered = useMemo(
-    () => filterAndSortRows(rows, columns, filters, debouncedSearch, selectValues, sort),
-    [rows, columns, filters, debouncedSearch, selectValues, sort],
+    () => filterAndSortRows(rows, columns, filters, debouncedSearch, selectValues, localSort),
+    [rows, columns, filters, debouncedSearch, selectValues, localSort],
   );
 
   const total = filtered.length;
@@ -262,18 +281,18 @@ export function ServerDataTable<Row>({
   );
   const selectedCount = selectedRows.length;
 
-  const showSelect = selectable && quickActions.length > 0;
   const visibleActions = rowActions.filter(action => !hiddenActions.has(action.id));
   const showActions = visibleActions.length > 0;
+  const actionsOf = (row: Row) => visibleActions.filter(action => action.applies?.(row) ?? true);
   const selectWidth = SELECT_W;
   const actionsWidth = compact ? 72 : ACTIONS_W;
   const actionsLabel = nativeText("Acciones", undefined, language);
   const displayColumns = useMemo(() => {
     if (!compact || !visibleColumns.length) return visibleColumns;
-    const available = tableWidth - 2 - (showSelect ? selectWidth : 0) - (showActions ? actionsWidth : 0);
+    const available = tableWidth - 2 - selectWidth - (showActions ? actionsWidth : 0);
     const extra = Math.max(0, available - visibleColumns.reduce((sum, col) => sum + (col.width ?? 150), 0));
     return visibleColumns.map((col, index) => index === 0 ? { ...col, width: (col.width ?? 150) + extra } : col);
-  }, [compact, visibleColumns, tableWidth, showSelect, showActions, selectWidth, actionsWidth]);
+  }, [compact, visibleColumns, tableWidth, showActions, selectWidth, actionsWidth]);
 
   const cellTextStyle = useMemo(() => ({ color: tokens.textSecondary, fontSize: compact ? 11 : 13 }) as const, [tokens, compact]);
 
@@ -324,6 +343,64 @@ export function ServerDataTable<Row>({
   const lastIdx = pageRows.length - 1;
   const openModuleSettings = useRegisterModuleSettingsPage({key:`table:${settingsId ?? title}`,label:title,icon:settingsIcon ?? <Columns3 size={20} color={tokens.textMuted}/>,content:<TableSettingsContent pageSize={pageSize} pageSizes={pageSizeOptions} onPageSize={value=>onPageSizeChange(String(value))} actions={rowActions} hidden={[...hiddenActions]} onHidden={ids=>{setHiddenActions(new Set(ids));onHiddenActionsUpdate?.(ids);}} beforeActions={settingsBeforeActions} bulk={settingsBulkActions}/>});
 
+  // ── Menú de la tabla ───────────────────────────────────────────────────────
+  const moduleVisible = useContext(NativeModuleContext)?.visible ?? true;
+  const moduleActions = useContext(ModuleActionsContext);
+  const owner = useRef(Symbol("table")).current;
+  const selection = useRef(selectedRows);
+  selection.current = selectedRows;
+  useEffect(() => moduleVisible ? moduleActions?.claim(owner, () => selection.current) : undefined, [moduleActions, moduleVisible, owner]);
+  const ownsActions = useSyncExternalStore(moduleActions?.subscribe ?? noSubscription, () => moduleActions?.owner()) === owner;
+  const mainActions = ownsActions ? moduleActions!.actions() : [];
+  const [tableMenu, setTableMenu] = useState<TableMenuAnchor | null>(null);
+  const menuTrigger = useRef<ViewInstance>(null);
+  const [bulk, setBulk] = useState<{ action: ServerBulkAction<Row>; rows: Row[] } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const iconColor = tokens.textSecondary;
+  const menuItems: ServerRowAction[] = tableMenu ? [
+    ...bulkActions.map(({ id, label, icon, danger }) => ({ id: `bulk:${id}`, label, icon, danger, disabled: !selectedCount })),
+    { id: "copy", label: nativeText("Copiar filas", undefined, language), icon: <Copy size={16} color={iconColor} />, disabled: !selectedCount },
+    { id: "csv", label: nativeText("Exportar CSV", undefined, language), icon: <Download size={16} color={iconColor} />, disabled: !selectedCount },
+    ...mainActions.map((action, index) => ({ id: `module:${index}`, label: action.label, icon: action.icon, disabled: action.disabled })),
+    { id: "configure", label: t.configureTitle, icon: <Wrench size={16} color={iconColor} /> },
+  ] : [];
+  const exportSelection = async (kind: "copy" | "csv") => {
+    const cells = [visibleColumns.map(col => col.header), ...selectedRows.map(row => visibleColumns.map(col => cellText(col.cell(row))))];
+    try {
+      if (kind === "csv") { await shareCsv(title, cells); return; }
+      await copyCells(cells);
+      setNotice({ text: nativeText("{count} fila(s) copiada(s)", { count: selectedRows.length }, language), failed: false });
+    } catch (cause) {
+      setNotice({ text: kind === "copy" ? nativeText("No se pudo copiar al portapapeles.", undefined, language) : localizeServerError(cause instanceof Error ? cause.message : String(cause), language), failed: true });
+    }
+  };
+  const chooseTableAction = (id: string) => {
+    setTableMenu(null);
+    setNotice(null);
+    if (id === "configure") { if (!compact && openModuleSettings) openModuleSettings(); else setSettingsOpen(true); return; }
+    if (id === "copy" || id === "csv") { void exportSelection(id); return; }
+    if (id.startsWith("module:")) { mainActions[Number(id.slice(7))]?.onPress(); return; }
+    const action = bulkActions.find(item => `bulk:${item.id}` === id);
+    if (!action) return;
+    const applicable = selectedRows.filter(row => action.applies?.(row) ?? true);
+    if (applicable.length && action.open) action.open(applicable);
+    else if (applicable.length) setBulk({ action, rows: applicable });
+    else setNotice({ text: nativeText("Esta acción no se aplica a las filas seleccionadas.", undefined, language), failed: true });
+  };
+  const confirmBulk = async () => {
+    if (!bulk) return;
+    const result = await runBulk(bulk.rows, bulk.action.run, () => alive.current);
+    if (!result) return;
+    setSelected(new Set(result.failed.map(rowKey)));
+    setBulk(null);
+    const summary = nativeText("{action}: {done} de {total} completado(s).", { action: bulk.action.label, done: result.done, total: bulk.rows.length }, language);
+    setNotice({ text: result.failed.length ? `${summary} ${[nameOf(result.failed[0]), result.error && localizeServerError(result.error, language)].filter(Boolean).join(": ")}` : summary, failed: !!result.failed.length });
+    await onBulkDone?.();
+  };
+  const bulkNames = bulk ? bulk.rows.slice(0, 5).map(nameOf).join(", ") + (bulk.rows.length > 5 ? "…" : "") : "";
+
   const pagination = (
         <View testID="server-table-pagination"
           style={{
@@ -371,7 +448,7 @@ export function ServerDataTable<Row>({
   return (
     <View style={{ gap: compact ? 14 : 10 }}>
       {/* Toolbar */}
-      <View testID="server-table-toolbar" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: compact ? 6 : 8 }}>
+      {filters.length ? <View testID="server-table-toolbar" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: compact ? 6 : 8 }}>
         {filters.map((f) =>
           f.kind === "search" ? (
             <View
@@ -417,29 +494,8 @@ export function ServerDataTable<Row>({
             </View>
           ),
         )}
-        {/* Bulk quick-actions (al seleccionar) */}
-        {selectedCount > 0
-          ? quickActions.map((qa) => (
-              <Pressable
-                key={qa.id}
-                accessibilityRole="button"
-                accessibilityLabel={qa.label}
-                onPress={() => onQuickAction?.(qa.id, selectedRows)}
-                style={[iconBtn, compact && { width: 30, height: 30, borderRadius: 4 }, { borderColor: qa.danger ? withAlpha(tokens.danger, 0.5) : tokens.border }]}
-              >
-                {qa.icon
-                  ? React.cloneElement(qa.icon as React.ReactElement<{ color?: string }>, {
-                      color: qa.danger ? tokens.danger : tokens.textSecondary,
-                    })
-                  : null}
-              </Pressable>
-            ))
-          : null}
-        {/* Configurar tabla */}
-        <Pressable accessibilityRole="button" accessibilityLabel={t.configureTitle} onPress={() => !compact && openModuleSettings ? openModuleSettings() : setSettingsOpen(true)} style={[iconBtn, { borderColor: tokens.border }, compact && { width: 30, height: 30, borderRadius: 4 }]}>
-          <TablerTool size={16} color={tokens.textSecondary} />
-        </Pressable>
-      </View>
+      </View> : null}
+      {notice ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: notice.failed ? tokens.danger : tokens.textSecondary, fontSize: 12 }}>{notice.text}</Text> : null}
 
       {selectedCount > 0 && !compact ? (
         <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{formatMessage(t.selected, { count: selectedCount })}</Text>
@@ -458,11 +514,15 @@ export function ServerDataTable<Row>({
         }}
       >
         <View style={{ flexDirection: "row" }}>
-          {/* Columna fija izquierda: selección */}
-          {showSelect ? (
+          {/* Columna fija izquierda: selección y menú de la tabla */}
             <View style={{ width: selectWidth }}>
-              <View style={[headCell, { height: headerHeight, borderBottomColor: tokens.border, backgroundColor: withAlpha(tokens.textMuted, 0.06) }]}>
-                <Checkbox on={allOnPage} onPress={toggleSelectAll} tokens={tokens} />
+              <View style={[headCell, { height: headerHeight, flexDirection: "row", justifyContent: "flex-start", paddingHorizontal: 10, gap: 2, borderBottomColor: tokens.border, backgroundColor: withAlpha(tokens.textMuted, 0.06) }]}>
+                <Checkbox on={allOnPage} onPress={toggleSelectAll} tokens={tokens} label={nativeText("Seleccionar página", undefined, language)} />
+                <Pressable ref={menuTrigger} testID="server-table-menu" accessibilityRole="button" accessibilityLabel={nativeText("Acciones de la tabla", undefined, language)} hitSlop={6}
+                  onPress={() => menuTrigger.current?.measureInWindow((x, y, width, height) => setTableMenu({ x, y, width, height }))}
+                  style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
+                  <MoreVertical size={17} color={tokens.textSecondary} />
+                </Pressable>
               </View>
               {pageRows.map((r, idx) => {
                 const k = rowKey(r);
@@ -479,7 +539,6 @@ export function ServerDataTable<Row>({
                 );
               })}
             </View>
-          ) : null}
 
           {/* Columnas de datos (scroll horizontal) */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
@@ -512,14 +571,14 @@ export function ServerDataTable<Row>({
             <View style={{ width: actionsWidth, borderLeftWidth: compact ? 0 : 1, borderLeftColor: tokens.border }}>
               <View style={[headCell, { height: headerHeight, paddingHorizontal: compact ? 8 : 12, borderBottomColor: tokens.border, backgroundColor: withAlpha(tokens.textMuted, 0.06) }]}>{compact ? <Text numberOfLines={1} style={{color:tokens.textMuted,fontSize:11}}>{actionsLabel}</Text> : null}</View>
               {pageRows.map((r, idx) => (
-                <ActionCell key={rowKey(r)} row={r} onPress={setMenuRow} onAnchor={compact ? openRowMenu : undefined} isLast={idx === lastIdx} tokens={tokens} compact={compact} height={rowHeight} label={`${actionsLabel}: ${rowKey(r)}`} />
+                <ActionCell key={rowKey(r)} row={r} empty={!actionsOf(r).length} onPress={setMenuRow} onAnchor={compact ? openRowMenu : undefined} isLast={idx === lastIdx} tokens={tokens} compact={compact} height={rowHeight} label={`${actionsLabel}: ${rowKey(r)}`} />
               ))}
             </View>
           ) : null}
         </View>
 
         {/* Estado vacío / loading */}
-        {loading ? (
+        {loading && !rows.length ? (
           <View style={{ paddingVertical: 28, alignItems: "center" }}>
             {[0, 1, 2].map((i) => (
               <View key={i} style={{ height: 12, width: "80%", borderRadius: 6, backgroundColor: withAlpha(tokens.textMuted, 0.18), marginVertical: 6 }} />
@@ -536,11 +595,16 @@ export function ServerDataTable<Row>({
 
       {compact ? pagination : null}
 
+      {tableMenu ? <TableRowMenu anchor={tableMenu} heading={nativeText("Con la selección ({count})", { count: selectedCount }, language)} actions={menuItems} tokens={tokens} language={language} onSelect={chooseTableAction} onClose={() => setTableMenu(null)} /> : null}
+      <ConfirmationModal visible={!!bulk} language={language} title={bulk?.action.label ?? ""} danger={!!bulk?.action.danger}
+        message={bulk ? [nativeText("Se aplicará «{action}» a {count} elemento(s): {names}.", { action: bulk.action.label, count: bulk.rows.length, names: bulkNames }, language), bulk.action.danger ? nativeText("Esta acción no se puede deshacer.", undefined, language) : "", bulk.action.warning?.(bulk.rows)].filter(Boolean).join(" ") : undefined}
+        confirmLabel={bulk?.action.label ?? ""} cancelLabel={getMessages(language).common.cancel} onCancel={() => setBulk(null)} onConfirm={confirmBulk} />
+
       {/* Menú de acción de fila */}
-      {compact && menuRow && menuAnchor ? <TableRowMenu anchor={menuAnchor} actions={visibleActions} tokens={tokens} language={language} onSelect={runRowAction} onClose={() => setMenuRow(null)} /> : null}
+      {compact && menuRow && menuAnchor ? <TableRowMenu anchor={menuAnchor} actions={actionsOf(menuRow)} tokens={tokens} language={language} onSelect={runRowAction} onClose={() => setMenuRow(null)} /> : null}
       <FormSheet visible={!!menuRow && (!compact || !menuAnchor)} onClose={() => setMenuRow(null)} language={language}>
         <View style={{ gap: 4 }}>
-          {visibleActions.map((a) => (
+          {(menuRow ? actionsOf(menuRow) : []).map((a) => (
             <RowActionItem key={a.id} action={a} onPress={runRowAction} tokens={tokens} />
           ))}
         </View>

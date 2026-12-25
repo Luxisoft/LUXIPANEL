@@ -12,7 +12,7 @@ import { bindOnce } from "./bind";
 import { bindCfTables } from "./table-bridge";
 import { highlightTabs, showTab } from "./tabs";
 import { consumeDeepLinkParams, applyDeepLinkNow } from "./deep-links";
-import { loadConfig } from "./config";
+import { loadConfig, refreshConfig } from "./config";
 
 // ── SPA-safe init (module-eval + astro:after-swap + astro:page-load) ──────────
 let initLastAt = 0;
@@ -40,5 +40,6 @@ function init() {
   void loadConfig(); // deep link (if any) is consumed by the loadZones/loadDns/loadServerIp hooks
 }
 document.addEventListener("astro:page-load", init);
+document.addEventListener("lxp:module:visibility", () => { if (!document.hidden) void refreshConfig(); });
 document.addEventListener("astro:after-swap", init);
 init();

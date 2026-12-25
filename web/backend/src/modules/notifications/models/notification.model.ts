@@ -24,7 +24,7 @@ export interface Notification {
   id: string;
   /** Origin bucket — used for filtering in the dropdown. */
   source: NotificationSource;
-  /** Free-form sub-source identifier (e.g. "ssl", "fail2ban", "openclaw"). */
+  /** Free-form sub-source identifier (e.g. "ssl", "fail2ban"). */
   module?: string | null;
   severity: NotificationSeverity;
   title: string;

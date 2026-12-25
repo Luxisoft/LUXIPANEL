@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { AssistantAgent } from "./assistant-api";
 
-export type MarketFilters = { query: string; provider: string; role: string; assignment: string; technology: string };
-export const emptyMarketFilters: MarketFilters = { query: "", provider: "", role: "", assignment: "", technology: "" };
+export type MarketFilters = { query: string; role: string; assignment: string; technology: string };
+export const emptyMarketFilters: MarketFilters = { query: "", role: "", assignment: "", technology: "" };
 const fold = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase().trim();
 export function assignedInProject(agent: AssistantAgent, projectId?: string | null): boolean {
   return !!projectId && agent.context?.projectId === projectId &&
@@ -15,7 +15,7 @@ export function filterMarket(agents: AssistantAgent[], filters: MarketFilters, p
   const words = fold(filters.query).split(/\s+/).filter(Boolean);
   return agents.filter(agent => {
     const text = fold([agent.name, agent.description, agent.specialty, ...(agent.technologies ?? [])].join(" "));
-    return words.every(word => text.includes(word)) && (!filters.provider || agent.providerId === filters.provider) &&
+    return words.every(word => text.includes(word)) &&
       (!filters.role || (agent.context?.effectiveConfig?.roleId ?? agent.roleId) === filters.role) &&
       (!filters.technology || (agent.technologies ?? []).some(tag => fold(tag) === fold(filters.technology))) &&
       (!filters.assignment || !projectId || assignedInProject(agent, projectId) === (filters.assignment === "assigned"));

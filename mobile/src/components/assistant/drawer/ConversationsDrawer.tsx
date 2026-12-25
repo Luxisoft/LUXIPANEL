@@ -28,14 +28,12 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Folder, MoreHorizontal, Search } from "lucide-react-native";
 import { luxAssistantProxy, luxAssistantProxyOk } from "../../../api/client";
 import type { AgentRole, AssistantAgent, Conversation, Project } from "../../../features/assistant/types";
 import { withAlpha, type ThemeTokens } from "../../../theme/colors";
 import { usePullRefresh } from "../../../hooks/usePullRefresh";
 import { Skeleton } from "../../ui/Skeleton";
-import { useAssistantSession } from "../../../features/assistant/hooks";
 import { clearLocalOp, mergeLocalOps, nextOpSeq, setLocalOp, type ConvLocalOps } from "../../../features/assistant/conv-local-ops";
 import { loadConversationPages } from "../../../features/assistant/conversation-pages";
 import { projectScopeIds, rootProjectId } from "../../../features/assistant/project-scope";
@@ -52,6 +50,8 @@ import { styles } from "./ConversationsDrawer.styles";
 // One demand-only page; the next page is requested by scrolling.
 const CONVOS_PAGE = 15;
 const CONVOS_CONCURRENCY = 1;
+const NEAR_END = 48;
+const MAX_AUTO_PAGES = 6;
 
 // Caché EN MEMORIA (vida del proceso) de lo que pinta el drawer de agentes. Cada
 // request pasa por el proxy SSO de LP → SSH al box → ficheros JSON: el listado de
@@ -84,6 +84,7 @@ export function ConversationsDrawer({
   onOpen,
   onNew,
   onNewInProject,
+  onEditProject,
   onDeleted,
   onPickAgent,
   fill,
@@ -105,6 +106,8 @@ export function ConversationsDrawer({
   /** Clic en el botón "+" de una carpeta de proyecto: inicia un chat LIGADO a
    *  ese proyecto (sin él, el chat nacía suelto y no aparecía en la carpeta). */
   onNewInProject?: (projectId: string) => void;
+  /** Opens the drawer of a project from its row. */
+  onEditProject?: (projectId: string) => void;
   onDeleted: (id: string) => void;
   /** Clic en el botón "+" de un agente del árbol "Agentes IA": inicia un chat
    *  ligado a él. Consume el contrato RICO (`AssistantAgent`). */
@@ -118,14 +121,9 @@ export function ConversationsDrawer({
   /** Abre la pantalla "Todos los proyectos". */
   onOpenAllProjects?: () => void;
 }) {
-  // Proveedor activo del panel: cada proveedor tiene SUS PROPIOS chats (paridad
-  // con el módulo asistente de LUXIPANEL). La lista se filtra server-side por
-  // `?provider=` y se re-consulta al cambiar de proveedor.
-  const { provider } = useAssistantSession(panelId);
   // Inset inferior seguro para que la barra fija (scope + nueva conv + buscador)
   // no quede bajo el home-indicator (paridad con `env(safe-area-inset-bottom)`
   // del panel). El padre (ServerChatTab/ServerDrawer) no aplica inset propio.
-  const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const [search, setSearch] = useState("");
   const [projectIdLocal, setProjectIdLocal] = useState("");
@@ -400,7 +398,7 @@ export function ConversationsDrawer({
     }, searching ? 320 : 0);
     return () => { cancelled = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [panelId, token, search, provider, projectId, workspaceProjectIds, agentsScope, reloadTick]);
+  }, [panelId, token, search, projectId, workspaceProjectIds, agentsScope, reloadTick]);
 
   const groupPages = useRef(new Map<string, { offset: number; cursor?: string | null; hasMore: boolean; pending: boolean; scope: string }>());
   const [groupSummary, setGroupSummary] = useState<{ projects: Record<string, number>; agents: Record<string, number> } | null>(null);
@@ -481,7 +479,20 @@ export function ConversationsDrawer({
       setLoadingMore(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [panelId, token, conversations.length, loadingMore, busy, pageHasMore, search, provider, projectId, workspaceProjectIds, agentsScope, commitList]);
+  }, [panelId, token, conversations.length, loadingMore, busy, pageHasMore, search, projectId, workspaceProjectIds, agentsScope, commitList]);
+
+  // Con pocas filas no hay desbordamiento y nadie puede pedir más con el scroll:
+  // sigue cargando hasta llenar la lista. El tope evita traer todo el historial
+  // cuando las filas nuevas quedan dentro de carpetas cerradas.
+  const listHeight = useRef(0), contentHeight = useRef(0), autoPages = useRef(0);
+  useEffect(() => { autoPages.current = 0; }, [convosCacheKey]);
+  const fillList = useCallback(() => {
+    if (!visible || loadError || !pageHasMore || !listHeight.current || autoPages.current >= MAX_AUTO_PAGES) return;
+    if (contentHeight.current - listHeight.current >= NEAR_END || loadingMoreLock.current || loadingMore || busy) return;
+    autoPages.current++;
+    void loadMoreConvos();
+  }, [visible, loadError, pageHasMore, loadingMore, busy, loadMoreConvos]);
+  useEffect(fillList, [fillList]);
 
   // Renombrar/fijar son optimistas con rollback real; borrar espera la
   // confirmación y el éxito del servidor. Las mutaciones se registran en
@@ -600,7 +611,7 @@ export function ConversationsDrawer({
       setBusy(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [panelId, token, search, provider, projectId, workspaceProjectIds, agentsScope, loadSidebars, commitList]);
+  }, [panelId, token, search, projectId, workspaceProjectIds, agentsScope, loadSidebars, commitList]);
   const confirmDelete = async () => {
     if (!pendingDelete || deleteRequestRef.current) return;
     const { id } = pendingDelete;
@@ -730,7 +741,7 @@ export function ConversationsDrawer({
   const workspaceChats = workspaceEntries.filter((entry): entry is Extract<ProjectTreeEntry<Conversation>, { kind: "chat" }> => entry.kind === "chat");
   const workspaceTreeProps = {
     projectTitleById, agentById, expanded: expandedConvProjects, activeId, liveIds,
-    onToggle: toggleConvProject, onNewLoose: newLooseChat, onNewProjectChat: newProjectChat,
+    onToggle: toggleConvProject, onNewLoose: newLooseChat, onNewProjectChat: newProjectChat, onEditProject,
     onOpen: openConv, onDelete: remove, onRename: rename, onTogglePin: togglePin, t, tokens,
   };
   const projectLabelFor = (c: Conversation) =>
@@ -769,7 +780,7 @@ export function ConversationsDrawer({
   // cuando la lista no se pudo traer (proxy caído / 429 / 5xx). Sin él, un fallo
   // se leía como "no tienes chats".
   const listError = (
-    <View>
+    <View style={{ alignItems: "center", gap: 8, paddingVertical: 12 }}>
       <Text style={[styles.drawerEmpty, { color: tokens.textMuted }]}>{localizeServerError(t.error)}</Text>
       <Pressable onPress={retryLoad} style={[styles.loadMoreBtn, { borderColor: tokens.border }]}>
         <Text style={[styles.loadMoreText, { color: tokens.textMuted }]}>{t.retry ?? "Reintentar"}</Text>
@@ -799,6 +810,7 @@ export function ConversationsDrawer({
               liveIds={liveIds}
               onToggle={() => toggleConvProject(id)}
               onNewChat={() => newProjectChat(id)}
+              onEdit={onEditProject ? () => onEditProject(id) : undefined}
               t={t} tokens={tokens}
             />;
           })}
@@ -806,8 +818,10 @@ export function ConversationsDrawer({
       ) : null}
       <ScrollView
         scrollEventThrottle={100}
+        onLayout={({ nativeEvent }) => { listHeight.current = nativeEvent.layout.height; fillList(); }}
+        onContentSizeChange={(_, height) => { contentHeight.current = height; fillList(); }}
         onScroll={({ nativeEvent }) => {
-          if (nativeEvent.contentOffset.y > 0 && nativeEvent.contentOffset.y + nativeEvent.layoutMeasurement.height >= nativeEvent.contentSize.height - 48) void loadMoreConvos();
+          if (nativeEvent.contentOffset.y > 0 && nativeEvent.contentOffset.y + nativeEvent.layoutMeasurement.height >= nativeEvent.contentSize.height - NEAR_END) void loadMoreConvos();
         }}
         style={[styles.drawerList, fill ? { flex: 1 } : null]}
         contentContainerStyle={workspace ? {paddingTop:10,paddingBottom:8,gap:4} : fill ? styles.drawerListContent : null}

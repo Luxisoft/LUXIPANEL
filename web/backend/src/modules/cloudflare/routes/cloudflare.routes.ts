@@ -8,7 +8,7 @@ const router: ExpressRouter = Router();
 
 // Path-scoped guards: only enforce auth + module gate on the cloudflare URL
 // space, not on every request that falls through this router (same rationale
-// as openclaw.routes.ts — a disabled module must not eat downstream routes).
+// as expo.routes.ts — a disabled module must not eat downstream routes).
 router.use("/api/cloudflare", requireAuth, requireModule("cloudflare"));
 
 // ── Config (the token is write-only; reads return a masked preview) ──

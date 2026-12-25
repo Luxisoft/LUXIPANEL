@@ -19,10 +19,6 @@ const moduleCatalog = {
     "name": "Firewall",
     "description": "Gerenciamento de regras UFW e bloqueio de IPs."
   },
-  "bitninja": {
-    "name": "BitNinja",
-    "description": "Agente de segurança completo: WAF, anti-DoS, detecção de malware e reputação de IP."
-  },
   "assistant": {
     "name": "Agentes IA",
     "description": "Assistente com IA para diagnóstico e automação."
@@ -67,10 +63,6 @@ const moduleCatalog = {
     "name": "Webhooks",
     "description": "Notificações HTTP de eventos do painel."
   },
-  "openclaw": {
-    "name": "OpenClaw",
-    "description": "Conexão ao OpenClaw AI com seletor de modelo."
-  },
   "hosting": {
     "name": "Alojamento",
     "description": "Sites, vhosts e implantações assistidas."
@@ -82,30 +74,6 @@ const moduleCatalog = {
   "module-dev": {
     "name": "Meus módulos",
     "description": "Ciclo de vida dos seus módulos do marketplace: status de revisão, envios, testes e preview privada."
-  },
-  "filesystem-mcp": {
-    "name": "Filesystem MCP",
-    "description": "MCP para operações de filesystem."
-  },
-  "github-mcp": {
-    "name": "GitHub MCP",
-    "description": "MCP para operações contra a API do GitHub."
-  },
-  "google-drive": {
-    "name": "Google Drive",
-    "description": "Busque e anexe documentos do seu Google Drive a partir do chat do assistente."
-  },
-  "onedrive": {
-    "name": "OneDrive",
-    "description": "Acesse arquivos do Microsoft OneDrive / SharePoint a partir do chat."
-  },
-  "dropbox": {
-    "name": "Dropbox",
-    "description": "Busque e anexe arquivos do Dropbox a partir do chat."
-  },
-  "notion": {
-    "name": "Notion",
-    "description": "Consulte páginas e bancos de dados do Notion a partir do chat."
   }
 } as const;
 

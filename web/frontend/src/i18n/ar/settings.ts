@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "إعدادات اللوحة",
-    "subtitle": "الإعداد العام لـ LuxiPanel",
-    "autosave": "حفظ تلقائي"
+    "subtitle": "الإعداد العام لـ LuxiPanel"
   },
   "tabs": {
     "general": "عام",
@@ -124,20 +123,20 @@ const settings = {
       "r2Hint": "بيانات اعتماد R2 على مستوى الحساب قابلة لإعادة الاستخدام بواسطة النسخ الاحتياطية: عيّن المفاتيح مرة واحدة هنا واختر bucket في النسخ الاحتياطية.",
       "s3Hint": "بيانات اعتماد S3 قابلة لإعادة الاستخدام بواسطة النسخ الاحتياطية: عيّن المفاتيح مرة واحدة هنا واختر bucket في النسخ الاحتياطية."
     },
-    "connector": {
-      "connect": "الحفظ والاتصال",
-      "disconnect": "قطع الاتصال",
-      "connected": "متصل",
-      "configured": "مكتمل",
-      "notConnected": "غير متصل",
-      "unavailable": "يتطلب تفعيل وحدة وكلاء الذكاء الاصطناعي",
-      "setupGuide": "دليل الإعداد"
-    },
     "help": {
       "tabConfig": "تكوين",
       "tabHelp": "مساعدة",
       "openLink": "فتح الرابط",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "ادخل إلى dashboard.hcaptcha.com وأنشئ موقعاً وأضف نطاق هذه اللوحة.",
+            "انسخ مفتاح الموقع والمفتاح السري لحسابك.",
+            "الصق المفتاحين في تبويب «تكوين» ثم احفظ."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "لوحة تحكم hCaptcha"
+        },
         "cloudflare": {
           "steps": [
             "ادخل إلى dash.cloudflare.com ← «ملفي الشخصي» ← «رموز API».",
@@ -157,15 +156,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "رموز وصول Expo"
         },
-        "openclaw": {
-          "steps": [
-            "ادخل إلى openclaw.ai وسجّل الدخول.",
-            "ولّد مفتاح API أو انسخه من لوحة OpenClaw.",
-            "الصقه في «تكوين» (اضبط endpoint والنموذج الافتراضي إذا اختلفا)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "ادخل إلى github.com ← «Settings» ← «Developer settings» ← «Personal access tokens».",
@@ -174,15 +164,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "رموز GitHub"
-        },
-        "bitninja": {
-          "steps": [
-            "ادخل إلى لوحة BitNinja (admin.bitninja.io) وسجّل الدخول.",
-            "انسخ License Key من قسم التراخيص/الخوادم.",
-            "الصقه في «تكوين»."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [
@@ -306,6 +287,11 @@ const settings = {
       "verifying": "جارٍ التحقق...",
       "btnManage": "إدارة"
     },
+    "qr": {
+      "name": "رمز QR",
+      "desc": "سجّل الدخول على الكمبيوتر بمسح رمز من تطبيق LUXIPANEL إذا كانت جلسته مفتوحة على هذا الخادم.",
+      "note": "يتطلب طريقة أخرى مفعّلة."
+    },
     "twoFaStatus": {
       "groupTitle": "حالة المصادقة الثنائية لهذا الحساب",
       "badgeDisabled": "معطَّل",
@@ -316,11 +302,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "محركات التخزين المؤقت لكل وحدة",
-    "sectionDesc1": "حالة وضبط الجمع المجدول على خادم العميل.",
-    "sectionDescBold": "النشاط/الخمول مشتق من الوحدة الأصل",
+    "intro": "تحتفظ اللوحة بنسخة من بيانات كل وحدة لفتحها بشكل أسرع. هنا تختار كل كم ثانية تُحدَّث هذه النسخة. تُفعَّل الوحدات أو تُعطَّل من {link}.",
     "modulesLink": "الوحدات",
-    "sectionDesc2": ": عند تعطيل وحدة يتوقف جمعها؛ وعند إعادة تفعيلها يُجدوَل مجدداً. هنا يُضبط التكرار فقط. تقرأ DataTables البيانات المُهيأة مسبقاً من Redis المخصص على ذلك الخادم؛ وإذا كان متوقفاً أو قديماً جداً تتراجع إلى JSON العادي.",
     "loading": "جارٍ التحميل…",
     "tableHeaders": {
       "module": "الوحدة / المجموعة",
@@ -331,9 +314,7 @@ const settings = {
       "duration": "المدة",
       "size": "الحجم",
       "hitRatio": "نسبة الإصابة"
-    },
-    "managedInPre": " (مُدار في ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -429,7 +410,6 @@ const settings = {
     "saving": "جارٍ الحفظ…",
     "savedStatus": "تم تحديث {module}/{collection}",
     "saveError": "خطأ في حفظ {module}/{collection}: {message}",
-    "loadedSummary": "{count} مجموعات قابلة للتخزين المؤقت في {modules} وحدات. تُطبَّق التغييرات في الدورة التالية للمجمّع (≤60s).",
     "loadError": "خطأ: {message}"
   },
   "labels": {

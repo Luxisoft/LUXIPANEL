@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "টোকেন ব্যবহার, স্টোরেজ ও ইতিহাস পর্যালোচনা করুন।",
       "servers": "সহকারী যে নিবন্ধিত সার্ভারগুলোর সাথে সংযোগ করতে পারে সেগুলো পরিচালনা করুন।",
       "access": "প্রতিটি প্রোভাইডারের জন্য দ্রুত প্রবেশ ও অনুমতি নিয়ন্ত্রণ করুন।",
-      "general": "সাধারণ পছন্দ: ডিফল্ট ট্যাব এবং নতুন চ্যাটের প্রোভাইডার/মডেল।"
-    },
-    "general": {
-      "defaultProviderTitle": "ডিফল্ট প্রোভাইডার",
-      "defaultProviderDescription": "যে প্রোভাইডার দিয়ে নতুন আলাদা ও প্রকল্প চ্যাট খোলে।",
-      "defaultEffortTitle": "ডিফল্ট যুক্তির স্তর",
-      "defaultEffortDescription": "নতুন চ্যাটের প্রাথমিক স্তর। অটো স্বয়ংক্রিয় নির্বাচন চালু করে।",
-      "savePreferenceError": "পছন্দ সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
-      "defaultModelTitle": "ডিফল্ট মডেল",
-      "defaultModelDescription": "নতুন চ্যাটে কম্পোজারের প্রাথমিক মডেল। অটো রাউটারকে প্রতি টার্নে বেছে নিতে দেয়।",
-      "useActiveProvider": "সক্রিয় প্রোভাইডার ব্যবহার করুন",
-      "autoModel": "অটো"
+      "general": "সাধারণ পছন্দ এবং ডিফল্ট ট্যাব।"
     },
     "graphCard": {
       "description": "নতুন ট্যাবে ইন্টারঅ্যাকটিভ কোড গ্রাফ (codebase-memory) খুলুন।",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "এই প্রশ্নটি পাঠানো হয়নি। দেখে আবার পাঠান।",
     "agentShortcuts": {
       "heading": "প্রকল্পের এজেন্ট",
       "description": "কথা বলার জন্য এজেন্ট বেছে নিন বা নিচে বার্তা লিখুন।",
@@ -185,30 +175,22 @@ const assistantPart1 = {
     "typeMessage": "নিচে আপনার বার্তা লিখুন।",
     "typeMessageAttach": "নিচে আপনার বার্তা লিখুন · 📎 দিয়ে ফাইল সংযুক্ত করতে পারেন।",
     "attachmentModal": {
-      "titleMenu": "ফাইল সংযুক্ত করুন",
       "titleServer": "সার্ভার থেকে নির্বাচন করুন",
-      "menuDescription": "আপনি কি আপনার কম্পিউটার থেকে ফাইল আপলোড করতে চান, নাকি সংযুক্ত সার্ভারে খুঁজতে চান, তা বেছে নিন।",
       "serverDescription": "{provider}{modelSuffix}-এর সাথে সামঞ্জস্যপূর্ণ এক বা একাধিক ফাইল সার্ভার থেকে নির্বাচন করুন।",
       "close": "বন্ধ করুন",
       "allowedFormats": "অনুমোদিত ফরম্যাট: {formats}.",
       "fromComputerTitle": "আপনার কম্পিউটার থেকে আপলোড করুন",
-      "fromComputerDescription": "লোকাল ফাইল সিলেক্টর খুলে আপনার ডিভাইস থেকে ফাইল সংযুক্ত করুন।",
       "fromServerTitle": "সার্ভার থেকে বেছে নিন",
-      "fromServerDescription": "ফোল্ডার ঘুরে দেখুন, ফলাফল ফিল্টার করুন এবং এক বা একাধিক ফাইল নির্বাচন করুন।",
-      "back": "ফিরে যান",
       "upFolder": "এক ধাপ উপরে",
       "searchPlaceholder": "ফাইল বা ফোল্ডার খুঁজুন…",
       "selectedCount": "{count}টি নির্বাচিত",
-      "modeLabel": "মোড {mode}",
       "nameColumn": "নাম",
       "selectColumn": "নির্বাচন",
       "loading": "লোড হচ্ছে…",
-      "emptyFolder": "এই ফোল্ডারে কোনো ফলাফল নেই।",
-      "unsupportedMime": "এই প্রোভাইডারের সাথে সামঞ্জস্যপূর্ণ নয়",
+      "emptyFolder": "কোনো ফোল্ডার বা উপযুক্ত ফাইল নেই।",
       "open": "খুলুন",
       "choose": "বেছে নিন",
       "footerServer": "সংযুক্ত করার আগে একাধিক ফাইল নির্বাচন করতে পারেন।",
-      "footerMenu": "নির্বাচিত আইটেম বর্তমান composer-এ যোগ হবে।",
       "cancel": "বাতিল",
       "attaching": "সংযুক্ত করা হচ্ছে…",
       "attach": "সংযুক্ত করুন {count}",
@@ -288,6 +270,7 @@ const assistantPart1 = {
     "pagerPrev": "আগের পৃষ্ঠা",
     "pagerNext": "পরের পৃষ্ঠা",
     "sttStop": "শ্রুতিলিখন বন্ধ করুন",
+    "aiSelectionSaveError": "নির্বাচিত AI সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
     "sttStart": "ভয়েস ডিকটেশন",
     "cancelAudio": "অডিও বাতিল করুন",
     "sendAudio": "অডিও পাঠান",
@@ -740,33 +723,6 @@ const assistantPart1 = {
     "snippetsHelp": "এই প্রকল্পের চ্যাটে উপলব্ধ টার্মিনাল snippets আগে থেকে ফিল্টার করুন: একটি বিভাগ বেছে নিন এবং ঐচ্ছিকভাবে সেই বিভাগের ট্যাগ। বিভাগ ছাড়া = কোনো ফিল্টার নেই।",
     "snippetsNoAccess": "টার্মিনাল snippets লোড করা যায়নি (টার্মিনাল অনুমতি প্রয়োজন)।",
     "snippetsNoTags": "এই বিভাগে কোনো ট্যাগ নেই।"
-  },
-  "officeConnectors": {
-    "statusConnected": "সংযুক্ত",
-    "statusError": "ত্রুটি",
-    "statusConfigured": "কনফিগার করা হয়েছে",
-    "statusDisconnected": "সংযুক্ত নয়",
-    "connectFailed": "সংযোগ করা যায়নি",
-    "disconnectFailed": "সংযোগ বিচ্ছিন্ন করা যায়নি",
-    "managerTitle": "অফিস টুল সংযুক্ত করুন",
-    "close": "বন্ধ করুন",
-    "managerHint": "টুল সংযুক্ত করলে চ্যাটে (সংযুক্তির পাশে) একটি বোতাম দেখাবে যা দিয়ে ফাইল দেখা ও সংযুক্ত করা যাবে।",
-    "howToConfigure": "{name} কনফিগার করার পদ্ধতি",
-    "reconfigure": "পুনরায় কনফিগার করুন",
-    "disconnect": "সংযোগ বিচ্ছিন্ন করুন",
-    "connect": "সংযুক্ত করুন",
-    "requiredMark": " *",
-    "cancel": "বাতিল",
-    "connecting": "সংযোগ হচ্ছে…",
-    "saveAndConnect": "সংরক্ষণ ও সংযুক্ত করুন",
-    "loadFilesFailed": "ফাইল লোড করা যায়নি",
-    "attachFailed": "ফাইল সংযুক্ত করা যায়নি",
-    "searchPlaceholder": "{name}-এ অনুসন্ধান করুন…",
-    "search": "অনুসন্ধান",
-    "loading": "লোড হচ্ছে…",
-    "noResults": "কোনো ফলাফল নেই।",
-    "openFolder": "ফোল্ডার খুলুন",
-    "attachToChat": "চ্যাটে সংযুক্ত করুন"
   }
 } as const;
 

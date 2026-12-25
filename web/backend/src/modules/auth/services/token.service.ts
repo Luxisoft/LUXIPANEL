@@ -25,6 +25,8 @@ export interface TokenPayload {
   githubIdentityTargetId?: string;
   githubIdentityDirect?: boolean;
   authTime?: number;
+  /** Signed in by scanning a QR; such a session cannot approve another one. */
+  viaQr?: boolean;
   iat?: number;
   exp?: number;
   mfaAuthenticated?: boolean;
@@ -337,6 +339,7 @@ export const tokenService = {
       githubIdentityDirect: payload.githubIdentityDirect,
       sessionIssuedAt: payload.authTime ?? payload.iat,
       mfaAuthenticated: payload.mfaAuthenticated,
+      viaQr: payload.viaQr,
       direct: payload.direct,
       local: payload.local,
       userId: payload.userId,

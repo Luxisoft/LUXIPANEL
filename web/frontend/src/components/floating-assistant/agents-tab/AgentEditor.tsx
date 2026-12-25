@@ -7,12 +7,7 @@ import {
   agentGroupBucket,
   assistantAgentTeamsApi,
   groupAgentsForPicker,
-  PROVIDER_ORDER,
-  PROVIDER_META,
-  PROVIDER_MODELS,
-  REALTIME_PROVIDERS,
   type AssistantProject,
-  type AssistantProviderId,
   type ResolvedModule,
 } from "../assistant-api";
 import { TeamEditModal } from "../TeamEditModal";
@@ -24,7 +19,6 @@ import {
   randomAvatarSeed,
   type AvatarAttr,
 } from "../agent-avataaars";
-import { ProviderIcon } from "../ProviderIcon";
 import { LucideIcon } from "../LucideIcon";
 import { SkillsPicker } from "../SkillsPicker";
 import { CollapsibleSection } from "../CollapsibleSection";
@@ -35,10 +29,10 @@ import { toDraft } from "./draft";
 import type { AgentsTabVM } from "./use-agents-tab";
 import { ViewTransition, useViewDirection } from "@/components/ui/ViewTransition";
 
-const EDITOR_TAB_ORDER = ["general", "model", "hierarchy", "tools", "resources", "access"] as const;
+const EDITOR_TAB_ORDER = ["general", "multi", "hierarchy", "tools", "resources", "access"] as const;
 
 export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
-  const { onLaunchAgent, locale, initialEditAgentId, t, agents, setAgents, loading, setLoading, error, setError, draft, setDraft, editorTab, setEditorTab, saving, setSaving, modules, setModules, suggesting, setSuggesting, suggestArchetype, setSuggestArchetype, projects, setProjects, conns, setConns, snippetOpts, setSnippetOpts, roles, setRoles, teams, setTeams, teamDraft, setTeamDraft, teamAddCtx, setTeamAddCtx, showRoles, setShowRoles, showTree, setShowTree, showTemplates, setShowTemplates, treeTeamId, setTreeTeamId, creatingTeamForDraft, setCreatingTeamForDraft, treeRegen, setTreeRegen, regenBusy, setRegenBusy, roleDraft, setRoleDraft, resyncCtx, setResyncCtx, resyncResult, setResyncResult, resyncSelected, setResyncSelected, resyncApplying, setResyncApplying, resyncError, setResyncError, groupPendingDelete, setGroupPendingDelete, deletingGroup, setDeletingGroup, openGroupKey, setOpenGroupKey, initialEditConsumed, modelOptions, effectiveTreeTeamId, treeAgents, treeCode, treeImages, teamsById, agentGroups, setFooterAction, setHeaderOverride, openResync, confirmResync, reload, regenerateTree, reloadRoles, saveRole, removeRole, runSuggest, save, remove, removeFromTeam, deleteTeam, onTeamMutated, removeGroup, duplicate } = vm;
+  const { onLaunchAgent, locale, initialEditAgentId, t, agents, setAgents, loading, setLoading, error, setError, draft, setDraft, editorTab, setEditorTab, saving, setSaving, modules, setModules, suggesting, setSuggesting, suggestArchetype, setSuggestArchetype, projects, setProjects, conns, setConns, snippetOpts, setSnippetOpts, roles, setRoles, teams, setTeams, teamDraft, setTeamDraft, teamAddCtx, setTeamAddCtx, showRoles, setShowRoles, showTree, setShowTree, showTemplates, setShowTemplates, treeTeamId, setTreeTeamId, creatingTeamForDraft, setCreatingTeamForDraft, treeRegen, setTreeRegen, regenBusy, setRegenBusy, roleDraft, setRoleDraft, resyncCtx, setResyncCtx, resyncResult, setResyncResult, resyncSelected, setResyncSelected, resyncApplying, setResyncApplying, resyncError, setResyncError, groupPendingDelete, setGroupPendingDelete, deletingGroup, setDeletingGroup, openGroupKey, setOpenGroupKey, initialEditConsumed, effectiveTreeTeamId, treeAgents, treeCode, treeImages, teamsById, agentGroups, setFooterAction, setHeaderOverride, openResync, confirmResync, reload, regenerateTree, reloadRoles, saveRole, removeRole, runSuggest, save, remove, removeFromTeam, deleteTeam, onTeamMutated, removeGroup, duplicate } = vm;
   // Dirección de la transición entre tabs del editor (orden de la barra).
   const editorTabDirection = useViewDirection(editorTab, EDITOR_TAB_ORDER);
   if (!draft) return null;
@@ -146,7 +140,7 @@ export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
         {/* Pestañas — el formulario del agente se reparte en grupos enfocados */}
         <div className="-mt-1 flex flex-wrap gap-1 border-b border-border">
           <EditorTabBtn active={editorTab === "general"} onClick={() => setEditorTab("general")} icon="ti-id-badge-2">{t.editor.tabGeneral}</EditorTabBtn>
-          <EditorTabBtn active={editorTab === "model"} onClick={() => setEditorTab("model")} icon="ti-cpu">{t.editor.tabModel}</EditorTabBtn>
+          <EditorTabBtn active={editorTab === "multi"} onClick={() => setEditorTab("multi")} icon="ti-users-group">{t.editor.tabMultiAgent}</EditorTabBtn>
           <EditorTabBtn active={editorTab === "hierarchy"} onClick={() => setEditorTab("hierarchy")} icon="ti-hierarchy-2">{t.editor.tabHierarchy}</EditorTabBtn>
           <EditorTabBtn active={editorTab === "tools"} onClick={() => setEditorTab("tools")} icon="ti-tool">{t.editor.tabTools}</EditorTabBtn>
           <EditorTabBtn active={editorTab === "resources"} onClick={() => setEditorTab("resources")} icon="ti-folders">{t.editor.tabResources}</EditorTabBtn>
@@ -284,49 +278,13 @@ export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
         </label>
         </>)}
 
-        {editorTab === "model" && (<>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-foreground">{t.editor.fieldProvider}</span>
-            <select
-              value={draft.providerId}
-              onChange={(e) => {
-                const pid = e.target.value as AssistantProviderId;
-                // Keep the model only if it also exists for the new provider;
-                // otherwise fall back to the provider default (empty).
-                const keepModel = (PROVIDER_MODELS[pid] ?? []).includes(draft.model);
-                setDraft({ ...draft, providerId: pid, model: keepModel ? draft.model : "", realtime: REALTIME_PROVIDERS.includes(pid) ? draft.realtime : false });
-              }}
-              className="rounded-md border border-input bg-background px-2 py-1.5 text-sm focus:border-primary focus:outline-none"
-            >
-              {PROVIDER_ORDER.map((id) => (
-                <option key={id} value={id}>{PROVIDER_META[id].label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-foreground">{t.editor.fieldModel}</span>
-            <select
-              value={draft.model}
-              onChange={(e) => setDraft({ ...draft, model: e.target.value })}
-              className="rounded-md border border-input bg-background px-2 py-1.5 text-sm focus:border-primary focus:outline-none"
-            >
-              <option value="">{t.editor.modelPlaceholder}</option>
-              {/* Saved model not in the catalog (legacy/custom) — keep it selectable. */}
-              {draft.model && !modelOptions.includes(draft.model) && (
-                <option value={draft.model}>{draft.model}</option>
-              )}
-              {modelOptions.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </label>
-        </div>
-
+        {editorTab === "multi" && (<>
         {/* Comunicación en tiempo real — checkbox OCULTO deliberadamente (equipos
             v2): la sesión realtime no se ofrece desde el editor por ahora. El
             valor existente se sigue preservando (toDraft/toPayload conservan
             `realtime`); para reactivar la UI restaurar el bloque desde git. */}
 
-        {/* Multi-agente + multi-proveedor */}
+        {/* Multi-agente */}
         <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
           <label className="flex items-center gap-2 text-xs font-medium text-foreground">
             <input
@@ -352,24 +310,6 @@ export function AgentEditor({ vm }: { vm: AgentsTabVM }) {
                 />
                 <span className="text-muted-foreground/70">{t.editor.multiAgentCopiesHint}</span>
               </label>
-              <span className="text-[11px] text-muted-foreground">
-                {t.editor.multiAgentProvidersPre}<b>{draft.providerId}</b>{t.editor.multiAgentProvidersPost}
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {PROVIDER_ORDER.filter((p) => p !== draft.providerId).map((p) => {
-                  const on = draft.providerIds.includes(p);
-                  return (
-                    <label key={p} className="flex items-center gap-1.5 rounded-md border border-input px-2 py-1 text-[11px]">
-                      <input
-                        type="checkbox" checked={on}
-                        onChange={() => setDraft({ ...draft, providerIds: on ? draft.providerIds.filter((x) => x !== p) : [...draft.providerIds, p] })}
-                      />
-                      <ProviderIcon id={p} className="text-xs" />
-                      <span className="capitalize">{p}</span>
-                    </label>
-                  );
-                })}
-              </div>
               <p className="text-[10px] text-muted-foreground/70">{t.editor.multiAgentApiHint}</p>
             </div>
           )}

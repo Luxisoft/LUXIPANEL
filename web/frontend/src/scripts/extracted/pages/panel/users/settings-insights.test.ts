@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, summarizeVisibleUsers } from "./settings-insights";
+import { accessPageOf, csvCell, summarizeVisibleUsers } from "./settings-insights";
 
 describe("Users settings insights", () => {
   it("restricts access rows and counts to users visible to the caller", () => {
@@ -18,5 +18,12 @@ describe("Users settings insights", () => {
   it("quotes CSV cells and prevents formula execution", () => {
     expect(csvCell('=IMPORTXML("url")')).toBe('"\'=IMPORTXML(""url"")"');
     expect(csvCell("  +SUM(1,2)")).toBe('"\'  +SUM(1,2)"');
+  });
+
+  it("reaches every access ten at a time", () => {
+    const rows = Array.from({ length: 32 }, (_, i) => ({ username: `u${i}`, online: false, connections: 0, lastLogin: null }));
+    expect([0, 1, 2, 3].map((page) => accessPageOf(rows, page).rows.length)).toEqual([10, 10, 10, 2]);
+    expect(accessPageOf(rows, 9)).toMatchObject({ page: 3, pageCount: 4 });
+    expect(accessPageOf([], 2)).toMatchObject({ page: 0, pageCount: 1, rows: [] });
   });
 });

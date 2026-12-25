@@ -132,6 +132,7 @@ export const sessionController = {
       modules: user.modules,
       kind: user.kind,
       ...pickDefined({
+        viaQr: githubIdentity.viaQr,
         permissions: user.permissions,
         tenantId: user.tenantId,
         owner: user.owner,
@@ -238,6 +239,7 @@ export const sessionController = {
       pickDefined({
         authTime: base.authTime ?? base.iat,
         mfaAuthenticated: base.mfaAuthenticated,
+        viaQr: base.viaQr,
         hostingPolicy: current.hostingPolicy,
         bridgeSessionId: base.bridgeSessionId,
         remoteSessionId: base.remoteSessionId,

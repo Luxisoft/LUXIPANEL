@@ -6,7 +6,7 @@ import type { Messages } from "../../i18n/messages";
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { s } from "./styles";
-import { SectionHead } from "./parts";
+import { SettingsSection } from "./parts";
 import type { AssistantSkill } from "./types";
 
 type T = Messages["assistantSettings"];
@@ -89,11 +89,10 @@ export function SkillsSettings({
   const tx = t.providersExtra;
 
   return (
-    <View style={[s.card, { backgroundColor: tokens.bgInput, borderColor: tokens.border }]}>
-      <SectionHead title={tx.skillsTitle} desc={tx.skillsDesc} tokens={tokens} />
+    <SettingsSection icon="sparkles" title={tx.skillsTitle} description={tx.skillsDesc} tokens={tokens}>
 
       {/* Barra de filtro: búsqueda + categoría. */}
-      <Input value={query} onChangeText={setQuery} placeholder={tx.skillsSearch} autoCapitalize="none" autoCorrect={false} />
+      <Input draft={false} value={query} onChangeText={setQuery} placeholder={tx.skillsSearch} autoCapitalize="none" autoCorrect={false} />
       <Select
         value={category}
         options={[{ value: "all", label: tx.skillsAllCategories }, ...categories.map((c) => ({ value: c.id, label: c.label }))]}
@@ -148,7 +147,7 @@ export function SkillsSettings({
           })}
         </View>
       )}
-    </View>
+    </SettingsSection>
   );
 }
 

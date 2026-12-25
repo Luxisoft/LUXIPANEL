@@ -85,18 +85,7 @@ const assistantPart1 = {
       "stats": "مراجعة استخدام الرموز المميّزة والتخزين والسجلّات.",
       "servers": "إدارة الخوادم المسجّلة التي يمكن للمساعد الاتصال بها.",
       "access": "التحكم في الوصول السريع والأذونات المتاحة لكل مزوّد.",
-      "general": "التفضيلات العامة: علامات التبويب الافتراضية ومزوّد/نموذج المحادثات الجديدة."
-    },
-    "general": {
-      "defaultProviderTitle": "المزوّد الافتراضي",
-      "defaultProviderDescription": "المزوّد الذي تُفتح به المحادثات الجديدة المنفردة ومحادثات المشاريع.",
-      "defaultEffortTitle": "مستوى الاستدلال الافتراضي",
-      "defaultEffortDescription": "المستوى الأولي للمحادثات الجديدة. يتيح «تلقائي» الاختيار التلقائي.",
-      "savePreferenceError": "تعذر حفظ التفضيل. حاول مجددًا.",
-      "defaultModelTitle": "النموذج الافتراضي",
-      "defaultModelDescription": "النموذج الأولي للمحرر في المحادثات الجديدة. «تلقائي» يترك المُوجِّه يختار في كل دور.",
-      "useActiveProvider": "استخدام المزوّد النشط",
-      "autoModel": "تلقائي"
+      "general": "التفضيلات العامة وعلامات التبويب الافتراضية."
     },
     "graphCard": {
       "label": "رسم بياني للكود",
@@ -104,6 +93,7 @@ const assistantPart1 = {
     }
   },
   "chatTab": {
+    "unsentQuestion": "لم يتم إرسال هذا السؤال. راجعه ثم أرسله مرة أخرى.",
     "agentShortcuts": {
       "heading": "وكلاء المشروع",
       "description": "اختر وكيلاً للمحادثة أو اكتب رسالتك أدناه.",
@@ -185,30 +175,22 @@ const assistantPart1 = {
     "typeMessage": "اكتب رسالتك أدناه.",
     "typeMessageAttach": "اكتب رسالتك أدناه · يمكنك إرفاق الملفات بـ 📎.",
     "attachmentModal": {
-      "titleMenu": "إرفاق ملف",
       "titleServer": "الاختيار من الخادم",
-      "menuDescription": "اختر ما إذا كنت تريد رفع ملف من جهازك أو البحث عنه على الخادم المتصل.",
       "serverDescription": "تصفح الخادم وحدد ملفًا واحدًا أو عدة ملفات متوافقة مع {provider}{modelSuffix}.",
       "close": "إغلاق",
       "allowedFormats": "الصيغ المسموح بها: {formats}.",
       "fromComputerTitle": "رفع من جهازك",
-      "fromComputerDescription": "افتح منتقي الملفات المحلي وأرفق ملفات من جهازك.",
       "fromServerTitle": "الاختيار من الخادم",
-      "fromServerDescription": "تصفح المجلدات وصفِّ النتائج وحدد ملفًا واحدًا أو عدة ملفات.",
-      "back": "رجوع",
       "upFolder": "مجلد أعلى",
       "searchPlaceholder": "ابحث عن ملف أو مجلد…",
       "selectedCount": "{count} محدد",
-      "modeLabel": "الوضع {mode}",
       "nameColumn": "الاسم",
       "selectColumn": "تحديد",
       "loading": "جارٍ التحميل…",
-      "emptyFolder": "لا توجد نتائج في هذا المجلد.",
-      "unsupportedMime": "غير متوافق مع هذا المزود",
+      "emptyFolder": "لا توجد مجلدات أو ملفات متوافقة.",
       "open": "فتح",
       "choose": "اختيار",
       "footerServer": "يمكنك تحديد عدة ملفات قبل الإرفاق.",
-      "footerMenu": "ستُضاف العناصر المحددة إلى composer الحالي.",
       "cancel": "إلغاء",
       "attaching": "جارٍ الإرفاق…",
       "attach": "إرفاق {count}",
@@ -288,6 +270,7 @@ const assistantPart1 = {
     "pagerPrev": "الصفحة السابقة",
     "pagerNext": "الصفحة التالية",
     "sttStop": "إيقاف الإملاء",
+    "aiSelectionSaveError": "تعذّر حفظ الذكاء الاصطناعي المختار. حاول مرة أخرى.",
     "sttStart": "الإملاء الصوتي",
     "cancelAudio": "إلغاء الصوت",
     "sendAudio": "إرسال الصوت",
@@ -740,33 +723,6 @@ const assistantPart1 = {
     "snippetsHelp": "يُرشِّح مسبقًا snippets الطرفية المتاحة في محادثات هذا المشروع: اختر فئة، واختياريًا وسومًا من تلك الفئة. بدون فئة = بدون فلتر.",
     "snippetsNoAccess": "تعذّر تحميل snippets الطرفية (يتطلب صلاحية الطرفية).",
     "snippetsNoTags": "لا توجد وسوم لهذه الفئة."
-  },
-  "officeConnectors": {
-    "statusConnected": "متصل",
-    "statusError": "خطأ",
-    "statusConfigured": "مُهيَّأ",
-    "statusDisconnected": "غير متصل",
-    "connectFailed": "تعذّر الاتصال",
-    "disconnectFailed": "تعذّر قطع الاتصال",
-    "managerTitle": "ربط أدوات المكتب",
-    "close": "إغلاق",
-    "managerHint": "عند ربط أداة يظهر زر في الدردشة (بجانب المرفقات) للاستعلام عن ملفاتها وإرفاقها.",
-    "howToConfigure": "كيفية إعداد {name}",
-    "reconfigure": "إعادة الإعداد",
-    "disconnect": "قطع الاتصال",
-    "connect": "اتصال",
-    "requiredMark": " *",
-    "cancel": "إلغاء",
-    "connecting": "جارٍ الاتصال…",
-    "saveAndConnect": "حفظ وتوصيل",
-    "loadFilesFailed": "تعذّر تحميل الملفات",
-    "attachFailed": "تعذّر إرفاق الملف",
-    "searchPlaceholder": "البحث في {name}…",
-    "search": "بحث",
-    "loading": "جارٍ التحميل…",
-    "noResults": "لا توجد نتائج.",
-    "openFolder": "فتح المجلد",
-    "attachToChat": "إرفاق بالمحادثة"
   }
 } as const;
 

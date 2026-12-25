@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, TextInput, View, type TextInputInstance } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { Paperclip, Send, X } from "lucide-react-native";
 import type { NewTicketState, TicketPriority } from "../features/app/viewModels";
@@ -42,8 +42,8 @@ export function NewTicketModal({
   tokenRef.current = token;
   const uploads = useTicketUploads(() => tokenRef.current, language, maxFileBytes);
   const wasOpen = useRef(state.open);
-  const titleRef = useRef<TextInput>(null);
-  const descriptionRef = useRef<TextInput>(null);
+  const titleRef = useRef<TextInputInstance>(null);
+  const descriptionRef = useRef<TextInputInstance>(null);
   // Campo señalado como inválido para resaltar en rojo + enfocar al guardar.
   const [invalidField, setInvalidField] = useState<"title" | "description" | null>(null);
 

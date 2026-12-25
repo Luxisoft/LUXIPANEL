@@ -303,7 +303,6 @@ export function buildViewRenderers(d: ViewRendererDeps) {
         metricsState={ctrl.panelMetrics[chatPanelId]}
         onMetricsRefresh={() => { void ctrl.refreshPanels(); }}
         onNewTerminal={chatRow && !ctrl.guestMode ? () => openNewConsole(chatRow) : undefined}
-        onBack={closePanelChat}
         keyboardShift={keyboardShift}
       />
     );

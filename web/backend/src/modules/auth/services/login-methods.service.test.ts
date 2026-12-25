@@ -43,7 +43,7 @@ describe("effective installation login policy", () => {
       loginAllowRecovery: methods.recovery, hcaptchaEnabled: true, hcaptchaSitekey: "public-key", hcaptchaSecret: "private-key",
     });
     const { resolveEffectiveLoginMethods } = await import("./login-methods.service.js");
-    expect(await resolveEffectiveLoginMethods()).toEqual({ ...methods, hcaptchaEnabled: true, hcaptchaSitekey: "public-key" });
+    expect(await resolveEffectiveLoginMethods()).toEqual({ ...methods, qr: true, hcaptchaEnabled: true, hcaptchaSitekey: "public-key" });
     expect(m.read).toHaveBeenCalledWith(local, "security-settings", expect.any(Object));
   });
 
@@ -85,6 +85,14 @@ describe("at least one login method", () => {
     await expect(settings.write(local, partial)).rejects.toMatchObject({ statusCode: 400, code: "VALIDATION_ERROR" });
     expect(m.write).not.toHaveBeenCalled();
     expect(await settings.read(local)).toMatchObject(passkeyOnly);
+  });
+
+  it("does not accept QR as the only method, and can switch it off", async () => {
+    const { securitySettingsService: settings } = await import("../../admin/services/security-settings.service.js");
+    const { resolveEffectiveLoginMethods } = await import("./login-methods.service.js");
+    await expect(settings.write(local, { loginAllowPasskey: false, loginAllowQr: true })).rejects.toMatchObject({ statusCode: 400 });
+    await settings.write(local, { loginAllowQr: false });
+    expect(await resolveEffectiveLoginMethods()).toMatchObject({ passkey: true, qr: false });
   });
 
   it("allows switching the last active method in one save", async () => {

@@ -4,12 +4,14 @@ vi.mock('../components/login/PixelSnowBackground',()=>({PixelSnowBackground:'Bac
 vi.mock('../hooks/useAmbientMotion',()=>({useAmbientMotion:()=>false}));
 vi.mock('../theme/ThemeTransitionProvider',()=>({ThemeTransitionScope:()=>null}));
 import React from 'react';
+const unsaved=vi.hoisted(()=>({value:false}));
+vi.mock('../lib/unsaved-changes',()=>({hasUnsavedChanges:()=>unsaved.value,clearSavedChanges:()=>{},useDraftField:()=>()=>{}}));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const mocks=vi.hoisted(()=>({profiles:[{id:'sa-a',name:'Panel A',baseUrl:'https://a.test',username:'alice',savePassword:false},{id:'sa-b',name:'Panel B',baseUrl:'https://b.test',username:'bob',savePassword:false}],probe:vi.fn(),branding:vi.fn(),add:vi.fn(),activeId:'sa-a',registry:new Map<string,any>(),login:vi.fn(),totp:vi.fn(),saved:vi.fn(),persist:vi.fn(),clear:vi.fn(),call:vi.fn(),unregisterPush:vi.fn(async()=>{}),reset:vi.fn(),githubRequired:null as null|((id:string)=>void)}));
-vi.mock('react-native',()=>({BackHandler:{addEventListener:()=>({remove(){}})},Animated:{View:'AnimatedView',Value:class{constructor(public value:number){} setValue(value:number){this.value=value} interpolate(){return 0}},timing:()=>({start(){},stop(){}})},Easing:{out:(value:any)=>value,cubic:()=>{}},View:'View',Pressable:'Pressable',Text:'Text',TextInput:'TextInput',Modal:'Modal',KeyboardAvoidingView:'KAV',ScrollView:'ScrollView',Image:'Image',ActivityIndicator:'Spinner',StyleSheet:{create:(value:any)=>value,absoluteFill:{},absoluteFillObject:{}},Platform:{OS:'android'},Alert:{alert:vi.fn()}}));
+vi.mock('react-native',()=>({Linking:{openURL:vi.fn(async()=>{})},BackHandler:{addEventListener:()=>({remove(){}})},Animated:{View:'AnimatedView',Value:class{constructor(public value:number){} setValue(value:number){this.value=value} interpolate(){return 0}},timing:()=>({start(){},stop(){}})},Easing:{out:(value:any)=>value,cubic:()=>{}},View:'View',Pressable:'Pressable',Text:'Text',TextInput:'TextInput',Modal:'Modal',KeyboardAvoidingView:'KAV',ScrollView:'ScrollView',Image:'Image',ActivityIndicator:'Spinner',StyleSheet:{create:(value:any)=>value,absoluteFill:{}},Platform:{OS:'android'},Alert:{alert:vi.fn()}}));
 vi.mock('react-native-safe-area-context',()=>({useSafeAreaInsets:()=>({top:24,bottom:20,left:0,right:0})}));
-vi.mock('lucide-react-native',()=>Object.fromEntries(['Settings','X','Sun','Moon','Eye','EyeOff','Server','Pencil','Trash2','Check','CheckCircle2','AlertCircle','ArrowRight','ChevronDown','Fingerprint','Globe2','KeyRound','LockKeyhole','ShieldCheck','UserRound','Plus'].map(name=>[name,'Icon'])));
+vi.mock('lucide-react-native',()=>Object.fromEntries(['Settings','X','Sun','Moon','Eye','EyeOff','Server','Pencil','Trash2','Check','CheckCircle2','AlertCircle','ArrowRight','ChevronDown','Fingerprint','Globe2','KeyRound','LockKeyhole','ShieldCheck','TriangleAlert','UserRound','Plus'].map(name=>[name,'Icon'])));
 vi.mock('@react-native-async-storage/async-storage',()=>({default:{getItem:async()=> mocks.activeId,setItem:async()=>{}}}));
 vi.mock('./main/NativePanelWorkspace',()=>({NativePanelWorkspace:'Workspace'}));
 vi.mock('./main/NativeOverlayHost',()=>({NativeOverlayHost:'Overlay',useNativeOverlay:()=>false,OverlayExitingContext:React.createContext(false)}));
@@ -39,7 +41,7 @@ afterEach(async()=>{if(tree)await act(async()=>tree.unmount());});
 it('requires a full second factor before mounting a workspace or persisting a session',async()=>{
  mocks.login.mockResolvedValueOnce({status:'mfa',partial:{...complete,jwt:'partial'}});
  mocks.totp.mockResolvedValueOnce({status:'ok',session:complete});
- await mount();await act(async()=>{input('Usuario','alice');input('Contraseña','pass');});
+ await mount();await act(async()=>{input('Usuario','alice');input('Passphrase de la llave SSH','pass');});
  await act(async()=>press('Iniciar sesión'));
  expect(tree.root.findAllByType('Workspace' as any)).toHaveLength(0);expect(mocks.persist).not.toHaveBeenCalled();expect(mocks.registry.size).toBe(0);
  await act(async()=>input('Código de 6 dígitos','123456'));await act(async()=>press('Verificar'));
@@ -73,10 +75,10 @@ it('a late logout never tears down a different profile selected during the reque
 });
 
 it('preserves the typed credentials when toggling the global theme',async()=>{
- await mount();await act(async()=>{input('Usuario','alice');input('Contraseña','draft-secret');});
+ await mount();await act(async()=>{input('Usuario','alice');input('Passphrase de la llave SSH','draft-secret');});
  await act(async()=>press('Cambiar tema'));
  expect(tree.root.findByProps({accessibilityLabel:'Usuario'}).props.value).toBe('alice');
- expect(tree.root.findByProps({accessibilityLabel:'Contraseña'}).props.value).toBe('draft-secret');
+ expect(tree.root.findByProps({accessibilityLabel:'Passphrase de la llave SSH'}).props.value).toBe('draft-secret');
  expect(mocks.login).not.toHaveBeenCalled();expect(tree.root.findAllByType('Workspace' as any)).toHaveLength(0);
 });
 
@@ -98,7 +100,7 @@ it('does not offer a password reset flow on the direct panel login',async()=>{
  await mount();
  expect(tree.root.findAllByType('Text' as any).some(node=>node.children.includes('Olvidé mi contraseña'))).toBe(false);
  expect(tree.root.findAllByProps({accessibilityLabel:'Correo electrónico'})).toHaveLength(0);
- expect(tree.root.findByProps({accessibilityLabel:'Contraseña'})).toBeDefined();
+ expect(tree.root.findByProps({accessibilityLabel:'Passphrase de la llave SSH'})).toBeDefined();
 });
 
 it('opens connection fields directly on first launch without a connection modal',async()=>{
@@ -121,14 +123,14 @@ it('saves a bare domain then shows login with the saved server selector',async()
  expect(mocks.login).not.toHaveBeenCalled();
 });
 it('keeps typed credentials and a single background when returning from inline connection settings',async()=>{
- await mount();await act(async()=>{input('Usuario','draft-user');input('Contraseña','draft-secret');});
+ await mount();await act(async()=>{input('Usuario','draft-user');input('Passphrase de la llave SSH','draft-secret');});
  await act(async()=>press('Configurar conexión'));
  expect(tree.root.findByProps({testID:'login-connection-form'})).toBeDefined();
  expect(tree.root.findAllByType('Modal' as any).filter(node=>node.props.visible)).toHaveLength(0);
  expect(tree.root.findAllByType('Background' as any)).toHaveLength(1);
  await act(async()=>press('Volver al inicio de sesión'));
  expect(tree.root.findByProps({accessibilityLabel:'Usuario'}).props.value).toBe('draft-user');
- expect(tree.root.findByProps({accessibilityLabel:'Contraseña'}).props.value).toBe('draft-secret');
+ expect(tree.root.findByProps({accessibilityLabel:'Passphrase de la llave SSH'}).props.value).toBe('draft-secret');
 });
 it('tests the connection without saving it or hiding the inline fields',async()=>{
  mocks.profiles=[];await mount();await act(async()=>input('Dominio del servidor','panel.example.org'));
@@ -171,4 +173,13 @@ it('blocks the active workspace when its GitHub connection is required and ignor
  expect(gate.props.serverId).toBe('sa-a');
  await act(async()=>gate.props.onConnected({required:true,connected:true,deviceFlowAvailable:false}));
  expect(tree.root.findAllByType('Workspace' as any)).toHaveLength(1);
+});
+
+it('asks before leaving the workspace with unsaved changes',async()=>{
+ await mount();await act(async()=>press('Iniciar sesión'));unsaved.value=true;
+ const leave=()=>act(async()=>tree.root.findByType('Workspace' as any).props.onManagePanels());
+ try{
+  await leave();await act(async()=>press('Seguir editando'));expect(tree.root.findAllByType('Workspace' as any)).toHaveLength(1);
+  await leave();await act(async()=>press('Salir sin guardar'));expect(tree.root.findAllByType('Workspace' as any)).toHaveLength(0);
+ }finally{unsaved.value=false;}
 });

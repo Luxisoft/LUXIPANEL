@@ -1,0 +1,7 @@
+{
+  "title": "La app móvil se prueba con Expo Go",
+  "changes": [
+    "La app usa Expo SDK 58 y puede abrirse con la versión actual de Expo Go.",
+    "En Expo Go, las llamadas, la voz en tiempo real y el acceso por navegador (passkey o hCaptcha) avisan de que necesitan la app instalada."
+  ]
+}

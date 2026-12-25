@@ -5,14 +5,14 @@ import { ModuleLoading } from "../../../components/server/ModuleLoading";
 /** Diálogos de acciones de usuario: cambiar contraseña (2FA), llaves SSH y
  *  generar llave de acceso. Réplica de `#dialog-change-pw`, `#dialog-ssh-keys`,
  *  `#dialog-gen-key`/`#dialog-user-key` de users/index.astro. */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useTheme } from "../../../hooks/useTheme";
 import { getThemeTokens, withAlpha } from "../../../theme/colors";
 import { getMessages, formatMessage } from "../../../i18n";
 import { loadSessionState } from "../../../lib/session-state";
-import { Modal } from "../../../components/ui/Modal";
+import { Ti } from "../../../features/app/Ti";
 import { Input } from "../../../components/ui/Input";
 import { Button } from "../../../components/ui/Button";
 import { Field, DialogFooter, InfoBox } from "../../../components/server/Form";
@@ -20,6 +20,7 @@ import { TablerTrash, TablerCopy } from "../../../features/app/tabler-icons";
 import { runServerMutation, useServerResource } from "../../../hooks/useServerApi";
 import { useConfirmation } from "../../../components/ui/useConfirmation";
 import { callServerApi, unwrap } from "../../../api/serverApi";
+import { NativeModuleContext } from "../../main/native-module-visibility";
 import type { ServerUser } from "./types";
 
 type Ctx = { panelId: string; token: string; user: ServerUser; onClose: () => void; onToast: (msg: string, err?: boolean) => void };
@@ -35,13 +36,19 @@ export function ChangePwDialog({ panelId, token, user, onClose, onToast }: Ctx) 
   const [submitting, setSubmitting] = useState(false);
   const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const openModule = useContext(NativeModuleContext)?.openModule;
+  // The server asks for the second factor of whoever makes the change, not of the user being changed.
+  const status = useServerResource<{ enabled?: boolean }>(() => callServerApi(panelId, token, "GET", "/api/auth/totp/status"), [panelId, token]);
+  const [refused, setRefused] = useState(false);
+  const needsTwoFactor = refused || status.data?.enabled === false;
   const close = () => { if (!pending.current) onClose(); };
 
   const submit = async () => {
-    if (pending.current) return;
+    if (pending.current || needsTwoFactor || !password || !totp.trim()) return;
     pending.current = true; setSubmitting(true); setError(null);
     try {
-      const result = await runServerMutation(panelId, token, () => callServerApi(panelId, token, "PUT", `/api/users/${encodeURIComponent(String(user.id))}/password`, {password, totpCode:totp}));
+      const result = await runServerMutation(panelId, token, () => callServerApi(panelId, token, "PUT", `/api/users/${encodeURIComponent(String(user.id))}/password`, {password, totpCode:totp.trim()}));
+      if (result.code === "TWOFA_REQUIRED") { setRefused(true); return; }
       if (!result.ok) { setError(result.error ?? t.toasts.saveFailed); return; }
       onToast(t.toasts.passwordChanged); onClose();
     } finally { pending.current = false; setSubmitting(false); }
@@ -54,18 +61,25 @@ export function ChangePwDialog({ panelId, token, user, onClose, onToast }: Ctx) 
       title={formatMessage(t.titles.changePassword, { username: user.username })}
       language={language}
       footer={
-        <DialogFooter onCancel={close} cancelLabel={t.changePwDialog.btnCancel} onSubmit={submit} submitLabel={t.changePwDialog.btnSubmit} submitting={submitting} />
+        <DialogFooter onCancel={close} cancelLabel={t.changePwDialog.btnCancel} onSubmit={submit} submitLabel={t.changePwDialog.btnSubmit} submitting={submitting} disabled={needsTwoFactor} />
       }
     >
-      <InfoBox tone="warn">{t.changePwDialog.infoText}</InfoBox>
       {error ? <InfoBox tone="danger">{localizeServerError(error)}</InfoBox> : null}
+      {needsTwoFactor ? <InfoBox tone="warn"><View style={{ gap: 8 }}>
+        <Text style={{ color: tokens.textPrimary, fontSize: 13, fontWeight: "600" }}>{nativeText("Necesitas activar 2FA")}</Text>
+        <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>{nativeText("Para cambiar contraseñas de otros usuarios primero debes activar la verificación en dos pasos (2FA) en tu cuenta.")}</Text>
+        {openModule ? <Pressable accessibilityRole="link" onPress={() => { onClose(); openModule("settings", "security"); }} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Ti name="shield-lock" size={15} color={tokens.brand} /><Text style={{ color: tokens.brand, fontSize: 12, fontWeight: "600" }}>{nativeText("Ir a Ajustes › Seguridad › 2FA")}</Text>
+        </Pressable> : null}
+      </View></InfoBox> : <>
+      <InfoBox tone="warn">{t.changePwDialog.infoText}</InfoBox>
       <Field label={t.changePwDialog.labelNewPassword} hint={t.changePwDialog.passwordStrengthHint}>
         <Input value={password} onChangeText={setPassword} secureTextEntry secureToggle autoCapitalize="none" />
       </Field>
       <Field label={t.changePwDialog.labelTotp}>
         <Input value={totp} onChangeText={setTotp} placeholder="000000" keyboardType="number-pad" maxLength={10} />
       </Field>
-      <Text style={{ color: tokens.textMuted, fontSize: 11 }}>{t.changePwDialog.twoFaHintBody}</Text>
+      </>}
     </FormDrawer>
   );
 }
@@ -174,22 +188,16 @@ export function GenKeyDialog({ panelId, token, user, onClose, onToast }: Ctx) {
 
   if (result) {
     return (
-      <Modal visible onClose={close} title={t.keyResultDialog.title} language={language} footer={<Button label={t.keyResultDialog.btnDone} onPress={onClose} style={{ flex: 1 }} />}>
+      <FormDrawer visible onClose={close} title={t.keyResultDialog.title} language={language} footer={<Button label={t.keyResultDialog.btnDone} onPress={onClose} style={{ flex: 1 }} />}>
         <InfoBox tone="warn">{t.keyResultDialog.warning}</InfoBox>
-        <Field label={t.keyResultDialog.labelPrivateKey}>
-          <KeyBox value={result.privateKey ?? ""} tokens={tokens} />
-          <Button label={t.keyResultDialog.btnCopyPrivate} variant="secondary" size="sm" icon={<TablerCopy size={15} />} onPress={() => copy(result.privateKey)} style={{ marginTop: 8 }} />
-        </Field>
-        <Field label={t.keyResultDialog.labelPublicKey}>
-          <KeyBox value={result.publicKey ?? ""} tokens={tokens} />
-          <Button label={t.keyResultDialog.btnCopyPublic} variant="secondary" size="sm" icon={<TablerCopy size={15} />} onPress={() => copy(result.publicKey)} style={{ marginTop: 8 }} />
-        </Field>
+        <KeyResult label={t.keyResultDialog.labelPrivateKey} copyLabel={t.keyResultDialog.btnCopyPrivate} value={result.privateKey} tokens={tokens} onCopy={copy} />
+        <KeyResult label={t.keyResultDialog.labelPublicKey} copyLabel={t.keyResultDialog.btnCopyPublic} value={result.publicKey} tokens={tokens} onCopy={copy} />
         {result.fingerprint ? (
           <Text style={{ color: tokens.textMuted, fontSize: 11 }}>
             {t.keyResultDialog.fingerprintLabel} {result.fingerprint}
           </Text>
         ) : null}
-      </Modal>
+      </FormDrawer>
     );
   }
 
@@ -210,7 +218,19 @@ export function GenKeyDialog({ panelId, token, user, onClose, onToast }: Ctx) {
   );
 }
 
-function KeyBox({ value, tokens }: { value: string; tokens: { bgInput: string; border: string; textSecondary: string } }) {
+type KeyColors = { bgInput: string; border: string; textSecondary: string };
+/** The label and its Copy button share a row, over the key. */
+function KeyResult({ label, copyLabel, value = "", tokens, onCopy }: { label: string; copyLabel: string; value?: string; tokens: KeyColors; onCopy: (value: string) => void }) {
+  return <View style={{ gap: 8, marginBottom: 14 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Text style={{ flex: 1, color: tokens.textSecondary, fontSize: 12, fontWeight: "600" }}>{label}</Text>
+      <Button label={copyLabel} variant="secondary" size="sm" icon={<TablerCopy size={15} />} onPress={() => onCopy(value)} />
+    </View>
+    <KeyBox value={value} tokens={tokens} />
+  </View>;
+}
+
+function KeyBox({ value, tokens }: { value: string; tokens: KeyColors }) {
   return (
     <ScrollView style={{ maxHeight: 120, borderRadius: 8, borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgInput, padding: 8 }} nestedScrollEnabled>
       <Text selectable style={{ color: tokens.textSecondary, fontSize: 11, fontFamily: "monospace" }}>

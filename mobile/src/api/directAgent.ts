@@ -40,7 +40,7 @@ const AGENT_IDLE_TIMEOUT_MS = 180_000;
 /** Streams the panel's interactive agent into RN without a WebView. */
 export function streamDirectAgent(
   panelId: string,
-  body: { model?: string; effort?: "low" | "medium" | "high" | "xhigh"; agentId?: string; projectId?: string; messages: Array<{ role: "user" | "assistant"; content: string }>; conversationId?: string; planDecision?: "approve"; provider?: string; approvalMode?: "manual" | "auto" | "plan"; attachments?: Array<{ name: string; dataBase64: string; mime: string }> },
+  body: { model?: string; effort?: "low" | "medium" | "high" | "xhigh" | "max"; agentId?: string; projectId?: string; messages: Array<{ role: "user" | "assistant"; content: string }>; conversationId?: string; planDecision?: "approve"; provider?: string; approvalMode?: "manual" | "auto" | "plan"; attachments?: Array<{ name: string; dataBase64: string; mime: string }> },
   onEvent: (event: DirectAgentEvent) => void,
   registerAbort?: (abort: () => void) => void,
 ): Promise<DirectAgentResult> {

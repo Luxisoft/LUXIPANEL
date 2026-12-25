@@ -34,22 +34,14 @@ const ICON_MAP = {
   firewall: "ti-shield-lock",
   assistant: "ti-robot",
   "repository-store": "ti-brand-github",
-  openclaw: "ti-brain",
   hosting: "ti-building",
   terminal: "ti-terminal-2",
-  bitninja: "ti-shield-check",
   databases: "ti-database",
   obsidian: "ti-notebook",
   cloudflare: "ti-brand-cloudflare",
   "server-alerts": "ti-bell-ringing",
   expo: "ti-brand-expo",
   "security-audit": "ti-shield-search",
-  "filesystem-mcp": "ti-folder-cog",
-  "github-mcp": "ti-brand-github",
-  "google-drive": "ti-brand-google-drive",
-  onedrive: "ti-brand-onedrive",
-  dropbox: "ti-brand-dropbox",
-  notion: "ti-brand-notion",
 };
 const COLOR_MAP = {
   users: { bg: "bg-blue-500/10", text: "text-blue-500" },
@@ -64,22 +56,14 @@ const COLOR_MAP = {
   firewall: { bg: "bg-red-500/10", text: "text-red-500" },
   assistant: { bg: "bg-violet-500/10", text: "text-violet-500" },
   "repository-store": { bg: "bg-slate-500/10", text: "text-slate-500" },
-  openclaw: { bg: "bg-violet-500/10", text: "text-violet-500" },
   hosting: { bg: "bg-blue-500/10", text: "text-blue-500" },
   terminal: { bg: "bg-slate-500/10", text: "text-slate-500" },
-  bitninja: { bg: "bg-teal-500/10", text: "text-teal-500" },
   databases: { bg: "bg-cyan-500/10", text: "text-cyan-500" },
   obsidian: { bg: "bg-purple-500/10", text: "text-purple-500" },
   cloudflare: { bg: "bg-orange-500/10", text: "text-orange-500" },
   "server-alerts": { bg: "bg-red-500/10", text: "text-red-500" },
   expo: { bg: "bg-slate-500/10", text: "text-slate-500" },
   "security-audit": { bg: "bg-rose-500/10", text: "text-rose-500" },
-  "filesystem-mcp": { bg: "bg-slate-500/10", text: "text-slate-500" },
-  "github-mcp": { bg: "bg-slate-500/10", text: "text-slate-500" },
-  "google-drive": { bg: "bg-yellow-500/10", text: "text-yellow-500" },
-  onedrive: { bg: "bg-sky-500/10", text: "text-sky-500" },
-  dropbox: { bg: "bg-blue-500/10", text: "text-blue-500" },
-  notion: { bg: "bg-zinc-500/10", text: "text-zinc-500" },
 };
 function getCategoryLabel(cat: string): string {
   const map: Record<string, string> = {
@@ -115,7 +99,7 @@ interface ModuleInfo {
   supportsFloatingButton?: boolean;
   showFloatingButton?: boolean;
 }
-type TabKey = "all" | "modules" | "integrations" | "installed";
+type TabKey = "all" | "installed";
 
 let allModules: ModuleInfo[] = [];
 let activeTab = "all";
@@ -127,8 +111,8 @@ let statusFilter = "all";
 // removido → la tarjeta nueva quedaba en skeleton para siempre (bug
 // reportado 2026-05-20). init() reasigna estas refs en cada entrada.
 let grid: HTMLElement | null, empty: HTMLElement | null, search: HTMLInputElement | null;
-let tabAll: HTMLElement | null, tabModules: HTMLElement | null, tabIntegrations: HTMLElement | null, tabInstalled: HTMLElement | null;
-let tabAllCount: HTMLElement | null, tabModulesCount: HTMLElement | null, tabIntegrationsCount: HTMLElement | null, tabInstalledCount: HTMLElement | null;
+let tabAll: HTMLElement | null, tabInstalled: HTMLElement | null;
+let tabAllCount: HTMLElement | null, tabInstalledCount: HTMLElement | null;
 // Categorías y estado son un único <select> cada uno (visible a todos
 // los anchos); los recuentos vivos se reflejan en cada <option> con
 // setOptionCount, que antepone la etiqueta localizada vía data-label.
@@ -139,12 +123,8 @@ function acquireDomRefs() {
   empty = document.getElementById("mod-empty");
   search = document.getElementById("mod-search") as HTMLInputElement | null;
   tabAll = document.getElementById("tab-all");
-  tabModules = document.getElementById("tab-modules");
-  tabIntegrations = document.getElementById("tab-integrations");
   tabInstalled = document.getElementById("tab-installed");
   tabAllCount = document.getElementById("tab-all-count");
-  tabModulesCount = document.getElementById("tab-modules-count");
-  tabIntegrationsCount = document.getElementById("tab-integrations-count");
   tabInstalledCount = document.getElementById("tab-installed-count");
   categoryFilterSelect = document.getElementById("category-filter-select") as HTMLSelectElement | null;
   statusFilterSelect = document.getElementById("status-filter-select") as HTMLSelectElement | null;
@@ -179,10 +159,10 @@ function setButtonState(buttons: Array<HTMLElement | null>, activeButton: HTMLEl
   });
 }
 function setTab(tab: TabKey) {
-  const order: TabKey[] = ["all", "modules", "integrations", "installed"];
+  const order: TabKey[] = ["all", "installed"];
   const direction = tabDirection(order.indexOf(activeTab as TabKey), order.indexOf(tab));
   activeTab = tab;
-  setButtonState([tabAll, tabModules, tabIntegrations, tabInstalled], { all: tabAll, modules: tabModules, integrations: tabIntegrations, installed: tabInstalled }[tab]);
+  setButtonState([tabAll, tabInstalled], { all: tabAll, installed: tabInstalled }[tab]);
   renderGrid();
   // El tab filtra la MISMA rejilla: entrada animada del contenido re-renderizado.
   animateViewEnter(grid, direction);
@@ -199,14 +179,10 @@ function setStatus(filterValue: string) {
 }
 function updateCounts() {
   const total = allModules.length;
-  const modules = allModules.filter((m) => (m.kind ?? "module") === "module").length;
-  const integrations = total - modules;
   const enabled = allModules.filter((m) => isEnabled(m)).length;
   const disabled = total - enabled;
   const byCat = (cat: string) => allModules.filter((m) => m.category === cat).length;
   if (tabAllCount) tabAllCount.textContent = String(total);
-  if (tabModulesCount) tabModulesCount.textContent = String(modules);
-  if (tabIntegrationsCount) tabIntegrationsCount.textContent = String(integrations);
   if (tabInstalledCount) tabInstalledCount.textContent = String(enabled);
   // Conteo vivo en cada <option>: "Todas (13)", "Comunicación (2)", …
   setOptionCount(categoryFilterSelect, "all", total);
@@ -272,15 +248,10 @@ function renderGrid() {
         : statusFilter === "installed"
           ? enabled
           : !enabled;
-    const kind = m.kind ?? "module";
     const tabMatch =
       activeTab === "all"
         ? true
-        : activeTab === "modules"
-          ? kind === "module"
-          : activeTab === "integrations"
-            ? kind === "mcp_server"
-            : enabled;
+        : enabled;
     return textMatch && categoryMatch && statusMatch && tabMatch;
   });
   if (!visible.length) {
@@ -301,14 +272,6 @@ function renderGrid() {
       await toggleModule(id, input.checked);
     });
   });
-  added("[data-toggle-fab-id]").forEach((el) => {
-    el.addEventListener("change", async (event) => {
-      const input = event.currentTarget as HTMLInputElement;
-      const id = input.dataset.toggleFabId;
-      if (!id) return;
-      await toggleFloatingButton(id, input.checked);
-    });
-  });
   attachDragAndDrop();
 }
 function renderCard(module: ModuleInfo) {
@@ -323,7 +286,6 @@ function renderCard(module: ModuleInfo) {
   const iconHtml = brandSvg
     ? `<span class="text-2xl ${color.text} leading-none" aria-hidden="true">${brandSvg}</span>`
     : `<i class="ti ${icon} text-2xl ${color.text}"></i>`;
-  const kind = module.kind ?? "module";
   const enabled = isEnabled(module);
   const features = (module.features ?? [])
     .map((feature) => `<li class="flex items-center gap-1.5 text-xs text-muted-foreground"><i class="ti ti-check text-emerald-500 text-xs shrink-0"></i>${escapeHtml(feature)}</li>`)
@@ -344,7 +306,6 @@ function renderCard(module: ModuleInfo) {
   const metaRow = metaItems
     ? `<div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground border-t border-border/60 pt-3">${metaItems}</div>`
     : "";
-  const typeBadge = `<span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${kind === "mcp_server" ? "bg-violet-500/10 text-violet-600 dark:text-violet-400" : "bg-blue-500/10 text-blue-600 dark:text-blue-400"}">${kind === "mcp_server" ? t("labels.kindIntegration", "INTEGRACIÓN") : t("labels.kindModule", "MÓDULO")}</span>`;
   const licenseBadge = module.tag === "free"
     ? `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>${t("labels.tagFree", "Gratis")}</span>`
     : `<span class="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>${t("labels.tagLicense", "Licencia requerida")}</span>`;
@@ -362,7 +323,6 @@ function renderCard(module: ModuleInfo) {
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold">${escapeHtml(module.name)}</h3>
-          ${typeBadge}
           ${licenseBadge}
           ${statusBadge}
         </div>
@@ -377,10 +337,6 @@ function renderCard(module: ModuleInfo) {
         <input type="checkbox" data-toggle-id="${escapeHtml(module.id)}" ${enabled ? "checked" : ""} class="h-4 w-4 rounded border-border text-primary focus:ring-primary/20">
         <span>${t("labels.menuToggle", "Mostrar en el menú lateral")}</span>
       </label>
-      ${module.supportsFloatingButton ? `<label class="inline-flex items-center gap-2 text-sm text-muted-foreground select-none">
-        <input type="checkbox" data-toggle-fab-id="${escapeHtml(module.id)}" ${module.showFloatingButton ? "checked" : ""} class="h-4 w-4 rounded border-border text-primary focus:ring-primary/20">
-        <span>${t("labels.fabToggle", "Mostrar botón flotante")}</span>
-      </label>` : ""}
     </div>
   </div>`;
 }
@@ -424,31 +380,6 @@ async function toggleModule(id: string, enabled: boolean) {
       const tplFallback = mod.enabled ? "{name} visible" : "{name} oculto";
       showToast(fmt(t(tplKey, tplFallback), { name: mod.name }), "success");
     }
-  } catch {
-    showToast(fmt(t("toasts.moduleUpdateError", "No se pudo actualizar {name}"), { name: mod.name }), "error");
-    await fetchModules();
-  }
-}
-// Toggle del FAB flotante (assistant / terminal). Es independiente del master
-// `enabled`: sólo persiste `showFloatingButton` y no toca el estado del módulo.
-async function toggleFloatingButton(id: string, checked: boolean) {
-  const csrf = getCsrfToken();
-  const mod = allModules.find((item) => item.id === id);
-  if (!mod) return;
-  try {
-    const res = await fetch(resolvePanelApiPath(`/api/admin/modules/${encodeURIComponent(id)}`), {
-      method: "PATCH",
-      credentials: "include",
-      headers: { ...scopeHeaders(true), "Content-Type": "application/json", [CSRF_HEADER_NAME]: csrf },
-      body: JSON.stringify({ showFloatingButton: checked }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
-    mod.showFloatingButton = Boolean(json.data?.showFloatingButton ?? checked);
-    notifyModulesChanged();
-    const key = checked ? "toasts.fabShown" : "toasts.fabHidden";
-    const fallback = checked ? "{name}: botón flotante activado" : "{name}: botón flotante desactivado";
-    showToast(fmt(t(key, fallback), { name: mod.name }), "success");
   } catch {
     showToast(fmt(t("toasts.moduleUpdateError", "No se pudo actualizar {name}"), { name: mod.name }), "error");
     await fetchModules();
@@ -540,9 +471,7 @@ function init() {
   const { signal } = listenersController;
 
   tabAll?.addEventListener("click", () => setTab("all"), { signal });
-  tabModules?.addEventListener("click", () => setTab("modules"), { signal });
   for (const event of ["luxipanel:modules-changed", "luxipanel:target-changed", "luxipanel:permissions-changed"]) window.addEventListener(event, () => { void fetchModules(); }, { signal });
-  tabIntegrations?.addEventListener("click", () => setTab("integrations"), { signal });
   tabInstalled?.addEventListener("click", () => setTab("installed"), { signal });
   categoryFilterSelect?.addEventListener("change", (e) => setCategory((e.currentTarget as HTMLSelectElement).value), { signal });
   statusFilterSelect?.addEventListener("change", (e) => setStatus((e.currentTarget as HTMLSelectElement).value), { signal });

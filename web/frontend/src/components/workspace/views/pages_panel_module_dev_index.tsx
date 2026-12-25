@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/module-dev/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -55,8 +56,7 @@ export default function pages_panel_module_dev_index(props: any) {
             hideFooter={true}
           >
             <section className="flex h-full min-h-0 w-full @container">
-              <nav
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+              <DrawerNav
                 aria-label={md.settingsUi.title}
               >
                 <button
@@ -70,14 +70,14 @@ export default function pages_panel_module_dev_index(props: any) {
                     {md.settingsUi.table}
                   </span>
                 </button>
-              </nav>
+              </DrawerNav>
               <div
                 id="moduledev-settings-body"
                 className="min-w-0 flex-1 overflow-y-auto"
               >
                 <section
                   data-moduledev-settings-panel="table"
-                  className="space-y-5 px-1 py-4 @xl:px-6"
+                  className="space-y-5 px-3 py-4 @xl:px-6"
                 >
                   <section className="space-y-2.5">
                     <h3 className="text-sm font-semibold">

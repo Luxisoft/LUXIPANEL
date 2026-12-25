@@ -31,9 +31,6 @@ const assistantPart3 = {
     "backup.list_jobs": {
       "title": "設定済みバックアップを一覧表示"
     },
-    "bitninja.status": {
-      "title": "BitNinja ステータス"
-    },
     "cloudflare.status": {
       "title": "Cloudflare ステータス"
     },
@@ -340,12 +337,6 @@ const assistantPart3 = {
     "obsidian.sync_containers": {
       "title": "コンテキストコンテナを同期"
     },
-    "openclaw.config": {
-      "title": "OpenClaw 設定"
-    },
-    "openclaw.test_connection": {
-      "title": "OpenClaw 接続をテスト"
-    },
     "security-audit.last_report": {
       "title": "最新の監査レポート"
     },
@@ -529,6 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "メディア",
     "attachToChat": "チャットに添付",
     "uploadToChat": "チャットにファイルをアップロード",
+    "uploadHint": "ここにドラッグするか、取得元を選択",
     "attachFailed": "ファイルをチャットに添付できませんでした。"
   },
   "teamBoard": {
@@ -586,8 +578,6 @@ const assistantPart3 = {
   "agentInfo": {
     "roleLabel": "ロール",
     "roleTooltip": "エージェントのロール: {role}",
-    "providerLabel": "プロバイダー",
-    "providerModelTooltip": "プロバイダー {provider} · モデル {model}",
     "projectLabel": "プロジェクト",
     "projectTooltip": "プロジェクト: {project}"
   },

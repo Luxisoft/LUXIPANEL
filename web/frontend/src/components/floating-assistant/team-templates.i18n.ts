@@ -65,10 +65,6 @@ export interface TeamTemplatesMessages {
   overrideSystemPrompt: string;
   overrideSystemPromptPlaceholder: string;
   overrideSystemPromptHint: string;
-  overrideProvider: string;
-  overrideModel: string;
-  overrideModelPlaceholder: string;
-  overrideModelNoProvider: string;
   overrideAvatar: string;
   overrideAvatarClear: string;
   overrideAvatarRandom: string;
@@ -158,10 +154,6 @@ export const teamTemplatesMessagesFallback: TeamTemplatesMessages = {
   overrideSystemPrompt: "Prompt del sistema",
   overrideSystemPromptPlaceholder: "Instrucciones detalladas que verá este agente en cada conversación (≤20 000 caracteres)",
   overrideSystemPromptHint: "Por defecto cada slot ya trae un prompt; sobreescríbelo solo si quieres un comportamiento distinto.",
-  overrideProvider: "Proveedor",
-  overrideModel: "Modelo",
-  overrideModelPlaceholder: "Modelo por defecto del proveedor",
-  overrideModelNoProvider: "Elige un proveedor primero",
   overrideAvatar: "Avatar",
   overrideAvatarClear: "Restablecer avatar de la plantilla",
   overrideAvatarRandom: "Avatar aleatorio",

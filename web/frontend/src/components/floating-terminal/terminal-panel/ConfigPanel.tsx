@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { useEffect, useMemo, useState } from "react";
 import { useViewDirection, useViewEnterReplay } from "@/components/ui/ViewTransition";
 
@@ -126,7 +127,7 @@ export function ConfigPanel({
       aria-label={cfg.regionAria}
     >
       <div className="flex h-full min-h-0 w-full">
-          <nav data-rubber-tabs aria-orientation="vertical" className="flex w-14 shrink-0 flex-col gap-1 border-r border-border bg-muted/20 p-2 @xl:w-40" aria-label={cfg.regionAria}>
+          <DrawerNav data-rubber-tabs aria-orientation="vertical" aria-label={cfg.regionAria}>
             {(["general", "categories", "tags"] as ConfigSubtab[]).map((sub) => (
               <button
                 key={sub}
@@ -149,7 +150,7 @@ export function ConfigPanel({
                     : cfg.tabTags}</span>
               </button>
             ))}
-          </nav>
+          </DrawerNav>
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 space-y-4">
 
           {/* Las secciones permanecen montadas (hidden) para conservar el estado

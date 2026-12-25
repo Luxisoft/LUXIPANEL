@@ -22,7 +22,7 @@ export async function luxAssistantProxy<T = unknown>(panelId: string, token: str
       return { ok: data !== null, data };
     }, listReadTtl(route) ?? 0)).data; } catch { return null; }
   };
-  const key = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config", "/api/ai/connectors": "connectors" } as Record<string, string>)[path];
+  const key = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config" } as Record<string, string>)[path];
   if (key && (unsupported.get(scope) ?? 0) <= Date.now()) {
     const boot = await read<{ catalogs?: Record<string, unknown> }>("/api/ai/bootstrap");
     if (boot?.catalogs?.[key]) return boot.catalogs[key] as T;
@@ -75,21 +75,6 @@ export async function luxAssistantProxyOk(
     if (__DEV__) console.warn(`[luxAssistantProxyOk] ${method} ${path} → excepción`, e);
     return false;
   } finally { invalidateAssistantReads(); }
-}
-
-/** Proveedores IA habilitados en el módulo del servidor (para el selector). */
-export async function getServerAssistantProviders(
-  panelId: string,
-  token: string,
-): Promise<{ providers: string[]; activeProvider?: string } | null> {
-  try {
-    const response = await luxAssistantProxy<{ config?: { providers?: Record<string, { active?: boolean }>; defaultChatProvider?: string; activeProvider?: string }; data?: { config?: { providers?: Record<string, { active?: boolean }>; defaultChatProvider?: string; activeProvider?: string } } }>(panelId, token, "GET", "/api/ai/config");
-    const config = response?.config ?? response?.data?.config;
-    if (!config) return null;
-    return { providers: Object.entries(config.providers ?? {}).filter(([, value]) => value.active).map(([id]) => id), activeProvider: config.defaultChatProvider ?? config.activeProvider };
-  } catch {
-    return null;
-  }
 }
 
 /** Módulos permitidos del usuario SSH de la conexión en background (assistant/
@@ -176,7 +161,7 @@ export function streamServerAssistant(
   messages: Array<{ role: "user" | "assistant"; content: string }>,
   token: string,
   onEvent: (event: AssistantEvent) => void,
-  opts?: { model?: string; effort?: "low" | "medium" | "high" | "xhigh"; agentId?: string; projectId?: string; provider?: string; attachments?: Array<{ name: string; dataBase64: string; mime: string }>; conversationId?: string; approvalMode?: "manual" | "auto" | "plan"; planDecision?: "approve"; register?: (abort: () => void) => void },
+  opts?: { model?: string; effort?: "low" | "medium" | "high" | "xhigh" | "max"; agentId?: string; projectId?: string; provider?: string; attachments?: Array<{ name: string; dataBase64: string; mime: string }>; conversationId?: string; approvalMode?: "manual" | "auto" | "plan"; planDecision?: "approve"; register?: (abort: () => void) => void },
 ): Promise<AssistantStreamResult> {
   let cancelled = false;
   let abort: (() => void) | undefined;

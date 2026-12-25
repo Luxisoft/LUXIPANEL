@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
-// Credentials tab — generic token/API-key cards (Cloudflare, Expo, OpenClaw,
+// Credentials tab — generic token/API-key cards (Cloudflare, Expo,
 // GitHub repo-store) + managed cards (Asistente IA / Backups "Administrar").
 import { fillField } from "/scripts/extracted/lib/dirty-form.js";
 import { api } from "/scripts/extracted/lib/api-client.js?v=20260506a";
@@ -98,7 +98,7 @@ export async function testTokenCard(card: HTMLElement) {
   const res = await api.post<{ valid?: boolean; message?: string }>(testUrl);
   if (btn) btn.disabled = false;
   // Dos contratos: Cloudflare responde ok:true + data.valid/data.message;
-  // OpenClaw refleja la validez en el ok de la envoltura (res.ok) y pone el
+  // otros reflejan la validez en el ok de la envoltura (res.ok) y ponen el
   // diagnóstico en data.message. Unificamos sin tocar el backend.
   const data = (res.data && typeof res.data === "object") ? (res.data as { valid?: boolean; message?: string }) : {};
   const valid = typeof data.valid === "boolean" ? data.valid : res.ok;
@@ -113,8 +113,7 @@ export async function testTokenCard(card: HTMLElement) {
 }
 
 export async function clearTokenCard(card: HTMLElement) {
-  // La ruta DELETE puede diferir de `base` (p.ej. OpenClaw borra en
-  // /api/openclaw/api-key, no /config).
+  // La ruta DELETE puede diferir de `base`.
   const delUrl = card.dataset.credDelete || card.dataset.credBase;
   if (!delUrl) return;
   const ok = await openConfirm(t("confirmClear", "¿Quitar esta credencial?"), {

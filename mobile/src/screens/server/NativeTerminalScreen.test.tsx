@@ -2,6 +2,7 @@ import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({next:0,kill:vi.fn(),dismiss:vi.fn()}));
+vi.mock("../../features/app/Ti", () => ({ Ti: "Icon" }));
 vi.mock("react-native-gesture-handler", () => ({ GestureHandlerRootView: "GestureRoot", ScrollView: "ScrollView" }));
 vi.mock('react-native',()=>({ Easing: { in: (fn: unknown) => fn, out: (fn: unknown) => fn, cubic: "cubic", quad: "quad" }, AccessibilityInfo: { isReduceMotionEnabled: async () => false, addEventListener: () => ({ remove() {} }) },View:'View',Text:'Text',TextInput:'Input',Pressable:'Pressable',ScrollView:'ScrollView',KeyboardAvoidingView:'KAV',Modal:'Modal',Platform:{OS:'android'},Keyboard:{dismiss:mocks.dismiss},useWindowDimensions:()=>({width:390,height:844}),Animated:{View:'AnimatedView',Value:class{interpolate(){return 0;}},timing:()=>({start:(done:any)=>done?.({finished:true}),stop(){}})},StyleSheet:{create:(s:unknown)=>s}}));
 vi.mock('react-native-safe-area-context',()=>({useSafeAreaInsets:()=>({top:24,bottom:20,left:0,right:0})}));
@@ -76,4 +77,15 @@ it('positions the dock above the keyboard/accessory bar, lays it out horizontall
  await act(async()=>{sessions()[0].props.onRegisterActions({reconnect,blur:vi.fn()});sessions()[0].props.onStatusChange('error');});
  await press('Consolas');await press('Reconectar terminal');expect(reconnect).toHaveBeenCalledOnce();
  expect(sessions()).toHaveLength(1);expect(mocks.kill).not.toHaveBeenCalled();
+});
+
+it('switches between history, snippets and consoles from the tabs of the panel',async()=>{
+ await act(async()=>{tree=create(render());});
+ await press('Historial');
+ const tabs=()=>tree.root.findAllByType('Pressable' as any).filter(node=>node.props.accessibilityRole==='tab');
+ expect(tabs().map(node=>[node.props.accessibilityLabel,node.props.accessibilityState.selected])).toEqual([['Historial',true],['Fragmentos',false],['Consolas',false]]);
+ const same=tools();
+ await act(async()=>tabs()[1].props.onPress());expect(tools()).toBe(same);expect(tools().props.tab).toBe('snippets');
+ await act(async()=>tabs()[2].props.onPress());expect(tabs()[2].props.accessibilityState.selected).toBe(true);
+ await press('Volver al chat');
 });

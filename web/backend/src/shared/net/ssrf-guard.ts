@@ -5,7 +5,7 @@
  * safe to fetch before the backend dials it on behalf of a request.
  *
  * The panel makes outbound requests with ambient authority (webhook secrets,
- * an OpenClaw API key, `eas` CLI credentials). An attacker who controls a URL
+ * `eas` CLI credentials). An attacker who controls a URL
  * we fetch could point it at a loopback/RFC1918/link-local address to reach
  * internal services or exfiltrate those credentials. This module:
  *

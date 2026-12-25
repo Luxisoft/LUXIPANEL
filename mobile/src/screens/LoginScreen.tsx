@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Animated, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Animated, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { ScopedNativeModal as Modal } from "./main/native-module-context";;
 import { styles } from "./LoginScreen.styles";
 import { LinearGradient } from "expo-linear-gradient";
@@ -99,10 +99,10 @@ export function LoginScreen({
   const [focusKey, setFocusKey] = useState<string | null>(null);
   // Campo señalado como inválido al intentar continuar: borde rojo + foco.
   const [invalidField, setInvalidField] = useState<"email" | "recovery" | "mfa" | "guest" | null>(null);
-  const emailRef = React.useRef<TextInput>(null);
-  const recoveryRef = React.useRef<TextInput>(null);
-  const mfaRef = React.useRef<TextInput>(null);
-  const guestRef = React.useRef<TextInput>(null);
+  const emailRef = React.useRef<TextInputInstance>(null);
+  const recoveryRef = React.useRef<TextInputInstance>(null);
+  const mfaRef = React.useRef<TextInputInstance>(null);
+  const guestRef = React.useRef<TextInputInstance>(null);
 
   const [guestSubdomain, setGuestSubdomain] = useState("");
   const [guestHistory, setGuestHistory] = useState<GuestEntry[]>(() => loadGuestHistorySync());

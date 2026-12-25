@@ -7,7 +7,7 @@ import { ArrowLeft, Search, Store, RefreshCw } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { openConfirm } from "@/lib/confirm";
 import { resolveTargetScope, scopeHeaders } from "@/lib/api-client";
-import { assistantAgentsApi, assistantProjectsApi, assistantAgentRolesApi, PROVIDER_META,
+import { assistantAgentsApi, assistantProjectsApi, assistantAgentRolesApi,
   type AssistantAgent, type AssistantProject, type AssistantAgentRole } from "./assistant-api";
 import { AgentRequestError } from "./assistant-api/agents";
 import { AgentAvatar } from "./AgentAvatar";
@@ -118,23 +118,20 @@ function MarketContent({ projectId, initialEditAgentId, locale, onBack }: Parame
       <div><h2 className="flex items-center gap-2 text-xl font-semibold"><Store size={22} aria-hidden />{profileCopy(locale).project}</h2><p className="mt-1 text-sm text-muted-foreground">{profileCopy(locale).privateHint}</p></div>
       {onBack && <button type="button" className={marketControl} onClick={onBack}><ArrowLeft className="me-2 inline" size={16} aria-hidden />{t.back}</button>}
     </header>}
-    <div data-agent-filters className="mb-4 flex shrink-0 items-center gap-2 overflow-x-auto pb-1">
-      <div className="relative min-w-40 flex-1">
+    <div data-agent-filters className="mb-4 flex shrink-0 flex-wrap items-center gap-2 pb-1">
+      <div className="relative min-w-40 flex-1 basis-full @xl:basis-40">
         <Search className="pointer-events-none absolute start-3 top-3 text-muted-foreground" size={18} aria-hidden />
         <input type="search" aria-label={t.search} title={t.search} placeholder={t.search} value={filters.query} onChange={event => setFilters({ ...filters, query: event.target.value })} className={`${marketControl} w-full ps-10`} />
       </div>
-      {projectView ? <select aria-label={t.agentSource} className={`${marketControl} w-44 shrink-0`} value={source} disabled={!!pending} onChange={event => { setSource(event.target.value as "project" | "market"); setEditor(null); setNotice(""); }}>
+      {projectView ? <select aria-label={t.agentSource} className={`${marketControl} min-w-36 flex-1 @xl:max-w-44`} value={source} disabled={!!pending} onChange={event => { setSource(event.target.value as "project" | "market"); setEditor(null); setNotice(""); }}>
         <option value="project">{t.projectAgents}</option><option value="market">{profileCopy(locale).otherPrivate}</option>
-      </select> : <select aria-label={t.project} className={`${marketControl} w-44 shrink-0`} value={selected} disabled={!!pending} onChange={event => { setSelected(event.target.value); setEditor(null); setNotice(""); setAgents([]); }}>
+      </select> : <select aria-label={t.project} className={`${marketControl} min-w-36 flex-1 @xl:max-w-44`} value={selected} disabled={!!pending} onChange={event => { setSelected(event.target.value); setEditor(null); setNotice(""); setAgents([]); }}>
         <option value="">{t.chooseProject}</option>{projects.map(project => <option key={project.id} value={project.id}>{project.parentId ? `${projectTitle(project.parentId)} / ` : ""}{project.title}</option>)}
       </select>}
-      <select aria-label={i18n.agentInfo.providerLabel} className={`${marketControl} w-48 shrink-0`} value={filters.provider} onChange={event => setFilters({ ...filters, provider: event.target.value })}>
-        <option value="">{t.allProviders}</option>{[...new Set(agents.map(a => a.providerId))].sort().map(id => <option key={id} value={id}>{PROVIDER_META[id]?.label ?? id}</option>)}
-      </select>
-      <select aria-label={i18n.agentInfo.roleLabel} className={`${marketControl} w-36 shrink-0`} value={filters.role} onChange={event => setFilters({ ...filters, role: event.target.value })}>
+      <select aria-label={i18n.agentInfo.roleLabel} className={`${marketControl} min-w-36 flex-1 @xl:max-w-36`} value={filters.role} onChange={event => setFilters({ ...filters, role: event.target.value })}>
         <option value="">{t.allRoles}</option>{roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
       </select>
-      {!projectView && <select aria-label={t.allAssignments} className={`${marketControl} w-44 shrink-0`} disabled={!selected} value={filters.assignment} onChange={event => setFilters({ ...filters, assignment: event.target.value })}>
+      {!projectView && <select aria-label={t.allAssignments} className={`${marketControl} min-w-36 flex-1 @xl:max-w-44`} disabled={!selected} value={filters.assignment} onChange={event => setFilters({ ...filters, assignment: event.target.value })}>
         <option value="">{t.allAssignments}</option><option value="assigned">{t.assigned}</option><option value="unassigned">{t.unassigned}</option>
       </select>}
       <button type="button" className={`${marketControl} shrink-0 whitespace-nowrap`} disabled={!!pending || loading || !selected} onClick={() => setProfile("new")}>{profileCopy(locale).createPrivate}</button>
@@ -147,7 +144,7 @@ function MarketContent({ projectId, initialEditAgentId, locale, onBack }: Parame
         const assigned = assignedInProject(agent, selected), context = agent.context?.projectId === selected ? agent.context : null;
         const inheritedFrom = context?.effectiveAssignment?.inheritedFrom;
         return <article key={agent.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-          <div className="flex items-start gap-3"><AgentAvatar agent={agent} size={44} /><div className="min-w-0 flex-1"><h3 className="break-words font-semibold">{agent.name}</h3><p className="text-sm text-muted-foreground">{agent.specialty || roles.find(role => role.id === agent.roleId)?.name || PROVIDER_META[agent.providerId]?.label}</p></div><span className="rounded-md bg-muted px-2 py-1 text-xs">{context?.membership === "inherited" ? t.inherited : assigned ? t.assigned : context?.membership === "removed" ? t.removed : t.unassigned}</span></div>
+          <div className="flex items-start gap-3"><AgentAvatar agent={agent} size={44} /><div className="min-w-0 flex-1"><h3 className="break-words font-semibold">{agent.name}</h3><p className="text-sm text-muted-foreground">{agent.specialty || roles.find(role => role.id === agent.roleId)?.name}</p></div><span className="rounded-md bg-muted px-2 py-1 text-xs">{context?.membership === "inherited" ? t.inherited : assigned ? t.assigned : context?.membership === "removed" ? t.removed : t.unassigned}</span></div>
           {agent.description && <p className="whitespace-pre-wrap break-words text-sm">{agent.description}</p>}
           {!!agent.technologies?.length && <ul className="flex flex-wrap gap-1" aria-label={t.technologies}>{agent.technologies.map((tag, index) => <li key={`${tag}:${index}`} className="rounded bg-muted px-2 py-1 text-xs">{tag}</li>)}</ul>}
           {inheritedFrom && <div className="text-sm text-muted-foreground"><p>{formatAssistantMessage(t.inheritedHint, { project: projectTitle(inheritedFrom) })}</p>{onBack && <button type="button" className={marketControl} disabled={!!pending} onClick={() => { setSelected(inheritedFrom); setAgents([]); setNotice(""); }}>{projectTitle(inheritedFrom)}</button>}</div>}

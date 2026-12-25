@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/cloudflare/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -75,7 +76,7 @@ export default function pages_panel_cloudflare_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52">
+              <DrawerNav data-rubber-tabs aria-orientation="vertical">
                 {cfSettingsTables.map((tbl: any,i: number) => (
                   <Fragment>
                     <button
@@ -94,7 +95,7 @@ export default function pages_panel_cloudflare_index(props: any) {
                     </button>
                   </Fragment>
                 ))}
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
                 {cfSettingsTables.map((tbl: any,i: number) => (
                   <Fragment>
@@ -191,19 +192,20 @@ export default function pages_panel_cloudflare_index(props: any) {
         {/** No-token notice (visible only while no API token is configured) */}
         <div
           id="cf-no-token"
-          className="mb-5 hidden items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
+          className="mb-5 hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
         >
-          <p className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+          <p className="flex min-w-48 flex-1 items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
             <i className="ti ti-alert-triangle text-base"></i>
             <span>{t.cloudflare.common.noToken}</span>
           </p>
-          <button
+          <a
             id="cf-go-config"
+            href="/panel/settings#cred-cloudflare"
             className="shrink-0 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
           >
             <i className="ti ti-settings text-sm"></i>{" "}
             {t.cloudflare.tabs.config}
-          </button>
+          </a>
         </div>
 
         {/** Zone selector + status/plan badges */}
@@ -475,7 +477,7 @@ export default function pages_panel_cloudflare_index(props: any) {
             </Fragment>
           )}
 
-          {/** Config tab (openclaw-style API token card) */}
+          {/** Config tab (API token card) */}
           {showCfView("config")&&(
             <Fragment>
               <div id="cf-pane-config" role="tabpanel" className="hidden p-4">

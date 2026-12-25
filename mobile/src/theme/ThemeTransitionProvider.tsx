@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AppState, StyleSheet, View, useWindowDimensions } from "react-native";
+import { AppState, StyleSheet, View, useWindowDimensions, type ViewInstance } from "react-native";
 import { Canvas, Group, Image, Skia, makeImageFromView, type SkImage } from "@shopify/react-native-skia";
 import { cancelAnimation, Easing, runOnJS, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { installThemeTransition, cancelThemeTransition } from "../hooks/useTheme";
@@ -10,7 +10,7 @@ type Snapshot = { image: SkImage; width: number; height: number; x: number; y: n
 
 /** The live tree is never duplicated, remounted or replaced by the transition. */
 export function ThemeTransitionProvider({ children }: { children: React.ReactNode }) {
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewInstance>(null);
   const dimensions = useWindowDimensions();
   const allowed = useAmbientMotion();
   const current = useRef({ dimensions, allowed });
@@ -23,7 +23,7 @@ export function ThemeTransitionProvider({ children }: { children: React.ReactNod
   const centerX = useSharedValue(0), centerY = useSharedValue(0);
   const coordinator = useRef<ReturnType<typeof createThemeTransition<SkImage>> | null>(null);
   if (!coordinator.current) coordinator.current = createThemeTransition<SkImage>({
-    capture: async () => { const image = await makeImageFromView(ref); if (!image) throw new Error("Empty theme snapshot"); return image; },
+    capture: async () => { const image = await makeImageFromView(ref as unknown as Parameters<typeof makeImageFromView>[0]); if (!image) throw new Error("Empty theme snapshot"); return image; },
     present: (image: SkImage, origin?: ThemeOrigin) => new Promise<void>((resolve, reject) => {
       const epoch = presentation.current;
       ready.current = resolve;
@@ -68,11 +68,7 @@ export function ThemeTransitionProvider({ children }: { children: React.ReactNod
     const subscription = AppState.addEventListener("change", state => { if (state !== "active") coordinator.current!.cancel(); });
     return () => { subscription.remove(); coordinator.current!.cancel(); };
   }, []);
-  const clip = useDerivedValue(() => {
-    const path = Skia.Path.Make();
-    path.addCircle(centerX.value, centerY.value, Math.max(0.001, radius.value));
-    return path;
-  });
+  const clip = useDerivedValue(() => Skia.Path.Circle(centerX.value, centerY.value, Math.max(0.001, radius.value)));
   return <View style={styles.fill}>
     <View ref={ref} collapsable={false} style={styles.fill}>{children}</View>
     {snapshot && <View style={styles.overlay} pointerEvents="auto" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -88,4 +84,4 @@ export function ThemeTransitionScope({ value }: { value: string }) {
   useLayoutEffect(() => { cancelThemeTransition(); }, [value]);
   return null;
 }
-const styles = StyleSheet.create({ fill: { flex: 1 }, overlay: { ...StyleSheet.absoluteFillObject, zIndex: 100000, elevation: 1000 } });
+const styles = StyleSheet.create({ fill: { flex: 1 }, overlay: { ...StyleSheet.absoluteFill, zIndex: 100000, elevation: 1000 } });

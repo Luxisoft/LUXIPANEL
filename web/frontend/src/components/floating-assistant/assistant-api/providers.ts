@@ -29,7 +29,7 @@ export interface AssistantProviderState {
 
 /** Current API agent models shown by the chat and agent editors. */
 export const PROVIDER_MODELS: Record<AssistantProviderId, string[]> = {
-  claude: ["claude-opus-5-5", "claude-sonnet-5", "claude-fable-5-1", "claude-haiku-4-5"],
+  claude: ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5"],
   codex: ["gpt-6-astra", "gpt-6-sol", "gpt-6-luna"],
   gemini: ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview", "gemini-3.7-flash"],
   deepseek: ["deepseek-flash", "deepseek-v4-pro"],
@@ -130,8 +130,11 @@ interface ConfigEnvelope {
 }
 
 export const assistantApi = {
-  async getConfig(): Promise<AssistantConfigState> {
-    const res = await api.catalog<ConfigEnvelope>("/api/ai/config");
+  /** `fresh` skips the copy embedded in the page. */
+  async getConfig(fresh = false): Promise<AssistantConfigState> {
+    const res = fresh
+      ? await api.get<ConfigEnvelope>("/api/ai/config", { fresh: true })
+      : await api.catalog<ConfigEnvelope>("/api/ai/config");
     return unwrap(res, "Failed to load assistant config").config;
   },
 

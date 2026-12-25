@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/files/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -18,6 +19,7 @@ import {
  */
 import PanelLayout from "../module-frame";
 import ViewSettingsModal from "./components_files_LegacyViewSettingsModal";
+import RichText from "@/components/ui/RichText";
 import ModalNavbar from "./components_files_LegacyModalNavbar";
 import ModuleDepsBanner from "./components_ModuleDepsBanner";
 import { FilesWorkspace } from "@/components/panel-files/FilesWorkspace";
@@ -53,8 +55,8 @@ export default function pages_panel_files_index(props: any) {
             hideFooter={true}
           >
             <section className="flex h-full min-h-0 w-full @container">
-              <nav
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+              <DrawerNav
+                aria-orientation="vertical"
                 role="tablist"
                 aria-label={t.files.settings.modalTitle}
               >
@@ -108,18 +110,18 @@ export default function pages_panel_files_index(props: any) {
                     </button>
                   </Fragment>
                 )}
-              </nav>
+              </DrawerNav>
 
-              <div className="min-w-0 flex-1 space-y-4 overflow-y-auto px-1 py-4 @xl:px-6">
+              <div className="min-w-0 flex-1 space-y-4 overflow-y-auto px-3 py-4 @xl:px-6">
                 <div data-files-settings-panel="general" className="space-y-4">
                   <div className="rounded-xl border border-border bg-background p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-48 flex-1">
                         <h4 className="text-sm font-semibold">
                           {t.files.settings.browserMode.heading}
                         </h4>
                         <p className="text-xs text-muted-foreground">
-                          {t.files.settings.browserMode.description}
+                          <RichText text={t.files.settings.browserMode.description} />
                         </p>
                       </div>
                       <select
@@ -136,13 +138,13 @@ export default function pages_panel_files_index(props: any) {
                     </div>
                   </div>
                   <div className="rounded-xl border border-border bg-background p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-48 flex-1">
                         <h4 className="text-sm font-semibold">
                           {t.files.settings.hiddenFiles.heading}
                         </h4>
                         <p className="text-xs text-muted-foreground">
-                          {t.files.settings.hiddenFiles.description}
+                          <RichText text={t.files.settings.hiddenFiles.description} />
                         </p>
                       </div>
                       <label className="relative inline-flex shrink-0 cursor-pointer">
@@ -168,7 +170,7 @@ export default function pages_panel_files_index(props: any) {
                           {t.files.settings.shortcuts.heading}
                         </h4>
                         <p className="text-xs text-muted-foreground">
-                          {t.files.settings.shortcuts.description}
+                          <RichText text={t.files.settings.shortcuts.description} />
                         </p>
                       </div>
                     </div>

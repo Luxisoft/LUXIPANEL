@@ -1,3 +1,4 @@
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { ModuleSection } from "../ModuleSections";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/expo/index.astro.
@@ -55,7 +56,7 @@ export default function pages_panel_expo_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52">
+              <DrawerNav data-rubber-tabs aria-orientation="vertical">
                 <button
                   type="button"
                   data-expo-settings-nav="table"
@@ -67,7 +68,7 @@ export default function pages_panel_expo_index(props: any) {
                     {ex.settingsUi.table}
                   </span>
                 </button>
-              </nav>
+              </DrawerNav>
               <div
                 className="min-w-0 flex-1 overflow-y-auto px-5 py-5 space-y-6"
                 data-expo-settings-view="table"
@@ -185,9 +186,9 @@ export default function pages_panel_expo_index(props: any) {
         {/** No-token notice (visible only while no access token is configured) */}
         <div
           id="expo-no-token"
-          className="mb-5 hidden items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
+          className="mb-5 hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
         >
-          <p className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+          <p className="flex min-w-48 flex-1 items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
             <i className="ti ti-alert-triangle text-base"></i>
             <span>{t.expo.common.noToken}</span>
           </p>

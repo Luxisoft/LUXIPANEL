@@ -60,7 +60,7 @@ export function SkillsPicker({
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <Input value={query} onChangeText={setQuery} placeholder={str.editor.agentSkills} />
+          <Input draft={false} value={query} onChangeText={setQuery} placeholder={str.editor.agentSkills} />
         </View>
         {overridden > 0 ? (
           <Pressable onPress={() => onChange({})} style={[s.badge, { backgroundColor: tokens.bgSecondary, paddingHorizontal: 9, paddingVertical: 6 }]}>

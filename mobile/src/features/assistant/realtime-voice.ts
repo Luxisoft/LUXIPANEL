@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { AppState, PermissionsAndroid, Platform } from "react-native";
 import { luxAssistantProxy } from "../../api/client";
+import { requireInstalledApp } from "../../lib/expo-go";
 import { registerStoreReset } from "../../lib/store-reset";
 import { createRealtimePcmAudio, type RealtimePcmAudio } from "./realtime-pcm";
 import { getDirect } from "../../api/serverApi";
@@ -68,6 +69,7 @@ async function poll(s: NativeSession): Promise<void> {
   if (!s.canceled) s.timer = setTimeout(() => void poll(s), 1800);
 }
 export async function startRealtimeVoice(input: { panelId: string; token: string; conversationId: string }, isCurrent: () => boolean = () => true): Promise<void> {
+  requireInstalledApp();
   if (live) throw new Error("Termina la conversación de voz activa.");
   if (AppState.currentState !== "active") throw new Error("Inicia la voz con la aplicación abierta.");
   const calls = await import("../../lib/server-calls");

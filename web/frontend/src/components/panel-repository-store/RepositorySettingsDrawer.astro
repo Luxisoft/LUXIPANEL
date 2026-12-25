@@ -18,7 +18,7 @@ const tabs = [
 
 <ViewSettingsModal id="repo-settings" title={ui.title} description={ui.description} variant="drawer" hideFooter={true}>
   <div data-repo-settings-tabs class="flex h-full min-h-0 w-full @container">
-    <nav class="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52" role="tablist" aria-label={ui.title} aria-orientation="vertical">
+    <nav class="lxp-drawer-nav" role="tablist" aria-label={ui.title} aria-orientation="vertical">
       {tabs.map((tab, index) => (
         <button
           id={`repo-settings-tab-${tab.id}`}

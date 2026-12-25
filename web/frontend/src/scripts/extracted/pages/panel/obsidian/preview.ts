@@ -80,13 +80,11 @@ export function showMobilePane(pane: "tree" | "editor"): void {
   state.mobilePane = pane;
   const tree = $("obs-tree-pane");
   const editor = $("obs-editor-pane");
-  tree?.classList.toggle("hidden", pane === "editor");
-  tree?.classList.toggle("flex", pane === "tree");
-  editor?.classList.toggle("hidden", pane === "tree");
-  editor?.classList.toggle("flex", pane === "editor");
-  // Desktop keeps both panes visible regardless of the mobile selection.
-  tree?.classList.add("lg:flex");
-  editor?.classList.add("lg:flex");
+  // Desktop keeps both panes visible. Module styles set the display of every
+  // stack and make a plain `hidden` win over `lg:flex`, so only an important
+  // narrow variant can hide a pane.
+  tree?.classList.toggle("max-lg:hidden!", pane === "editor");
+  editor?.classList.toggle("max-lg:hidden!", pane === "tree");
   for (const [id, active] of [["obs-mobile-tree", pane === "tree"], ["obs-mobile-editor", pane === "editor"]] as const) {
     const button = $(id);
     button?.setAttribute("aria-pressed", String(active));

@@ -8,7 +8,7 @@ import { useNativeModuleVisible } from "../module-visibility";
  */
 import { type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Cloud, Database, GitBranch, ShieldCheck, Smartphone, Sparkles, X } from "lucide-react";
+import { Cloud, Database, GitBranch, Smartphone, X } from "lucide-react";
 import { withJob, type GatewayResponse } from "../../../api/serverApi";
 import { getMessages } from "../../../i18n";
 
@@ -52,9 +52,7 @@ export type PillKind = "ok" | "sky" | "amber" | "neutral";
 export const TOKEN_CONNECTORS: TokenConnector[] = [
   { id: "cloudflare", label: "Cloudflare", icon: <Cloud size={20} />, base: "/api/cloudflare/config", del: "/api/cloudflare/config", test: "/api/cloudflare/test", putKey: "apiToken", setField: "tokenSet", previewField: "tokenPreview", gate: "cloudflare" },
   { id: "expo", label: "Expo (EAS)", icon: <Smartphone size={20} />, base: "/api/expo/config", del: "/api/expo/config", putKey: "token", setField: "tokenSet", previewField: "tokenPreview", gate: "expo" },
-  { id: "openclaw", label: "OpenClaw", icon: <Sparkles size={20} />, base: "/api/openclaw/config", del: "/api/openclaw/api-key", test: "/api/openclaw/test", putKey: "apiKey", setField: "apiKeySet", previewField: "apiKeyPreview", gate: "openclaw" },
   { id: "repository-store", label: "GitHub", icon: <GitBranch size={20} />, base: "/api/admin/repository-store/config", del: "/api/admin/repository-store/config", putKey: "token", setField: "tokenConfigured", gate: undefined },
-  { id: "bitninja", label: "BitNinja", icon: <ShieldCheck size={20} />, base: "/api/bitninja/config", del: "/api/bitninja/config", putKey: "licenseKey", setField: "tokenSet", previewField: "tokenPreview", gate: "bitninja" },
 ];
 export const STORAGE_CONNECTORS: { provider: string; label: string; icon: ReactNode }[] = [
   { provider: "r2", label: "Cloudflare R2", icon: <Cloud size={20} /> },

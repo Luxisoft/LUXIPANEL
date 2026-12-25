@@ -105,3 +105,15 @@ it("releasing an old view twice cannot remove the channel of its replacement",as
  releases.push(listenServerData("replaced",["nginx/sites"],vi.fn()));
  await vi.advanceTimersByTimeAsync(0);expect(Socket.all).toHaveLength(2);
 });
+it("reports the real state of the channel and its notices",async()=>{
+ const status=vi.fn(),event=vi.fn();
+ releases.push(listenServerData("live",[],vi.fn(),{status,event}));
+ expect(status).toHaveBeenLastCalledWith("connecting");
+ await vi.advanceTimersByTimeAsync(0);
+ const socket=Socket.all[0]!;socket.readyState=1;socket.onopen?.();
+ expect(status).toHaveBeenLastCalledWith("open");
+ socket.onmessage?.({data:JSON.stringify({type:"ui:notifications-changed"})});
+ expect(event).toHaveBeenCalledWith("ui:notifications-changed");
+ socket.close();
+ expect(status).toHaveBeenLastCalledWith("retrying");
+});

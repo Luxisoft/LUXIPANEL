@@ -4,7 +4,7 @@
  * Expo config service — access-token storage.
  *
  * The token lives in panel_settings under category "expo", key "expo_token"
- * (same pattern as the Cloudflare / OpenClaw modules). It is only ever returned
+ * (same pattern as the Cloudflare module). It is only ever returned
  * masked; the raw value is exported into the environment of every `eas`
  * invocation (EXPO_TOKEN) and as the Bearer for the Expo GraphQL API. It is
  * NEVER logged or shipped to the browser, and is in HIDDEN_SETTING_KEYS so

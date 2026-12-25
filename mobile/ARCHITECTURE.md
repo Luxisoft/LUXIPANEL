@@ -34,3 +34,33 @@ ChatComposer ya no monta un panel independiente de voz. El botón original y su 
 ### Resúmenes del asistente (2026-10-17)
 
 El historial y el reductor SSE conservan displaySummary como dato opcional, separado del contenido completo. CompactAnswer presenta un Text de dos líneas y un control accesible para desplegar el detalle; la misma proyección portable de la web admite mensajes anteriores y el resumen raíz de TOON. Las preguntas y aprobaciones siguen usando sus componentes habituales. Este cambio de código requiere una futura entrega del cliente nativo para llegar a instalaciones móviles existentes.
+
+### Paridad con el panel web (2026-12-23)
+
+**IA del chat.** Proveedor, modelo y razonamiento son una única selección compartida con la web. `features/assistant/ai-selection.ts` traduce `/api/ai/config` y `chat-controller` espera a que el servidor la guarde antes de enviar. El modo de aprobación pertenece a cada conversación.
+
+**Marco de los módulos.** `ServerModuleScreen` compone título, pestañas, acción principal y páginas de ajustes; las secciones son planas (`moduleSection`). `ModuleTabPanel` conserva montada cada pestaña visitada con su borrador. `ServerDataTable` guarda página, columnas, filtros y selección por `settingsId`.
+
+**Multimedia.** `NativeConversationMedia` sube en un paso desde el teléfono; `ServerFilePicker` elige del servidor y muestra solo carpetas y archivos compatibles. Los formatos salen de `attachmentTypes(provider, cfg)`.
+
+**Expo.** La pestaña Cuenta muestra una tarjeta por proyecto. `useLiveSessions` lee los servidores de pruebas cada 15 s solo con el módulo visible y `LiveQrDrawer` dibuja el QR en el dispositivo con `lib/qr-matrix.ts`, que importa únicamente el codificador de `qrcode`. La app elegida (Expo Go o app de desarrollo) se recuerda por servidor y proyecto.
+
+**Accesos y caché.** `AccessSubTab` pide el registro al servidor de diez en diez con filtro por proveedor y no muestra comandos ni credenciales. `CacheModulesTab` edita el intervalo de cada colección de `/api/admin/cache-modules`. «Restablecer ajustes de fábrica» solo devuelve la IA predeterminada: el texto describe lo que hace `POST /api/settings/reset`.
+
+**Cambios sin guardar.** `lib/unsaved-changes.ts` registra los campos editados (`Input`; los buscadores usan `draft={false}`) y `runServerMutation` los da por guardados. Cambiar de servidor no desmonta los módulos; `DirectPanelApp` pide confirmación antes de salir del workspace, que sí los cierra.
+
+Los textos propios se traducen con `nativeText` y se muestran tal cual; `localizeServerError` se aplica solo al error recibido del servidor, porque convierte cualquier texto desconocido en un mensaje genérico. Gestos, teclado, cámara y notificaciones requieren comprobación en un teléfono físico.
+
+### Paridad con el panel web (2026-12-24)
+
+- La referencia es la web a ≤1024 px. `UI_PARITY.md` lista cada diferencia revisada y las que se mantienen a propósito.
+- Cada módulo es un `ServerModuleScreen`: título con el icono de la vista, una acción con texto, menú flotante con la configuración al final y, donde la web la tiene, `ModuleAiBar` al pie. Las tarjetas genéricas de operaciones (`native-extras`) ya no existen: cada operación está en su pantalla.
+- Las pantallas grandes se dividen por sección en su carpeta (`screens/server/{mail,files,settings,firewall,nginx,backups,databases,hosting,monitor,cron,expo,webhooks,alerts,…}`). Piezas comunes: `module-kit.tsx`, `service-bits.tsx`, `components/server/{use-server-actions,InstallDrawer,ModuleDeps,FolderPicker,ScheduleBuilder}`.
+- Un módulo abre otro con `openModule(id, vista)`; Ajustes acepta `credentials:<id>` y enfoca esa tarjeta.
+- Los agentes se gestionan en el drawer de proyecto (`components/assistant/project`) y los proveedores de IA en Ajustes → Credenciales; los ajustes del asistente solo tienen General, Módulos, Estadísticas y Accesos.
+
+### Expo SDK 58 y Expo Go (2026-12-24)
+
+- SDK 58 / React Native 0.88. Una app de desarrollo compilada con el SDK 54 ya no puede abrir este código.
+- `lib/expo-go.ts` indica si corre en Expo Go. Sin módulo nativo ahí: notificaciones (`loadNotifications()` devuelve `null`), audio de llamadas y voz en tiempo real; el acceso por navegador tampoco puede volver por `luxipanel://`. Esas acciones llaman a `requireInstalledApp()`.
+- No importar al arrancar `expo-notifications` ni un módulo nativo que Expo Go no incluya. Las versiones de Skia, Reanimated y Worklets deben ser las que fija el SDK.

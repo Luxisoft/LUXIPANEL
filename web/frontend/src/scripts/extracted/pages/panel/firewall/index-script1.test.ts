@@ -9,13 +9,15 @@ import panelLayout from "@/i18n/es/panelLayout";
 import { mountModuleTopbar } from "@/components/workspace/module-topbar";
 
 const state = vi.hoisted(() => ({
-  get: vi.fn(), installed: true, audit: true, preferences: new Map<string, string>(),
+  get: vi.fn(), post: vi.fn(), remove: vi.fn(), confirm: vi.fn(), install: vi.fn(), installed: true,
+  fail2ban: {} as any, scanners: { ok: true, data: { lynis: true, rkhunter: false, chkrootkit: false } } as any, audit: true, preferences: new Map<string, string>(),
 }));
 vi.mock("/scripts/extracted/lib/api-client.js", () => ({ api: {
-  get: (...args: any[]) => state.get(...args), put: vi.fn(), post: vi.fn(), delete: vi.fn(),
-} }));
+  get: (...args: any[]) => state.get(...args), put: vi.fn(), post: (...args: any[]) => state.post(...args), delete: (...args: any[]) => state.remove(...args),
+}, resolveTargetScope: () => "local", scopeHeaders: () => ({}) }));
+vi.mock("/scripts/extracted/lib/confirm.js", () => ({ openConfirm: (...args: any[]) => state.confirm(...args) }));
 vi.mock("/scripts/extracted/lib/live-data.js", () => ({ watchModuleData: vi.fn() }));
-vi.mock("/scripts/extracted/lib/install-modal.js", () => ({ runInstall: vi.fn(), bindInstallModalClose: vi.fn() }));
+vi.mock("/scripts/extracted/lib/install-modal.js", () => ({ runInstall: (...args: any[]) => state.install(...args), bindInstallModalClose: vi.fn() }));
 vi.mock("/scripts/extracted/lib/assistant-request.js", () => ({ requestAssistant: vi.fn() }));
 vi.mock("/scripts/extracted/lib/scoped-preferences.js", () => ({
   readScopedPreference: (_module: string, key: string, fallback: string) => state.preferences.get(key) ?? fallback,
@@ -36,21 +38,54 @@ async function start(search?: string, admin = true) {
   await vi.waitFor(() => expect(document.getElementById("fw-status-label")?.textContent).toBe("Activo"));
 }
 const click = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!.click();
-const next = (id: string) => click(`#${id} button:last-child`);
+/** Announces a table as hydrated and returns the rows it would show. */
+function rowsOf(tableId: string): any[] {
+  let rows: any[] = [];
+  const receive = (event: Event) => { const { detail } = event as CustomEvent; if (detail.tableId === tableId) rows = detail.data; };
+  window.addEventListener("lxp:data-table:set-data", receive);
+  window.dispatchEvent(new CustomEvent("lxp:data-table:ready", { detail: { tableId } }));
+  window.removeEventListener("lxp:data-table:set-data", receive);
+  return rows;
+}
+const rowAction = (tableId: string, actionId: string, row: any) =>
+  window.dispatchEvent(new CustomEvent("lxp:data-table:row-action", { detail: { tableId, actionId, row } }));
+const bulk = (tableId: string, actionId: string, rows: any[]) =>
+  window.dispatchEvent(new CustomEvent("lxp:data-table:quick-action", { detail: { tableId, actionId, rows, label: "Eliminar", danger: true, messages: components.dataTable } }));
+const text = (id: string) => document.getElementById(id)!.textContent;
 const visible = (id: string) => !document.getElementById(id)!.classList.contains("hidden");
 
+// Each test loads its own copy of the script; in the panel the module scope
+// removes its window listeners on close, here the test does.
+let release: (() => void)[] = [];
 beforeEach(() => {
+  const add = window.addEventListener.bind(window);
+  vi.spyOn(window, "addEventListener").mockImplementation((type: string, listener: any, options?: any) => {
+    add(type, listener, options);
+    release.push(() => window.removeEventListener(type, listener, options));
+  });
   vi.resetModules();
+  state.post.mockReset().mockResolvedValue({ ok: true, data: {} });
+  state.remove.mockReset().mockResolvedValue({ ok: true, data: {} });
+  state.confirm.mockReset().mockResolvedValue(true);
+  state.install.mockReset().mockResolvedValue({ ok: true });
+  state.fail2ban = { ok: true, data: { installed: true, running: true, error: null, jails: [
+    { name: "sshd", currentlyBanned: 24, totalBanned: 80, totalFailed: 312, bannedIPs: Array.from({ length: 24 }, (_, i) => `192.0.2.${i + 1}`) },
+    { name: "web.auth", currentlyBanned: 0, totalBanned: 0, totalFailed: 2, bannedIPs: [] }] } };
   state.installed = true; state.audit = true; state.preferences.clear();
   state.get.mockReset().mockImplementation(async (url: string) => {
     if (url === "/api/firewall/status") return { ok: true, data: { ufw: { installed: state.installed, active: true, logging: "on (low)" } } };
-    if (url === "/api/firewall/rules") return { ok: true, data: Array.from({ length: 27 }, (_, i) => ({ number: i + 1, to: `port-${i + 1}`, from: "any", action: "ALLOW" })) };
-    if (url === "/api/firewall/fail2ban/jails") return { ok: true, data: [{ name: "sshd", currentlyBanned: 24, bannedIPs: Array.from({ length: 24 }, (_, i) => `192.0.2.${i + 1}`) }] };
+    if (url === "/api/firewall/rules") return { ok: true, data: [
+      { number: 1, to: "22/tcp", from: "Anywhere", action: "ALLOW IN", comment: "SSH" },
+      { number: 2, to: "Anywhere", from: "203.0.113.4", action: "DENY IN", comment: null },
+      { number: 3, to: "80/tcp (v6)", from: "Anywhere (v6)", action: "ALLOW IN", comment: null }] };
+    if (url === "/api/firewall/fail2ban") return state.fail2ban;
+    if (url === "/api/security-audit/scanners") return state.scanners;
+    if (url === "/api/jobs/job-1") return { ok: true, data: { state: "failed", error: "Bad port" } };
     if (url === "/api/security-audit/reports") return state.audit ? { ok: true, data: [] } : { ok: false, status: 404 };
     return { ok: true, data: [] };
   });
 });
-afterEach(() => { document.dispatchEvent(new Event("astro:before-swap")); document.body.innerHTML = ""; });
+afterEach(() => { vi.restoreAllMocks(); release.forEach((remove) => remove()); release = []; document.dispatchEvent(new Event("astro:before-swap")); document.body.innerHTML = ""; });
 
 it("keeps all three panels mounted and shows only the requested tab, including embedded entry", async () => {
   await start("?workspaceView=rules&embed=1");
@@ -66,30 +101,110 @@ it("keeps all three panels mounted and shows only the requested tab, including e
   expect(visible("fw-fail2ban-panel")).toBe(false);
 });
 
-it("pages rules by ten and resets the current page when a filter changes", async () => {
+it("shows the rules in the shared table and deletes one by its content", async () => {
   await start();
-  const rows = () => document.querySelectorAll("#rules-list button[onclick^='deleteRule']");
-  await vi.waitFor(() => expect(rows()).toHaveLength(10));
-  next("rules-pagination");
-  expect(rows()[0]?.getAttribute("onclick")).toBe("deleteRule(11)");
-  next("rules-pagination");
-  expect(rows()).toHaveLength(7);
-  const search = document.getElementById("fw-rule-search") as HTMLInputElement;
-  search.value = "port-1"; search.dispatchEvent(new Event("input"));
-  expect(rows()).toHaveLength(10);
-  expect(rows()[0]?.getAttribute("onclick")).toBe("deleteRule(1)");
-  next("rules-pagination"); expect(rows()).toHaveLength(1);
-  expect(rows()[0]?.getAttribute("onclick")).toBe("deleteRule(19)");
+  await vi.waitFor(() => expect(rowsOf("firewall-rules-table")).toHaveLength(3));
+  const [ssh, block] = rowsOf("firewall-rules-table");
+  expect(ssh).toMatchObject({ number: 1, action: "allow", port: "22", protocol: "TCP", source: "Cualquiera", direction: "Entrada", comment: "SSH" });
+  rowAction("firewall-rules-table", "delete", block);
+  await vi.waitFor(() => expect(state.remove).toHaveBeenCalledWith("/api/firewall/rules/2?to=Anywhere&from=203.0.113.4&action=DENY+IN&comment="));
+  expect(state.confirm.mock.calls[0]![0]).not.toContain("SSH");
 });
 
-it("pages every blocked IP by ten while retaining its jail and unban action", async () => {
+it("deletes a selection one rule at a time and warns when it includes SSH", async () => {
+  await start();
+  await vi.waitFor(() => expect(rowsOf("firewall-rules-table")).toHaveLength(3));
+  let running = 0, overlapped = false;
+  state.remove.mockImplementation(async () => { overlapped ||= ++running > 1; await new Promise((done) => setTimeout(done, 5)); running--; return { ok: true, data: {} }; });
+  bulk("firewall-rules-table", "delete", rowsOf("firewall-rules-table"));
+  await vi.waitFor(() => expect(state.remove).toHaveBeenCalledTimes(3));
+  expect(overlapped).toBe(false);
+  expect(state.confirm).toHaveBeenCalledTimes(1);
+  expect(state.confirm.mock.calls[0]![0]).toContain(firewall.confirm.sshWarning);
+});
+
+it("keeps the visible rules and says why when a refresh fails", async () => {
+  await start();
+  await vi.waitFor(() => expect(rowsOf("firewall-rules-table")).toHaveLength(3));
+  state.get.mockResolvedValue({ ok: false, error: "Servidor sin respuesta" });
+  click("#fw-tab-rules");
+  await vi.waitFor(() => expect(visible("fw-rules-error")).toBe(true));
+  expect(text("fw-rules-error")).toBe("Servidor sin respuesta");
+  expect(rowsOf("firewall-rules-table")).toHaveLength(3);
+});
+
+it("covers every protocol without a port and reports a rule rejected by the queue", async () => {
+  await start();
+  const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const submit = () => document.getElementById("form-rule")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  expect(field("rule-proto")).toMatchObject({ value: "any", disabled: true });
+  submit();
+  await vi.waitFor(() => expect(text("rule-error")).toBe(firewall.errors.portOrIp));
+  expect(state.post).not.toHaveBeenCalled();
+  field("rule-port").value = "22"; field("rule-port").dispatchEvent(new Event("input"));
+  expect(field("rule-proto")).toMatchObject({ value: "tcp", disabled: false });
+  field("rule-port").value = ""; field("rule-port").dispatchEvent(new Event("input"));
+  field("rule-from").value = " 203.0.113.4 "; (document.getElementById("rule-action") as HTMLSelectElement).value = "deny";
+  state.post.mockResolvedValue({ ok: true, data: { job: { id: "job-1", mode: "queued" } } });
+  submit();
+  await vi.waitFor(() => expect(text("rule-error")).toBe("Bad port"));
+  expect(state.post).toHaveBeenCalledWith("/api/firewall/rules", expect.objectContaining({ action: "deny", port: "", proto: "any", from: "203.0.113.4" }));
+});
+
+it("lists every blocked IP and every jail, and unblocks after confirming", async () => {
   await start("?workspaceView=fail2ban");
-  const rows = () => document.querySelectorAll("[data-fail2ban-entry]");
-  await vi.waitFor(() => expect(rows()).toHaveLength(10));
-  next("jails-pagination"); expect(rows()).toHaveLength(10);
-  expect(rows()[0]?.textContent).toContain("192.0.2.11");
-  next("jails-pagination"); expect(rows()).toHaveLength(4);
-  expect(rows()[3]?.querySelector("button")?.getAttribute("onclick")).toBe("unbanIp('sshd', '192.0.2.24')");
+  await vi.waitFor(() => expect(rowsOf("firewall-bans-table")).toHaveLength(24));
+  expect(rowsOf("firewall-jails-table")).toEqual([
+    { name: "sshd", bannedNow: 24, bannedTotal: 80, failed: 312 }, { name: "web.auth", bannedNow: 0, bannedTotal: 0, failed: 2 }]);
+  state.confirm.mockResolvedValueOnce(false);
+  rowAction("firewall-bans-table", "unban", { ip: "192.0.2.1", jail: "sshd" });
+  await vi.waitFor(() => expect(state.confirm).toHaveBeenCalledTimes(1));
+  expect(state.post).not.toHaveBeenCalled();
+  rowAction("firewall-bans-table", "unban", { ip: "192.0.2.1", jail: "sshd" });
+  await vi.waitFor(() => expect(state.post).toHaveBeenCalledWith("/api/firewall/fail2ban/unban", { jail: "sshd", ip: "192.0.2.1" }));
+});
+
+it("offers only the jails of the server, preselects the chosen one and shows why a block failed", async () => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+  await start("?workspaceView=fail2ban");
+  await vi.waitFor(() => expect(rowsOf("firewall-jails-table")).toHaveLength(2));
+  rowAction("firewall-jails-table", "ban", { name: "web.auth" });
+  const jail = document.getElementById("ban-jail") as HTMLSelectElement;
+  expect([...jail.options].map((option) => option.value)).toEqual(["sshd", "web.auth"]);
+  expect(jail.value).toBe("web.auth");
+  (document.getElementById("ban-ip") as HTMLInputElement).value = "203.0.113.0/24";
+  state.post.mockResolvedValue({ ok: false, error: "Jail no disponible" });
+  document.getElementById("form-ban")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(text("ban-error")).toBe("Jail no disponible"));
+  expect(state.post).toHaveBeenCalledWith("/api/firewall/fail2ban/ban", { ip: "203.0.113.0/24", jail: "web.auth" });
+});
+
+it.each([
+  ["not installed", { ok: true, data: { installed: false, running: false, error: null, jails: [] } }, firewall.fail2ban.missingTitle, "/api/firewall/install"],
+  ["stopped", { ok: true, data: { installed: true, running: false, error: null, jails: [] } }, firewall.fail2ban.stoppedTitle, "/api/firewall/fail2ban/start"],
+  ["unreadable", { ok: true, data: { installed: true, running: false, error: "sudo: a password is required", jails: [] } }, firewall.fail2ban.errorTitle, null],
+])("explains Fail2ban when it is %s", async (_name, response, title, endpoint) => {
+  state.fail2ban = response;
+  await start("?workspaceView=fail2ban");
+  await vi.waitFor(() => expect(visible("f2b-notice")).toBe(true));
+  expect(text("f2b-notice-title")).toBe(title);
+  expect(visible("f2b-tables")).toBe(false);
+  expect(visible("btn-f2b-fix")).toBe(!!endpoint);
+  if (!endpoint) return;
+  state.fail2ban = { ok: true, data: { installed: true, running: true, error: null, jails: [] } };
+  click("#btn-f2b-fix");
+  await vi.waitFor(() => expect(visible("f2b-tables")).toBe(true));
+  expect(state.install).toHaveBeenCalledWith(expect.objectContaining({ endpoint }));
+});
+
+it("shows the real state of each scanner and installs the missing ones", async () => {
+  await start("?workspaceView=audit");
+  const status = (name: string) => document.querySelector(`[data-scanner="${name}"] .audit-scanner-status`)!.textContent;
+  await vi.waitFor(() => expect(status("lynis")).toBe("Instalado"));
+  expect(status("rkhunter")).toBe("No instalado");
+  expect(document.querySelector("[data-scanner-install=lynis]")!.classList.contains("hidden")).toBe(true);
+  click("[data-scanner-install=rkhunter]");
+  await vi.waitFor(() => expect(state.install).toHaveBeenCalledWith(expect.objectContaining({ endpoint: "/api/security-audit/scanners/rkhunter/install" })));
 });
 
 it("falls back to rules when audit is unavailable and respects the audit permission gate", async () => {
@@ -106,7 +221,7 @@ it("keeps Fail2ban usable when UFW is not installed", async () => {
   state.installed = false;
   render("?workspaceView=fail2ban");
   await import("./index-script1");
-  await vi.waitFor(() => expect(document.querySelectorAll("[data-fail2ban-entry]")).toHaveLength(10));
+  await vi.waitFor(() => expect(rowsOf("firewall-bans-table")).toHaveLength(24));
   expect(visible("fw-fail2ban-panel")).toBe(true);
   expect(visible("fw-status-card")).toBe(false);
   expect(visible("fw-not-installed")).toBe(false);

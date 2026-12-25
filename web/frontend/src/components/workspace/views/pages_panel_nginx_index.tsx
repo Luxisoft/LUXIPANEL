@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/nginx/index.astro.
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { SlotFragment as Fragment } from "../view-context";
 import {
   useViewContext,
@@ -23,6 +24,7 @@ import ModuleDepsBanner from "./components_ModuleDepsBanner";
 import ModalNavbar from "./components_ui_ModalNavbar";
 import { BULK_TOGGLE_DELETE } from "@/config/tables/bulk-actions";
 import DataTable from "../ModuleDataTable";
+import ModuleAiBar from "../ModuleAiBar";
 import {
   buildNginxSitesColumns,
   buildNginxSitesFilters,
@@ -30,6 +32,7 @@ import {
   buildNginxSitesValueBadges,
   buildNginxUpstreamsColumns,
   buildNginxUpstreamsFilters,
+  buildNginxUpstreamsValueBadges,
 } from "@/config/tables/nginx-table-config";
 import { getPageMessages } from "../view-context";
 export default function pages_panel_nginx_index(props: any) {
@@ -58,6 +61,22 @@ export default function pages_panel_nginx_index(props: any) {
   const inputCls=
     "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
+  // The module's own setting decides whether a question is sent or only prepared.
+  const submitMode=(): "auto"|"prefill" => {
+    try { return JSON.parse(localStorage.getItem("lxp:nginx:ai:prefs:v1")||"{}").submit==="prefill"? "prefill":"auto"; }
+    catch { return "auto"; }
+  };
+  const aiBar={ module: "nginx",moduleTitle: t.nginx.pageTitle,submitMode };
+  // Which log is on screen; its lines are never sent, the assistant reads them.
+  const logDetails=() => {
+    const value=(id: string) => (document.getElementById(id) as HTMLInputElement|HTMLSelectElement|null)?.value||"";
+    return [
+      `${t.nginx.logs.labelSite}: ${value("log-site")||t.nginx.logs.optionGlobal}`,
+      `${t.nginx.logs.labelType}: ${value("log-type")}`,
+      `${t.nginx.logs.labelLines}: ${value("log-lines")||"200"}`,
+    ].join(" · ");
+  };
+
   return (
     <Fragment>
       <PanelLayout title={t.nginx.pageTitle} activeModule="dns" titleInActions>
@@ -71,11 +90,10 @@ export default function pages_panel_nginx_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav
+              <DrawerNav
                 role="tablist"
                 aria-orientation="vertical"
                 aria-label={t.nginx.settings.title}
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
               >
                 <button
                   type="button"
@@ -138,7 +156,7 @@ export default function pages_panel_nginx_index(props: any) {
                     {t.nginx.settings.ai}
                   </span>
                 </button>
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
                 <div
                   id="nginx-settings-sites"
@@ -705,7 +723,7 @@ export default function pages_panel_nginx_index(props: any) {
               aria-labelledby="tab-sites"
               className="tab-panel hidden"
             >
-              <div className="flex items-center justify-between mb-4">
+              <div className="contents">
                 <div className="flex gap-2">
                   <button
                     id="btn-new-site"
@@ -729,6 +747,7 @@ export default function pages_panel_nginx_index(props: any) {
                 rowActions={buildNginxSitesRowActions(nginxTable)}
                 valueBadges={buildNginxSitesValueBadges(nginxTable)}
               />
+              <ModuleAiBar {...aiBar} section={t.nginx.tabs.sites} table={{ id: "nginx-sites-table", fields: ["name", "domains", "kind", "target", "estado"] }} />
 
             </div>
           </Fragment>
@@ -743,130 +762,25 @@ export default function pages_panel_nginx_index(props: any) {
               aria-labelledby="tab-proxy"
               className="tab-panel hidden"
             >
-              <div className="grid gap-6 lg:grid-cols-5">
-                <div className="lg:col-span-2 rounded-xl border border-border bg-card p-5">
-                  <h2 className="text-base font-semibold mb-1">
-                    {t.nginx.proxy.formHeading}
-                  </h2>
-                  <p className="text-xs text-muted-foreground mb-4">
-                    {t.nginx.proxy.formDescription}
-                  </p>
-                  <form id="form-proxy" className="flex flex-col gap-3">
-                    <div
-                      id="proxy-error"
-                      className="hidden rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
-                    ></div>
-                    <div className="space-y-1.5">
-                      <label
-                        className="text-sm font-medium"
-                        htmlFor="proxy-domain"
-                      >
-                        {t.nginx.proxy.labelDomain}
-                      </label>
-                      <input
-                        id="proxy-domain"
-                        type="text"
-                        required
-                        placeholder={t.nginx.placeholders.appDomain}
-                        className={inputCls+" font-mono"}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-medium">
-                        {t.nginx.proxy.labelUpstreams}
-                      </label>
-                      <div id="proxy-upstreams" className="space-y-2"></div>
-                      <button
-                        type="button"
-                        id="proxy-add-upstream"
-                        className="text-xs font-medium text-primary hover:underline"
-                      >
-                        {t.nginx.proxy.btnAddUpstream}
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div
-                        id="proxy-balance-group"
-                        className="hidden space-y-1.5"
-                      >
-                        <label
-                          className="text-sm font-medium"
-                          htmlFor="proxy-balance"
-                        >
-                          {t.nginx.proxy.labelBalance}
-                        </label>
-                        <select id="proxy-balance" className={inputCls}>
-                          <option value="round_robin">
-                            {t.nginx.balance.optionRoundRobin}
-                          </option>
-                          <option value="least_conn">
-                            {t.nginx.balance.optionLeastConn}
-                          </option>
-                          <option value="ip_hash">
-                            {t.nginx.balance.optionIpHash}
-                          </option>
-                        </select>
-                      </div>
-                      <div className="flex flex-col gap-2 pt-6">
-                        <label className="flex items-center gap-2 text-sm">
-                          <input
-                            id="proxy-ws"
-                            type="checkbox"
-                            className="h-4 w-4 rounded border-input text-primary"
-                          />
-                          {t.nginx.proxy.labelWebSocket}
-                        </label>
-                        <label className="flex items-center gap-2 text-sm">
-                          <input
-                            id="proxy-https"
-                            type="checkbox"
-                            className="h-4 w-4 rounded border-input text-primary"
-                          />
-                          {t.nginx.proxy.labelForceHttps}
-                        </label>
-                      </div>
-                    </div>
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        type="button"
-                        id="proxy-preview-btn"
-                        className="flex-1 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-accent"
-                      >
-                        {t.nginx.proxy.btnPreview}
-                      </button>
-                      <button
-                        type="submit"
-                        className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                      >
-                        {t.nginx.proxy.btnCreate}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-                <div className="lg:col-span-3 space-y-4">
-                  <div className="rounded-xl border border-border bg-card overflow-hidden">
-                    <div className="border-b border-border px-5 py-3">
-                      <h3 className="text-sm font-semibold">
-                        {t.nginx.proxy.previewHeading}
-                      </h3>
-                    </div>
-                    <pre
-                      id="proxy-preview"
-                      className="m-0 max-h-64 overflow-auto p-4 text-xs font-mono text-muted-foreground"
-                    >
-                      {t.nginx.proxy.previewPlaceholder}
-                    </pre>
-                  </div>
-                  <DataTable
-                    i18n={dataTableI18n}
-                    tableId="nginx-upstreams-table"
-                    title={t.nginx.proxy.tableTitle}
-                    columns={buildNginxUpstreamsColumns(nginxTable)}
-                    data={[]}
-                    filters={buildNginxUpstreamsFilters(nginxTable)}
-                  />
-                </div>
+              <div className="contents">
+                <button
+                  id="btn-new-proxy"
+                  className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 transition-colors"
+                >
+                  <i className="ti ti-plus text-sm"></i>
+                  {t.nginx.proxy.formHeading}
+                </button>
               </div>
+              <DataTable
+                i18n={dataTableI18n}
+                tableId="nginx-upstreams-table"
+                title={t.nginx.tabs.traffic}
+                columns={buildNginxUpstreamsColumns(t.nginx)}
+                data={[]}
+                filters={buildNginxUpstreamsFilters(t.nginx)}
+                valueBadges={buildNginxUpstreamsValueBadges(t.nginx)}
+              />
+              <ModuleAiBar {...aiBar} section={t.nginx.tabs.traffic} table={{ id: "nginx-upstreams-table", fields: ["name", "kind", "servers", "file"] }} />
             </div>
           </Fragment>
         )}
@@ -945,11 +859,111 @@ export default function pages_panel_nginx_index(props: any) {
                   {t.nginx.logs.outputPlaceholder}
                 </pre>
               </div>
+              <ModuleAiBar {...aiBar} section={t.nginx.tabs.logs} details={logDetails} />
             </div>
           </Fragment>
         )}
 
       </PanelLayout>
+
+      {/** ── Dialog: Reverse proxy ────────────────────────────────────── */}
+      {isAdmin&&showNginxView("proxy")&&(
+        <Fragment>
+          <dialog data-aux-drawer
+            id="dialog-proxy"
+            className="w-full max-w-xl rounded-2xl border border-border bg-card p-0 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+          >
+            <ModalNavbar title={t.nginx.proxy.formHeading} closeId="proxy-close" />
+            <form data-aux-form id="form-proxy">
+              <div data-aux-body>
+                <p className="text-xs text-muted-foreground">{t.nginx.proxy.formDescription}</p>
+                <div
+                  id="proxy-error"
+                  className="hidden rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+                ></div>
+                <div className="space-y-1.5">
+                  <label
+                    className="text-sm font-medium"
+                    htmlFor="proxy-domain"
+                  >
+                    {t.nginx.proxy.labelDomain}
+                  </label>
+                  <input
+                    id="proxy-domain"
+                    type="text"
+                    required
+                    placeholder={t.nginx.placeholders.appDomain}
+                    className={inputCls+" font-mono"}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">
+                    {t.nginx.proxy.labelUpstreams}
+                  </label>
+                  <div id="proxy-upstreams" className="space-y-2"></div>
+                  <button
+                    type="button"
+                    id="proxy-add-upstream"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    {t.nginx.proxy.btnAddUpstream}
+                  </button>
+                </div>
+                <div className="grid gap-4 @md:grid-cols-2">
+                  <div
+                    id="proxy-balance-group"
+                    className="hidden space-y-1.5"
+                  >
+                    <label
+                      className="text-sm font-medium"
+                      htmlFor="proxy-balance"
+                    >
+                      {t.nginx.proxy.labelBalance}
+                    </label>
+                    <select id="proxy-balance" className={inputCls}>
+                      <option value="round_robin">
+                        {t.nginx.balance.optionRoundRobin}
+                      </option>
+                      <option value="least_conn">
+                        {t.nginx.balance.optionLeastConn}
+                      </option>
+                      <option value="ip_hash">
+                        {t.nginx.balance.optionIpHash}
+                      </option>
+                    </select>
+                  </div>
+                  <div className="flex flex-col justify-end gap-3">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        id="proxy-ws"
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-input text-primary"
+                      />
+                      {t.nginx.proxy.labelWebSocket}
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        id="proxy-https"
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-input text-primary"
+                      />
+                      {t.nginx.proxy.labelForceHttps}
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div data-aux-footer>
+                <button type="button" id="proxy-cancel" className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-accent">
+                  {t.nginx.siteDialog.btnCancel}
+                </button>
+                <button type="submit" id="proxy-submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+                  {t.nginx.proxy.btnCreate}
+                </button>
+              </div>
+            </form>
+          </dialog>
+        </Fragment>
+      )}
 
       {/** ── Dialog: Sitio (guiado) ───────────────────────────────────── */}
       <dialog data-aux-drawer

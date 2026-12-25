@@ -188,10 +188,6 @@ const navGroups = [
     ],
   },
 ];
-const workspaceToolGroups = navGroups.map((group) => ({
-  ...group,
-  items: group.items.filter((item) => item.module !== "settings"),
-})).filter((group) => group.items.length > 0);
 ---
 
 <BaseLayout title={title} includeClientRouter={true}>
@@ -295,7 +291,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
         <div id="server-cli-usage"></div>
       </div>}
 
-      {workspaceShell && workspaceToolGroups.map((group) => (
+      {workspaceShell && navGroups.filter((group) => group.items.length > 0).map((group) => (
         <section class="lxp-workspace-tools" aria-label={group.label}>
           <div class="space-y-0.5">
             {group.items.map((item) => (
@@ -355,11 +351,6 @@ const workspaceToolGroups = navGroups.map((group) => ({
           </button>
         )}
         <div class:list={["lxp-session-actions", workspaceShell && "lxp-session-actions-workspace"]}>
-          {workspaceShell && canAccessSettings && (
-            <a href="/settings" class="lxp-session-settings" aria-label={t.panelLayout.nav.settings} title={t.panelLayout.nav.settings}>
-              <i class="ti ti-settings text-base" aria-hidden="true"></i>
-            </a>
-          )}
           <button
             id="logout-btn"
             class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-all duration-150 hover:bg-destructive/10 hover:text-destructive"
@@ -502,8 +493,6 @@ const workspaceToolGroups = navGroups.map((group) => ({
         </div>
         {moduleDrawerOpen && <span class="lxp-workspace-drawer-settings" data-module-header-settings></span>}
 
-        {workspaceShell && !moduleDrawerOpen && <span id="workspace-chat-plus-control" class="lxp-chat-plus-control"></span>}
-
         {workspaceShell && !moduleDrawerOpen && <button
           id="workspace-history-toggle"
           type="button"
@@ -513,7 +502,9 @@ const workspaceToolGroups = navGroups.map((group) => ({
           aria-controls="server-context-rail"
           aria-expanded="false"
           onclick="window.dispatchEvent(new CustomEvent('lxp:workspace:toggle-server'))"
-        ><i class="ti ti-history text-xl" aria-hidden="true"></i></button>}
+        ><i class="ti ti-menu-2 text-xl" aria-hidden="true"></i></button>}
+
+        {workspaceShell && !moduleDrawerOpen && <span id="workspace-chat-plus-control" class="lxp-chat-plus-control"></span>}
 
         {workspaceShell && !moduleDrawerOpen && <span id="workspace-chat-navbar-controls" class="lxp-chat-navbar-controls"></span>}
         {workspaceShell && !moduleDrawerOpen && <ReleaseBanner client:load isAdmin={isAdminUser} labels={t.panelLayout.community} locale={locale} />}
@@ -635,9 +626,10 @@ const workspaceToolGroups = navGroups.map((group) => ({
                   <button data-filter="user" type="button" class="notifications-filter rounded-md px-2.5 py-1 text-[11px] font-medium text-muted-foreground border-b-2 border-transparent hover:text-foreground">{t.panelLayout.notificationsPanel.filters.user}</button>
                 </div>
 
-                <ul id="notifications-list" class="min-h-0 flex-1 overflow-y-auto py-1" role="list">
-                  <li class="px-4 py-6 text-center text-xs text-muted-foreground" data-loading>
-                    <i class="ti ti-loader-2 animate-spin"></i> {t.panelLayout.notificationsPanel.loading}
+                <ul id="notifications-list" class="flex min-h-0 flex-1 flex-col overflow-y-auto py-1" role="list">
+                  <li class="m-auto flex flex-col items-center gap-4 px-6 py-10 text-center text-muted-foreground" data-loading>
+                    <span class="grid size-16 place-items-center rounded-full bg-muted"><i class="ti ti-loader-2 animate-spin text-3xl" aria-hidden="true"></i></span>
+                    <span class="text-sm font-medium">{t.panelLayout.notificationsPanel.loading}</span>
                   </li>
                 </ul>
               </div>
@@ -759,8 +751,8 @@ const workspaceToolGroups = navGroups.map((group) => ({
     {!workspaceShell && !embed && canSee("assistant") && <FloatingAssistant locale={locale} />}
 
     <!-- Terminal (consola, snippets, historial, configuracion). Persistente entre
-         navegaciones; las sesiones xterm sobreviven al cierre del drawer. En la
-         app nativa (WebView) incluye debajo el boton de pestanas. -->
+         navegaciones; las sesiones xterm sobreviven al cierre del drawer. Sin boton
+         flotante: se abre desde el chat o el menu de modulos. -->
     {(!embed || terminalModuleEmbed) && canSeeTerminal && <FloatingTerminal />}
   </div>}
 
@@ -878,7 +870,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
   type="module"
   define:vars={{ locale, canLoadInstalledModules, canAccessSettings, canAccessUsers, sidebarPermissions, isAdminUser, directSession, workspaceShell }}
 >
-  import initScript from "/scripts/extracted/layouts/PanelLayout-define-vars-script1.js?v=20261222-subtle-refresh";
+  import initScript from "/scripts/extracted/layouts/PanelLayout-define-vars-script1.js?v=20261222-modules-retired";
   if (workspaceShell) await Promise.all([
     import("/scripts/extracted/layouts/workspace-module-nav.js?v=20261112-firewall-tabs"),
   ]);
@@ -902,7 +894,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
 
 {!embed && <script type="application/json" id="notifications-i18n" set:html={JSON.stringify(t.panelLayout.notificationsPanel)}></script>}
 {!embed && <script type="module">
-  import "/scripts/extracted/layouts/notifications.js?v=20261222-subtle-refresh";
+  import "/scripts/extracted/layouts/notifications.js?v=20261222-live-state";
 </script>}
 
 {!embed && <script type="application/json" id="chat-i18n" set:html={JSON.stringify(t.panelLayout.chatPanel)}></script>}
@@ -945,7 +937,7 @@ const workspaceToolGroups = navGroups.map((group) => ({
   })();
 </script>}
 <!-- Cierre animado de todos los <dialog> nativos (modal-drawer.css + motion.css). -->
-{!embed && <script type="module" src="/scripts/chat-mobile-refine.20261015-1.js"></script>}
+{!embed && <script type="module" src="/scripts/chat-mobile-refine.20261222-2.js"></script>}
 {!embed && <script type="module" src="/scripts/terminal-mobile-fullwidth.20261004-2.js"></script>}
 <script type="module" src="/scripts/extracted/layouts/dialog-motion.js?v=20260930-fast-close"></script>
 {!embed && <script type="module" src="/scripts/extracted/layouts/super-search.js?v=20261016-branches"></script>}

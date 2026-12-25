@@ -15,7 +15,7 @@ export function SettingsSection({ title, hint, children }: { title: string; hint
         <h3 className="text-sm font-semibold">{title}</h3>
         {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       </div>
-      <div className="flex flex-col divide-y divide-border rounded-lg border border-border">{children}</div>
+      <div className="flex flex-col divide-y divide-border rounded-lg border border-border max-[1024px]:rounded-none max-[1024px]:border-0 max-[1024px]:[&>*]:px-0">{children}</div>
     </section>
   );
 }

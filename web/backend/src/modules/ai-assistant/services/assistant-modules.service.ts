@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import { moduleOperationRegistry } from "../../../shared/module-operations/registry.js";
-import { refreshMcpTools } from "../../../shared/module-state/mcp-tools.js";
 import { moduleStateRevision } from "../../../shared/module-state/lifecycle.js";
 import { actionForTool, actionRequiresAdmin } from "../../../shared/auth/module-actions.js";
 /**
@@ -178,7 +177,6 @@ export const assistantModulesService = {
    * marketplace solo aparecen para su dueño (pasa `user` cuando haya sesión).
    */
   async describe(executor?: Executor | null, user?: SessionUser): Promise<ResolvedModule[]> {
-    await refreshMcpTools();
     const access = await assistantModuleAccessRepository.load(executor);
     const activation = await moduleActivation(executor);
     return agentCapabilityRegistry
@@ -234,7 +232,6 @@ export const assistantModulesService = {
    * regression for those modules.
    */
   async permittedTools(executor?: Executor | null, user?: SessionUser): Promise<AgentTool[]> {
-    await refreshMcpTools();
     const access = await assistantModuleAccessRepository.load(executor);
     const activation = await moduleActivation(executor);
     const result: AgentTool[] = [];

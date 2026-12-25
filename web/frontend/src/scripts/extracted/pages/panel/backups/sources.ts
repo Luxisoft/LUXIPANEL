@@ -1,16 +1,12 @@
-// Backups page — database picker and per-dialog source selectors.
-import { api } from "/scripts/extracted/lib/api-client.js?v=20260927b";
+// Backups page — what each dialog backs up: scope, databases and folders.
+import { api, resolveTargetScope } from "/scripts/extracted/lib/api-client.js?v=20260927b";
 import { escapeHtml } from "/scripts/extracted/lib/escape.js";
-import { t } from "./dom";
+import { fmt, t } from "./dom";
 import { openPathBrowser } from "./path-browser";
 import type { DbSelection, SourcesController } from "./types";
 
-// ── Database picker dialog (shared, targets one SourcesController) ──────────
-let dbPickerTarget: SourcesController | null = null;
-let dbPickerRequestId = 0;
-
 interface BackupDatabaseGroup {
-  type: "mysql" | "postgresql";
+  type: DbSelection["engine"];
   label: string;
   installed: boolean;
   running: boolean;
@@ -18,249 +14,223 @@ interface BackupDatabaseGroup {
   error: boolean;
 }
 
-async function openDbPicker(target: SourcesController) {
-  dbPickerTarget = target;
-  const requestId = ++dbPickerRequestId;
-  const dlg = document.getElementById("dialog-db-picker") as HTMLDialogElement | null;
-  if (!dlg) return;
-  const list = document.getElementById("db-picker-list");
-  const errEl = document.getElementById("db-picker-error");
-  const selectButton = document.getElementById("db-picker-select") as HTMLButtonElement | null;
-  const retryButton = document.getElementById("db-picker-retry") as HTMLButtonElement | null;
-  if (errEl) errEl.classList.add("hidden");
-  if (selectButton) selectButton.disabled = true;
-  if (retryButton) retryButton.classList.add("hidden");
-  if (list) list.innerHTML = `<p class="px-1 py-2 text-xs text-muted-foreground">${t("labels.loading", "Cargando…")}</p>`;
-  list?.setAttribute("aria-busy", "true");
-  if (!dlg.open) dlg.showModal();
-
-  try {
-    const result = await api.get<BackupDatabaseGroup[]>("/api/backups/databases");
-    if (requestId !== dbPickerRequestId || !dlg.open) return;
-    if (!result.ok) throw new Error(result.error ?? t("errors.listDbFailed", "No se pudieron listar las bases de datos."));
-    if (!Array.isArray(result.data)) throw new Error(t("errors.listDbFailed", "No se pudieron listar las bases de datos."));
-    const usable = result.data.filter((engine) => engine.installed && engine.running);
-    if (usable.length === 0) {
-      if (list) list.innerHTML = `<p class="px-1 py-2 text-xs text-muted-foreground">${t("empty.noDbEngines", "No se detectaron motores de BD activos.")}</p>`;
-      retryButton?.classList.remove("hidden");
-      return;
-    }
-    const current = new Set(target.getDatabases().map((s) => `${s.engine}:${s.name}`));
-    const groups: string[] = [];
-    const available = new Set<string>();
-    const failed: string[] = [];
-    for (const eng of usable) {
-      if (eng.error) failed.push(eng.label);
-      const names = Array.isArray(eng.databases) ? eng.databases.filter((name): name is string => typeof name === "string" && name.length > 0) : [];
-      const rows = names.map((name) => {
-        const id = `${eng.type}:${name}`;
-        available.add(id);
-        const checked = current.has(id) ? "checked" : "";
-        return `<label class="flex items-center gap-2 px-2 py-1 rounded hover:bg-accent/50 cursor-pointer">
-            <input type="checkbox" class="h-4 w-4 rounded border-input text-primary" data-db-engine="${eng.type}" data-db-name="${encodeURIComponent(name)}" ${checked} />
-            <span class="truncate">${escapeHtml(name)}</span>
-          </label>`;
-      }).join("");
-      groups.push(`<div class="space-y-1">
-          <p class="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">${escapeHtml(eng.label)}</p>
-          ${eng.error ? `<p class="px-2 py-1 text-xs text-destructive">${t("errors.listDbFailed", "No se pudieron listar las bases de datos.")}</p>` : rows || `<p class="px-2 py-1 text-xs text-muted-foreground">${t("empty.noDatabases", "(sin bases de datos)")}</p>`}
-        </div>`);
-    }
-    if (list) list.innerHTML = groups.join("");
-    const missingSelection = [...current].some((id) => !available.has(id));
-    if (failed.length || missingSelection) {
-      if (errEl) {
-        errEl.textContent = failed.length
-          ? `${t("errors.listDbFailed", "No se pudieron listar las bases de datos.")} ${failed.join(", ")}`
-          : t("dbPickerDialog.unavailableSelection", "Una base de datos seleccionada ya no está disponible. Revisa la selección.");
-        errEl.classList.remove("hidden");
-      }
-      retryButton?.classList.remove("hidden");
-    } else if (selectButton) {
-      selectButton.disabled = available.size === 0;
-    }
-  } catch (error) {
-    if (requestId !== dbPickerRequestId || !dlg.open) return;
-    if (errEl) { errEl.textContent = error instanceof Error ? error.message : t("errors.listDbFailed", "No se pudieron listar las bases de datos."); errEl.classList.remove("hidden"); }
-    if (list) list.innerHTML = "";
-    retryButton?.classList.remove("hidden");
-  } finally {
-    if (requestId === dbPickerRequestId) list?.removeAttribute("aria-busy");
-  }
-}
-
-function confirmDbPicker() {
-  const list = document.getElementById("db-picker-list");
-  const sel: DbSelection[] = [];
-  list?.querySelectorAll<HTMLInputElement>("input[data-db-name]:checked").forEach((cb) => {
-    sel.push({ engine: cb.dataset.dbEngine as "mysql" | "postgresql", name: decodeURIComponent(cb.dataset.dbName ?? "") });
-  });
-  dbPickerTarget?.setDatabases(sel);
-  (document.getElementById("dialog-db-picker") as HTMLDialogElement | null)?.close();
-}
+const idOf = (database: DbSelection) => `${database.engine}:${database.name}`;
+const NOTE = "px-2 py-1 text-xs text-muted-foreground";
 
 // ── Source selector factory (one per dialog, namespaced by `prefix`) ────────
 const sourceControllers = new Map<string, SourcesController>();
-function setupBackupSources(prefix: string): SourcesController | null {
+function setupBackupSources(prefix: string): void {
   const root = document.querySelector<HTMLElement>(`[data-sources="${prefix}"]`);
-  if (!root) return null;
+  if (!root) return;
 
   let folders: string[] = [];
-  let databases: DbSelection[] = [];
+  let selected = new Map<string, DbSelection>();
+  // `null` until this server answers: only then can a database be called missing.
+  let groups: BackupDatabaseGroup[] | null = null;
+  let loadError = "";
+  let request = 0;
 
   const $ = <T extends HTMLElement = HTMLElement>(suffix: string) =>
     document.getElementById(`${prefix}-${suffix}`) as T | null;
+  const checkedValue = (name: string) => root.querySelector<HTMLInputElement>(`input[name="${prefix}-${name}"]:checked`)?.value;
+  const check = (name: string, value: string) => {
+    const radio = root.querySelector<HTMLInputElement>(`input[name="${prefix}-${name}"][value="${value}"]`);
+    if (radio) radio.checked = true;
+  };
 
-  const customPane = $(`custom`);
-  const dbToggle = $<HTMLInputElement>(`db`);
-  const dbDetail = $(`db-detail`);
-  const dbPick = $(`db-pick`);
-  const dbChips = $(`db-chips`);
-  const foldersEl = $(`folders`);
+  const dbToggle = $<HTMLInputElement>("db");
+  const dbList = $("db-list");
+  const dbSearch = $<HTMLInputElement>("db-search");
+  const foldersEl = $("folders");
   const noFoldersText = foldersEl?.dataset.noFolders ?? "";
 
-  function scope(): "full" | "custom" {
-    const checked = root!.querySelector<HTMLInputElement>(`input[name="${prefix}-scope"]:checked`);
-    return (checked?.value as "full" | "custom") ?? "custom";
-  }
-  function dbMode(): "all" | "pick" {
-    const checked = root!.querySelector<HTMLInputElement>(`input[name="${prefix}-db-mode"]:checked`);
-    return (checked?.value as "all" | "pick") ?? "all";
+  const isFull = () => checkedValue("scope") === "full";
+  const isPicking = () => !isFull() && !!dbToggle?.checked && checkedValue("db-mode") === "pick";
+  /** Selected databases that a reachable engine no longer has. */
+  const missing = () => [...selected.values()].filter((database) => {
+    const group = groups?.find((item) => item.type === database.engine);
+    return !!group?.installed && group.running && !group.error && !group.databases.includes(database.name);
+  });
+
+  function showDbError(message = "") {
+    const box = $("db-error");
+    if (!box) return;
+    box.textContent = message;
+    box.classList.toggle("hidden", !message);
   }
 
-  function syncVisibility() {
-    if (customPane) customPane.classList.toggle("hidden", scope() === "full");
-    const dbOn = !!dbToggle?.checked;
-    if (dbDetail) dbDetail.classList.toggle("opacity-40", !dbOn);
-    if (dbDetail) dbDetail.classList.toggle("pointer-events-none", !dbOn);
-    if (dbPick) dbPick.classList.toggle("hidden", dbMode() !== "pick");
+  function renderCount() {
+    const count = $("db-count");
+    if (count) count.textContent = fmt(t("backupSources.dbCount", "Seleccionadas: {n}"), { n: selected.size });
   }
 
-  function renderDbChips() {
-    if (!dbChips) return;
-    if (databases.length === 0) {
-      dbChips.innerHTML = dbChips.dataset.empty ?? t("empty.noneSelected", "Ninguna seleccionada");
+  function renderDatabases() {
+    renderCount();
+    if (!dbList) return;
+    const retry = `<button type="button" data-db-retry class="rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-accent">${t("backupSources.dbRetry", "Reintentar")}</button>`;
+    const query = dbSearch?.value.trim().toLowerCase() ?? "";
+    const row = (database: DbSelection, available: boolean) => `<label class="flex min-w-0 cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-accent/50">
+        <input type="checkbox" class="h-4 w-4 shrink-0 rounded border-input text-primary" data-db-engine="${database.engine}" data-db-name="${escapeHtml(database.name)}" ${selected.has(idOf(database)) ? "checked" : ""} />
+        <span class="min-w-0 break-words">${escapeHtml(database.name)}</span>
+        ${available ? "" : `<span class="ml-auto shrink-0 text-xs text-amber-600 dark:text-amber-400">${t("backupSources.dbUnavailable", "no disponible")}</span>`}
+      </label>`;
+    const heading = (label: string) => `<p class="px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">${escapeHtml(label)}</p>`;
+    const chosen = [...selected.values()];
+    if (loadError) {
+      dbList.innerHTML = `<p class="px-2 py-1 text-xs text-destructive">${escapeHtml(loadError)}</p><div class="px-2 pb-1">${retry}</div>${chosen.map((database) => row(database, true)).join("")}`;
       return;
     }
-    dbChips.innerHTML = databases.map((d, i) =>
-      `<span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
-          <i class="ti ti-database text-[11px]"></i>${escapeHtml(d.name)}
-          <button type="button" data-rm-db="${i}" class="hover:text-destructive"><i class="ti ti-x text-[11px]"></i></button>
-        </span>`).join("");
+    if (!groups) {
+      dbList.innerHTML = `<p class="${NOTE}">${t("labels.loading", "Cargando…")}</p>`;
+      return;
+    }
+    let failed = false;
+    const sections = groups.flatMap((group) => {
+      const reachable = group.installed && group.running && !group.error;
+      failed ||= group.error;
+      const kept = chosen.filter((database) => database.engine === group.type && !group.databases.includes(database.name));
+      if (!(group.installed && group.running) && !kept.length) return [];
+      const names = [...kept.map((database) => row(database, false)),
+        ...group.databases.filter((name) => name.toLowerCase().includes(query)).map((name) => row({ engine: group.type, name }, true))];
+      const note = group.error ? `<p class="px-2 py-1 text-xs text-destructive">${t("errors.listDbFailed", "No se pudieron listar las bases de datos.")}</p>`
+        : names.length || !reachable ? "" : `<p class="${NOTE}">${group.databases.length ? t("pathBrowserDialog.noMatches", "Sin coincidencias") : t("empty.noDatabases", "(sin bases de datos)")}</p>`;
+      return [`<div class="space-y-0.5">${heading(group.label)}${note}${names.join("")}</div>`];
+    });
+    const empty = `<p class="${NOTE}">${t("empty.noDbEngines", "No se detectaron motores de BD activos.")}</p>`;
+    dbList.innerHTML = (sections.join("") || empty) + (failed || !sections.length ? `<div class="px-2 pb-1">${retry}</div>` : "");
   }
+
+  async function loadDatabases() {
+    const current = ++request, scope = resolveTargetScope();
+    loadError = "";
+    if (!groups) renderDatabases();
+    dbList?.setAttribute("aria-busy", "true");
+    const result = await api.get<BackupDatabaseGroup[]>("/api/backups/databases");
+    if (current !== request) return;
+    dbList?.removeAttribute("aria-busy");
+    // Another server's databases are not an answer for this one.
+    if (scope !== resolveTargetScope()) { groups = null; void loadDatabases(); return; }
+    if (result.ok && Array.isArray(result.data)) {
+      groups = result.data.map((group) => ({ ...group, databases: Array.isArray(group.databases) ? group.databases.filter((name) => typeof name === "string" && !!name) : [] }));
+    } else {
+      groups = null;
+      loadError = result.error ?? t("errors.listDbFailed", "No se pudieron listar las bases de datos.");
+    }
+    renderDatabases();
+  }
+
+  function sync() {
+    $("custom")?.classList.toggle("hidden", isFull());
+    const off = !dbToggle?.checked;
+    $("db-detail")?.classList.toggle("opacity-40", off);
+    $("db-detail")?.toggleAttribute("inert", off);
+    $("db-pick")?.classList.toggle("hidden", checkedValue("db-mode") !== "pick");
+    showDbError();
+  }
+  const syncAndLoad = () => { sync(); if (isPicking()) void loadDatabases(); };
 
   function renderFolderChips() {
     if (!foldersEl) return;
-    if (folders.length === 0) { foldersEl.innerHTML = noFoldersText; return; }
-    foldersEl.innerHTML = folders.map((p, i) =>
-      `<span class="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-mono">
-          <i class="ti ti-folder text-amber-500 text-[11px]"></i>${escapeHtml(p)}
-          <button type="button" data-rm-folder="${i}" class="hover:text-destructive"><i class="ti ti-x text-[11px]"></i></button>
+    if (folders.length === 0) { foldersEl.textContent = noFoldersText; return; }
+    foldersEl.innerHTML = folders.map((path, i) =>
+      `<span class="inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-mono">
+          <i class="ti ti-folder shrink-0 text-[11px] text-amber-500"></i><span class="min-w-0 truncate" title="${escapeHtml(path)}">${escapeHtml(path)}</span>
+          <button type="button" data-rm-folder="${i}" class="shrink-0 hover:text-destructive"><i class="ti ti-x text-[11px]"></i></button>
         </span>`).join("");
   }
 
   // Wire events
-  root.querySelectorAll<HTMLInputElement>(`input[name="${prefix}-scope"]`).forEach((r) =>
-    r.addEventListener("change", syncVisibility));
-  root.querySelectorAll<HTMLInputElement>(`input[name="${prefix}-db-mode"]`).forEach((r) =>
-    r.addEventListener("change", syncVisibility));
-  dbToggle?.addEventListener("change", syncVisibility);
-  $(`db-choose`)?.addEventListener("click", () => void openDbPicker(controller));
-  $(`add-folder`)?.addEventListener("click", () =>
-    openPathBrowser("source", controller, folders[folders.length - 1]));
-  dbChips?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-rm-db]");
-    if (!btn) return;
-    databases.splice(Number(btn.dataset.rmDb), 1);
-    renderDbChips();
+  root.querySelectorAll<HTMLInputElement>(`input[name="${prefix}-scope"], input[name="${prefix}-db-mode"]`).forEach((radio) =>
+    radio.addEventListener("change", syncAndLoad));
+  dbToggle?.addEventListener("change", syncAndLoad);
+  dbSearch?.addEventListener("input", renderDatabases);
+  // Enter filters; it must not start the backup.
+  dbSearch?.addEventListener("keydown", (event) => { if (event.key === "Enter") event.preventDefault(); });
+  dbList?.addEventListener("change", (event) => {
+    const box = event.target as HTMLInputElement;
+    if (!box.dataset.dbName) return;
+    const database = { engine: box.dataset.dbEngine as DbSelection["engine"], name: box.dataset.dbName };
+    if (box.checked) selected.set(idOf(database), database); else selected.delete(idOf(database));
+    renderCount();
+    showDbError();
   });
-  foldersEl?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-rm-folder]");
-    if (!btn) return;
-    folders.splice(Number(btn.dataset.rmFolder), 1);
+  dbList?.addEventListener("click", (event) => {
+    if ((event.target as HTMLElement).closest("[data-db-retry]")) void loadDatabases();
+  });
+  $("add-folder")?.addEventListener("click", () => openPathBrowser("source", controller, folders[folders.length - 1]));
+  foldersEl?.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-rm-folder]");
+    if (!button) return;
+    folders.splice(Number(button.dataset.rmFolder), 1);
     renderFolderChips();
   });
-  if (dbChips) dbChips.dataset.empty = dbChips.textContent ?? "";
 
   const controller: SourcesController = {
-    addFolder(path: string) {
-      const p = (path || "").trim();
-      if (p && !folders.includes(p)) { folders.push(p); renderFolderChips(); }
+    addFolder(path) {
+      const clean = (path || "").trim();
+      if (clean && !folders.includes(clean)) { folders.push(clean); renderFolderChips(); }
     },
-    setDatabases(sel: DbSelection[]) {
-      databases = sel;
-      // Auto-switch to "pick" mode when a selection is made.
-      if (sel.length > 0) {
-        const pickRadio = root!.querySelector<HTMLInputElement>(`input[name="${prefix}-db-mode"][value="pick"]`);
-        if (pickRadio) pickRadio.checked = true;
-        if (dbToggle) dbToggle.checked = true;
-      }
-      renderDbChips();
-      syncVisibility();
+    folders: () => folders,
+    refresh: () => { if (isPicking()) void loadDatabases(); },
+    validate() {
+      if (!isPicking()) return true;
+      // An empty selection would reach the server as "every database".
+      const message = !selected.size ? t("backupSources.dbRequired", "Marca al menos una base de datos.")
+        : missing().length ? t("backupSources.dbMissing", "Una base de datos seleccionada ya no está disponible. Revisa la selección.") : "";
+      showDbError(message);
+      if (message) $("db-pick")?.scrollIntoView?.({ block: "nearest" });
+      return !message;
     },
-    getDatabases: () => databases,
     hydrate(value) {
-      const scopeValue = value.fullServer ? "full" : "custom";
-      const scopeRadio = root!.querySelector<HTMLInputElement>(`input[name="${prefix}-scope"][value="${scopeValue}"]`);
-      if (scopeRadio) scopeRadio.checked = true;
+      check("scope", value.fullServer ? "full" : "custom");
       if (dbToggle) dbToggle.checked = Boolean(value.includeDatabases);
-      if ($<HTMLInputElement>(`mail`)) $<HTMLInputElement>(`mail`)!.checked = Boolean(value.includeMail);
-      if ($<HTMLInputElement>(`panel`)) $<HTMLInputElement>(`panel`)!.checked = Boolean(value.includePanelConfig);
+      const mail = $<HTMLInputElement>("mail"), panel = $<HTMLInputElement>("panel");
+      if (mail) mail.checked = Boolean(value.includeMail);
+      if (panel) panel.checked = Boolean(value.includePanelConfig);
       folders = Array.isArray(value.includePaths) ? [...value.includePaths] : [];
-      databases = Array.isArray(value.databaseSelections) ? [...value.databaseSelections] : [];
-      const mode = databases.length > 0 ? "pick" : "all";
-      const modeRadio = root!.querySelector<HTMLInputElement>(`input[name="${prefix}-db-mode"][value="${mode}"]`);
-      if (modeRadio) modeRadio.checked = true;
-      renderDbChips();
+      selected = new Map((value.databaseSelections ?? []).map((database) => [idOf(database), database]));
+      check("db-mode", selected.size > 0 ? "pick" : "all");
+      if (dbSearch) dbSearch.value = "";
+      renderDatabases();
       renderFolderChips();
-      syncVisibility();
+      syncAndLoad();
+    },
+    collect() {
+      if (isFull()) return { fullServer: true };
+      return {
+        includeDatabases: !!dbToggle?.checked,
+        databaseSelections: isPicking() ? [...selected.values()] : [],
+        includeMail: !!$<HTMLInputElement>("mail")?.checked,
+        includePanelConfig: !!$<HTMLInputElement>("panel")?.checked,
+        includePaths: folders.slice(),
+      };
+    },
+    reset() {
+      // Databases and folders belong to the server that listed them.
+      request++; groups = null; loadError = ""; selected = new Map(); folders = [];
+      renderDatabases();
+      renderFolderChips();
+      controller.refresh();
     },
   };
 
-  syncVisibility();
-  renderDbChips();
+  sync();
+  renderDatabases();
   renderFolderChips();
-
-  // Public collect() stashed on the element for the form submit handlers.
-  (root as any).__collect = () => {
-    if (scope() === "full") return { fullServer: true };
-    return {
-      includeDatabases: !!dbToggle?.checked,
-      databaseSelections: dbToggle?.checked && dbMode() === "pick" ? databases : [],
-      includeMail: !!$<HTMLInputElement>(`mail`)?.checked,
-      includePanelConfig: !!$<HTMLInputElement>(`panel`)?.checked,
-      includePaths: folders.slice(),
-    };
-  };
   sourceControllers.set(prefix, controller);
-  return controller;
 }
 
 export function hydrateSources(prefix: string, value: Parameters<SourcesController["hydrate"]>[0]) {
   sourceControllers.get(prefix)?.hydrate(value);
 }
-
-export function collectSources(prefix: string): Record<string, unknown> {
-  const root = document.querySelector<HTMLElement>(`[data-sources="${prefix}"]`);
-  const fn = root && (root as any).__collect;
-  return typeof fn === "function" ? fn() : {};
-}
+export const refreshSources = (prefix: string) => sourceControllers.get(prefix)?.refresh();
+export const validateSources = (prefix: string) => sourceControllers.get(prefix)?.validate() ?? true;
+export const collectSources = (prefix: string): Record<string, unknown> => sourceControllers.get(prefix)?.collect() ?? {};
+/** Called when the panel moves to another server. */
+export const resetSources = () => sourceControllers.forEach((controller) => controller.reset());
 
 export function bindSourcesControls() {
-  // Database picker dialog
-  const closeDbPicker = () => {
-    dbPickerRequestId++;
-    dbPickerTarget = null;
-    (document.getElementById("dialog-db-picker") as HTMLDialogElement | null)?.close();
-  };
-  document.getElementById("db-picker-close")?.addEventListener("click", closeDbPicker);
-  document.getElementById("db-picker-cancel")?.addEventListener("click", closeDbPicker);
-  document.getElementById("db-picker-select")?.addEventListener("click", confirmDbPicker);
-  document.getElementById("db-picker-retry")?.addEventListener("click", () => {
-    if (dbPickerTarget) void openDbPicker(dbPickerTarget);
-  });
-
-  // Source selectors (one per dialog)
+  sourceControllers.clear();
   setupBackupSources("bk");
   setupBackupSources("sch");
 }

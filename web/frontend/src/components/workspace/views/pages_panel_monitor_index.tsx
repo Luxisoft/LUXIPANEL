@@ -1,3 +1,4 @@
+import { DrawerNav } from "@/components/ui/DrawerNav";
 import { ModuleSection } from "../ModuleSections";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Internal component migrated from src/pages/panel/monitor/index.astro.
@@ -58,8 +59,8 @@ export default function pages_panel_monitor_index(props: any) {
             hideFooter={true}
           >
             <div className="flex h-full min-h-0 w-full @container">
-              <nav
-                className="flex w-14 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2 @xl:w-52"
+              <DrawerNav
+                aria-orientation="vertical"
                 role="tablist"
                 aria-label={ms.sectionsLabel}
               >
@@ -111,7 +112,7 @@ export default function pages_panel_monitor_index(props: any) {
                     </button>
                   </Fragment>
                 ))}
-              </nav>
+              </DrawerNav>
               <div className="min-w-0 flex-1 overflow-y-auto px-5 py-5">
                 <section
                   id="monitor-settings-table"

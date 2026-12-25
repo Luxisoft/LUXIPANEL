@@ -1,8 +1,10 @@
 const chat = {
   "pageTitle": "Mensajes",
   "newConversation": "Nueva conversación",
+  "newShort": "Nuevo",
   "searchPlaceholder": "Buscar...",
   "emptyConversations": "No tienes conversaciones todavía.",
+  "noResults": "Sin resultados.",
   "selectConversation": "Elige una conversación o empieza una nueva.",
   "emptyThread": "Envía el primer mensaje.",
   "composerPlaceholder": "Escribe un mensaje...",

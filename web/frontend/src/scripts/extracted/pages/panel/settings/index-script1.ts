@@ -6,7 +6,7 @@ import type { TabId } from "./state";
 import { loadI18n } from "./dom";
 import { setSmtpVisibility, activateTab, updateSettingsTabCounts, SETTINGS_TAB_SESSION_KEY } from "./tabs";
 import { bindEvents } from "./bindings";
-import { initCollapsibles } from "./collapsibles";
+import { expandLinkedCard, initCollapsibles } from "./collapsibles";
 import { loadSettings, loadBackupSection } from "./settings-io";
 import { SCRIPT_INIT_COOLDOWN_MS as INIT_COOLDOWN_MS } from "/scripts/extracted/lib/script-init.js";
 
@@ -14,6 +14,18 @@ import { SCRIPT_INIT_COOLDOWN_MS as INIT_COOLDOWN_MS } from "/scripts/extracted/
 // que el DOM esté fresco (post-swap SPA), si no quedan tabs muertos en
 // re-entradas rápidas dentro del cooldown.
 export let initLastAt = 0;
+
+/** Tab named by a link from another module, or null when the link names none. */
+function linkedTab(): TabId | null {
+  const hash = window.location.hash;
+  // /panel/settings#cred-<módulo> ó #credentials; credentials-script1.ts se
+  // encarga del scroll/resaltado de la tarjeta concreta.
+  if (hash.startsWith("#cred")) return "credentials";
+  if (hash === "#security" || hash === "#seguridad") return "security";
+  // Selector de servidor del sidebar.
+  if (hash === "#servers" || hash === "#servidores") return "servers";
+  return null;
+}
 export function init() {
   if (!document.getElementById("settings-content") && !document.getElementById("settings-skeleton")) return;
 
@@ -22,21 +34,7 @@ export function init() {
   // Siempre re-ejecutar UI + bindings (el DOM puede ser nuevo tras
   // swap). bindEvents usa AbortController internamente para no doblar.
   setSmtpVisibility(false);
-  // Deep-link desde los módulos: /panel/settings#cred-<módulo> ó #credentials
-  // abre directamente el tab de Credenciales (credentials-script1.ts se
-  // encarga del scroll/resaltado de la tarjeta concreta).
-  const wantsCredentials = window.location.hash.startsWith("#cred");
-  const hash = window.location.hash;
-  const wantsSecurity = hash === "#security" || hash === "#seguridad";
-  // Deep-link desde el selector de servidor del sidebar: /panel/settings#servers.
-  const wantsServers = hash === "#servers" || hash === "#servidores";
-  const savedTab = wantsCredentials
-    ? ("credentials" as TabId)
-    : wantsSecurity
-      ? ("security" as TabId)
-      : wantsServers
-        ? ("servers" as TabId)
-        : ((sessionStorage.getItem(SETTINGS_TAB_SESSION_KEY) as TabId | null) ?? "general");
+  const savedTab = linkedTab() ?? (sessionStorage.getItem(SETTINGS_TAB_SESSION_KEY) as TabId | null) ?? "general";
   activateTab(savedTab);
   updateSettingsTabCounts();
   bindEvents();
@@ -50,5 +48,12 @@ export function init() {
 }
 
 document.addEventListener("astro:page-load", init);
+// Settings stays mounted, so a later link only changes its address.
+document.addEventListener("lxp:module:visibility", () => {
+  const tab = document.hidden ? null : linkedTab();
+  if (!tab) return;
+  activateTab(tab);
+  expandLinkedCard();
+});
 document.addEventListener("astro:after-swap", init);
 init();

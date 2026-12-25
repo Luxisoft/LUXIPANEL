@@ -13,7 +13,7 @@ import { toDraft } from "./draft";
 import type { AgentsTabVM } from "./use-agents-tab";
 
 export function AgentsListView({ vm }: { vm: AgentsTabVM }) {
-  const { _i18n, onLaunchAgent, locale, initialEditAgentId, t, agents, setAgents, loading, setLoading, error, setError, draft, setDraft, editorTab, setEditorTab, saving, setSaving, modules, setModules, suggesting, setSuggesting, suggestArchetype, setSuggestArchetype, projects, setProjects, conns, setConns, snippetOpts, setSnippetOpts, roles, setRoles, teams, setTeams, teamDraft, setTeamDraft, teamAddCtx, setTeamAddCtx, showRoles, setShowRoles, showTree, setShowTree, showTemplates, setShowTemplates, treeTeamId, setTreeTeamId, creatingTeamForDraft, setCreatingTeamForDraft, treeRegen, setTreeRegen, regenBusy, setRegenBusy, roleDraft, setRoleDraft, resyncCtx, setResyncCtx, resyncResult, setResyncResult, resyncSelected, setResyncSelected, resyncApplying, setResyncApplying, resyncError, setResyncError, groupPendingDelete, setGroupPendingDelete, deletingGroup, setDeletingGroup, openGroupKey, setOpenGroupKey, initialEditConsumed, modelOptions, effectiveTreeTeamId, treeAgents, treeCode, treeImages, teamsById, agentGroups, setFooterAction, setHeaderOverride, openResync, confirmResync, reload, regenerateTree, reloadRoles, saveRole, removeRole, runSuggest, save, remove, removeFromTeam, deleteTeam, onTeamMutated, removeGroup, duplicate } = vm;
+  const { _i18n, onLaunchAgent, locale, initialEditAgentId, t, agents, setAgents, loading, setLoading, error, setError, draft, setDraft, editorTab, setEditorTab, saving, setSaving, modules, setModules, suggesting, setSuggesting, suggestArchetype, setSuggestArchetype, projects, setProjects, conns, setConns, snippetOpts, setSnippetOpts, roles, setRoles, teams, setTeams, teamDraft, setTeamDraft, teamAddCtx, setTeamAddCtx, showRoles, setShowRoles, showTree, setShowTree, showTemplates, setShowTemplates, treeTeamId, setTreeTeamId, creatingTeamForDraft, setCreatingTeamForDraft, treeRegen, setTreeRegen, regenBusy, setRegenBusy, roleDraft, setRoleDraft, resyncCtx, setResyncCtx, resyncResult, setResyncResult, resyncSelected, setResyncSelected, resyncApplying, setResyncApplying, resyncError, setResyncError, groupPendingDelete, setGroupPendingDelete, deletingGroup, setDeletingGroup, openGroupKey, setOpenGroupKey, initialEditConsumed, effectiveTreeTeamId, treeAgents, treeCode, treeImages, teamsById, agentGroups, setFooterAction, setHeaderOverride, openResync, confirmResync, reload, regenerateTree, reloadRoles, saveRole, removeRole, runSuggest, save, remove, removeFromTeam, deleteTeam, onTeamMutated, removeGroup, duplicate } = vm;
   const roleNameById = new Map(roles.map((r) => [r.id, r.name] as const));
   const roleSpawnById = new Map(roles.map((r) => [r.id, Boolean(r.canSpawnChats)] as const));
   const agentNameById = new Map(agents.map((a) => [a.id, a.name] as const));
@@ -208,16 +208,12 @@ export function AgentsListView({ vm }: { vm: AgentsTabVM }) {
                     </div>
                     {/* Pie fila 1: info secundaria (mismos badges menos rol) */}
                     <div className="mt-1 flex flex-wrap justify-center gap-1.5 border-t border-border pt-2 text-[11px] text-muted-foreground">
-                      <span className="inline-flex items-center gap-1 rounded bg-muted/50 px-1.5 py-0.5">
-                        <ProviderIcon id={a.providerId} className="text-xs" /> {a.providerId}
-                      </span>
-                      {a.model && <span className="rounded bg-muted/50 px-1.5 py-0.5">{a.model}</span>}
                       <span className="rounded bg-muted/50 px-1.5 py-0.5">
                         {a.allowedTools == null ? t.allTools : formatAssistantMessage(t.toolsCount, { count: String(a.allowedTools.length) })}
                       </span>
                       {a.agentMode === "multi" && (
                         <span className="rounded bg-violet-500/15 px-1.5 py-0.5 text-violet-600" title={formatAssistantMessage(t.list.multiAgentTitle, { count: String(a.multiAgentCount ?? 3) })}>
-                          <i className="ti ti-users-group" aria-hidden></i> ×{a.multiAgentCount ?? 3}{(a.providerIds?.length ?? 0) > 0 ? ` ·${(a.providerIds?.length ?? 0) + 1}p` : ""}
+                          <i className="ti ti-users-group" aria-hidden></i> ×{a.multiAgentCount ?? 3}
                         </span>
                       )}
                       {a.parentAgentId && agentNameById.has(a.parentAgentId) && (

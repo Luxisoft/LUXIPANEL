@@ -22,7 +22,7 @@ vi.mock("./AssistantSettingsModal", () => ({ AssistantSettingsModal: () => null 
 
 afterEach(() => { document.body.replaceChildren(); });
 
-it("waits for providers, then routes the chosen provider and auto-send prompt to chat", async () => {
+it("waits for providers, then routes the auto-send prompt to chat", async () => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -30,12 +30,12 @@ it("waits for providers, then routes the chosen provider and auto-send prompt to
   await act(async () => {
     root.render(createElement(AssistantPanel, {
       locale: "es", variant: "drawer",
-      pendingRequest: { requestId: "process-742", prompt: "Explica el PID 742", submit: "auto", providerId: "gemini", serverEntries: [{ path: "/srv/app", isDir: true }] },
+      pendingRequest: { requestId: "process-742", prompt: "Explica el PID 742", submit: "auto", serverEntries: [{ path: "/srv/app", isDir: true }] },
       onPendingRequestConsumed: consumed,
     }));
   });
   const request = JSON.parse(host.querySelector("[data-open-request]")?.getAttribute("data-open-request") || "null");
-  expect(request).toMatchObject({ kind: "new-assistant", provider: "gemini",
+  expect(request).toMatchObject({ kind: "new-assistant",
     requestId: "process-742", prompt: "Explica el PID 742", submit: "auto", serverEntries: [{ path: "/srv/app", isDir: true }] });
   expect(consumed).toHaveBeenCalledTimes(1);
   await act(async () => { root.unmount(); });

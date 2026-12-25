@@ -108,3 +108,15 @@ it("refreshes the module catalog and ignores events from a previous target", asy
   current.frame({ type: "ui:modules-changed", targetId: "B", revision: 3 }); expect(received).toHaveLength(2);
   window.removeEventListener("luxipanel:modules-changed", listener);
 });
+
+it("announces its state and keeps the last one for scripts that load later", async () => {
+  vi.useFakeTimers(); vi.stubGlobal("WebSocket", FakeSocket);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({status: 200, json: async () => ({ok: true, data: {}})}));
+  const last = () => (window as any)[Symbol.for("luxipanel.ui-events.v1")].status;
+  const { startUiEvents } = await import("./ui-events"); startUiEvents();
+  expect(last()).toBe("connecting");
+  await vi.advanceTimersByTimeAsync(500); FakeSocket.instances[0]!.open(); expect(last()).toBe("open");
+  FakeSocket.instances[0]!.close(); expect(last()).toBe("closed");
+  await vi.advanceTimersByTimeAsync(2000); FakeSocket.instances[1]!.open(); expect(last()).toBe("open");
+  window.dispatchEvent(new Event("luxipanel:logout")); expect(last()).toBe("stopped");
+});

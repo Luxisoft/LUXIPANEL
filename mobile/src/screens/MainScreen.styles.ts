@@ -4,7 +4,7 @@ export const styles = StyleSheet.create({
   root: { flex: 1 },
   fill: { flex: 1 },
   blogDrawerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: "row",
     justifyContent: "flex-end",
     zIndex: 40,
@@ -25,7 +25,7 @@ export const styles = StyleSheet.create({
     overflow: "hidden",
   },
   serverDrawerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: "row",
     justifyContent: "flex-start",
     zIndex: 40,
@@ -49,27 +49,27 @@ export const styles = StyleSheet.create({
   // sobre el dashboard. Por encima de la portada y del avatar flotante (zIndex 50);
   // el drawer izquierdo va aún más arriba al renderse como RN Modal.
   nativeTerminalOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 50,
     elevation: 50,
   },
   // Overlay de una pantalla de módulo NATIVA (RN): por encima del overlay de
   // webviews de módulos; la propia pantalla aporta su fondo opaco.
   nativeModuleOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 55,
     elevation: 55,
   },
   // Cada consola montada ocupa todo el overlay; solo la activa se muestra (el resto
   // con `display:"none"` para seguir VIVAS).
   consoleLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   // Indicador de carga de la activación diferida: pantalla SÓLIDA oscura (el color lo
   // pone el render con `bgPrimary`) con spinner + textos centrados. Sin velo
   // translúcido ni tarjeta/sombra (se veía raro sobre el dashboard).
   moduleLoadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 52,
     elevation: 52,
     alignItems: "center",
@@ -100,7 +100,7 @@ export const styles = StyleSheet.create({
   },
   // Bottom-sheet central (swipe-up): overlay anclado abajo + sheet al 90%.
   actionsSheetOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: "column",
     justifyContent: "flex-end",
     zIndex: 45,
@@ -126,7 +126,7 @@ export const styles = StyleSheet.create({
   // del overlay de webviews de módulo (zIndex 50), así "Más opciones" reabre el
   // drawer visible aunque haya un módulo a pantalla completa.
   modulePickerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: "column",
     justifyContent: "flex-end",
     zIndex: 60,

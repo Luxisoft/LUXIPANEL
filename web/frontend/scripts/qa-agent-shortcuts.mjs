@@ -46,7 +46,7 @@ assistantConversationsApi.activity=async()=>[
 ];
 const query=new URLSearchParams(location.search);
 const selectedAgent=query.get("agent");
-chatUiState.patchPane(provider,{activeId:null,currentAgentId:selectedAgent,currentProjectId:"project"});
+chatUiState.patchPane({activeId:null,currentAgentId:selectedAgent,currentProjectId:"project"});
 function App(){
   const vm=useChatPane({provider,mode:"api",active:true,openProjectId:"project",openAgentId:selectedAgent,openConversationId:query.get("chat")??undefined,openNonce:1});
   useEffect(()=>{if(query.has("history"))vm.setListOpen(true);},[]);

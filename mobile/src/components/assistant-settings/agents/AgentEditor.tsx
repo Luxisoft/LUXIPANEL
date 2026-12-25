@@ -3,7 +3,7 @@
 /**
  * AgentEditor (RN) — editor completo de un agente IA, réplica nativa del editor
  * de WEB/floating-assistant/AgentsTab.tsx. El formulario se reparte en 6
- * sub-pestañas (general | model | hierarchy | tools | resources | access) via
+ * sub-pestañas (general | multi | hierarchy | tools | resources | access) via
  * `SegmentedControl`. El `draft` lo POSEE el padre (AgentsModule) — este
  * componente solo pinta y emite `onChangeDraft`; el guardado/cancelado y la
  * creación inline de equipo también viven en el padre (`onSave`/`onCancel`/
@@ -18,7 +18,8 @@
  */
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
-import { Cpu, Folder, Key, Share2, User, Wrench } from "lucide-react-native";
+import { nativeText } from "../../../i18n/native-text";
+import { Users, Folder, Key, Share2, User, Wrench } from "lucide-react-native";
 import type { ThemeTokens } from "../../../theme/colors";
 import type {
   AssistantAgent,
@@ -36,12 +37,12 @@ import { SegmentedControl } from "../../ui/SegmentedControl";
 import { s } from "../styles";
 import { type AgentsStrings } from "./agents-i18n";
 import type { DraftAgent, SnippetFilterOptions } from "./agent-editor-draft";
-import { AccessTab, GeneralTab, HierarchyTab, ModelTab, ResourcesTab, ToolsTab } from "./AgentEditorTabs";
+import { AccessTab, GeneralTab, HierarchyTab, MultiAgentTab, ResourcesTab, ToolsTab } from "./AgentEditorTabs";
 
 export { emptyDraft, toDraft, toPayload } from "./agent-editor-draft";
 export type { DraftAgent, SnippetFilterOptions } from "./agent-editor-draft";
 
-type EditorTab = "general" | "model" | "hierarchy" | "tools" | "resources" | "access";
+type EditorTab = "general" | "multi" | "hierarchy" | "tools" | "resources" | "access";
 
 export function AgentEditor({
   draft,
@@ -118,7 +119,7 @@ export function AgentEditor({
 
   const tabs = [
     { key: "general", label: str.editor.tabGeneral, icon: <User size={14} /> },
-    { key: "model", label: str.editor.tabModel, icon: <Cpu size={14} /> },
+    { key: "multi", label: nativeText("Multi-agente"), icon: <Users size={14} /> },
     { key: "hierarchy", label: str.editor.tabHierarchy, icon: <Share2 size={14} /> },
     { key: "tools", label: str.editor.tabTools, icon: <Wrench size={14} /> },
     { key: "resources", label: str.editor.tabResources, icon: <Folder size={14} /> },
@@ -145,7 +146,7 @@ export function AgentEditor({
         />
       ) : null}
 
-      {tab === "model" ? <ModelTab draft={draft} set={set} tokens={tokens} str={str} /> : null}
+      {tab === "multi" ? <MultiAgentTab draft={draft} set={set} tokens={tokens} str={str} /> : null}
 
       {tab === "hierarchy" ? (
         <HierarchyTab

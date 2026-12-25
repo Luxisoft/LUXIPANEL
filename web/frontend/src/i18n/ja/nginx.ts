@@ -75,10 +75,7 @@ const nginx = {
     "labelWebSocket": "WebSocket",
     "labelForceHttps": "HTTPSを強制",
     "btnPreview": "プレビュー",
-    "btnCreate": "作成",
-    "previewHeading": "プレビュー",
-    "previewPlaceholder": "「プレビュー」をクリックして生成された設定を確認します。",
-    "tableTitle": "アップストリーム"
+    "btnCreate": "作成"
   },
   "ssl": {
     "heading": "SSL/TLS証明書",
@@ -321,12 +318,19 @@ const nginx = {
     },
     "upstreams": {
       "columns": {
-        "name": "プール",
+        "name": "名前",
+        "kind": "種類",
         "servers": "サーバー",
+        "ssl": "HTTPS",
         "file": "ファイル"
       },
       "filters": {
-        "searchUpstream": "プールを検索…"
+        "search": "ドメイン、サーバー、ファイルを検索…"
+      },
+      "badges": {
+        "direct": "直接",
+        "pool": "グループ",
+        "other": "その他"
       }
     }
   }

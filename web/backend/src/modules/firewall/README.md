@@ -50,6 +50,8 @@ missing.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
+| GET | `/api/firewall/fail2ban` | Admin | `{ installed, running, error, jails }`; tells a stopped service from one without bans |
+| POST | `/api/firewall/fail2ban/start` | `firewall.manage` + CSRF | Start the service and enable it at boot |
 | GET | `/api/firewall/fail2ban/jails` | Admin | List jails and banned IPs (`fail2ban-client status`) |
 | POST | `/api/firewall/fail2ban/unban` | Admin + CSRF | Unban an IP from a jail |
 | POST | `/api/firewall/fail2ban/ban` | Admin + CSRF | Manually ban an IP in a jail |
@@ -67,10 +69,12 @@ missing.
 ```
 
 Fields:
-- `action`: `"allow"` | `"deny"` | `"reject"`
+- `action`: `"allow"` | `"deny"` | `"reject"` | `"limit"`
 - `proto`: `"tcp"` | `"udp"` | `"any"`
-- `port`: port number or range (e.g. `"8080:8090"`)
-- `from`: source IP/CIDR or `"any"` (default)
+- `port`: port number, service or range (`"8080:8090"`, needs `tcp`/`udp`). Empty with a
+  source IP means every port
+- `from`: source IP/CIDR or `"any"` (default). `deny`/`reject` for a source are prepended:
+  UFW applies the first rule that matches
 - `comment`: optional description stored in UFW rule
 
 ## Fail2ban Operations
@@ -80,8 +84,11 @@ Fields:
 { "jail": "sshd", "ip": "192.168.1.100" }
 
 // POST /api/firewall/fail2ban/ban
-{ "jail": "postfix-sasl", "ip": "10.0.0.5", "bantime": 86400 }
+{ "jail": "postfix-sasl", "ip": "10.0.0.0/24" }
 ```
+
+A command that exits non-zero fails the request with the tool's own message
+(`run-firewall-command.ts`); it is never reported as done.
 
 ## Services
 

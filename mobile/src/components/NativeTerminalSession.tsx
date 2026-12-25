@@ -29,6 +29,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AlertTriangle, Download, RefreshCw } from "lucide-react-native";
@@ -406,7 +407,7 @@ export default function NativeTerminalSession({
   );
 
   // ── TextInput oculto (centinela) ─────────────────────────────────────────────
-  const inputRef = useRef<TextInput | null>(null);
+  const inputRef = useRef<TextInputInstance | null>(null);
   const [inputValue, setInputValue] = useState(SENTINEL);
   const onChangeText = useCallback(
     (next: string) => {
@@ -960,7 +961,7 @@ const styles = StyleSheet.create({
     color: "transparent",
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     gap: 12,

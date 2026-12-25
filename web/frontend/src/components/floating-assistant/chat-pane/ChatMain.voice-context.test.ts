@@ -56,7 +56,7 @@ beforeEach(async()=>{
  vi.stubGlobal("RTCPeerConnection",class{addTrack(){}createDataChannel(){}createOffer=m.offer;setLocalDescription=m.local;async setRemoteDescription(){}close(){}});
  vi.stubGlobal("Audio",class{autoplay=false;srcObject=null;pause(){}async play(){}});
  vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({ok:true,items:[],tasks:[],runs:[],leader:null}),{headers:{"Content-Type":"application/json"}})));
- chatUiState.patchPane("claude",{activeId:null,currentAgentId:"qa-worker",currentProjectId:"qa-project-a",draft:"",attachments:[]});
+ chatUiState.patchPane({activeId:null,currentAgentId:"qa-worker",currentProjectId:"qa-project-a",draft:"",attachments:[]});
  host=document.createElement("div");document.body.append(host);root=createRoot(host);await render();
  await act(async()=>{vm.setActiveId("qa-chat-a");vm.setConvos([{id:"qa-chat-a",provider:"claude",agentId:"qa-worker",projectId:"qa-project-a",title:"QA",messageCount:0,preview:""}]);});
  expect(vm.agentInputBlocked).toBe(false);expect(vm.activeId).toBe("qa-chat-a");

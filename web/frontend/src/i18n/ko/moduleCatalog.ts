@@ -19,10 +19,6 @@ const moduleCatalog = {
     "name": "방화벽",
     "description": "UFW 규칙 관리 및 IP 차단."
   },
-  "bitninja": {
-    "name": "BitNinja",
-    "description": "통합 보안 에이전트: WAF, anti-DoS, 멀웨어 탐지 및 IP 평판."
-  },
   "assistant": {
     "name": "AI 에이전트",
     "description": "진단 및 자동화를 위한 AI 어시스턴트."
@@ -67,10 +63,6 @@ const moduleCatalog = {
     "name": "Webhooks",
     "description": "패널 이벤트의 HTTP 알림."
   },
-  "openclaw": {
-    "name": "OpenClaw",
-    "description": "모델 선택기를 갖춘 OpenClaw AI 연결."
-  },
   "hosting": {
     "name": "호스팅",
     "description": "사이트, 가상 호스트 및 보조 방식 배포."
@@ -82,30 +74,6 @@ const moduleCatalog = {
   "module-dev": {
     "name": "내 모듈",
     "description": "마켓플레이스 모듈의 수명 주기: 검토 상태, 제출, 테스트 및 비공개 미리보기."
-  },
-  "filesystem-mcp": {
-    "name": "Filesystem MCP",
-    "description": "파일시스템 작업을 위한 MCP."
-  },
-  "github-mcp": {
-    "name": "GitHub MCP",
-    "description": "GitHub API 작업을 위한 MCP."
-  },
-  "google-drive": {
-    "name": "Google Drive",
-    "description": "어시스턴트 채팅에서 Google Drive 문서를 검색하고 첨부합니다."
-  },
-  "onedrive": {
-    "name": "OneDrive",
-    "description": "채팅에서 Microsoft OneDrive / SharePoint 파일에 접근합니다."
-  },
-  "dropbox": {
-    "name": "Dropbox",
-    "description": "채팅에서 Dropbox 파일을 검색하고 첨부합니다."
-  },
-  "notion": {
-    "name": "Notion",
-    "description": "채팅에서 Notion 페이지와 데이터베이스를 조회합니다."
   }
 } as const;
 

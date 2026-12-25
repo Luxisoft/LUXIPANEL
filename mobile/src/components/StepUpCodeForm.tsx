@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { styles } from "./StepUpCodeModal.styles";
 import { ChevronRight, Fingerprint, LifeBuoy, ShieldCheck, Smartphone } from "lucide-react-native";
 import {
@@ -50,7 +50,7 @@ export function StepUpCodeForm({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const inputRef = useRef<TextInput | null>(null);
+  const inputRef = useRef<TextInputInstance | null>(null);
 
   const passkeyUsable = isPasskeySupported();
 

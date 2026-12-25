@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { ScopedNativeModal as Modal } from "../screens/main/native-module-context";;
 import { Bot, Maximize2, Network, X } from "lucide-react-native";
 import {
@@ -191,7 +191,7 @@ function TerminalBody({
   const palette = isDark ? ANSI_DARK_PALETTE : ANSI_LIGHT_PALETTE;
   const defaultFg = isDark ? "#e4e4e7" : "#1f2937";
   const segments = useMemo(() => parseAnsi(output), [output]);
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
 
   return (
     <ScrollView

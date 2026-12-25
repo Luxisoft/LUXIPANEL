@@ -29,8 +29,7 @@ const settings = {
   },
   "header": {
     "title": "Impostazioni del pannello",
-    "subtitle": "Configurazione globale di LuxiPanel",
-    "autosave": "Salvataggio automatico"
+    "subtitle": "Configurazione globale di LuxiPanel"
   },
   "tabs": {
     "general": "Generale",
@@ -124,20 +123,20 @@ const settings = {
       "r2Hint": "Credenziale R2 a livello di account riutilizzabile dai Backup: imposta le chiavi una sola volta qui e scegli semplicemente un bucket nei Backup.",
       "s3Hint": "Credenziale S3 riutilizzabile dai Backup: imposta le chiavi una sola volta qui e scegli semplicemente un bucket nei Backup."
     },
-    "connector": {
-      "connect": "Salva e connetti",
-      "disconnect": "Disconnetti",
-      "connected": "Connesso",
-      "configured": "Configurato",
-      "notConnected": "Non connesso",
-      "unavailable": "Richiede il modulo Agenti IA abilitato",
-      "setupGuide": "Guida alla configurazione"
-    },
     "help": {
       "tabConfig": "Configura",
       "tabHelp": "Aiuto",
       "openLink": "Apri link",
       "guides": {
+        "hcaptcha": {
+          "steps": [
+            "Vai su dashboard.hcaptcha.com, crea un sito e aggiungi il dominio di questo pannello.",
+            "Copia la chiave del sito e la chiave segreta del tuo account.",
+            "Incollale entrambe nella scheda «Configura» e salva."
+          ],
+          "docUrl": "https://dashboard.hcaptcha.com/",
+          "docLabel": "Dashboard hCaptcha"
+        },
         "cloudflare": {
           "steps": [
             "Vai su dash.cloudflare.com → «Il mio profilo» → «Token API».",
@@ -157,15 +156,6 @@ const settings = {
           "docUrl": "https://expo.dev/settings/access-tokens",
           "docLabel": "Token di accesso Expo"
         },
-        "openclaw": {
-          "steps": [
-            "Vai su openclaw.ai e accedi.",
-            "Genera o copia la tua API key dal pannello di OpenClaw.",
-            "Incollala in «Configura» (regola endpoint e modello predefinito se diversi)."
-          ],
-          "docUrl": "https://openclaw.ai",
-          "docLabel": "OpenClaw"
-        },
         "repository-store": {
           "steps": [
             "Vai su github.com → «Settings» → «Developer settings» → «Personal access tokens».",
@@ -174,15 +164,6 @@ const settings = {
           ],
           "docUrl": "https://github.com/settings/tokens",
           "docLabel": "Token GitHub"
-        },
-        "bitninja": {
-          "steps": [
-            "Vai al pannello BitNinja (admin.bitninja.io) e accedi.",
-            "Copia la tua License Key dalla sezione licenze/server.",
-            "Incollala in «Configura»."
-          ],
-          "docUrl": "https://bitninja.io",
-          "docLabel": "BitNinja"
         },
         "r2": {
           "steps": [
@@ -306,6 +287,11 @@ const settings = {
       "verifying": "Verifica in corso...",
       "btnManage": "Gestisci"
     },
+    "qr": {
+      "name": "Codice QR",
+      "desc": "Accedi dal computer scansionando un codice con l’app LUXIPANEL già connessa a questo server.",
+      "note": "Richiede un altro metodo attivo."
+    },
     "twoFaStatus": {
       "groupTitle": "Stato 2FA per questo account",
       "badgeDisabled": "Disattivato",
@@ -316,11 +302,8 @@ const settings = {
     }
   },
   "modules": {
-    "sectionTitle": "Motori di cache per modulo",
-    "sectionDesc1": "Stato e regolazione della raccolta pianificata sul server del cliente.",
-    "sectionDescBold": "Attivo/Inattivo dipende dal modulo padre",
+    "intro": "Il pannello conserva una copia dei dati di ogni modulo per aprirlo più in fretta. Qui scegli ogni quanti secondi aggiornare quella copia. I moduli si attivano o disattivano in {link}.",
     "modulesLink": "Moduli",
-    "sectionDesc2": ": disattivando un modulo si spegne la sua raccolta; riattivandolo viene riprogrammata. Qui si regola solo la frequenza. Le DataTable leggono i dati preformattati da Redis dedicato su quel server; se è spento o troppo vecchio si passa al JSON normale.",
     "loading": "Caricamento…",
     "tableHeaders": {
       "module": "Modulo / raccolta",
@@ -331,9 +314,7 @@ const settings = {
       "duration": "Durata",
       "size": "Dimensione",
       "hitRatio": "Hit ratio"
-    },
-    "managedInPre": " (gestito in ",
-    "managedInPost": ")"
+    }
   },
   "system": {
     "factoryReset": {
@@ -429,7 +410,6 @@ const settings = {
     "saving": "Salvando…",
     "savedStatus": "{module}/{collection} aggiornato",
     "saveError": "Errore nel salvataggio di {module}/{collection}: {message}",
-    "loadedSummary": "{count} collezioni cacheable in {modules} moduli. I cambiamenti si applicano al prossimo ciclo del raccoglitore (≤60s).",
     "loadError": "Errore: {message}"
   },
   "labels": {

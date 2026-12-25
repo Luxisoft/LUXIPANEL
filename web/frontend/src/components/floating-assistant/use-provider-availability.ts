@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   assistantApi,
   PROVIDER_ORDER,
@@ -48,24 +48,34 @@ function candidateProviders(config: AssistantConfigState): AssistantProviderId[]
  */
 export function useProviderAvailability(config: AssistantConfigState | null): ProviderAvailability {
   const [attempt, setAttempt] = useState(0);
+  // Only credentials and transports decide availability. Changing the selected
+  // AI, showing a provider in the chat or any other preference keeps the
+  // catalogues already checked, so the open chat never blinks.
+  const key = useMemo(() => config && JSON.stringify([config.enabled, PROVIDER_ORDER.map((id) => {
+    const provider = config.providers[id];
+    return provider && [provider.mode, provider.api, provider.cli];
+  })]), [config]);
+  const latest = useRef(config);
+  latest.current = config;
   const [state, setState] = useState<{
-    config: AssistantConfigState | null;
+    key: string | null;
     checking: boolean;
     catalogs: Partial<Record<AssistantProviderId, ProviderModelCatalog>>;
-  }>(() => ({ config, checking: Boolean(config?.enabled), catalogs: {} }));
+  }>(() => ({ key, checking: Boolean(config?.enabled), catalogs: {} }));
 
   useEffect(() => {
     let current = true;
+    const config = latest.current;
     if (!config?.enabled) {
-      setState({ config, checking: false, catalogs: {} });
+      setState({ key, checking: false, catalogs: {} });
       return () => { current = false; };
     }
     const ids = candidateProviders(config);
     if (ids.length === 0) {
-      setState({ config, checking: false, catalogs: {} });
+      setState({ key, checking: false, catalogs: {} });
       return () => { current = false; };
     }
-    setState({ config, checking: true, catalogs: {} });
+    setState({ key, checking: true, catalogs: {} });
     void Promise.all(ids.map(async (id) => {
       try {
         return [id, await assistantApi.getProviderModelCatalog(id, attempt > 0)] as const;
@@ -77,28 +87,28 @@ export function useProviderAvailability(config: AssistantConfigState | null): Pr
       if (!current) return;
       const catalogs: Partial<Record<AssistantProviderId, ProviderModelCatalog>> = {};
       for (const [id, catalog] of rows) if (catalog) catalogs[id] = catalog;
-      setState({ config, checking: false, catalogs });
+      setState({ key, checking: false, catalogs });
     });
     return () => { current = false; };
-  }, [config, attempt]);
+  }, [key, attempt]);
 
   const activeProviders = useMemo(() => {
-    if (!config || state.config !== config) return [];
+    if (!config || state.key !== key) return [];
     return PROVIDER_ORDER.filter((id) => Boolean(config.providers[id]?.active) && isProviderOperational(config.providers[id], state.catalogs[id]));
-  }, [config, state.catalogs, state.config]);
+  }, [config, key, state.catalogs, state.key]);
   const selectableProviders = useMemo(() => {
-    if (!config || state.config !== config) return [];
+    if (!config || state.key !== key) return [];
     return PROVIDER_ORDER.filter((id) => isProviderOperational(config.providers[id], state.catalogs[id]));
-  }, [config, state.catalogs, state.config]);
+  }, [config, key, state.catalogs, state.key]);
   const retry = useCallback(() => {
     // Reflect the retry in the same frame; effects otherwise run after paint
     // and would leave the fallback button momentarily enabled.
-    setState({ config, checking: Boolean(config?.enabled), catalogs: {} });
+    setState({ key, checking: Boolean(config?.enabled), catalogs: {} });
     setAttempt((value) => value + 1);
-  }, [config]);
+  }, [key, config?.enabled]);
 
-  // Effects run after paint. Until the snapshot belongs to this exact config,
+  // Effects run after paint. Until the snapshot belongs to this configuration,
   // keep Chatbox in its loading state instead of flashing the no-provider UI.
-  const checking = state.checking || Boolean(config?.enabled && state.config !== config);
+  const checking = state.checking || Boolean(config?.enabled && state.key !== key);
   return { checking, catalogs: state.catalogs, activeProviders, selectableProviders, retry };
 }

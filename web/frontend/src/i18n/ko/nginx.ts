@@ -75,10 +75,7 @@ const nginx = {
     "labelWebSocket": "WebSocket",
     "labelForceHttps": "HTTPS 강제",
     "btnPreview": "미리보기",
-    "btnCreate": "생성",
-    "previewHeading": "미리보기",
-    "previewPlaceholder": "«미리보기»를 눌러 생성된 구성을 확인하세요.",
-    "tableTitle": "upstreams"
+    "btnCreate": "생성"
   },
   "ssl": {
     "heading": "SSL/TLS 인증서",
@@ -321,12 +318,19 @@ const nginx = {
     },
     "upstreams": {
       "columns": {
-        "name": "풀",
+        "name": "이름",
+        "kind": "유형",
         "servers": "서버",
+        "ssl": "HTTPS",
         "file": "파일"
       },
       "filters": {
-        "searchUpstream": "풀 검색…"
+        "search": "도메인, 서버 또는 파일 검색…"
+      },
+      "badges": {
+        "direct": "직접",
+        "pool": "그룹",
+        "other": "기타"
       }
     }
   }

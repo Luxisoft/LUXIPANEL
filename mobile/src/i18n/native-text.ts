@@ -3,6 +3,7 @@ import { normalizeLocale } from './locales';
 import { loadSessionState } from '../lib/session-state';
 import additions from './native/text.json';
 import errors from './native/errors.json';
+import { parityTexts } from './native/parity';
 import type { LocaleCode } from './locales';
 
 type Translations = Record<LocaleCode, string>;
@@ -21,7 +22,7 @@ function collect(nodes: Record<LocaleCode, unknown>) {
 }
 collect(ALL_MESSAGES);
 collect(errors);
-for (const [source, row] of Object.entries(additions)) {
+for (const [source, row] of Object.entries({ ...parityTexts, ...additions })) {
   const values = row as Translations;
   known.set(source, values);
   for (const value of Object.values(values)) if (!known.has(value)) known.set(value, values);

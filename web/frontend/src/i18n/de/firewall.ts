@@ -18,19 +18,28 @@ const firewall = {
     "btnInstallScanner": "Installieren",
     "scanProgress": "Scan-Fortschritt",
     "scanAi": "KI-Analyse: 0%",
-    "noReports": "Keine abgeschlossenen Audits. Starte eine neue zum Starten."
+    "noReports": "Keine abgeschlossenen Audits. Starte eine neue zum Starten.",
+    "scannerInstalled": "Installiert",
+    "scannerMissing": "Nicht installiert",
+    "scannerUnknown": "Konnte nicht geprüft werden"
   },
   "ufwRules": {
     "title": "UFW-Regeln",
     "btnNewRule": "Neue Regel",
-    "loading": "Regeln werden geladen...",
     "btnAllowCloudflare": "Cloudflare erlauben",
-    "searchLabel": "Regel suchen",
     "searchPlaceholder": "Port, IP oder Kommentar suchen…"
   },
   "fail2ban": {
     "btnBanIp": "IP blockieren",
-    "loading": "Jails werden geladen..."
+    "missingTitle": "Fail2ban ist nicht installiert",
+    "missingDescription": "Es blockiert IPs mit wiederholt fehlgeschlagenen Anmeldungen. Installieren Sie es, um diesen Server zu schützen.",
+    "stoppedTitle": "Fail2ban ist gestoppt",
+    "stoppedDescription": "Solange es nicht läuft, wird keine IP blockiert.",
+    "errorTitle": "Fail2ban konnte nicht abgefragt werden",
+    "btnStart": "Starten",
+    "starting": "Fail2ban wird gestartet…",
+    "started": "Fail2ban läuft.",
+    "installing": "Fail2ban wird installiert… das kann einige Minuten dauern."
   },
   "ruleDialog": {
     "title": "Neue UFW-Regel",
@@ -47,7 +56,8 @@ const firewall = {
     "labelComment": "Kommentar (optional)",
     "placeholderComment": "Eingehendes SMTP",
     "btnCancel": "Abbrechen",
-    "btnAdd": "Regel hinzufügen"
+    "btnAdd": "Regel hinzufügen",
+    "portHint": "Leer: alle Ports für diese IP."
   },
   "banDialog": {
     "title": "IP manuell blockieren",
@@ -74,8 +84,6 @@ const firewall = {
   "labels": {
     "active": "Aktiv",
     "inactive": "Inaktiv",
-    "bannedCount": "{count} verboten",
-    "moreIps": "+{n} weitere",
     "installingText": "UFW und Fail2ban werden installiert… dies kann einige Minuten dauern.",
     "installSuccessText": "Firewall erfolgreich installiert.",
     "cfEdgeBlockQuestion": "{ip} auch am Cloudflare-Edge blockieren?",
@@ -88,19 +96,15 @@ const firewall = {
     "recommendations": "Empfehlungen",
     "findingsTitle": "Ergebnisse ({n})",
     "moreFindingsCount": "+{n} weitere Ergebnisse",
-    "from": "von",
-    "any": "beliebig",
-    "scanBitNinjaProgress": "BitNinja: {pct}%",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%"
   },
   "empty": {
-    "noRules": "Keine Regeln",
     "noJails": "Keine aktiven Jails"
   },
   "actions": {
-    "unban": "entsperren",
+    "unban": "Entsperren",
     "blockInCloudflare": "In Cloudflare blockieren",
     "dismiss": "Verwerfen"
   },
@@ -112,7 +116,9 @@ const firewall = {
     "disableFwBtn": "Ja, deaktivieren",
     "cfAllowMsg": "UFW-Regeln werden hinzugefügt, um 80/443 von offiziellen Cloudflare-Bereichen zuzulassen. Fortfahren?",
     "cfAllowTitle": "Cloudflare-IPs zulassen",
-    "cfAllowBtn": "Fortfahren"
+    "cfAllowBtn": "Fortfahren",
+    "sshWarning": "Dies betrifft den SSH-Zugang: Sie könnten die Verbindung zum Server verlieren.",
+    "unbanMsg": "{ip} in {jail} entsperren?"
   },
   "toasts": {
     "ruleDeleted": "Regel gelöscht",
@@ -136,24 +142,22 @@ const firewall = {
     "reportOf": "Bericht vom {date}"
   },
   "errors": {
-    "addRule": "Fehler beim Hinzufügen der Regel"
+    "addRule": "Fehler beim Hinzufügen der Regel",
+    "portOrIp": "Geben Sie einen Port oder eine Quell-IP an.",
+    "rangeProtocol": "Wählen Sie für einen Portbereich TCP oder UDP."
   },
   "runtime": {
     "statusError": "Status konnte nicht abgerufen werden",
     "rulesLoadError": "Regeln konnten nicht geladen werden.",
-    "noMatchingRules": "Keine Regel entspricht dem Filter.",
     "loggingSaved": "Protokollierungsstufe gespeichert.",
     "loggingSaveError": "Protokollierungsstufe konnte nicht gespeichert werden."
   },
   "settingsUi": {
-    "rulesView": "Regelansicht",
     "ufwLog": "UFW-Protokoll",
     "related": "Verwandte",
     "title": "Firewall-Einstellungen",
-    "description": "Persönliche Filter und UFW-Protokoll des aktiven Servers.",
+    "description": "UFW-Protokoll des aktiven Servers und verwandte Module.",
     "sectionsLabel": "Bereiche der Firewall-Einstellungen",
-    "showActions": "Aktionen anzeigen",
-    "all": "Alle",
     "limit": "Begrenzen",
     "serverSettingHint": "Diese Einstellung ändert die Konfiguration des aktiven Servers.",
     "logLevel": "Protokollierungsstufe",
@@ -164,6 +168,23 @@ const firewall = {
     "full": "Vollständig",
     "saveLevel": "Stufe speichern",
     "relatedModules": "Verwandte Module"
+  },
+  "table": {
+    "number": "Nr.",
+    "source": "Quelle",
+    "direction": "Richtung",
+    "comment": "Kommentar",
+    "in": "Eingehend",
+    "out": "Ausgehend",
+    "forward": "Weitergeleitet",
+    "all": "Alle",
+    "blockedIps": "Blockierte IPs",
+    "jails": "Jails",
+    "searchIp": "IP suchen…",
+    "searchJail": "Jail suchen…",
+    "bannedNow": "Derzeit blockiert",
+    "bannedTotal": "Insgesamt blockiert",
+    "failed": "Fehlversuche"
   }
 } as const;
 

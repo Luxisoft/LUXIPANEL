@@ -291,7 +291,11 @@ export function makeCliBridgeProvider(args: {
       // On resume the upstream session already holds the system directive +
       // prior turns, so we send ONLY the latest user message. Otherwise build
       // the full prompt (system + recent transcript + latest).
-      const resumePrompt = (messages[messages.length - 1]?.content ?? "") + attachmentSuffix;
+      // Turns another provider answered meanwhile are not in that session.
+      const latestMessage = messages[messages.length - 1]?.content ?? "";
+      const resumePrompt = (opts.resumeCatchUp
+        ? `## Mensajes de esta conversación posteriores a tu última respuesta (contexto, ya atendidos)\n${opts.resumeCatchUp}\n\n## Mensaje actual\n${latestMessage}`
+        : latestMessage) + attachmentSuffix;
       // CLI has no prompt cache (claude resumes its own session); fold the
       // volatile server context back into the system directive.
       // Defensive companion to the `--disallowedTools Workflow` hard guard: the

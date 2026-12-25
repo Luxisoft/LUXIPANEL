@@ -9,8 +9,6 @@ const modules = {
   },
   "tabs": {
     "all": "All",
-    "modules": "Modules",
-    "integrations": "Integrations",
     "visible": "Visible"
   },
   "stats": {
@@ -47,8 +45,6 @@ const modules = {
     "metaAuthor": "Author",
     "metaCreatedAt": "Creation date",
     "metaUpdatedAt": "Last updated",
-    "kindIntegration": "INTEGRATION",
-    "kindModule": "MODULE",
     "tagFree": "Free",
     "tagLicense": "License required",
     "statusVisible": "Visible in menu",

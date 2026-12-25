@@ -22,12 +22,14 @@ interface ModelRate {
 
 const RULES: Record<string, Array<{ re: RegExp; rate: ModelRate }>> = {
   claude: [
-    { re: /fable-5-1/, rate: { inputPerM: 10, outputPerM: 50 } },
-    { re: /opus-5-5/, rate: { inputPerM: 4, outputPerM: 20 } },
+    { re: /fable-5-2/, rate: { inputPerM: 8, outputPerM: 40 } },
+    { re: /fable-5/, rate: { inputPerM: 10, outputPerM: 50 } },
+    { re: /opus-5-[56]/, rate: { inputPerM: 4, outputPerM: 20 } },
+    { re: /opus-(?:5|4-[5678])/, rate: { inputPerM: 5, outputPerM: 25 } },
     { re: /sonnet-5/, rate: { inputPerM: 2, outputPerM: 10 } },
+    // Prompts up to 100K tokens; longer prompts cost 5x.
+    { re: /haiku-5-5/, rate: { inputPerM: 0.1, outputPerM: 0.5 } },
     { re: /haiku-4-5/, rate: { inputPerM: 1, outputPerM: 5 } },
-    { re: /fable-5/, rate: { inputPerM: 5, outputPerM: 25 } },
-    { re: /opus-4-[678]/, rate: { inputPerM: 2.5, outputPerM: 12.5 } },
   ],
   codex: [
     { re: /gpt-6-astra/, rate: { inputPerM: 10, outputPerM: 50 } },

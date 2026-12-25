@@ -5,7 +5,7 @@
  *
  * ~15 variants of the same two helpers were re-declared across the suite
  * (firewall/ufw, firewall/fail2ban, files/name-search, dashboard/overview,
- * bitninja, …): a fake executor with a sequential `target.id` and an
+ * expo, …): a fake executor with a sequential `target.id` and an
  * `exec: vi.fn(...)`, plus a helper mapping `mock.calls` to command strings.
  *
  * Two shapes are provided because the suites genuinely need both:

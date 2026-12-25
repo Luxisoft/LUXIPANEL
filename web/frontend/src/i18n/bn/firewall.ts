@@ -18,19 +18,28 @@ const firewall = {
     "btnInstallScanner": "ইনস্টল করুন",
     "scanProgress": "স্ক্যানের অগ্রগতি",
     "scanAi": "AI বিশ্লেষণ: ০%",
-    "noReports": "কোনো সম্পন্ন অডিট নেই। শুরু করতে নতুন একটি শুরু করুন।"
+    "noReports": "কোনো সম্পন্ন অডিট নেই। শুরু করতে নতুন একটি শুরু করুন।",
+    "scannerInstalled": "ইনস্টল করা আছে",
+    "scannerMissing": "ইনস্টল করা নেই",
+    "scannerUnknown": "যাচাই করা যায়নি"
   },
   "ufwRules": {
     "title": "UFW নিয়মাবলী",
     "btnNewRule": "নতুন নিয়ম",
-    "loading": "নিয়মাবলী লোড হচ্ছে...",
     "btnAllowCloudflare": "Cloudflare অনুমোদন করুন",
-    "searchLabel": "নিয়ম খুঁজুন",
     "searchPlaceholder": "পোর্ট, IP বা মন্তব্য খুঁজুন…"
   },
   "fail2ban": {
     "btnBanIp": "IP নিষিদ্ধ করুন",
-    "loading": "jail লোড হচ্ছে..."
+    "missingTitle": "Fail2ban ইনস্টল করা নেই",
+    "missingDescription": "যেসব IP বারবার লগইনে ব্যর্থ হয় সেগুলো ব্লক করে। এই সার্ভার সুরক্ষিত করতে ইনস্টল করুন।",
+    "stoppedTitle": "Fail2ban বন্ধ আছে",
+    "stoppedDescription": "চালু না থাকলে কোনো IP ব্লক হয় না।",
+    "errorTitle": "Fail2ban যাচাই করা যায়নি",
+    "btnStart": "চালু করুন",
+    "starting": "Fail2ban চালু হচ্ছে…",
+    "started": "Fail2ban চালু আছে।",
+    "installing": "Fail2ban ইনস্টল হচ্ছে… কয়েক মিনিট লাগতে পারে।"
   },
   "ruleDialog": {
     "title": "নতুন UFW নিয়ম",
@@ -47,7 +56,8 @@ const firewall = {
     "labelComment": "মন্তব্য (ঐচ্ছিক)",
     "placeholderComment": "আগত SMTP",
     "btnCancel": "বাতিল করুন",
-    "btnAdd": "নিয়ম যোগ করুন"
+    "btnAdd": "নিয়ম যোগ করুন",
+    "portHint": "খালি: ওই IP-র সব পোর্ট।"
   },
   "banDialog": {
     "title": "ম্যানুয়ালি IP নিষিদ্ধ করুন",
@@ -74,8 +84,6 @@ const firewall = {
   "labels": {
     "active": "সক্রিয়",
     "inactive": "নিষ্ক্রিয়",
-    "bannedCount": "{count}টি নিষিদ্ধ",
-    "moreIps": "+{n} আরও",
     "installingText": "UFW ও Fail2ban ইনস্টল হচ্ছে… কয়েক মিনিট সময় লাগতে পারে।",
     "installSuccessText": "ফায়ারওয়াল সফলভাবে ইনস্টল হয়েছে।",
     "cfEdgeBlockQuestion": "{ip}-কে Cloudflare এজেও ব্লক করবেন?",
@@ -88,19 +96,15 @@ const firewall = {
     "recommendations": "সুপারিশ",
     "findingsTitle": "ফলাফল ({n})",
     "moreFindingsCount": "+{n} আরও ফলাফল",
-    "from": "থেকে",
-    "any": "যেকোনো",
-    "scanBitNinjaProgress": "BitNinja: {pct}%",
     "scanLynisProgress": "Lynis: {pct}%",
     "scanRkhunterProgress": "Rkhunter: {pct}%",
     "scanChkrootkitProgress": "Chkrootkit: {pct}%"
   },
   "empty": {
-    "noRules": "কোনো নিয়ম নেই",
     "noJails": "কোনো সক্রিয় jail নেই"
   },
   "actions": {
-    "unban": "আনব্যান করুন",
+    "unban": "আনব্লক করুন",
     "blockInCloudflare": "Cloudflare-এ ব্লক করুন",
     "dismiss": "বাতিল করুন"
   },
@@ -112,7 +116,9 @@ const firewall = {
     "disableFwBtn": "হ্যাঁ, নিষ্ক্রিয় করুন",
     "cfAllowMsg": "Cloudflare-এর অফিশিয়াল রেঞ্জ থেকে 80/443 অনুমতি দিতে UFW নিয়ম যুক্ত হবে। চালিয়ে যাবেন?",
     "cfAllowTitle": "Cloudflare IP অনুমতি দিন",
-    "cfAllowBtn": "চালিয়ে যান"
+    "cfAllowBtn": "চালিয়ে যান",
+    "sshWarning": "এতে SSH প্রবেশাধিকার আছে: সার্ভারের সংযোগ হারাতে পারেন।",
+    "unbanMsg": "{jail}-এ {ip} আনব্লক করবেন?"
   },
   "toasts": {
     "ruleDeleted": "নিয়ম মুছে ফেলা হয়েছে",
@@ -136,24 +142,22 @@ const firewall = {
     "reportOf": "{date}-এর রিপোর্ট"
   },
   "errors": {
-    "addRule": "নিয়ম যোগ করতে ত্রুটি"
+    "addRule": "নিয়ম যোগ করতে ত্রুটি",
+    "portOrIp": "একটি পোর্ট বা উৎস IP দিন।",
+    "rangeProtocol": "পোর্ট পরিসরের জন্য TCP বা UDP বেছে নিন।"
   },
   "runtime": {
     "statusError": "অবস্থা পরীক্ষা করা যায়নি",
     "rulesLoadError": "নিয়ম লোড করা যায়নি।",
-    "noMatchingRules": "কোনো নিয়ম ফিল্টারের সঙ্গে মেলেনি।",
     "loggingSaved": "লগিং স্তর সংরক্ষিত হয়েছে।",
     "loggingSaveError": "লগিং স্তর সংরক্ষণ করা যায়নি।"
   },
   "settingsUi": {
-    "rulesView": "নিয়মের দৃশ্য",
     "ufwLog": "UFW লগ",
     "related": "সংশ্লিষ্ট",
     "title": "ফায়ারওয়াল সেটিংস",
-    "description": "ব্যক্তিগত ফিল্টার ও সক্রিয় সার্ভারের UFW লগ।",
+    "description": "সক্রিয় সার্ভারের UFW লগ ও সম্পর্কিত মডিউল।",
     "sectionsLabel": "ফায়ারওয়াল সেটিংসের বিভাগ",
-    "showActions": "কার্যক্রম দেখান",
-    "all": "সব",
     "limit": "সীমিত করুন",
     "serverSettingHint": "এই সেটিং সক্রিয় সার্ভারের কনফিগারেশন বদলায়।",
     "logLevel": "লগিং স্তর",
@@ -164,6 +168,23 @@ const firewall = {
     "full": "সম্পূর্ণ",
     "saveLevel": "স্তর সংরক্ষণ করুন",
     "relatedModules": "সংশ্লিষ্ট মডিউল"
+  },
+  "table": {
+    "number": "নং",
+    "source": "উৎস",
+    "direction": "দিক",
+    "comment": "মন্তব্য",
+    "in": "ইনকামিং",
+    "out": "আউটগোয়িং",
+    "forward": "ফরওয়ার্ড",
+    "all": "সব",
+    "blockedIps": "ব্লক করা IP",
+    "jails": "জেল",
+    "searchIp": "IP খুঁজুন…",
+    "searchJail": "জেল খুঁজুন…",
+    "bannedNow": "এখন ব্লক করা",
+    "bannedTotal": "মোট ব্লক",
+    "failed": "ব্যর্থ প্রচেষ্টা"
   }
 } as const;
 

@@ -83,7 +83,7 @@ export function MessageThread({
   return (
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex min-w-0 items-center gap-2 border-b border-border px-3 py-3 sm:gap-3 sm:px-4">
-        <button type="button" className="rounded p-1 text-muted-foreground hover:bg-accent lg:hidden" onClick={onBack} aria-label={t.sections.latest}>
+        <button type="button" className="rounded p-1 text-muted-foreground hover:bg-accent min-[1025px]:hidden" onClick={onBack} aria-label={t.sections.latest}>
           <i className="ti ti-arrow-left text-lg" />
         </button>
         <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">

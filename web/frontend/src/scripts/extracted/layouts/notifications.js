@@ -98,6 +98,15 @@ const SEVERITY_META = {
   error:   { dot: "bg-destructive", text: "text-destructive", chip: "bg-destructive/10 text-destructive",                     icon: "ti-alert-octagon" },
 };
 
+/** Loading, empty and error messages take the whole drawer, centered. */
+function notice(icon, text, tone = "text-muted-foreground") {
+  return `
+    <li class="m-auto flex flex-col items-center gap-4 px-6 py-10 text-center ${tone}">
+      <span class="grid size-16 place-items-center rounded-full bg-muted"><i class="ti ${icon} text-3xl" aria-hidden="true"></i></span>
+      <span class="text-sm font-medium">${escapeHtml(text)}</span>
+    </li>`;
+}
+
 /** Icono por módulo emisor. Mapa LOCAL (el catálogo del buscador no cubre
  *  emisores internos como `cola-escritura` o `cache-engine`). */
 const MODULE_ICON = {
@@ -235,11 +244,7 @@ function renderList() {
     : state.items.filter((n) => n.source === state.filter);
 
   if (filtered.length === 0) {
-    patchMarkup(list, `
-      <li class="px-4 py-8 text-center text-xs text-muted-foreground">
-        <i class="ti ti-bell-off text-2xl block mx-auto mb-2"></i>
-        ${escapeHtml(state.filter === "all" ? i18n.empty : i18n.emptyFiltered)}
-      </li>`);
+    patchMarkup(list, notice("ti-bell-off", state.filter === "all" ? i18n.empty : i18n.emptyFiltered));
     return;
   }
 
@@ -258,7 +263,7 @@ function renderList() {
       ? ""
       : `<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full ${sev.dot}" aria-hidden="true"></span>`;
     return `
-      <li class="notification-row group relative flex cursor-pointer gap-3 px-4 py-3 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none ${wrapClass}"
+      <li class="notification-row group relative flex shrink-0 cursor-pointer gap-3 px-4 py-3 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none ${wrapClass}"
           data-key="${escapeHtml(n.id)}" data-id="${escapeHtml(n.id)}" role="button" tabindex="0" aria-label="${escapeHtml(n.title)}">
         <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${sev.dot}/15">
           <i class="ti ${escapeHtml(sev.icon)} text-sm ${sev.text}"></i>
@@ -340,13 +345,13 @@ async function loadList() {
   const list = document.getElementById("notifications-list");
   // Reopening the drawer refreshes what is already there.
   if (list && !ensureState().initialLoaded) {
-    list.innerHTML = `<li class="px-4 py-6 text-center text-xs text-muted-foreground"><i class="ti ti-loader-2 animate-spin"></i> ${escapeHtml(t().loading)}</li>`;
+    list.innerHTML = notice("ti-loader-2 animate-spin", t().loading);
   }
   const res = await api("GET", "/api/notifications?pageSize=50");
   if (res.stale) return;
   if (!res.ok || !res.json || !Array.isArray(res.json.data)) {
     if (list && !showListError(list, t().errorLoad)) {
-      list.innerHTML = `<li class="px-4 py-6 text-center text-xs text-destructive">${escapeHtml(t().errorLoad)}</li>`;
+      list.innerHTML = notice("ti-alert-triangle", t().errorLoad, "text-destructive");
     }
     return;
   }
@@ -358,9 +363,23 @@ async function loadList() {
   ensureState().initialLoaded = true;
 }
 
+/**
+ * With the panel shell, notifications arrive through the shared channel of
+ * `lib/ui-events.ts` and no stream is opened here: show that channel's state.
+ */
+let sharedRetrying = false;
+function showSharedChannel(status = window[Symbol.for("luxipanel.ui-events.v1")]?.status ?? "connecting") {
+  if (!hasStartupShell()) return;
+  if (status === "closed") sharedRetrying = true;
+  else if (status !== "connecting") sharedRetrying = false;
+  if (status === "open") setConnState(t().live, "ok");
+  else if (status === "stopped") setConnState(t().disconnected);
+  else setConnState(sharedRetrying ? t().retrying : t().connecting, "warn");
+}
+
 function connectSse() {
-  if (hasStartupShell()) return;
   syncNotificationScope();
+  if (hasStartupShell()) { showSharedChannel(); return; }
   const state = ensureState();
   if (state.sse) return;
   setConnState(t().connecting, "warn");
@@ -665,4 +684,5 @@ if (typeof window !== "undefined") {
 }
 
 window.addEventListener("lxp:ui:status", (event) => { const n = event.detail?.notifications; if (typeof n === "number") { ensureState().unread = n; setBadge(n); } });
+window.addEventListener("lxp:assistant:ws-status", (event) => showSharedChannel(event.detail?.status));
 window.addEventListener("lxp:ui:notifications-changed", () => { if (isOpen()) void loadList(); });

@@ -32,7 +32,6 @@ import { registerFirewallModule } from "./modules/firewall/index.js";
 import { registerCronModule } from "./modules/cron/index.js";
 import { registerWebhooksModule } from "./modules/webhooks/index.js";
 import { registerServersModule } from "./modules/servers/index.js";
-import { registerOpenClawModule } from "./modules/openclaw/index.js";
 import { registerBackupModule } from "./modules/backup/index.js";
 import { registerAiModule, attachAssistantWebSocket } from "./modules/ai-assistant/index.js";
 import { agentRunRegistry } from "./modules/ai-assistant/services/agent-run-registry.js";
@@ -62,15 +61,12 @@ import { env } from "./config/env.js";
 import { APP_VERSION_DISPLAY } from "./config/version.js";
 import { backupSchedulerService } from "./modules/backup/services/scheduler.service.js";
 import { registerSecurityAuditModule } from "./modules/security-audit/middleware.js";
-import { registerBitNinjaModule } from "./modules/bitninja/index.js";
 import { registerCodebaseGraphModule } from "./modules/codebase-graph/index.js";
 import { registerSudoModule } from "./modules/sudo/index.js";
-import { registerMCPModule } from "./modules/mcp/index.js";
 import { startReleaseNotifications } from "./modules/admin/services/release-notifications.service.js";
 import { registerNotificationsModule } from "./modules/notifications/index.js";
 import { registerServerAlertsModule } from "./modules/server-alerts/index.js";
 import { registerChatModule } from "./modules/chat/index.js";
-import { mcpRuntimeService } from "./modules/mcp/services/mcp-runtime.service.js";
 import { previewSandboxRuntime } from "./shared/preview-sandbox/runtime.js";
 // rolesService.seedDefaults / systemAccountsService.syncAllUsersToDatabase
 // removed from boot — per-server seeding happens lazily on first SSH login.
@@ -106,7 +102,7 @@ async function bootstrap() {
   // on the CONNECTED server. Seeding happens lazily on the first SSH
   // login that hits a target without an initialized config dir.
 
-  // Instance-level boot (license, module catalog, MCP registry, panel
+  // Instance-level boot (license, module catalog, panel
   // branding) belongs to THIS LUXIPANEL installation, not to any bridged
   // server — there is no connected server at boot. Run it (and createApp,
   // whose module registration reads instance-level settings) pinned to the
@@ -126,10 +122,7 @@ async function bootstrap() {
     wireRemoteCacheEventBridge();
 
     // ---- 3b. The local module catalog is static (loaded at module-eval
-    //         time); MCP definitions live in it and are already available. ----
-
-    // ---- 3c. Bootstrap MCP runtime (external server integrations) ----
-    await mcpRuntimeService.bootstrap();
+    //         time). ----
 
     // ---- 4. Create Express app with modules ----
     const modules: ModuleRegistrar[] = [
@@ -150,7 +143,6 @@ async function bootstrap() {
       registerWebhooksModule,
       // Standalone multi-node SSH target vault (additive; no mode gate for now).
       registerServersModule,
-      registerOpenClawModule,
       registerBackupModule,
       registerNginxModule,
       registerDatabasesModule,
@@ -160,11 +152,9 @@ async function bootstrap() {
       registerHostingModule,
       registerSystemDepsModule,
       registerSecurityAuditModule,
-      registerBitNinjaModule,
       registerSudoModule,
       registerTerminalModule,
       registerTerminalCliModule,
-      registerMCPModule,
       registerNotificationsModule,
       registerServerAlertsModule,
       registerChatModule,
@@ -226,7 +216,6 @@ async function bootstrap() {
         log.info(drained, "agent runs settled for shutdown");
         await repairJobs.shutdown();
         await diagnosticsStore.flush();
-        await mcpRuntimeService.shutdown();
         // Tear down the out-of-process preview sandbox pool (cgroup.kill the
         // workers, SIGKILL the unshare trees, wipe scratch). Idempotent + inert
         // when the runtime never initialized; the `?.` guards the optional method.

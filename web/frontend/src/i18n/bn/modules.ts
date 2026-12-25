@@ -9,8 +9,6 @@ const modules = {
   },
   "tabs": {
     "all": "সব",
-    "modules": "মডিউল",
-    "integrations": "ইন্টিগ্রেশন",
     "visible": "দৃশ্যমান"
   },
   "stats": {
@@ -47,8 +45,6 @@ const modules = {
     "metaAuthor": "লেখক",
     "metaCreatedAt": "তৈরির তারিখ",
     "metaUpdatedAt": "সর্বশেষ আপডেট",
-    "kindIntegration": "ইন্টিগ্রেশন",
-    "kindModule": "মডিউল",
     "tagFree": "বিনামূল্যে",
     "tagLicense": "লাইসেন্স প্রয়োজন",
     "statusVisible": "মেনুতে দৃশ্যমান",

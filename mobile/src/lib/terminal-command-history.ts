@@ -61,3 +61,23 @@ export async function removeCommandHistory(panelId: string, command: string): Pr
   if (!prev) return;
   await writeAll({ ...all, [panelId]: prev.filter((c) => c !== command) });
 }
+
+/** Empties the command history of one server. */
+export async function clearCommandHistory(panelId: string): Promise<void> {
+  const all = await readAll();
+  await writeAll({ ...all, [panelId]: [] });
+}
+
+// ── Favourites (by server and kind of history), kept in the phone like the web keeps them in the browser ──
+const FAVORITES_KEY = "lp.app.terminalHistoryFavorites.v1";
+export async function loadHistoryFavorites(panelId: string): Promise<Record<string, string[]>> {
+  try { return (JSON.parse(await AsyncStorage.getItem(FAVORITES_KEY) ?? "{}") as Record<string, Record<string, string[]>>)[panelId] ?? {}; } catch { return {}; }
+}
+export async function saveHistoryFavorites(panelId: string, favorites: Record<string, string[]>): Promise<void> {
+  try {
+    const all = JSON.parse(await AsyncStorage.getItem(FAVORITES_KEY) ?? "{}") as Record<string, unknown>;
+    await AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify({ ...all, [panelId]: favorites }));
+  } catch { /* the marks last until the app closes */ }
+}
+/** Favourites first; the rest keeps its order. */
+export const favoritesFirst = <T>(rows: T[], id: (row: T) => string, favorites: string[]): T[] => [...rows.filter(row => favorites.includes(id(row))), ...rows.filter(row => !favorites.includes(id(row)))];

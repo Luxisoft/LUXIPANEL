@@ -5,14 +5,14 @@ const mocks = vi.hoisted(() => ({
   capture: vi.fn(), dispose: vi.fn(), save: vi.fn(async () => {}), timing: vi.fn(), mounts: 0, unmounts: 0,
 }));
 vi.mock("react-native", () => ({
-  View: "View", StyleSheet: { create: (s: unknown) => s, absoluteFillObject: {} },
+  View: "View", StyleSheet: { create: (s: unknown) => s, absoluteFill: {} },
   AppState: { currentState: "active", addEventListener: () => ({ remove() {} }) },
   AccessibilityInfo: { isReduceMotionEnabled: async () => false, addEventListener: () => ({ remove() {} }) },
   useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
 vi.mock("@shopify/react-native-skia", () => ({
   Canvas: "Canvas", Group: "Group", Image: "Bitmap", makeImageFromView: mocks.capture,
-  Skia: { Path: { Make: () => ({ addCircle() {} }) } },
+  Skia: { Path: { Circle: () => ({}) } },
 }));
 vi.mock("react-native-reanimated", () => ({
   useSharedValue: (value: unknown) => React.useRef({ value }).current,

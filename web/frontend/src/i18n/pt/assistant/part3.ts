@@ -31,9 +31,6 @@ const assistantPart3 = {
     "backup.list_jobs": {
       "title": "Listar backups configurados"
     },
-    "bitninja.status": {
-      "title": "Status do BitNinja"
-    },
     "cloudflare.status": {
       "title": "Status do Cloudflare"
     },
@@ -340,12 +337,6 @@ const assistantPart3 = {
     "obsidian.sync_containers": {
       "title": "Sincronizar containers de contexto"
     },
-    "openclaw.config": {
-      "title": "Configuração do OpenClaw"
-    },
-    "openclaw.test_connection": {
-      "title": "Testar conexão OpenClaw"
-    },
     "security-audit.last_report": {
       "title": "Último relatório de auditoria"
     },
@@ -529,6 +520,7 @@ const assistantPart3 = {
     "mediaTitle": "Multimídia",
     "attachToChat": "Anexar ao chat",
     "uploadToChat": "Carregar ficheiros na conversa",
+    "uploadHint": "Arraste-os para cá ou escolha de onde pegá-los",
     "attachFailed": "Não foi possível anexar o ficheiro à conversa."
   },
   "teamBoard": {
@@ -586,8 +578,6 @@ const assistantPart3 = {
   "agentInfo": {
     "roleLabel": "Função",
     "roleTooltip": "Função do agente: {role}",
-    "providerLabel": "Provedor",
-    "providerModelTooltip": "Provedor {provider} · Modelo {model}",
     "projectLabel": "Projeto",
     "projectTooltip": "Projeto: {project}"
   },

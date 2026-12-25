@@ -6,11 +6,10 @@
  * normally and notifications work.
  */
 import { Platform } from "react-native";
-import Constants, { ExecutionEnvironment } from "expo-constants";
+import Constants from "expo-constants";
 import { registerPushToken, unregisterPushToken } from "../api/client";
 import { callServerApi, getDirect } from "../api/serverApi";
-
-const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+import { isExpoGo } from "./expo-go";
 
 /** Datos (`content.data`) que viajan en una push del servidor. El backend manda
  *  `{ panelId, type, url }` (server-monitor.service / jobs.controller). */
@@ -33,7 +32,8 @@ type NotificationsModule = typeof import("expo-notifications");
 
 let cached: NotificationsModule | null | undefined;
 
-function loadNotifications(): NotificationsModule | null {
+/** `null` in Expo Go, where the module cannot be loaded. */
+export function loadNotifications(): NotificationsModule | null {
   if (cached !== undefined) return cached;
   if (isExpoGo) {
     cached = null;

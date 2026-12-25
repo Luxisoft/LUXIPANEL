@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { Pressable, TextInput, View, type TextInputProps } from "react-native";
+import { Pressable, TextInput, View, type TextInputProps, type TextInputInstance } from "react-native";
 import { PanelText as Text, PanelFontsReady } from "./PanelText";
 import { useModuleUi } from "./ModuleUi";
 import { Eye, EyeOff } from "lucide-react-native";
@@ -7,15 +7,17 @@ import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
 import { getLocaleDirection, getLocaleTextAlign } from "../../i18n";
 import { loadSessionState } from "../../lib/session-state";
+import { useDraftField } from "../../lib/unsaved-changes";
 import { styles } from "./Input.styles";
 
-export const Input = React.forwardRef<TextInput, TextInputProps & { label?: string; hint?: string; error?: string; multiline?: boolean; secureToggle?: boolean }>(function Input({
+export const Input = React.forwardRef<TextInputInstance, TextInputProps & { label?: string; hint?: string; error?: string; multiline?: boolean; secureToggle?: boolean; /** False for searches and filters, which are never saved. */ draft?: boolean }>(function Input({
   label,
   hint,
   error,
   multiline,
   secureToggle,
   secureTextEntry,
+  draft = true,
   ...props
 }, ref) {
   const { theme } = useTheme();
@@ -24,6 +26,7 @@ export const Input = React.forwardRef<TextInput, TextInputProps & { label?: stri
   const tokens = getThemeTokens(theme === "dark");
   const language = loadSessionState().language;
   const direction = getLocaleDirection(language);
+  const track = useDraftField(props.value ?? props.defaultValue, draft);
   const [revealed, setRevealed] = useState(false);
   // With secureToggle the eye button drives visibility; otherwise honor the prop as-is.
   const effectiveSecure = secureToggle ? secureTextEntry === true && !revealed : secureTextEntry;
@@ -33,6 +36,7 @@ export const Input = React.forwardRef<TextInput, TextInputProps & { label?: stri
       ref={ref}
       placeholderTextColor={tokens.textMuted}
       {...props}
+      onChangeText={text => { track(text); props.onChangeText?.(text); }}
       secureTextEntry={effectiveSecure}
       multiline={multiline}
       style={[

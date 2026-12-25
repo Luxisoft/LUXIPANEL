@@ -62,7 +62,6 @@ const panelLayout = {
     "monitor": "المراقبة",
     "files": "الملفات",
     "firewall": "جدار الحماية",
-    "bitninja": "BitNinja",
     "users": "المستخدمون",
     "assistant": "وكلاء الذكاء الاصطناعي",
     "terminal": "الطرفية",
@@ -80,7 +79,6 @@ const panelLayout = {
     "ssl": "SSL",
     "webhooks": "Webhooks",
     "hosting": "الاستضافة",
-    "openclaw": "OpenClaw",
     "preferences": "تفضيلاتي",
     "moduleDev": "تطوير الوحدات",
     "expo": "Expo",
@@ -292,7 +290,6 @@ const panelLayout = {
     "repository-store.tab.cloned": "المستنسخة",
     "repository-store.tab.update": "التحديثات",
     "modules.tab.installed": "مُثبَّتة",
-    "modules.tab.integrations": "التكاملات",
     "settings.tab.general": "عام",
     "settings.tab.layout": "التصميم والهوية البصرية",
     "settings.tab.security": "الأمان",
@@ -342,11 +339,6 @@ const panelLayout = {
       "audit": "تدقيق",
       "rules": "قواعد UFW",
       "fail2ban": "Fail2ban"
-    },
-    "bitninja": {
-      "status": "الحالة",
-      "components": "المكوّنات",
-      "logs": "سجل"
     },
     "mail": {
       "emails": "البريد الإلكتروني",
@@ -427,9 +419,6 @@ const panelLayout = {
       "webhooks": "Webhooks",
       "keys": "المفاتيح",
       "discovered": "المكتشفة"
-    },
-    "openclaw": {
-      "assistant": "المساعد"
     },
     "hosting": {
       "accounts": "الحسابات",

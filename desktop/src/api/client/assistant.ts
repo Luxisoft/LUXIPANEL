@@ -12,7 +12,7 @@ export async function luxAssistantProxy<T = unknown>(panelId: string, token: str
   const read = async <R,>(route: string): Promise<R | null> => {
     try { return (await reads.read(scope + route, async () => { const data = await uncachedAssistantProxy<R>(panelId, token, "GET", route); return { ok: data !== null, data }; }, listReadTtl(route) ?? 0)).data; } catch { return null; }
   };
-  const catalog = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config", "/api/ai/connectors": "connectors" } as Record<string,string>)[path];
+  const catalog = ({ "/api/ai/agents": "agents", "/api/ai/agent-roles": "roles", "/api/ai/projects": "projects", "/api/ai/config": "config" } as Record<string,string>)[path];
   if (catalog && (unsupported.get(scope) ?? 0) <= Date.now()) {
     const bootstrap = await read<{ catalogs?: Record<string, unknown> }>("/api/ai/bootstrap");
     if (bootstrap?.catalogs?.[catalog]) return bootstrap.catalogs[catalog] as T;

@@ -1,6 +1,6 @@
 import { localizeServerError } from '../lib/server-error-localization';
 import React from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, TextInput, View, type TextInputInstance } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import type { ConnectLocalKeyState } from "../features/app/viewModels";
@@ -31,8 +31,8 @@ export function ConnectLocalKeyModal({
   const { theme } = useTheme();
   const tokens = getThemeTokens(theme === "dark");
 
-  const usernameRef = React.useRef<TextInput>(null);
-  const privateKeyRef = React.useRef<TextInput>(null);
+  const usernameRef = React.useRef<TextInputInstance>(null);
+  const privateKeyRef = React.useRef<TextInputInstance>(null);
   const [invalidField, setInvalidField] = React.useState<"username" | "privateKey" | null>(null);
 
   function patch(values: Partial<ConnectLocalKeyState>) {

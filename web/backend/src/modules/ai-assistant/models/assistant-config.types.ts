@@ -32,6 +32,29 @@ export function resolveAgentRunModel(
   return selectedModel?.trim() || (runProvider === agentProvider ? agentModel?.trim() || undefined : undefined);
 }
 
+export interface SelectedAi {
+  provider: AssistantProviderId;
+  /** Absent = "Auto": the provider's configured model, or the API auto-router. */
+  model?: string;
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
+}
+
+/**
+ * The ONE provider/model/effort chosen in the chat. It drives every project,
+ * chat, agent, delegation and queued turn of this user on this server; the
+ * provider/model stored on agents and conversations no longer decide anything.
+ */
+export function resolveSelectedAi(
+  config: Pick<AssistantConfig, "activeProvider" | "defaultChatProvider" | "defaultChatModel" | "defaultChatEffort">,
+): SelectedAi {
+  const model = config.defaultChatModel?.trim();
+  return {
+    provider: config.defaultChatProvider ?? config.activeProvider,
+    ...(model && model !== "auto" ? { model } : {}),
+    ...(config.defaultChatEffort ? { effort: config.defaultChatEffort } : {}),
+  };
+}
+
 /** Default assistant provider — the fallback when none is specified. */
 export const DEFAULT_PROVIDER_ID: (typeof PROVIDER_IDS)[number] = "claude";
 
@@ -299,19 +322,17 @@ export interface AssistantConfig {
   /** Which CONVERSATIONS-list tab starts active (always present after backfill). */
   defaultConversationsTab: AssistantConversationsTab;
   /**
-   * Per-server startup preference for NEW loose/project chats: which provider a
-   * fresh chat opens on. Optional — when unset the frontend falls back to
-   * `activeProvider`. Only a UI arrival hint; the backend's runtime provider
-   * selection is unchanged.
+   * Provider selected in the chat, used by every project, chat and agent (see
+   * `resolveSelectedAi`). The repository keeps `activeProvider` equal to it.
+   * Optional — when unset `activeProvider` applies.
    */
   defaultChatProvider?: AssistantProviderId;
   /**
-   * Per-server startup preference for NEW loose/project chats: the model a fresh
-   * chat opens on ("auto" or a provider model id). Optional — when unset the
-   * frontend falls back to "auto". UI arrival hint only.
+   * Model selected in the chat for `defaultChatProvider` ("auto" or a model id).
+   * Optional — unset means "auto".
    */
   defaultChatModel?: string;
-  /** Initial reasoning for new chats. Empty means automatic; saved chats keep their own choice. */
+  /** Reasoning selected in the chat, shared by every chat. Empty means automatic. */
   defaultChatEffort?: ChatReasoningEffort;
   /**
    * Third-party integration credentials (ElevenLabs today). Optional: absent
@@ -353,7 +374,7 @@ export function defaultTranslationConfig(): TranslationConfig {
 
 /** Sane defaults for a freshly connected target. */
 export const DEFAULT_PROVIDER_MODEL: Record<AssistantProviderId, string> = {
-  claude: "claude-sonnet-5",
+  claude: "claude-sonnet-5-6",
   codex: "gpt-6-sol",
   gemini: "gemini-3.8-flash",
   deepseek: "deepseek-flash",
@@ -371,12 +392,12 @@ export const PROVIDER_MODEL_TIERS: Record<
   Record<ComplexityTier, string>
 > = {
   claude: {
-    low: "claude-haiku-4-5",
-    medium: "claude-sonnet-5",
+    low: "claude-haiku-5-5",
+    medium: "claude-sonnet-5-6",
     // Sonnet handles the frequent high-tier heuristic; Opus is reserved for max.
     // Fable remains a manual choice for especially demanding work.
-    high: "claude-sonnet-5",
-    max: "claude-opus-5-5",
+    high: "claude-sonnet-5-6",
+    max: "claude-opus-5-6",
   },
   codex: {
     low: "gpt-6-luna",
@@ -534,7 +555,7 @@ export interface RedactedAssistantConfig {
   /** Per-server startup provider/model for new loose/project chats (may be unset). */
   defaultChatProvider?: AssistantProviderId;
   defaultChatModel?: string;
-  /** Initial reasoning for new chats. Empty means automatic; saved chats keep their own choice. */
+  /** Reasoning selected in the chat, shared by every chat. Empty means automatic. */
   defaultChatEffort?: ChatReasoningEffort;
   /** Third-party integrations — presence + preview only, never the key. */
   integrations: RedactedIntegrationsConfig;
