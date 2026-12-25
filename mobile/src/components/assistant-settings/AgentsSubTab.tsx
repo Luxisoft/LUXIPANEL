@@ -1,7 +1,8 @@
+import { DrawerScroll } from "../ui/DrawerScroll";
 import { FormDrawer } from "../ui/FormDrawer";
 import { useConfirmation } from "../ui/useConfirmation";
 import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Bot, Pencil, Plus, Trash2, Users } from "lucide-react-native";
 import { luxAssistantProxy } from "../../api/client";
 import type { ThemeTokens } from "../../theme/colors";
@@ -160,7 +161,7 @@ export function AgentsSubTab({
     (PROVIDER_MODELS[pid] ?? []).map((m) => ({ value: m, label: m }));
 
   return (
-    <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
+    <DrawerScroll style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
       <View style={s.rowBetween}>
         <SectionHead title={t.agentsTitle} desc={t.agentsDescription} tokens={tokens} />
         <Button size="sm" variant="primary" label={t.agentNew} icon={<Plus size={15} color="#fff" />} onPress={() => setEditing({ ...EMPTY_DRAFT })} />
@@ -342,7 +343,7 @@ export function AgentsSubTab({
           </View>
         ) : null}
       </FormDrawer>
-    </ScrollView>
+    </DrawerScroll>
   );
 }
 

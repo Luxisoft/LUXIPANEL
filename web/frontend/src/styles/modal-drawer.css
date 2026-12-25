@@ -593,7 +593,7 @@ html body .lxp-drawer-nav-item:not([aria-current="page"]) { border-color: transp
   }
   .lxp-drawer-nav-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
   /* The last control can always be scrolled clear of the button. */
-  .lxp-drawer-nav-toggle ~ .overflow-y-auto { padding-bottom: 5rem; }
+  .lxp-drawer-nav-toggle ~ .overflow-y-auto { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }
 
 /* Tablet and phone: inside a drawer, a padded card that only groups fields is a

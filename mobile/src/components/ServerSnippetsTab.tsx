@@ -1,9 +1,9 @@
+import { DrawerScroll } from "./ui/DrawerScroll";
 import { useConfirmation } from "./ui/useConfirmation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -283,7 +283,7 @@ export default function ServerSnippetsTab({ panelId, token, language, injectInto
           ) : null}
 
           {/* Lista agrupada */}
-          <ScrollView style={styles.fill} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
+          <DrawerScroll style={styles.fill} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
             {filtered.length === 0 ? (
               <Text style={[styles.empty, { color: tokens.textMuted }]}>
                 {snippets.length === 0 ? t.emptyList : t.noResults}
@@ -326,7 +326,7 @@ export default function ServerSnippetsTab({ panelId, token, language, injectInto
                 </View>
               ))
             )}
-          </ScrollView>
+          </DrawerScroll>
           {/* Paginación de snippets (7 por página): solo con más de una página. */}
           {snipPageCount > 1 ? (
             <View style={styles.pager}>
@@ -360,30 +360,30 @@ export default function ServerSnippetsTab({ panelId, token, language, injectInto
             { key: "tags", label: t.tabTags, icon: <Tags size={20} color={tokens.textMuted} /> },
           ]}>
             <SettingsSectionBody active={configSection === "general"}>
-              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 14 }}>
+              <DrawerScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 14 }}>
                 <TerminalPreferencesPanel panelId={panelId} token={token} language={language} onChange={onPreferencesChange}>
                   <TerminalCliSelector panelId={panelId} token={token} language={language} onInstall={command=>{
                     injectIntoTerminal(`(function(){try{window.dispatchEvent(new CustomEvent('lxp-terminal:inject-command',{detail:{command:${JSON.stringify(command)},run:true}}));}catch(e){}})(); true;`);
                     onAfterRun?.();
                   }} />
                 </TerminalPreferencesPanel>
-              </ScrollView>
+              </DrawerScroll>
             </SettingsSectionBody>
             <SettingsSectionBody active={configSection === "categories"}>
-              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 14 }}>
+              <DrawerScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 14 }}>
                 <CategoriesPanel tokens={tokens} t={t} busy={busy} categories={categories} tagsForCategory={tagsForCategory}
                   onCreate={(name) => runMutation(() => createServerSnippetCategory(panelId, token, name))}
                   onRename={(id, name) => runMutation(() => updateServerSnippetCategory(panelId, token, id, name))}
                   onDelete={(id) => confirmThenDelete(t.confirmDeleteCategory, () => deleteServerSnippetCategory(panelId, token, id))} />
-              </ScrollView>
+              </DrawerScroll>
             </SettingsSectionBody>
             <SettingsSectionBody active={configSection === "tags"}>
-              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 14 }}>
+              <DrawerScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 14 }}>
                 <TagsPanel tokens={tokens} t={t} busy={busy} categories={categories} tags={tags}
                   onCreate={(categoryId, name) => runMutation(() => createServerSnippetTag(panelId, token, categoryId, name))}
                   onRename={(id, categoryId, name) => runMutation(() => updateServerSnippetTag(panelId, token, id, categoryId, name))}
                   onDelete={(id) => confirmThenDelete(t.confirmDeleteTag, () => deleteServerSnippetTag(panelId, token, id))} />
-              </ScrollView>
+              </DrawerScroll>
             </SettingsSectionBody>
           </SettingsColumns>
         </View>

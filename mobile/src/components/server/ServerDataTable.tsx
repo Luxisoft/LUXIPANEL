@@ -47,6 +47,7 @@ import { reuseRows, runBulk } from "../../lib/bulk-action";
 import { cellText, copyCells, shareCsv } from "../../lib/table-export";
 import { ConfirmationModal } from "../ui/ConfirmationModal";
 import { ModuleActionsContext } from "./module-actions";
+import { DrawerScroll } from "../ui/DrawerScroll";
 import { ModuleSettingsDrawer, SettingsColumns } from "../ui/ModuleSettingsDrawer";
 import { useRegisterModuleSettingsPage } from "./module-settings-pages";
 import { FormSheet } from "../ui/FormSheet";
@@ -617,9 +618,9 @@ export function ServerDataTable<Row>({
           { key: "columns", label: t.columns, icon: <Columns3 size={20} color={tokens.textMuted} /> },
           { key: "pagination", label: t.perPage, icon: <ListOrdered size={20} color={tokens.textMuted} /> },
         ]}>
-          <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} keyboardShouldPersistTaps="handled">
+          <DrawerScroll contentContainerStyle={{ padding: 14, gap: 8 }}>
             {settingsSection === "columns" ? columns.map((col) => <ColumnToggle key={col.id} col={col} hidden={hidden.has(col.id)} onToggle={toggleHidden} tokens={tokens} />) : <Select value={String(pageSize)} options={pageSizeSelectOptions} onChange={onPageSizeChange} />}
-          </ScrollView>
+          </DrawerScroll>
         </SettingsColumns>
       </ModuleSettingsDrawer>
     </View>

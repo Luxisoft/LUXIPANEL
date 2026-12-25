@@ -1,3 +1,4 @@
+import { DrawerScroll } from "../ui/DrawerScroll";
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { ArrowLeftRight, Check, History, RefreshCw, Server, ShieldCheck, X } from "lucide-react-native";
@@ -94,7 +95,7 @@ function RecentInvocations({ panelId, token, t, tokens }: ViewProps) {
 
   const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
   return (
-    <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
+    <DrawerScroll style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
       <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.permissionsDescription}</Text>
       <View style={[s.rowStart, { gap: 6 }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
@@ -127,7 +128,7 @@ function RecentInvocations({ panelId, token, t, tokens }: ViewProps) {
       {pageCount > 1 ? (
         <ProjectsPagerRN page={query.page} pageCount={pageCount} tokens={tokens} onPrev={() => setQuery({ ...query, page: query.page - 1 })} onNext={() => setQuery({ ...query, page: query.page + 1 })} />
       ) : null}
-    </ScrollView>
+    </DrawerScroll>
   );
 }
 
@@ -173,7 +174,7 @@ function AutoApproval({ panelId, token, t, tokens }: ViewProps) {
 
   const pager = usePager(approval?.autoApproveTools ?? [], null, PAGE_SIZE);
   return (
-    <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
+    <DrawerScroll style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
       <Text style={[s.cardDesc, { color: tokens.textMuted }]}>{at.autoApproveDescription}</Text>
       {approval?.mode === "auto" ? <Text style={[s.cardDesc, { color: tokens.warning }]}>{at.autoApproveModeAuto}</Text> : null}
       {failed ? <Text style={[s.cardDesc, { color: tokens.warning }]}>{t.loadError}</Text> : null}
@@ -202,7 +203,7 @@ function AutoApproval({ panelId, token, t, tokens }: ViewProps) {
         })}
       </View>
       {pager.hasPager ? <ProjectsPagerRN page={pager.page} pageCount={pager.pageCount} tokens={tokens} onPrev={pager.prev} onNext={pager.next} /> : null}
-    </ScrollView>
+    </DrawerScroll>
   );
 }
 

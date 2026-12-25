@@ -1,5 +1,6 @@
+import { DrawerScroll } from "../ui/DrawerScroll";
 import React, { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { luxAssistantProxy } from "../../api/client";
 import type { ThemeTokens } from "../../theme/colors";
 import type { Messages } from "../../i18n/messages";
@@ -72,7 +73,7 @@ export function GeneralSubTab({
   const agentsTab: AgentsTabPref = config.defaultAgentsTab ?? "leaders";
   const conversationsTab: ConversationsTabPref = config.defaultConversationsTab ?? "agents";
   return (
-    <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
+    <DrawerScroll style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
       <SectionHead title={t.generalTitle} desc={t.generalDescription} tokens={tokens} />
 
       {/* Tabs por defecto (dashboard + barra de conversaciones) */}
@@ -107,7 +108,7 @@ export function GeneralSubTab({
       <ChatDisplaySettings config={config} language={language} tokens={tokens} />
       <NotifySettings panelId={panelId} token={token} t={t} tokens={tokens} />
       <SkillsSettings panelId={panelId} token={token} t={t} tokens={tokens} />
-    </ScrollView>
+    </DrawerScroll>
   );
 }
 

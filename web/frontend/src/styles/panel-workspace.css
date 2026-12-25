@@ -1473,8 +1473,8 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
   [data-module-uniform-content] [data-module-divided] { border-top:1px solid var(--border)!important; padding-top:16px!important; }
   [data-module-uniform-content] [data-module-stack] { gap:16px; }
   [data-module-uniform-content] [data-lxp-collapse] > :first-child { padding-inline:0; }
-  .lxp-drawer-nav-toggle ~ .lxp-module-main .lxp-internal-module[data-module-uniform-content]:not([data-module-layout='table']) > [data-panel-content] { padding-bottom:80px!important; }
-  .lxp-drawer-nav-toggle ~ .lxp-module-main [data-module-layout='table'] [data-table-pagination] { padding-inline-end:76px!important; min-height:64px; }
+  .lxp-drawer-nav-toggle ~ .lxp-module-main .lxp-internal-module[data-module-uniform-content]:not([data-module-layout='table']) > [data-panel-content] { padding-bottom:calc(80px + env(safe-area-inset-bottom))!important; }
+  .lxp-drawer-nav-toggle ~ .lxp-module-main [data-module-layout='table'] [data-table-pagination] { padding-inline-end:76px!important; padding-bottom:env(safe-area-inset-bottom); min-height:calc(64px + env(safe-area-inset-bottom)); }
   /* Terminal stacks its own floating buttons above the menu's. */
   .lxp-workspace-quick-drawer[data-module='terminal'] .lxp-drawer-nav-toggle { bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--lxp-terminal-viewport-inset,0px) + var(--lxp-terminal-keys-height,0px)); }
   .lxp-workspace-quick-drawer[data-module='terminal']:has(:is(.lxp-terminal-tabs-layer,.lxp-terminal-tools-layer)[data-open='true']) .lxp-module-shell > .lxp-drawer-nav-toggle { display:none; }
@@ -1515,6 +1515,6 @@ body:has([data-assistant-topbar][data-release-update]) .lxp-chat-composer-naviga
 .lxp-module-title-actions:empty { display:none; }
 .lxp-internal-module[data-internal-module='chat'][data-module-uniform-content] > [data-panel-content][data-panel-content] { padding:0!important; overflow:hidden; }
 @media (max-width:1024px) {
-  .lxp-workspace-quick-drawer[data-module='chat']:has([data-messenger][data-thread-open]) .lxp-drawer-nav-toggle { display:none; }
+  .lxp-workspace-quick-drawer:has(.lxp-internal-module:not([hidden]) [data-messenger][data-thread-open]) .lxp-drawer-nav-toggle { display:none; }
   .lxp-drawer-nav-toggle ~ .lxp-module-main .lxp-internal-module[data-internal-module='chat'][data-module-uniform-content]:not([data-module-layout='table']) > [data-panel-content] { padding:0!important; }
 }

@@ -5,6 +5,7 @@
  * chat UI/UX (conversation list + thread + composer) but is backed by the
  * per-server chat API + an SSE stream instead of the LLM engine.
  */
+import { useKeyboardInset } from "@/components/floating-terminal/terminal-panel/use-keyboard-inset";
 import { createPortal } from "react-dom";
 import { useModuleVisibility } from "@/components/workspace/module-visibility";
 import { acquireChatStream } from "@/lib/chat-event-stream";
@@ -565,6 +566,7 @@ export default function ChatModule({
     [conversations, refreshConversations, openConversation],
   );
 
+  const keyboardInset = useKeyboardInset();
   return (
     <ChatI18nProvider value={i18n}>
       {/* Bloque E — apariencia: las utilidades `[[data-density=…]_&]` y
@@ -574,6 +576,8 @@ export default function ChatModule({
         data-thread-open={activeId ? "" : undefined}
         className="flex h-full min-h-0 min-w-0 w-full flex-col [[data-fontsize=lg]_&]:text-base [[data-fontsize=sm]_&]:text-[13px]"
         data-density={prefs.appearance.density}
+        // The on-screen keyboard covers the page instead of shrinking it.
+        style={keyboardInset ? { paddingBottom: keyboardInset } : undefined}
         data-fontsize={prefs.appearance.fontSize}
       >
         <MessengerTabs view={view} unread={unread} onChange={setView} />

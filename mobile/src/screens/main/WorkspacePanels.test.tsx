@@ -23,7 +23,6 @@ vi.mock("../../api/serverUserApi", () => ({ userRequest: mocks.user }));
 vi.mock("../../api/client", () => ({ luxAssistantProxy: mocks.search }));
 import { WorkspaceNotifications } from "./WorkspaceNotifications";
 import { WorkspaceSearch } from "./WorkspaceSearch";
-import { WorkspaceVersions } from "./WorkspaceVersions";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let tree: ReactTestRenderer | undefined;
@@ -73,24 +72,4 @@ it("searches modules everywhere and conversations only in the selected project",
   expect(onModule).toHaveBeenCalledWith("files", undefined);
   await act(async () => results[1]!.props.onPress());
   expect(onConversation).toHaveBeenCalledWith("c1");
-});
-
-it("installs the pending version only after the preflight allows it", async () => {
-  let ready = false;
-  const status = { updateAvailable: true, canInstall: true, currentVersion: "2.1.2", latest: { tag: "v2.2.0", name: "", notes: "Novedades", publishedAt: null }, releases: [{ tag: "v2.2.0", name: "", notes: "Novedades", publishedAt: null }], branches: [] };
-  mocks.user.mockImplementation(async (_id: string, _method: string, path: string) => {
-    if (path.startsWith("/api/ui/releases?") || path === "/api/ui/releases") return status;
-    if (path.endsWith("/preflight")) return ready ? { ok: true } : { ok: false, reason: "assistant-active" };
-    if (path.endsWith("/contributors")) return { items: [], unavailable: false };
-    if (path === "/api/ui/community") return { items: [], unread: 0 };
-    return { ...status.latest, url: "", comments: [], commentsUnavailable: false, translation: "translated" };
-  });
-  mocks.call.mockResolvedValue({ ok: true, status: 200 });
-  await act(async () => { tree = create(<WorkspaceVersions {...props} onStatus={vi.fn()}/>); });
-  await act(async () => byLabel("Actualizar a v2.2.0").props.onPress());
-  expect(mocks.call).not.toHaveBeenCalled();
-  expect(texts()).toContain("Hay una tarea del asistente en curso. Espera a que termine antes de actualizar.");
-  ready = true;
-  await act(async () => byLabel("Actualizar a v2.2.0").props.onPress());
-  expect(mocks.call).toHaveBeenCalledWith("server", "", "POST", "/api/admin/system/releases/install", { tag: "v2.2.0" });
 });

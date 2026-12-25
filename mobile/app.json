@@ -7,11 +7,6 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#151c2c"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.example.luxipanel",
@@ -38,6 +33,16 @@
       "versionCode": 1
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
+      "expo-system-ui",
       "expo-web-browser",
       [
         "expo-build-properties",
@@ -51,6 +56,7 @@
       [
         "expo-audio",
         {
+          "enableBackgroundPlayback": false,
           "microphonePermission": "El asistente IA del panel usa el micrófono para dictar mensajes por voz."
         }
       ],

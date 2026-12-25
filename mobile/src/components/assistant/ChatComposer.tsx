@@ -16,7 +16,7 @@ import { setVoiceInputLock } from "../../features/assistant/input-lock";
 import React, { useEffect, useState } from "react";
 import { PanelText as Text } from "../ui/PanelText";
 import { Pressable, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomInset } from "../../hooks/useBottomInset";
 import { ArrowUp, Mic, MicOff, Square } from "lucide-react-native";
 import { Ti } from "../../features/app/Ti";
 import { nativeText } from "../../i18n/native-text";
@@ -57,8 +57,8 @@ export const ChatComposer = React.memo(function ChatComposer({ panelId, language
   const controlBorder = theme === "dark" ? "#3f3f46" : "#e2e8f0";
   const armedBackground = theme === "dark" ? "#f5f5f5" : "#475569";
   const armedInk = theme === "dark" ? "#27272a" : "#ffffff";
-  const insets = useSafeAreaInsets();
-  const bottomInset = bottomInsetManaged ? Math.max(insets.bottom, 8) : Math.max(insets.bottom, 12);
+  const systemInset = useBottomInset();
+  const bottomInset = Math.max(systemInset, bottomInsetManaged ? 8 : 12);
 
   // Estado enriquecido del composer (input/slash/MCP/cola/aprobación/voz/
   // conectores/bloqueo) del store module-level.

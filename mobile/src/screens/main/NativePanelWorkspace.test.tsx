@@ -33,8 +33,6 @@ vi.mock('../../features/app/luxipanel-modules',()=>({TOOL_MODULES:[{id:'assistan
 vi.mock('./PersistentNativeModules',()=>({PersistentNativeModules:'Modules'}));
 vi.mock('./WorkspaceNotifications',()=>({WorkspaceNotifications:'NotificationsPanel'}));
 vi.mock('./WorkspaceSearch',()=>({WorkspaceSearch:'SearchPanel'}));
-vi.mock('./WorkspaceVersions',()=>({WorkspaceVersions:'VersionsPanel'}));
-vi.mock('../../features/app/panel-releases',()=>({branchColor:(name:string)=>`color:${name}`,pendingUpdates:(status:any)=>status?.updateAvailable?['releases']:[]}));
 vi.mock('../../components/ui/Avatar',()=>({Avatar:'Avatar'}));
 vi.mock('../../components/assistant/NativeConversationMedia',()=>({NativeConversationMedia:'Media'}));
 vi.mock('../../components/ui/PanelLogo',()=>({PanelLogo:'Logo'}));
@@ -134,7 +132,7 @@ it('follows the web mobile action order and places new chat before the project a
  await act(async()=>{tree=create(<WorkspaceSurface {...props} drawer="history" setDrawer={()=>{}}/>);});
  const chat=tree!.root.findByType('Chat' as any);
  const actions=chat.findAllByType('Pressable' as any).map(node=>node.props.accessibilityLabel).filter(Boolean);
- expect(actions).toEqual(['Seleccionar servidor','Comunidad y versiones','Mensajes','Notificaciones','Buscar en LUXIPANEL','Abrir historial','Ajustes del asistente','Nueva terminal','Multimedia','Módulos']);
+ expect(actions).toEqual(['Seleccionar servidor','Mensajes','Notificaciones','Buscar en LUXIPANEL','Abrir historial','Ajustes del asistente','Nueva terminal','Multimedia','Módulos']);
  expect(chat.findAllByType('AgentSelect' as any)).toHaveLength(1);
  const creates=tree!.root.findAllByType('Pressable' as any).flatMap(node=>node.findAllByType('Text' as any).flatMap(text=>text.children)).filter(text=>text==='Nuevo proyecto'||text==='Nueva conversación'||text==='Nueva conversación en Proyecto raíz');
  expect(creates).toEqual(['Nueva conversación','Nueva conversación en Proyecto raíz','Nuevo proyecto']);
@@ -211,16 +209,10 @@ it('replaces the server selector with the way back on a remote server',async()=>
  await act(async()=>tree!.root.findByProps({testID:'workspace-top-return-local'}).props.onPress());
  expect(onReturnLocal).toHaveBeenCalledOnce();
 });
-it('opens versions from its own button and marks a pending update until the panel is current',async()=>{
+it('leaves versions and updates to the stores: no button and no release requests',async()=>{
  await act(async()=>{tree=create(<WorkspaceSurface {...props} drawer={null} setDrawer={()=>{}}/>);});
- expect(tree!.root.findAllByProps({testID:'workspace-update-dot'}).length).toBeGreaterThan(0);
- await act(async()=>press('Comunidad y versiones'));
- const versions=tree!.root.findByType('VersionsPanel' as any);
- expect(tree!.root.findAllByType('NotificationsPanel' as any)).toHaveLength(0);
- await act(async()=>versions.props.onStatus({updateAvailable:false}));
- expect(tree!.root.findAllByProps({testID:'workspace-update-dot'})).toHaveLength(0);
- await act(async()=>versions.props.onClose());
- expect(tree!.root.findAllByType('VersionsPanel' as any)).toHaveLength(0);
+ expect(tree!.root.findAllByType('Pressable' as any).some(node=>node.props.accessibilityLabel==='Comunidad y versiones')).toBe(false);
+ expect(mocks.userRequest.mock.calls.some(call=>String(call[2]).includes('releases'))).toBe(false);
 });
 it('mirrors both menus in right-to-left languages',async()=>{
  const setDrawer=vi.fn();

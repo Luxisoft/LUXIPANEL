@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, Easing, Keyboard, Pressable, StyleSheet, V
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeModuleContext } from "../../screens/main/native-module-visibility";
 import { NativeOverlayHost } from "../../screens/main/NativeOverlayHost";
+import { useTerminalKeyboard } from "../../hooks/useTerminalKeyboard";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
 import { getMessages } from "../../i18n";
@@ -19,6 +20,8 @@ export function NativeModuleDrawer({ visible, onClose, children }: {
   const drawerWidth = width <= 1024 ? width : width * 0.9;
   const [present, setPresent] = useState(visible);
   const [reducedMotion, setReducedMotion] = useState<boolean | null>(null);
+  // Terminal measures its own keyboard, to place its extra keys.
+  const keyboard = useTerminalKeyboard(visible && context?.moduleId !== "terminal");
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let current = true;
@@ -34,7 +37,7 @@ export function NativeModuleDrawer({ visible, onClose, children }: {
     animation.start(({ finished }) => { if (finished && !visible) setPresent(false); });
     return () => animation.stop();
   }, [visible, progress, reducedMotion]);
-  return <View testID="native-module-drawer" style={[styles.root, { zIndex: visible ? 80 : 79 }, !visible && !present && styles.hidden]}
+  return <View ref={keyboard.surfaceRef} collapsable={false} onLayout={keyboard.onSurfaceLayout} testID="native-module-drawer" style={[styles.root, { zIndex: visible ? 80 : 79 }, !visible && !present && styles.hidden]}
     pointerEvents={visible ? "auto" : "none"} accessibilityViewIsModal={visible}
     accessibilityElementsHidden={!visible} importantForAccessibility={visible ? "yes" : "no-hide-descendants"}>
     {/* Overlays belong to the full workspace, outside the animated/limited-width sheet. */}
@@ -46,7 +49,7 @@ export function NativeModuleDrawer({ visible, onClose, children }: {
       <Animated.View testID="native-module-sheet" style={[styles.sheet, {
         width: drawerWidth, backgroundColor: tokens.bgCardSolid, borderRightColor: tokens.border,
         borderTopRightRadius: width <= 1024 ? 0 : 5, borderBottomRightRadius: width <= 1024 ? 0 : 5,
-        paddingTop: context?.insideWorkspace ? 0 : insets.top,
+        paddingTop: context?.insideWorkspace ? 0 : insets.top, paddingBottom: keyboard.overlap,
         transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-drawerWidth, 0] }) }],
       }]}>{children}</Animated.View>
     </NativeOverlayHost>

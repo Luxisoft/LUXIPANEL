@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
 import { ChevronDown, ChevronLeft, ChevronRight, MessageCircle, MessageCircleOff, UsersRound } from "lucide-react-native";
 import type { Conversation, Directory, DirectoryUser } from "../../../api/serverUserApi";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DRAWER_NAV_CLEARANCE } from "../../../components/ui/DrawerNav";
 import { moduleInputMetrics } from "../../../components/ui/ModuleUi";
 import { PanelText as Text } from "../../../components/ui/PanelText";
@@ -21,6 +22,7 @@ export function MessagingList({ view, conversations, directory, me, loading, pag
   const t = serverUserText(language);
   const [query, setQuery] = useState(""), [page, setPage] = useState(0);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const insets = useSafeAreaInsets();
   const q = query.trim().toLowerCase();
   const matches = (name: string | undefined) => !q || (name ?? "").toLowerCase().includes(q);
   // Usernames are never shown, so they are not searchable either.
@@ -53,7 +55,7 @@ export function MessagingList({ view, conversations, directory, me, loading, pag
       <TextInput value={query} onChangeText={value => { setQuery(value); setPage(0); }} placeholder={t("chat.searchPlaceholder")} placeholderTextColor={tokens.textMuted} accessibilityLabel={t("chat.searchPlaceholder")}
         style={{ ...moduleInputMetrics, color: tokens.textPrimary, borderColor: tokens.border, backgroundColor: tokens.bgInput }} />
     </View>
-    <ScrollView testID="messaging-list" keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: DRAWER_NAV_CLEARANCE }}>
+    <ScrollView testID="messaging-list" keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: DRAWER_NAV_CLEARANCE + insets.bottom }}>
       {empty ? <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 32 }}>
         {loading ? <ActivityIndicator color={tokens.brand} /> : <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: tokens.bgSecondary }}><EmptyIcon size={30} color={tokens.textMuted} /></View>}
         <Text style={{ color: tokens.textMuted, fontSize: 14, textAlign: "center" }}>{t(loading ? "chat.loading" : q ? "chat.noResults" : view === "people" ? "chat.emptyConversations" : "chat.newChat.noGroups")}</Text>

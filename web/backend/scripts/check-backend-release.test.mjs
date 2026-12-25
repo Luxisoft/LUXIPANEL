@@ -12,3 +12,19 @@ test('keeps the strict server check for the same workflow checkout',()=>{const {
 test('refuses the ci check outside GitHub Actions, for another repository or a dirty tree',()=>{const {root,cwd}=ciRepo('https://github.com/'+policy.repo+'.git');try{assert.throws(()=>checkCiSource(cwd,{...ciEnv,GITHUB_ACTIONS:undefined}),/ci_only/);assert.throws(()=>checkCiSource(cwd,{...ciEnv,GITHUB_REPOSITORY:'someone/fork'}),/wrong_repository/);writeFileSync(join(root,'dirty'),'x');assert.throws(()=>checkCiSource(cwd,ciEnv),/dirty_source/);}finally{rmSync(root,{recursive:true});}});
 test('refuses the ci check inside the live runtime',()=>assert.throws(()=>checkCiSource(policy.runtime,ciEnv),/runtime_forbidden/));
 test('never activates an artifact built in GitHub Actions',()=>{const root=mkdtempSync(join(tmpdir(),'release-ci-artifact-'));try{const files={};const artifactHash=createHash('sha256').update(JSON.stringify(files)).digest('hex');writeFileSync(join(root,'.backend-release.json'),JSON.stringify({repository:policy.repo,branch:policy.branch,ci:true,files,artifactHash}));assert.throws(()=>verify(root),/manifest_origin/);}finally{rmSync(root,{recursive:true});}});
+
+test('a deploy records the installed commit and keeps the rest of the state',async()=>{
+ const {recordInstallation}=await import('./record-installation.mjs');
+ const fs=await import('node:fs'),os=await import('node:os'),path=await import('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'lxp-record-')),file=path.join(root,'.releases/state.json');
+ try{
+  recordInstallation(root,{branch:'developer',commit:'a'.repeat(40)});
+  const previous={branch:'developer',commit:'b'.repeat(40),path:'/old'};
+  fs.writeFileSync(file,JSON.stringify({installed:{tag:'v1.0.0',commit:'a'.repeat(40),modules:[{id:'demo'}]},previous}));
+  recordInstallation(root,{branch:'developer',commit:'c'.repeat(40)});
+  assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')),{installed:{branch:'developer',commit:'c'.repeat(40),path:root,modules:[{id:'demo'}]},previous});
+  fs.writeFileSync(file,'{broken');
+  assert.throws(()=>recordInstallation(root,{branch:'developer',commit:'d'.repeat(40)}));
+  assert.equal(fs.readFileSync(file,'utf8'),'{broken');
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

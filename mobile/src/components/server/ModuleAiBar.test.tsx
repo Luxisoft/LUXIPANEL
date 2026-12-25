@@ -2,6 +2,7 @@ import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ ask: vi.fn(async () => {}), open: vi.fn() }));
+vi.mock("../../hooks/useBottomInset", () => ({ useBottomInset: () => 0 }));
 vi.mock("react-native", () => ({ View: "View", Pressable: "Pressable", TextInput: "TextInput", Keyboard: { dismiss: vi.fn() } }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("../../features/app/Ti", () => ({ Ti: "Icon" }));

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
-import Constants, { ExecutionEnvironment } from "expo-constants";
+import { isRunningInExpoGo } from "expo";
 import { nativeText } from "../i18n/native-text";
 
-/** Expo Go lacks this app's own native parts: call audio, push and the `luxipanel://` links. */
-export const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+/** Asked to `expo` itself: Expo Go 58 reports its execution environment as "bare".
+ * It lacks this app's own native parts: call audio, push and the `luxipanel://` links. */
+export const isExpoGo = isRunningInExpoGo();
 
 /** Stops an action Expo Go cannot run, before it asks for permissions or opens the browser. */
 export function requireInstalledApp(): void {

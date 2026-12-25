@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
+vi.mock("expo", () => ({ isRunningInExpoGo: () => false }));
 vi.mock("expo-crypto",()=>({getRandomBytesAsync:vi.fn(async()=>new Uint8Array(32).fill(7)),CryptoDigestAlgorithm:{SHA256:"SHA256"},digestStringAsync:vi.fn(async(_algorithm:string,value:string)=>createHash("sha256").update(value).digest("hex"))}));
 vi.mock("expo-web-browser",()=>({openAuthSessionAsync:vi.fn(),WebBrowserResultType:{CANCEL:"cancel"}}));
 vi.mock("./directAuth",async importOriginal=>({...(await importOriginal<typeof import('./directAuth')>()),xhrRequest:vi.fn()}));

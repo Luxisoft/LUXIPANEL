@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ View: "View", Platform: { OS: "android" }, StyleSheet: { create: (s: unknown) => s } }));
 vi.mock("react-native-svg", () => ({ default: "svg", G: "g", Rect: "rect", Text: "svg-text" }));
-import { NativeTerminalView } from "./NativeTerminalView";
+import { NativeTerminalView, TerminalScreen } from "./NativeTerminalView";
 import { TerminalEmulator } from "../lib/terminal-emulator";
 let tree: ReactTestRenderer | undefined;
 let emulator: TerminalEmulator | undefined;
@@ -20,4 +20,16 @@ it("places bold Codex text and Unicode at exact VT columns without paragraph tru
   expect(glyphs.find(node => node.props.children === "界")!.props.x).toBe(7.8);
   expect(glyphs.find(node => node.props.children === "e\u0301")!.props.x).toBe(3 * 7.8);
   expect(glyphs.find(node => node.props.children.startsWith("Z"))!.props.x[0]).toBe(4 * 7.8);
+});
+it("repaints with the output, at most once per interval", async () => {
+  vi.useFakeTimers();
+  emulator = new TerminalEmulator(10, 2);
+  const read = vi.spyOn(emulator, "getRenderRows");
+  await act(async () => { tree = create(<TerminalScreen emulator={emulator!} cols={10} rowCount={2} metrics={{ cellWidth: 8, cellHeight: 18, fontSize: 13 }} />); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(50); }); read.mockClear();
+  for (let i = 0; i < 20; i++) emulator.write(String(i % 10));
+  await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+  expect(read).toHaveBeenCalledOnce();
+  expect(tree!.root.findAllByType("svg-text" as any).map(node => node.props.children)).toEqual(["0123456789", "0123456789"]);
+  vi.useRealTimers();
 });

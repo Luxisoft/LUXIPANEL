@@ -1,5 +1,7 @@
+import { useBottomInset } from "../../../hooks/useBottomInset";
+import { DrawerBottomContext, DrawerScroll } from "../../ui/DrawerScroll";
 import React, { useContext, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { NativeModuleContext } from "../../../screens/main/native-module-visibility";
 import { IconAction, useModuleText } from "../../../screens/server/module-kit";
 import { Ti, type TiName } from "../../../features/app/Ti";
@@ -124,7 +126,8 @@ function ProjectForm({ panelId, token, onSaved, onDeleted, onLaunchAgent, api, o
     ...(project ? [{ key: "structure" as const, label: t("Estructura"), icon: "binary-tree" as const }, { key: "agents" as const, label: t("Agentes IA"), icon: "robot" as const }] : []),
   ];
   const muted = { color: tokens.textMuted, fontSize: 12 } as const, page = { padding: 16, paddingBottom: 96, gap: 14 } as const;
-  const footer = tab === "structure" || tab === "agents" ? null : <View style={{ gap: 8, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1, borderColor: tokens.border }}>
+  const bottomInset = useBottomInset();
+  const footer = tab === "structure" || tab === "agents" ? null : <View style={{ gap: 8, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14 + bottomInset, borderTopWidth: 1, borderColor: tokens.border }}>
     {error ? <Text accessibilityRole="alert" style={{ color: tokens.danger, fontSize: 12 }}>{error}</Text> : null}
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
       {project ? <Button variant="danger" label={t("Eliminar")} disabled={busy} onPress={remove} /> : <View />}
@@ -135,8 +138,8 @@ function ProjectForm({ panelId, token, onSaved, onDeleted, onLaunchAgent, api, o
   return <View style={{ flex: 1, minHeight: 0 }}>
     {confirmation}
     <View style={{ flex: 1, minHeight: 0 }}>
-    <SettingsColumns language={language} value={tab} onChange={key => setTab(key as Tab)} sections={sections.map(({ key, label, icon }) => ({ key, label, icon: <Ti name={icon} size={20} color={tokens.textMuted} /> }))}>
-      <SettingsSectionBody active={tab === "general"}><ScrollView contentContainerStyle={page} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+    <DrawerBottomContext.Provider value={footer ? 0 : bottomInset}><SettingsColumns language={language} value={tab} onChange={key => setTab(key as Tab)} sections={sections.map(({ key, label, icon }) => ({ key, label, icon: <Ti name={icon} size={20} color={tokens.textMuted} /> }))}>
+      <SettingsSectionBody active={tab === "general"}><DrawerScroll contentContainerStyle={page} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
         {parent ? <Pressable accessibilityRole="button" accessibilityLabel={t("Abrir proyecto padre: {title}", { title: parent.title })} onPress={() => setNested({ id: parent.id })}
           style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 36, paddingHorizontal: 12, borderWidth: 1, borderColor: tokens.border, borderRadius: 18 }}>
           <Ti name="arrow-up" size={14} color={tokens.textMuted} /><Text numberOfLines={1} style={muted}>{t("Ver información del proyecto: {title}", { title: parent.title })}</Text>
@@ -166,9 +169,9 @@ function ProjectForm({ panelId, token, onSaved, onDeleted, onLaunchAgent, api, o
         <ProjectServers api={api} value={form.servers} saved={project?.servers ?? []} onChange={servers => change({ servers })} />
         {project ? <ProjectHierarchy api={api} project={project} projects={projects} onReload={onReload} onOpen={item => setNested({ id: item.id })} onCreateChild={item => setNested({ parentId: item.id })}
           onRemoved={id => { onDeleted?.(id); if (id === project.id) onClose(); }} /> : null}
-      </ScrollView></SettingsSectionBody>
+      </DrawerScroll></SettingsSectionBody>
 
-      <SettingsSectionBody active={tab === "context"}><ScrollView contentContainerStyle={page} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+      <SettingsSectionBody active={tab === "context"}><DrawerScroll contentContainerStyle={page} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={{ flex: 1, color: tokens.textSecondary, fontSize: 13, fontWeight: "600" }}>{project ? `${t("Contexto")} · ${document?.rel ?? rootDoc}` : t("Instrucciones del proyecto")}</Text>
           {project && module?.openModule ? <Button size="sm" variant="ghost" label={t("Abrir en Obsidian")} disabled={!document || document.needsMigration || form.instructions !== document.content} onPress={() => { onClose(); module.openModule!("obsidian"); }} /> : null}
@@ -186,14 +189,14 @@ function ProjectForm({ panelId, token, onSaved, onDeleted, onLaunchAgent, api, o
           <Text style={{ ...muted, fontSize: 11 }}>{t("Opcional por proyecto. Si lo activas, el asistente anexa un resumen de cada conversación al archivo Decisiones.md del vault. Desactivado por defecto.")}</Text>
         </View>
         <SnippetFilter api={api} category={form.snippetCategory} tags={form.snippetTags} onChange={(snippetCategory, snippetTags) => change({ snippetCategory, snippetTags })} />
-      </ScrollView></SettingsSectionBody>
+      </DrawerScroll></SettingsSectionBody>
 
       <SettingsSectionBody active={tab === "skills"}><ProjectSkills panelId={panelId} token={token} value={form.skills} onChange={skills => change({ skills })} /></SettingsSectionBody>
       {project ? <>
         <SettingsSectionBody active={tab === "structure"}><ProjectStructure api={api} projectId={project.id} /></SettingsSectionBody>
         <SettingsSectionBody active={tab === "agents"}><AgentsModule panelId={panelId} token={token} language={language} t={getMessages(language).assistantSettings} tokens={tokens} projectId={project.id} onLaunchAgent={onLaunchAgent ? agent => onLaunchAgent(agent, project.id) : undefined} /></SettingsSectionBody>
       </> : null}
-    </SettingsColumns>
+    </SettingsColumns></DrawerBottomContext.Provider>
     </View>
     {footer}
     <FolderPicker visible={picking} onClose={() => setPicking(false)} panelId={panelId} token={token} onPick={path => change({ path })}
@@ -292,8 +295,8 @@ function ProjectSkills({ panelId, token, value, onChange }: { panelId: string; t
   const { t, tokens, language } = useModuleText();
   const [skills, setSkills] = useState<AssistantSkill[] | null>(null);
   useEffect(() => { let live = true; void skillsApi.list(panelId, token).then(rows => { if (live) setSkills(rows); }, () => { if (live) setSkills([]); }); return () => { live = false; }; }, [panelId, token]);
-  return <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96, gap: 12 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+  return <DrawerScroll contentContainerStyle={{ padding: 16, paddingBottom: 96, gap: 12 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
     <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{t("Skills activos solo en los chats de este proyecto.")}</Text>
     {skills ? <SkillsPicker skills={skills} value={value} onChange={onChange} tokens={tokens} str={agentsStrings(language)} /> : <ActivityIndicator color={tokens.brand} />}
-  </ScrollView>;
+  </DrawerScroll>;
 }

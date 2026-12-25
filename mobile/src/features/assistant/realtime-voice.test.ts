@@ -3,6 +3,7 @@ const m = vi.hoisted(() => ({
   app: {currentState:"active"}, proxy: vi.fn(), show: vi.fn(), hide: vi.fn(), media: vi.fn(),
   stop: vi.fn(), peerClose: vi.fn(), permissions: vi.fn(), track: {enabled:true,stop:vi.fn()},
 }));
+vi.mock("expo", () => ({ isRunningInExpoGo: () => false }));
 vi.mock("react-native", () => ({AppState:m.app,Platform:{OS:"ios",Version:18},PermissionsAndroid:{}}));
 vi.mock("../../api/client", () => ({luxAssistantProxy:m.proxy}));
 vi.mock("../../lib/store-reset", () => ({registerStoreReset:vi.fn()}));

@@ -1,5 +1,6 @@
+import { DrawerScroll } from "../../ui/DrawerScroll";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { CheckList, useModuleText } from "../../../screens/server/module-kit";
 import { getDirectSessionRevision } from "../../../api/serverApi";
 import { ServerUserError } from "../../../api/serverUserApi";
@@ -93,7 +94,7 @@ export function ProjectAgents({ panelId, token, projectId, projects, roles, modu
       {context?.effectiveAssignment?.sourceProfile ? <NativeProfileUpdate panelId={panelId} token={token} agentId={agent.id} projectId={projectId} locale={language} tokens={tokens} onUpdated={() => agentsEvents.emit()} /> : null}
     </View>;
   };
-  return <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 96, gap: 12 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+  return <DrawerScroll contentContainerStyle={{ padding: 14, paddingBottom: 96, gap: 12 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
     {confirmation}
     <Input draft={false} value={query} onChangeText={setQuery} placeholder={t("Buscar por nombre, descripción, especialidad o tecnología")} accessibilityLabel={t("Buscar por nombre, descripción, especialidad o tecnología")} />
     <View style={{ flexDirection: "row", gap: 8 }}>
@@ -110,7 +111,7 @@ export function ProjectAgents({ panelId, token, projectId, projects, roles, modu
     {!agents ? error ? null : <ActivityIndicator color={tokens.brand} /> : visible.length ? visible.map(card) : <Text style={{ ...muted, textAlign: "center", padding: 24 }}>{t(agents.length ? "No hay perfiles que coincidan con los filtros." : "Todavía no hay perfiles de agentes.")}</Text>}
     {editor && agents ? <AssignmentEditor agent={editor} agents={agents} projects={projects} roles={roles} modules={modules} projectId={projectId} pending={pending} onClose={() => { if (!pending) setEditor(null); }}
       onSave={data => mutate(editor, editor.capabilities?.canUpdateAssignment ? "configure" : "add", data)} /> : null}
-  </ScrollView>;
+  </DrawerScroll>;
 }
 
 /** What this project changes in the agent; the rest keeps the values of its profile. */

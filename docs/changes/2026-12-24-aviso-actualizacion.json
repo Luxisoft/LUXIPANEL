@@ -1,0 +1,6 @@
+{
+  "title": "Aviso de actualización correcto",
+  "changes": [
+    "El panel deja de ofrecer una actualización que ya está instalada cuando se despliega con el instalador del backend."
+  ]
+}

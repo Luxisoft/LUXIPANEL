@@ -1,0 +1,13 @@
+{
+  "title": "Correcciones en la app, la terminal y Mensajes",
+  "changes": [
+    "La terminal ya no repite letras con los teclados predictivos de Android, en la app y en la web.",
+    "La terminal de la app repinta solo las líneas que cambian y el servidor agrupa las ráfagas de salida.",
+    "El cambio entre tema claro y oscuro responde al tocar, en la app y en la web.",
+    "En la app, el campo del chat queda justo encima del teclado en Android.",
+    "Las listas de los paneles laterales ocupan todo el alto y respetan la barra del sistema.",
+    "El menú flotante de Mensajes ya no tapa el botón de enviar.",
+    "En la web móvil, el campo de Mensajes sube con el teclado.",
+    "Las versiones y la comunidad quedan solo en la web: la app se actualiza desde su tienda."
+  ]
+}

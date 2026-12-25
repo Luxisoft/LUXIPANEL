@@ -1,6 +1,7 @@
+import { DrawerScroll } from "../ui/DrawerScroll";
 import { useConfirmation } from "../ui/useConfirmation";
 import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Plus, Server, Trash2 } from "lucide-react-native";
 import { registeredServersApi } from "./agents/agents-api";
 import type { ThemeTokens } from "../../theme/colors";
@@ -129,7 +130,7 @@ export function ServersSubTab({
         <Button size="sm" variant="primary" label={v.register} icon={<Plus size={15} color="#fff" />} onPress={openCreate} />
       </View>
 
-      <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
+      <DrawerScroll style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
         {err ? (
           <View style={[s.card, { backgroundColor: `${tokens.danger}18`, borderColor: tokens.danger, padding: 10 }]}>
             <Text style={[s.cardDesc, { color: tokens.danger }]}>⚠ {err}</Text>
@@ -226,7 +227,7 @@ export function ServersSubTab({
             </View>
           </View>
         ) : null}
-      </ScrollView>
+      </DrawerScroll>
     </View>
   </>;
 }

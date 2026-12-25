@@ -14,6 +14,8 @@ This was a static code review of both sides. I did not run the app or the web, a
 
 ### 1. Workspace shell
 
+> Since 2026-12-24 versions, community and panel updates exist only on the web. The app is updated from Google Play and the App Store, so its version icon, drawer and release card were removed on purpose; do not restore them from the rows below.
+
 **Top bar**
 - [x] [high] Order is server, versions, messages, notifications, search (panel-workspace.css:772-784) -> notifications, messages, versions, server, search (NPW:664-670) -> reorder to match the web.
 - [x] [medium] On a remote server, "Regresar" replaces the server selector (`W/layouts/PanelLayout.astro:310,340-352`) -> the selector stays, and return is only in the modules menu (NPW:965-971) -> show return in that slot and keep the footer entry.

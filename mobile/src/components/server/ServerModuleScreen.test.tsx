@@ -2,6 +2,7 @@ import React, { useContext, useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ width: 390, dismiss: vi.fn(), mounts: vi.fn() }));
+vi.mock("../../hooks/useBottomInset", () => ({ useBottomInset: () => 20 }));
 vi.mock("react-native-gesture-handler", () => ({ GestureHandlerRootView: "GestureRoot", ScrollView: "ScrollView" }));
 vi.mock("react-native", () => ({ Easing: { in: (fn: unknown) => fn, out: (fn: unknown) => fn, cubic: "cubic", quad: "quad" }, AccessibilityInfo: { isReduceMotionEnabled: async () => false, addEventListener: () => ({ remove() {} }) }, Animated:{View:"AnimatedView",Value:class{interpolate(v:unknown){return v;}},timing:()=>({start:(cb:any)=>cb?.({finished:true}),stop(){}})},Platform:{OS:"android"},KeyboardAvoidingView:"KAV", View: "View", Text: "Text", Pressable: "Pressable", ScrollView: "ScrollView", RefreshControl: "RefreshControl", ActivityIndicator: "Spinner", Modal: "Modal", Keyboard: { dismiss: mocks.dismiss }, StyleSheet: { create: (s: unknown) => s, absoluteFill: {} }, useWindowDimensions: () => ({ width: mocks.width, height: 844 }) }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 20 }) }));
@@ -136,4 +137,11 @@ it("opens module settings from the last entry of the menu, even with a single vi
  await act(async()=>{expect(dismissNativeModuleDialog("box:backups")).toBe(true);});
  expect(close).not.toHaveBeenCalled();
  expect(dismissNativeModuleDialog("box:backups")).toBe(false);
+});
+
+it("drops the floating menu while a conversation has its own controls below, but keeps the side column", async () => {
+  const screen = (hidden: boolean) => <ServerModuleScreen fill hideNav={hidden} title="Mensajes" onBack={() => {}} settingsPages={[{ key: "chat", label: "Mensajería", content: <React.Fragment /> }]}><React.Fragment /></ServerModuleScreen>;
+  const menu = () => tree.root.findAllByProps({ testID: "drawer-nav-toggle" }).length;
+  await act(async () => { tree = create(screen(false)); }); expect(menu()).toBeGreaterThan(0);
+  await act(async () => tree.update(screen(true))); expect(menu()).toBe(0);
 });

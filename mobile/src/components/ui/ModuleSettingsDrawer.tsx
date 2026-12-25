@@ -5,9 +5,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Settings2, X } from "lucide-react-native";
 import { NativeModuleContext, ScopedNativeModal } from "../../screens/main/native-module-context";
 import { cancelActiveInlineEdit } from "../../lib/inline-edit-back";
+import { useBottomInset } from "../../hooks/useBottomInset";
 import { useTheme } from "../../hooks/useTheme";
 import { getThemeTokens } from "../../theme/colors";
 import { getMessages } from "../../i18n";
+import { DrawerBottomContext, useDrawerBottom } from "./DrawerScroll";
 import { DRAWER_NAV_CLEARANCE, DrawerNav, type DrawerNavItem } from "./DrawerNav";
 import { ModuleActionsContext } from "../server/module-actions";
 import { PanelText as Text } from "./PanelText";
@@ -21,6 +23,7 @@ export function ModuleSettingsDrawer({ visible, onClose, title, language, childr
   const context = useContext(NativeModuleContext);
   const tokens = getThemeTokens(useTheme().theme === "dark");
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const { width } = useWindowDimensions();
   const form = variant === "form";
   const drawerWidth = width <= 1024 ? width : Math.min(width * 0.6, form ? 640 : 960);
@@ -55,7 +58,9 @@ export function ModuleSettingsDrawer({ visible, onClose, title, language, childr
   const close = () => { Keyboard.dismiss(); onClose(); };
   if (!visited && !visible) return null;
   return <ScopedNativeModal visible={visible || present} interactive={visible} exitAnimation={exitAnimation} transparent animationType="none" onRequestClose={() => { if (!cancelActiveInlineEdit()) close(); }}>
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : "height"}
+      // The view starts below the status bar; the keyboard is measured from the top of the screen.
+      keyboardVerticalOffset={context?.insideWorkspace ? insets.top : 0}>
       <View style={styles.overlay} testID={form ? "module-form-drawer" : "module-settings-drawer"}>
         <Pressable testID={form ? "module-form-backdrop" : undefined} accessible={!form} accessibilityLabel={form ? undefined : getMessages(language).common.close} onPress={form ? undefined : close} style={StyleSheet.absoluteFill}>
           <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: tokens.bgOverlay, opacity: progress }]} />
@@ -63,7 +68,6 @@ export function ModuleSettingsDrawer({ visible, onClose, title, language, childr
         <Animated.View testID={form ? "module-form-sheet" : undefined} style={[styles.sheet, {
           width: drawerWidth, backgroundColor: tokens.bgCardSolid, borderLeftColor: tokens.border,
           paddingTop: context?.insideWorkspace ? 0 : insets.top,
-          paddingBottom: insets.bottom,
           transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [drawerWidth, 0] }) }],
         }]}>
           <View style={[styles.header, { borderColor: tokens.border }]}>
@@ -75,8 +79,8 @@ export function ModuleSettingsDrawer({ visible, onClose, title, language, childr
             </Pressable>
           </View>
           <NativeModuleContext.Provider value={context ? { ...context, visible: context.visible && visible } : null}>
-            <ModuleActionsContext.Provider value={null}><View style={styles.fill}>{children}</View></ModuleActionsContext.Provider>
-            {footer ? <View testID={form ? "module-form-footer" : undefined} style={[styles.footer, { borderTopColor: tokens.border }]}>{footer}</View> : null}
+            <ModuleActionsContext.Provider value={null}><DrawerBottomContext.Provider value={footer ? 0 : bottomInset}><View style={styles.fill}>{children}</View></DrawerBottomContext.Provider></ModuleActionsContext.Provider>
+            {footer ? <View testID={form ? "module-form-footer" : undefined} style={[styles.footer, { borderTopColor: tokens.border, paddingBottom: 14 + bottomInset }]}>{footer}</View> : null}
           </NativeModuleContext.Provider>
         </Animated.View>
       </View>
@@ -90,10 +94,13 @@ export function SettingsColumns({ sections, value, onChange, children, language 
   sections: SettingsSection[]; value: string; onChange: (key: string) => void; children: React.ReactNode; language: string;
 }) {
   const compact = useWindowDimensions().width <= 1024;
+  const bottom = useDrawerBottom();
   const nav = <DrawerNav label={nativeText("Secciones de configuración", undefined, language)} items={sections} value={value} onChange={onChange} />;
   return <View testID="module-settings-columns" style={styles.columns}>
     {compact ? null : nav}
-    <View testID="module-settings-content" style={[styles.content, compact && sections.length > 1 && { paddingBottom: DRAWER_NAV_CLEARANCE }]}>{children}</View>
+    <View testID="module-settings-content" style={styles.content}>
+      <DrawerBottomContext.Provider value={bottom + (compact && sections.length > 1 ? DRAWER_NAV_CLEARANCE : 0)}>{children}</DrawerBottomContext.Provider>
+    </View>
     {compact ? nav : null}
   </View>;
 }

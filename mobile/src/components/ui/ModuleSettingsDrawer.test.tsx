@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ width: 390, dismiss: vi.fn(), cancel: vi.fn(()
 vi.mock("react-native-gesture-handler", () => ({ GestureHandlerRootView: "GestureRoot", ScrollView: "ScrollView" }));
 vi.mock("react-native", () => ({ Easing: { in: (fn: unknown) => fn, out: (fn: unknown) => fn, cubic: "cubic", quad: "quad" }, AccessibilityInfo: { isReduceMotionEnabled: async () => mocks.reduced, addEventListener: () => ({ remove() {} }) },
   View: "View", Text: "Text", TextInput: "Input", ScrollView: "ScrollView", Pressable: "Pressable", Modal: "NativeModal", KeyboardAvoidingView: "KAV",
-  Keyboard: { dismiss: mocks.dismiss }, Platform: { OS: "android" }, useWindowDimensions: () => ({ width: mocks.width, height: 844 }),
+  Keyboard: { dismiss: mocks.dismiss, addListener: () => ({ remove() {} }) }, Platform: { OS: "android" }, useWindowDimensions: () => ({ width: mocks.width, height: 844 }),
   StyleSheet: { create: (s: unknown) => s, absoluteFill: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } },
   Animated: { View: "AnimatedView", Value: class { interpolate(config: unknown) { return config; } }, timing: (_value: unknown, options: {toValue: number; duration: number}) => {
     let callback: any;
@@ -22,6 +22,7 @@ vi.mock("../../theme/colors", () => ({ getThemeTokens: () => ({ bgCardSolid: "#2
 vi.mock("../../i18n", () => ({ getMessages: () => ({ common: { close: "Cerrar" } }) }));
 vi.mock("../../lib/session-state", () => ({ loadSessionState: () => ({ language: "es" }) }));
 vi.mock("../../lib/inline-edit-back", () => ({ cancelActiveInlineEdit: mocks.cancel }));
+import { DrawerScroll } from "./DrawerScroll";
 import { FormDrawer } from "./FormDrawer";
 import { ModuleSettingsDrawer, SettingsColumns, SettingsSectionBody } from "./ModuleSettingsDrawer";
 import { NativeModuleContext, ScopedNativeModal, dismissNativeModuleDialog } from "../../screens/main/native-module-context";
@@ -41,8 +42,8 @@ it("gives settings the full width on phones and opens the sections from a floati
   const render = () => <NativeModuleContext.Provider value={context}><ModuleSettingsDrawer visible onClose={() => {}} title="Configuración" language="es"><SettingsColumns language="es" value="general" onChange={change} sections={[{ key: "general", label: "General", icon: <React.Fragment /> }, { key: "cache", label: "Caché", icon: <React.Fragment /> }]}><Draft /></SettingsColumns></ModuleSettingsDrawer></NativeModuleContext.Provider>;
   await act(async () => { tree = create(render()); });
   const sheet = tree.root.findAllByType("AnimatedView" as any).find(node => node.props.style?.some?.((s: any) => s?.height === "100%"))!;
-  expect(sheet.props.style).toContainEqual(expect.objectContaining({ width: 390, paddingTop: 0, paddingBottom: 20 }));
-  expect(tree.root.findByProps({ testID: "module-settings-content" }).props.style).toContainEqual(expect.objectContaining({ minWidth: 0 }));
+  expect(sheet.props.style).toContainEqual(expect.objectContaining({ width: 390, paddingTop: 0 }));
+  expect(tree.root.findByProps({ testID: "module-settings-content" }).props.style).toMatchObject({ minWidth: 0 });
   expect(tree.root.findAllByProps({ testID: "drawer-nav-column" })).toHaveLength(0);
   await act(async () => tree.root.findAllByType("Pressable" as any).find(node => node.props.testID === "drawer-nav-toggle")!.props.onPress());
   await act(async () => tree.root.findAllByType("Pressable" as any).find(node => node.props.accessibilityLabel === "Caché")!.props.onPress());
@@ -88,7 +89,10 @@ it.each([390, 768, 1440])("opens forms in a full-height right drawer at width %s
   expect(tree.root.findAllByProps({testID:"module-settings-drawer"})).toHaveLength(0);
   const sheet = tree.root.findByProps({testID:"module-form-sheet"});
   expect(sheet.props.style).toContainEqual(expect.objectContaining({height:"100%"}));
-  expect(sheet.props.style).toContainEqual(expect.objectContaining({width:width <= 1024 ? width : 640,paddingBottom:20}));
+  expect(sheet.props.style).toContainEqual(expect.objectContaining({width:width <= 1024 ? width : 640}));
+  expect(sheet.props.style.some((style: any) => style?.paddingBottom)).toBe(false);
+  // The drawer reaches the edge; only its buttons stay above the system bar.
+  expect(tree.root.findByProps({testID:"module-form-footer"}).props.style).toContainEqual(expect.objectContaining({paddingBottom:34}));
   expect(tree.root.findByProps({testID:"module-form-backdrop"}).props.onPress).toBeUndefined();
   expect(tree.root.findByProps({testID:"module-form-content"}).findAllByType("save-action" as any)).toHaveLength(0);
   expect(tree.root.findByProps({testID:"module-form-footer"}).findAllByType("save-action" as any)).toHaveLength(1);
@@ -185,4 +189,15 @@ it("removes retained layers immediately when reduced motion is enabled", async (
   await act(async () => { tree = create(render(true)); });
   await act(async () => tree.update(render(false)));
   expect(layers()).toHaveLength(0);
+});
+
+it("lets the lists of a drawer reach its bottom edge, with room for the menu after the last row", async () => {
+  const render = (sections: number) => <NativeModuleContext.Provider value={context}><ModuleSettingsDrawer visible onClose={() => {}} title="Ajustes" language="es">
+    <SettingsColumns language="es" value="0" onChange={() => {}} sections={Array.from({ length: sections }, (_, index) => ({ key: String(index), label: String(index) }))}><DrawerScroll contentContainerStyle={{ padding: 14 }} /></SettingsColumns>
+  </ModuleSettingsDrawer></NativeModuleContext.Provider>;
+  const list = () => tree.root.findAllByType("ScrollView" as any).find(node => node.props.contentContainerStyle?.[0]?.padding === 14)!;
+  await act(async () => { tree = create(render(1)); });
+  expect(list().props.contentContainerStyle).toContainEqual({ paddingBottom: 36 });
+  await act(async () => tree.update(render(2)));
+  expect(list().props.contentContainerStyle).toContainEqual({ paddingBottom: 116 });
 });

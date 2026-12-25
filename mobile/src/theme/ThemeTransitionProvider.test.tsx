@@ -2,7 +2,7 @@ import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
-  capture: vi.fn(), dispose: vi.fn(), save: vi.fn(async () => {}), timing: vi.fn(), mounts: 0, unmounts: 0,
+  hold: false, held: undefined as undefined | (() => void), save: vi.fn(async () => {}), timing: vi.fn(), mounts: 0, unmounts: 0,
 }));
 vi.mock("react-native", () => ({
   View: "View", StyleSheet: { create: (s: unknown) => s, absoluteFill: {} },
@@ -10,24 +10,20 @@ vi.mock("react-native", () => ({
   AccessibilityInfo: { isReduceMotionEnabled: async () => false, addEventListener: () => ({ remove() {} }) },
   useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
-vi.mock("@shopify/react-native-skia", () => ({
-  Canvas: "Canvas", Group: "Group", Image: "Bitmap", makeImageFromView: mocks.capture,
-  Skia: { Path: { Circle: () => ({}) } },
-}));
 vi.mock("react-native-reanimated", () => ({
-  useSharedValue: (value: unknown) => React.useRef({ value }).current,
-  useDerivedValue: (fn: () => unknown) => ({ value: fn() }), cancelAnimation: () => {},
-  Easing: { bezier: () => "ease-in" }, runOnJS: (fn: unknown) => fn,
-  withTiming: (value: number, options: unknown, callback: () => void) => { mocks.timing(value, options); callback(); return value; },
+  default: { View: "AnimatedView" }, useSharedValue: (value: unknown) => React.useRef({ value }).current,
+  useAnimatedStyle: (fn: () => unknown) => fn(), cancelAnimation: () => {},
+  Easing: { out: () => "out", quad: "quad" }, runOnJS: (fn: unknown) => fn,
+  withTiming: (value: number, options: unknown, callback: () => void) => { mocks.timing(value, options); if (mocks.hold) mocks.held = callback; else callback(); return value; },
 }));
+vi.mock("./colors", () => ({ getThemeTokens: (dark: boolean) => ({ bgPrimary: dark ? "#111" : "#fff" }) }));
 vi.mock("./panel-palette", () => ({ subscribeActivePalette: () => () => {} }));
 vi.mock("../lib/session-state", () => ({
   loadSessionState: () => ({ isDark: false }), hydrateSessionState: async () => ({ isDark: false }), saveSessionState: mocks.save,
 }));
 let tree: ReactTestRenderer | undefined;
 beforeEach(() => {
-  vi.resetModules(); mocks.capture.mockReset(); mocks.dispose.mockClear(); mocks.save.mockClear(); mocks.timing.mockClear(); mocks.mounts = 0; mocks.unmounts = 0;
-  mocks.capture.mockResolvedValue({ dispose: mocks.dispose });
+  vi.resetModules(); mocks.hold = false; mocks.held = undefined; mocks.save.mockClear(); mocks.timing.mockClear(); mocks.mounts = 0; mocks.unmounts = 0;
   vi.stubGlobal("requestAnimationFrame", (fn: () => void) => { queueMicrotask(fn); return 1; });
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 });
@@ -44,23 +40,25 @@ async function mount(scope = "a") {
   await act(async () => { tree = create(content(scope), { createNodeMock: () => ({ measureInWindow: (fn: Function) => fn(10, 20, 380, 760) }) }); });
   return { content, form: () => tree!.root.findByType("Form" as any) };
 }
-it("reveals the new theme from the measured control without remounting or clearing the live form", async () => {
-  const s = await mount(); await act(async () => s.form().props.toggle());
+const cover = () => tree!.root.findAllByProps({ testID: "theme-cover" });
+it("grows the new background from the button without remounting or clearing the live form", async () => {
+  mocks.hold = true;
+  const s = await mount(); await act(async () => tree!.root.findAllByType("View" as any)[0]!.props.onLayout());
+  await act(async () => s.form().props.toggle());
+  const circle = tree!.root.findByType("AnimatedView" as any).props.style[0], radius = Math.hypot(310, 724);
+  expect(circle).toMatchObject({ backgroundColor: "#111", left: 310 - radius, top: 36 - radius, width: radius * 2 });
+  expect(mocks.timing).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 220 }));
+  expect(s.form().props.theme).toBe("light");
+  mocks.hold = false; await act(async () => mocks.held!());
   expect(s.form().props.theme).toBe("dark"); expect(s.form().props.value).toBe("draft-secret");
   expect(mocks.mounts).toBe(1); expect(mocks.unmounts).toBe(0); expect(mocks.save).toHaveBeenCalledOnce();
-  expect(mocks.timing).toHaveBeenCalledWith(Math.hypot(310, 724), expect.objectContaining({ duration: 380 }));
-  expect(mocks.dispose).toHaveBeenCalledOnce(); expect(tree!.root.findAllByType("Canvas" as any)).toHaveLength(0);
+  await act(async () => { await new Promise(resolve => setTimeout(resolve)); });
+  expect(mocks.timing).toHaveBeenLastCalledWith(0, expect.objectContaining({ duration: 160 })); expect(cover()).toHaveLength(0);
 });
-it("does not apply a late capture after changing the active scope", async () => {
-  let resolve!: (image: unknown) => void;
-  mocks.capture.mockImplementation(() => new Promise(r => { resolve = r; }));
+it("does not change the theme late after changing the active scope", async () => {
+  mocks.hold = true;
   const s = await mount(); await act(async () => s.form().props.toggle());
   await act(async () => tree!.update(s.content("b")));
-  await act(async () => resolve({ dispose: mocks.dispose }));
-  expect(s.form().props.theme).toBe("light"); expect(mocks.save).not.toHaveBeenCalled(); expect(mocks.dispose).toHaveBeenCalledOnce();
-});
-it("still changes the theme when the native surface cannot be captured", async () => {
-  mocks.capture.mockRejectedValue(new Error("Surface unavailable"));
-  const s = await mount(); await act(async () => s.form().props.toggle());
-  expect(s.form().props.theme).toBe("dark"); expect(mocks.save).toHaveBeenCalledOnce(); expect(s.form().props.value).toBe("draft-secret");
+  await act(async () => mocks.held!());
+  expect(s.form().props.theme).toBe("light"); expect(mocks.save).not.toHaveBeenCalled(); expect(cover()).toHaveLength(0);
 });

@@ -1,3 +1,4 @@
+import { DrawerScroll } from "../ui/DrawerScroll";
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import {
@@ -147,7 +148,7 @@ export function ModulesSubTab({
   return (
     <View style={s.root}>
       {providerBar}
-      <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
+      <DrawerScroll style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
         <Text style={[s.cardDesc, { color: tokens.textMuted }]}>
           {selectedProvider ? fmt(m.providerHint, { provider: PROVIDER_META[selectedProvider]?.label ?? selectedProvider }) : m.generalHint}
         </Text>
@@ -218,7 +219,7 @@ export function ModulesSubTab({
             </View>
           );
         })}
-      </ScrollView>
+      </DrawerScroll>
     </View>
   );
 }

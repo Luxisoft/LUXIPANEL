@@ -1,5 +1,6 @@
+import { DrawerScroll } from "./ui/DrawerScroll";
 import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import { QrCode } from "lucide-react-native";
 import { answerQrLogin, inspectQrLogin, readLoginQr, type QrLoginError, type QrLoginRequest } from "../api/qrLogin";
@@ -93,7 +94,7 @@ export function QrLoginScanner({ visible, onClose, panelId, token, language }: {
     return <Suspense fallback={<ActivityIndicator color={colors.brand} />}><QrCamera onScanned={(data) => void scanned(data)} t={t} /></Suspense>;
   };
   return <ModuleSettingsDrawer visible={visible} onClose={onClose} title={t("Escanear QR para entrar en PC")} language={language} headerIcon={<QrCode size={20} color={colors.brand} />}>
-    {visible ? <ScrollView contentContainerStyle={styles.body}>{body()}</ScrollView> : null}
+    {visible ? <DrawerScroll contentContainerStyle={styles.body}>{body()}</DrawerScroll> : null}
   </ModuleSettingsDrawer>;
 }
 

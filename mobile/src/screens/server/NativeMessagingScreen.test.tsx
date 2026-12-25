@@ -2,6 +2,7 @@ import React from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ api: {} as Record<string, any>, user: vi.fn(), pick: vi.fn(), call: vi.fn(), share: vi.fn(), back: null as null | (() => void) }));
+vi.mock("../../hooks/useBottomInset", () => ({ useBottomInset: () => 0 }));
 vi.mock("react-native", () => ({ View: "View", Text: "Text", TextInput: "TextInput", ScrollView: "ScrollView", Image: "Image", Pressable: "Pressable", ActivityIndicator: "Spinner" }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock("lucide-react-native", () => ({ ArrowLeft: "Icon", ChevronDown: "Icon", ChevronLeft: "Icon", ChevronRight: "Icon", Download: "Icon", FileText: "Icon", Images: "Icon", MessageCircle: "Icon", MessageCircleOff: "Icon", MessageCirclePlus: "Icon", MessagesSquare: "Icon", Paperclip: "Icon", Pencil: "Icon", Phone: "Icon", PhoneCall: "Icon", PhoneOff: "Icon", SendHorizontal: "Icon", Trash2: "Icon", User: "Icon", UsersRound: "Icon", X: "Icon" }));

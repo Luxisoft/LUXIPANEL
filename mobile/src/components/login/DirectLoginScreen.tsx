@@ -68,8 +68,9 @@ export function DirectLoginScreen(p: DirectLoginProps) {
         <View style={[styles.header, { flexDirection: row }]}>
           <LoginLogo layout={p.layout} baseUrl={p.profile?.baseUrl} />
           <View style={{ flexDirection: row, alignItems: "center", gap: 8 }}>
-            {iconButton(p.config && p.connection.profiles.length ? c.close : c.configure,
-              p.config && p.connection.profiles.length ? <X size={19} color={colors.textSecondary} /> : <Settings size={19} color={colors.textSecondary} />, p.onConfigure)}
+            {/* Without saved servers the form is already open: there is nothing to go back to. */}
+            {p.config && !p.connection.profiles.length ? null : iconButton(p.config ? c.close : c.configure,
+              p.config ? <X size={19} color={colors.textSecondary} /> : <Settings size={19} color={colors.textSecondary} />, p.onConfigure)}
             <ThemeIconButton theme={p.theme} label={c.theme} onToggle={p.onTheme} />
             <Pressable accessibilityRole="button" accessibilityLabel={t.languageLabel} onPress={p.onLanguage}
               style={({ pressed }) => [styles.language, { backgroundColor: colors.bgCardSolid, borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>

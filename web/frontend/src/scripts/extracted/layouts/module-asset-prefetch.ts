@@ -29,7 +29,7 @@ const ASSETS: Record<string, readonly string[]> = {
   "server-alerts": [page("server-alerts", "20261222-table-menu")],
   settings: [page("settings", "20261224-credential-links")],
   terminal: [
-    "/scripts/extracted/components/floating-terminal/floating-terminal.js?v=20261015-tmux-scroll",
+    "/scripts/extracted/components/floating-terminal/floating-terminal.js?v=20261224-app-fixes",
     "/scripts/extracted/components/floating-terminal/floating-terminal.css?v=20261014-header-scroll",
   ],
   users: [page("users", "20261222-hosting-plans")],

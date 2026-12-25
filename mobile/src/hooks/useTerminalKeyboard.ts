@@ -6,7 +6,7 @@ import { terminalKeyboardOverlap } from "../lib/terminal-layout";
 
 /** Anchor the accessory bar to the visible keyboard without relying on the
  * keyboard mode of the installed development client or subtracting IME twice. */
-export function useTerminalKeyboard(screenTopInset = 0) {
+export function useTerminalKeyboard(enabled = true) {
   const surfaceRef = useRef<ViewInstance>(null);
   const [frame, setFrame] = useState<number | null>(() => Keyboard.metrics?.()?.screenY ?? null);
   const [overlap, setOverlap] = useState(0);
@@ -15,17 +15,17 @@ export function useTerminalKeyboard(screenTopInset = 0) {
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(() => {
       raf.current = null;
-      surfaceRef.current?.measureInWindow((_x, y, _width, height) => {
-        // Android's measureInWindow subtracts the visible window's top inset
-        // (ReactSurfaceView/RootViewUtil); Keyboard.screenY is a screen value
-        // (ReactRootView). Restore that inset before comparing the frames.
-        const screenY = y + (Platform.OS === "android" ? screenTopInset : 0);
-        setOverlap(terminalKeyboardOverlap({ y: screenY, height }, frame));
-      });
+      const apply = (y: number, height: number) => setOverlap(terminalKeyboardOverlap({ y, height }, frame));
+      // The app draws edge to edge, so on Android the root view starts at the top
+      // of the screen, like Keyboard.screenY. measureInWindow may or may not
+      // subtract the status bar depending on the Android version.
+      if (Platform.OS === "android") surfaceRef.current?.measure((_x, _y, _width, height, _pageX, pageY) => apply(pageY, height));
+      else surfaceRef.current?.measureInWindow((_x, y, _width, height) => apply(y, height));
     });
-  }, [frame, screenTopInset]);
+  }, [frame]);
 
   useEffect(() => {
+    if (!enabled) { setFrame(null); setOverlap(0); return; }
     const change = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillChangeFrame" : "keyboardDidShow", event => {
       setFrame(event.endCoordinates.height > 0 ? event.endCoordinates.screenY : null);
     });
@@ -34,7 +34,7 @@ export function useTerminalKeyboard(screenTopInset = 0) {
       setOverlap(0);
     });
     return () => { change.remove(); hide.remove(); };
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     measure();

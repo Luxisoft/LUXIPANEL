@@ -143,7 +143,7 @@ export function NativeTerminalScreen({ panelId, token, onBack }: {
               onSelect={(id) => { setSelected(id); closePane(); }} onClose={close}
               onRename={(id, name) => setConsoles((old) => old.map((row) => row.id === id ? { ...row, name: name.trim() || row.name } : row))}
             />}
-            {pane === "consolas" && <View style={[styles.footer, { borderColor: tokens.border }]}>
+            {pane === "consolas" && <View style={[styles.footer, { borderColor: tokens.border, paddingBottom: 12 + insets.bottom }]}>
               <View style={styles.footerRow}>
                 <Pressable accessibilityRole="button" accessibilityLabel={es ? nativeText("Nueva terminal") : nativeText("New terminal")} onPress={add} style={[styles.newButton, { backgroundColor: tokens.bgSecondary, borderColor: tokens.border }]}>
                   <Plus size={18} color={tokens.textPrimary} /><Text style={{ color: tokens.textPrimary, fontWeight: "600", fontSize: 12 }}>{es ? nativeText("Nueva terminal") : nativeText("New terminal")}</Text>

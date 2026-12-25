@@ -79,7 +79,7 @@ import { DIALOG_CHROME } from "@/lib/ui-classes";
 
 <script type="module" define:vars={{ backendPort }}>
   window.__BACKEND_PORT__ = backendPort;
-  const terminalScript = "/scripts/extracted/components/floating-terminal/floating-terminal.js?v=20261015-tmux-scroll";
+  const terminalScript = "/scripts/extracted/components/floating-terminal/floating-terminal.js?v=20261224-app-fixes";
   let terminalLoad;
   const ensureTerminalScript = () => {
     if (!terminalLoad) terminalLoad = import(terminalScript).catch((error) => {

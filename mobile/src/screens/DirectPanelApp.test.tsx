@@ -108,7 +108,9 @@ it('opens connection fields directly on first launch without a connection modal'
  expect(tree.root.findByProps({testID:'login-connection-form'})).toBeDefined();
  expect(tree.root.findByProps({accessibilityLabel:'Dominio del servidor'}).props.placeholder).toBe('panel.example.com');
  expect(tree.root.findAllByType('Modal' as any).filter(node=>node.props.visible)).toHaveLength(0);
- await act(async()=>input('Dominio del servidor','draft.example'));await act(async()=>press('Configurar conexión'));
+ await act(async()=>input('Dominio del servidor','draft.example'));
+ // The form is already open and there is no login to go back to.
+ expect(tree.root.findAllByProps({accessibilityLabel:'Configurar conexión'})).toHaveLength(0);
  expect(tree.root.findByProps({accessibilityLabel:'Dominio del servidor'}).props.value).toBe('draft.example');
  expect(mocks.login).not.toHaveBeenCalled();
 });

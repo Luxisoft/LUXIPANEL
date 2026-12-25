@@ -3,7 +3,6 @@ import {
   Alert,
   Pressable,
   RefreshControl,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -13,6 +12,7 @@ import { styles } from "./DataTableSettingsModal.styles";
 import { usePullRefresh } from "../hooks/usePullRefresh";
 import { Check, Copy, Plus, RefreshCw, Trash2, KeyRound, Folder, Plug, KeySquare } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
+import { DrawerScroll } from "./ui/DrawerScroll";
 import { SettingsColumns } from "./ui/ModuleSettingsDrawer";
 import { useInlineEditCancel } from "../hooks/useInlineEditCancel";
 import { Button } from "./ui/Button";
@@ -538,7 +538,7 @@ export function SettingsPanels({
         </View>
       ) : null}
 
-      <ScrollView
+      <DrawerScroll
         style={presentation === "drawer" ? styles.drawerScroll : { maxHeight: 460 }}
         contentContainerStyle={[styles.body, presentation === "drawer" && styles.bodyDrawer]}
         nestedScrollEnabled
@@ -651,7 +651,7 @@ export function SettingsPanels({
             </View>
           </>
         ) : null}
-      </ScrollView>
+      </DrawerScroll>
 
       {/* Botón FIJO en la parte inferior del tab: despliega el drawer central de
           formularios (FormSheet) con el registro del tab activo. */}

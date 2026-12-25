@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+vi.mock("expo", () => ({ isRunningInExpoGo: () => false }));
 vi.mock("expo-web-browser",()=>({openAuthSessionAsync:vi.fn()}));
 import { verifyNativeCallback } from "./nativeBrowserAuth";
 import { normalizePanelProfileUrl } from "./directAuth";

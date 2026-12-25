@@ -2,7 +2,7 @@
 // Copyright (C) 2026 LUXISOFT
 import React, { useEffect, useRef } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomInset } from "../../../hooks/useBottomInset";
 import { ArrowLeft, FileText, Images, Paperclip, Pencil, Phone, PhoneOff, SendHorizontal, Trash2, X } from "lucide-react-native";
 import type { Attachment, CallView, Conversation, Message } from "../../../api/serverUserApi";
 import { MarkdownView } from "../../../components/MarkdownView";
@@ -25,7 +25,7 @@ export function MessageThread({ serverId, conversation, messages, me, loading, b
   onOlder: () => void; onBack: () => void; onCall: () => void; onFiles: () => void; onEdit: (message: Message) => void; onDelete: (message: Message) => void;
   onTranscript: (message: Message) => void; onOpenFile: (file: Attachment) => void; tokens: ThemeTokens; language: string;
 }) {
-  const t = serverUserText(language), insets = useSafeAreaInsets();
+  const t = serverUserText(language), bottomInset = useBottomInset();
   const scroll = useRef<ScrollViewInstance>(null), stick = useRef(true);
   const last = messages.at(-1)?.id;
   // A new message brings the end into view; older pages keep the reading position.
@@ -83,7 +83,7 @@ export function MessageThread({ serverId, conversation, messages, me, loading, b
         </View>;
       })}
     </ScrollView>
-    <View testID="message-composer" style={{ gap: 8, padding: 10, paddingBottom: Math.max(10, insets.bottom), borderTopWidth: 1, borderTopColor: tokens.border, backgroundColor: tokens.bgPrimary }}>
+    <View testID="message-composer" style={{ gap: 8, padding: 10, paddingBottom: Math.max(10, bottomInset), borderTopWidth: 1, borderTopColor: tokens.border, backgroundColor: tokens.bgPrimary }}>
       {pending.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>{pending.map((file, index) => <Pressable key={index} accessibilityRole="button" accessibilityLabel={`${t("chat.delete")}: ${file.name}`} onPress={() => onRemovePending(index)} style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 36, maxWidth: 220, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: tokens.border }}><Text numberOfLines={1} style={{ flexShrink: 1, color: tokens.textSecondary, fontSize: 12 }}>{file.name}</Text><X size={14} color={tokens.textMuted} /></Pressable>)}</ScrollView> : null}
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
         <IconButton variant="ghost" size={42} style={{ borderWidth: 1, borderColor: tokens.border }} icon={<Paperclip size={20} color={tokens.textSecondary} />} accessibilityLabel={t("chat.attach")} onPress={onAttach} />

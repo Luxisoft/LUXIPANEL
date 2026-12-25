@@ -3,6 +3,7 @@ import { FormSubmissionContext } from "../server/form-submission-context";
 import { StyleSheet, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { loadSessionState } from "../../lib/session-state";
+import { useDrawerBottom } from "./DrawerScroll";
 import { ModuleSettingsDrawer } from "./ModuleSettingsDrawer";
 
 type FormDrawerProps = {
@@ -22,11 +23,16 @@ export function FormDrawer({ visible, onClose, title = "", language = loadSessio
   const pending = useRef(false);
   const submission = useMemo(() => ({setPending:(value:boolean) => { pending.current = value; }}), []);
   return <FormSubmissionContext.Provider value={submission}><ModuleSettingsDrawer variant="form" visible={visible} onClose={() => { if (!pending.current) onClose(); }} title={title} language={language} footer={footer}>
-    {scrollable ? <ScrollView testID="module-form-content" style={styles.fill} contentContainerStyle={styles.content}
-      nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-      {children}
-    </ScrollView> : <View testID="module-form-content" style={styles.fill}>{children}</View>}
+    <FormDrawerBody scrollable={scrollable}>{children}</FormDrawerBody>
   </ModuleSettingsDrawer></FormSubmissionContext.Provider>;
+}
+
+function FormDrawerBody({ scrollable, children }: { scrollable: boolean; children: React.ReactNode }) {
+  const bottom = useDrawerBottom();
+  return scrollable ? <ScrollView testID="module-form-content" style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: 16 + bottom }]}
+    nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+    {children}
+  </ScrollView> : <View testID="module-form-content" style={[styles.fill, { paddingBottom: bottom }]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
