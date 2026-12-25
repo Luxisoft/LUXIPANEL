@@ -1,0 +1,6 @@
+{
+  "title": "Pantalla de arranque de la app",
+  "changes": [
+    "La app instalada muestra el logo de LUXIPANEL al abrir y ya no pide el permiso de reproducción en segundo plano."
+  ]
+}
