@@ -1,7 +1,9 @@
 import {checkSource,verify,policy} from './check-backend-release.mjs';
 import {execFileSync} from 'node:child_process';
+import {resolve} from 'node:path';
 import {cpSync,renameSync,existsSync,readFileSync} from 'node:fs';
 import {probeRelease} from './release-probe.mjs';
+import {recordInstallation} from './record-installation.mjs';
 const source=checkSource();const built=verify('dist');
 if(source.commit!==built.commit)throw Error('release_commit_mismatch');
 // Official redeploy never writes a build into live dist. Lock is held by npm redeploy.
@@ -15,4 +17,6 @@ const restart=()=>execFileSync('node',[runtime+'/scripts/on-demand/restart-app.m
 let swapped=false;
 try{renameSync(runtime+'/dist',previous);renameSync(next,runtime+'/dist');swapped=true;restart();verify(runtime+'/dist');await probeRelease({expectedVersion});}
 catch(error){if(existsSync(previous)){if(existsSync(runtime+'/dist'))renameSync(runtime+'/dist',next+'.failed');renameSync(previous,runtime+'/dist');restart();}throw error;}
+// The release is already live: failing to record it must not undo it.
+try{recordInstallation(resolve(runtime,'../..'),source);}catch(error){console.error('installation_record_failed',error.message);}
 console.log(JSON.stringify({commit:source.commit,artifactHash:built.artifactHash,backup:previous}));
