@@ -1,3 +1,4 @@
+import { createOutputBatcher } from "./output-batcher.js";
 import { verifyWsAuthorization } from "../../../shared/websocket/live-auth.js";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
@@ -638,14 +639,16 @@ export function wireTerminalDispatch(args: {
   let commandBuffer = "";
 
   // --- PTY output → WebSocket ---
+  const output = createOutputBatcher((data) => send(ws, { type: TerminalWsMsg.OUTPUT, data }));
   pty.onData((data) => {
     sessionManagerService.touch(payload.userId, sessionId);
-    send(ws, { type: TerminalWsMsg.OUTPUT, data });
+    output.push(data);
   });
 
   // --- PTY exit → WebSocket ---
   pty.onExit((code) => {
     log.info({ sessionId, code }, "PTY process exited");
+    output.flush();
     send(ws, { type: "exit", code });
     sessionManagerService.close(payload.userId, sessionId, "process-exit", ws);
   });
@@ -692,6 +695,7 @@ export function wireTerminalDispatch(args: {
             if (command.length > 0 && !canExecuteCommand(sessionUser, command)) {
               flushInput();
               pty.write("\u0003");
+              output.flush();
               send(ws, {
                 type: TerminalWsMsg.OUTPUT,
                 data: `\r\n[policy] Comando bloqueado por permisos del rol: ${command}\r\n`,

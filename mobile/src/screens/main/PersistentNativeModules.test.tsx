@@ -1,3 +1,4 @@
+vi.mock("../../hooks/useTerminalKeyboard", () => ({ useTerminalKeyboard: () => ({ surfaceRef: { current: null }, onSurfaceLayout() {}, overlap: 0 }) }));
 import React, { useEffect, useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";

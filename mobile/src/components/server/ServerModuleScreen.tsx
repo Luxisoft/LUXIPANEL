@@ -18,6 +18,7 @@ import { getMessages } from "../../i18n";
 import { loadSessionState } from "../../lib/session-state";
 import type { SegmentItem } from "../ui/SegmentedControl";
 import { Button } from "../ui/Button";
+import { DrawerScroll } from "../ui/DrawerScroll";
 import { DRAWER_NAV_CLEARANCE, DrawerNav, useCompactDrawerNav } from "../ui/DrawerNav";
 import { createModuleActionsStore, ModuleActionsContext, type ModuleAction } from "./module-actions";
 import { NativeModuleHeader } from "./NativeModuleHeader";
@@ -41,6 +42,7 @@ export function ServerModuleScreen({
   action,
   titleAction,
   fill = false,
+  hideNav = false,
   error,
   guardCode,
   onRetry,
@@ -64,6 +66,8 @@ export function ServerModuleScreen({
   titleAction?: ModuleAction | null;
   /** The content manages its own scrolling and fills the module (a conversation). */
   fill?: boolean;
+  /** Drops the floating menu while the content has its own controls at the bottom (an open conversation). */
+  hideNav?: boolean;
   error?: string | null;
   guardCode?: GatewayGuardCode | null;
   onRetry?: () => void;
@@ -116,7 +120,7 @@ export function ServerModuleScreen({
     : [{ key: "", label: title, icon: <Ti name={moduleIcon(moduleId)} /> }];
   const currentTab = navItems.find(tab => tab.key === activeKey) ?? navItems[0];
   const openSettings = onSettings ?? (pages.length ? () => setSettingsOpen(true) : undefined);
-  const hasNav = navItems.length + (openSettings ? 1 : 0) > 1;
+  const hasNav = !(hideNav && compactNav) && navItems.length + (openSettings ? 1 : 0) > 1;
   const nav = hasNav ? <DrawerNav label={title} items={navItems} value={currentTab.key} onChange={key => { if (key) (onTabChange ?? moduleContext?.selectView)?.(key); }}
     settings={openSettings ? { label: nativeText("Configuración", undefined, language), onPress: openSettings } : undefined} /> : null;
   const actionsStore = useMemo(createModuleActionsStore, []);
@@ -171,7 +175,7 @@ export function ServerModuleScreen({
         ref={scroll}
         testID="native-module-content"
         style={{ flex: 1 }}
-        contentContainerStyle={[moduleContext?.moduleId === "files" ? { padding: 0, gap: 14 } : moduleSpacing, { paddingBottom: insets.bottom + (hasNav && compactNav ? DRAWER_NAV_CLEARANCE : 24) }, contentContainerStyle]}
+        contentContainerStyle={[moduleContext?.moduleId === "files" ? { padding: 0, gap: 14 } : moduleSpacing, { paddingBottom: (aiBar && !guardMessage ? 0 : insets.bottom) + (hasNav && compactNav ? DRAWER_NAV_CLEARANCE : 24) }, contentContainerStyle]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tokens.brand} /> : undefined
@@ -184,10 +188,10 @@ export function ServerModuleScreen({
       {pages.length ? <ModuleSettingsDrawer visible={settingsOpen} onClose={() => setSettingsOpen(false)} title={pages.find(page => page.key === pageKey)?.label ?? nativeText("Configuración", undefined, language)} language={language}>
         <SettingsColumns sections={pages} value={pageKey} onChange={setSettingsPage} language={language}>
           {pages.map(page => <SettingsSectionBody key={page.key} active={page.key === pageKey}>
-            <ModuleSettingsPagesContext.Provider value={null}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16 }}>
+            <ModuleSettingsPagesContext.Provider value={null}><DrawerScroll contentContainerStyle={{ padding: 16, gap: 16 }}>
               {error ? <Text accessibilityRole="alert" style={{color:tokens.danger}}>{localizeServerError(error)}</Text> : null}
               {page.content}
-            </ScrollView></ModuleSettingsPagesContext.Provider>
+            </DrawerScroll></ModuleSettingsPagesContext.Provider>
           </SettingsSectionBody>)}
         </SettingsColumns>
       </ModuleSettingsDrawer> : null}

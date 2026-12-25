@@ -1,3 +1,4 @@
+import { handleAndroidTyping, isAndroid } from "./terminal-android-input";
 import { setTerminalLoading } from "@/lib/terminal-loading";
 // Floating terminal — xterm session lifecycle, createTerminal,
 // loading overlay, WS connect/reconnect, and the shared ResizeObserver.
@@ -66,6 +67,7 @@ import {
     term.loadAddon(fitAddon);
     term.loadAddon(new WebLinksAddon());
     term.open(container);
+    if (isAndroid()) handleAndroidTyping(container, (data) => term.input(data, true));
     containTerminalScroll(container);
     fitAddon.fit();
 

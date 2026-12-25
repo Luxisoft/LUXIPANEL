@@ -1,3 +1,4 @@
+import { DrawerScroll } from "../../ui/DrawerScroll";
 import { FormDrawer } from "../../ui/FormDrawer";
 import { useConfirmation } from "../../ui/useConfirmation";
 import { ConfirmationModal } from "../../ui/ConfirmationModal";
@@ -19,7 +20,7 @@ import { ConfirmationModal } from "../../ui/ConfirmationModal";
  * lo cablea el padre vía `onLaunchAgent`.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   ArrowLeft, Bot, Copy, FolderMinus, GitBranch, LayoutTemplate, MessageSquarePlus,
   MessagesSquare, Network, Pencil, Plus, Radio, RefreshCw, Shield, Trash2, UserMinus,
@@ -357,7 +358,7 @@ function AgentsWorkspace({
   } else if (draft) {
     // ── Editor de agente (vista completa) ──
     body = (
-      <ScrollView contentContainerStyle={st.viewPad} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+      <DrawerScroll contentContainerStyle={st.viewPad} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
         <BackBar label={str.editor.backToList} onBack={() => setDraft(null)} tokens={tokens} />
         {errBanner}
         <Text style={{ color: tokens.textMuted }}>{labels.privateHint}</Text>
@@ -383,7 +384,7 @@ function AgentsWorkspace({
           str={str}
           language={language}
         />
-      </ScrollView>
+      </DrawerScroll>
     );
   } else if (showTree) {
     // ── Árbol jerárquico ──
@@ -420,7 +421,7 @@ function AgentsWorkspace({
     // ── Lista de roles ──
     const agentsByRole = (roleId: string) => agents.filter((a) => a.roleId === roleId).length;
     body = (
-      <ScrollView contentContainerStyle={st.viewPad} nestedScrollEnabled>
+      <DrawerScroll contentContainerStyle={st.viewPad} nestedScrollEnabled>
         <View style={st.headerRow}>
           <BackBar label={str.backToAgents} onBack={() => setShowRoles(false)} tokens={tokens} />
           <Button size="sm" variant="primary" label={str.rolesList.newRole} icon={<Plus size={15} color="#fff" />} onPress={() => { setRoleError(null); setRoleDraft(emptyRole()); }} />
@@ -457,7 +458,7 @@ function AgentsWorkspace({
             </View>
           ))
         )}
-      </ScrollView>
+      </DrawerScroll>
     );
   } else if (projectId && !teamsView) {
     body = <ProjectAgents panelId={panelId} token={token} projectId={projectId} projects={projects} roles={roles} modules={modules}
@@ -466,7 +467,7 @@ function AgentsWorkspace({
   } else {
     // ── Lista de agentes (agrupada) ──
     body = (
-      <ScrollView contentContainerStyle={st.viewPad} nestedScrollEnabled>
+      <DrawerScroll contentContainerStyle={st.viewPad} nestedScrollEnabled>
         {projectId ? <BackBar label={str.backToAgents} onBack={() => setTeamsView(false)} tokens={tokens} /> : null}
         <View style={st.toolbar}>
           <Text style={[st.hint, { color: tokens.textMuted, flex: 1, minWidth: 140, paddingHorizontal: 0 }]}>{str.list.description}</Text>
@@ -579,7 +580,7 @@ function AgentsWorkspace({
             );
           })
         )}
-      </ScrollView>
+      </DrawerScroll>
     );
   }
 

@@ -14403,19 +14403,6 @@
     "hi": "LUXIPANEL अपडेट करें",
     "ar": "تحديث LUXIPANEL"
   },
-  "Abrir en GitHub": {
-    "es": "Abrir en GitHub",
-    "en": "Open on GitHub",
-    "fr": "Ouvrir sur GitHub",
-    "pt": "Abrir no GitHub",
-    "it": "Apri su GitHub",
-    "ru": "Открыть на GitHub",
-    "zh": "在 GitHub 上打开",
-    "ko": "GitHub에서 열기",
-    "ja": "GitHub で開く",
-    "hi": "GitHub पर खोलें",
-    "ar": "فتح على GitHub"
-  },
   "Marcar como leído": {
     "es": "Marcar como leído",
     "en": "Mark as read",
@@ -14519,19 +14506,6 @@
     "ja": "接続済み",
     "hi": "कनेक्टेड",
     "ar": "متصل"
-  },
-  "Comunidad y versiones": {
-    "es": "Comunidad y versiones",
-    "en": "Community and versions",
-    "fr": "Communauté et versions",
-    "pt": "Comunidade e versões",
-    "it": "Community e versioni",
-    "ru": "Сообщество и версии",
-    "zh": "社区与版本",
-    "ko": "커뮤니티 및 버전",
-    "ja": "コミュニティとバージョン",
-    "hi": "समुदाय और संस्करण",
-    "ar": "المجتمع والإصدارات"
   },
   "Copiar filas": {
     "es": "Copiar filas",

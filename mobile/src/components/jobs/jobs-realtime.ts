@@ -1,4 +1,4 @@
-import Constants, { ExecutionEnvironment } from "expo-constants";
+import { isExpoGo } from "../../lib/expo-go";
 
 // Suscriptor de PUSH para el canal de un requerimiento (Fase 7 §D: realtime =
 // push Expo + refetch, NO SSE — RN no trae EventSource). Reusa el MISMO guardado
@@ -7,8 +7,6 @@ import Constants, { ExecutionEnvironment } from "expo-constants";
 // forma perezosa solo fuera de Expo Go. El payload del backend es SOLO señal
 // (`{ kind:"jobs_channel", requirementId }`); el contenido SIEMPRE se re-trae
 // autenticado con `getChannelMessages`/`getGrants` — nunca se pinta del push.
-
-const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 type NotificationsModule = typeof import("expo-notifications");
 

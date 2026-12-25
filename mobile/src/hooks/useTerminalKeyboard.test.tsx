@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   events: new Map<string, (event: any) => void>(), dimension: undefined as undefined | (() => void),
-  rect: { y: 50, height: 750 }, os: "android", topInset: 0,
+  rect: { y: 50, height: 750 }, os: "android", enabled: true,
 }));
 vi.mock("react-native", () => ({
   View: "View", Platform: { get OS() { return mocks.os; } },
@@ -14,18 +14,22 @@ import { useTerminalKeyboard } from "./useTerminalKeyboard";
 let tree: ReactTestRenderer | undefined;
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 function Surface() {
-  const { surfaceRef, onSurfaceLayout, overlap, keyboardOpen } = useTerminalKeyboard(mocks.topInset);
+  const { surfaceRef, onSurfaceLayout, overlap, keyboardOpen } = useTerminalKeyboard(mocks.enabled);
   return React.createElement("View", { ref: surfaceRef, onLayout: onSurfaceLayout, overlap, keyboardOpen } as any);
 }
 beforeEach(() => {
-  vi.useFakeTimers(); mocks.os = "android"; mocks.rect = { y: 50, height: 750 }; mocks.topInset = 0;
+  vi.useFakeTimers(); mocks.os = "android"; mocks.rect = { y: 50, height: 750 }; mocks.enabled = true;
   vi.stubGlobal("requestAnimationFrame", (fn: () => void) => setTimeout(fn, 16));
   vi.stubGlobal("cancelAnimationFrame", clearTimeout);
 });
 afterEach(async () => { if (tree) await act(async () => tree!.unmount()); tree = undefined; vi.useRealTimers(); vi.unstubAllGlobals(); });
 async function mount() {
   await act(async () => {
-    tree = create(<Surface />, { createNodeMock: () => ({ measureInWindow: (fn: (...args: number[]) => void) => fn(0, mocks.rect.y, 390, mocks.rect.height) }) });
+    tree = create(<Surface />, { createNodeMock: () => ({
+      // Android versions disagree here: only the position in the root view is reliable.
+      measureInWindow: (fn: (...args: number[]) => void) => fn(0, mocks.os === "android" ? mocks.rect.y - 24 : mocks.rect.y, 390, mocks.rect.height),
+      measure: (fn: (...args: number[]) => void) => fn(0, 0, 390, mocks.rect.height, 0, mocks.rect.y),
+    }) });
     await vi.advanceTimersByTimeAsync(16);
   });
 }
@@ -59,11 +63,12 @@ it("uses the actual surface bottom when it is already above the keyboard", async
   await act(async () => tree!.unmount()); tree = undefined;
   expect(mocks.events.size).toBe(0); expect(mocks.dimension).toBeUndefined();
 });
-it("converts Android window coordinates to keyboard screen coordinates with status bar insets", async () => {
-  mocks.topInset = 24; mocks.rect = { y: -24, height: 800 };
+it("rests exactly on the keyboard when the app draws below the status bar", async () => {
+  mocks.rect = { y: 0, height: 800 };
   await mount(); await frame("keyboardDidShow", 500);
   expect(state().overlap).toBe(300);
-  mocks.rect.height = 500;
-  await act(async () => { mocks.dimension!(); await vi.advanceTimersByTimeAsync(16); });
-  expect(state().overlap).toBe(0);
+});
+it("ignores the keyboard while the surface is hidden", async () => {
+  mocks.enabled = false; await mount();
+  expect(mocks.events.size).toBe(0); expect(state().overlap).toBe(0);
 });

@@ -5,12 +5,10 @@
  * grilla cols×rows con texto SVG nativo colocado por columnas, un cursor de
  * bloque y el fondo del terminal. Sin layout de párrafos, wraps ni elipsis.
  *
- * Cada fila se memoiza por su `key` de contenido (la calcula el emulador): si la
- * fila no cambió entre repintados, su `<Text>` no se vuelve a renderizar. El
- * tamaño de celda lo calcula `NativeTerminalSession` a partir de la métrica de la
- * fuente monospace y se pasa aquí; la grilla queda alineada en una rejilla fija.
+ * Cada fila es un SVG propio identificado por su línea del búfer: si su
+ * contenido no cambia no se vuelve a pintar, y al desplazarse solo se mueve.
  */
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Svg, { G, Rect, Text as SvgText } from "react-native-svg";
 import {
@@ -18,7 +16,7 @@ import {
   ANSI_LIGHT_PALETTE,
   resolveAnsiColor,
 } from "./ansi-parser";
-import type { CursorState, RenderRow, RenderSpan } from "../lib/terminal-emulator";
+import type { CursorState, RenderRow, RenderSpan, TerminalEmulator } from "../lib/terminal-emulator";
 
 export interface TerminalMetrics {
   /** Ancho de un carácter monospace (px). */
@@ -47,10 +45,10 @@ function resolveSpanColors(
   return { color: fg, background: bg };
 }
 
-const TermRow = React.memo(function TermRow({ row, metrics, palette, defaultFg, defaultBg, top }: {
-  row: RenderRow; metrics: TerminalMetrics; palette: Record<string, string>; defaultFg: string; defaultBg: string; top: number;
+const TermRow = React.memo(function TermRow({ row, metrics, palette, defaultFg, defaultBg, width: rowWidth }: {
+  row: RenderRow; metrics: TerminalMetrics; palette: Record<string, string>; defaultFg: string; defaultBg: string; width: number;
 }) {
-  return <G>
+  return <Svg width={rowWidth} height={metrics.cellHeight} pointerEvents="none">
     {row.spans.map((span, index) => {
       const { color, background } = resolveSpanColors(span, palette, defaultFg, defaultBg);
       const left = span.column * metrics.cellWidth;
@@ -62,21 +60,21 @@ const TermRow = React.memo(function TermRow({ row, metrics, palette, defaultFg, 
         : left;
       const width = span.columns * metrics.cellWidth;
       return <G key={index}>
-        {background ? <Rect x={left} y={top} width={width} height={metrics.cellHeight} fill={background} /> : null}
+        {background ? <Rect x={left} y={0} width={width} height={metrics.cellHeight} fill={background} /> : null}
         {!span.invisible && span.text.trim() ? <SvgText
-          x={x} y={top + metrics.cellHeight / 2} alignmentBaseline="central"
+          x={x} y={metrics.cellHeight / 2} alignmentBaseline="central"
           fontFamily={metrics.fontFamily ?? (Platform.OS === "ios" ? "Menlo" : "monospace")}
           fontSize={metrics.fontSize} fontWeight={span.bold ? "700" : "400"}
           fontStyle={span.italic ? "italic" : "normal"}
           fill={color} opacity={span.dim ? 0.65 : 1}
           fontVariantLigatures="none"
         >{span.text}</SvgText> : null}
-        {!span.invisible && span.underline ? <Rect x={left} y={top + metrics.cellHeight - 2} width={width} height={1} fill={color} /> : null}
-        {!span.invisible && span.strike ? <Rect x={left} y={top + metrics.cellHeight / 2} width={width} height={1} fill={color} /> : null}
+        {!span.invisible && span.underline ? <Rect x={left} y={metrics.cellHeight - 2} width={width} height={1} fill={color} /> : null}
+        {!span.invisible && span.strike ? <Rect x={left} y={metrics.cellHeight / 2} width={width} height={1} fill={color} /> : null}
       </G>;
     })}
-  </G>;
-}, (a, b) => a.row.key === b.row.key && a.top === b.top && a.metrics === b.metrics && a.defaultFg === b.defaultFg && a.defaultBg === b.defaultBg);
+  </Svg>;
+}, (a, b) => a.row.key === b.row.key && a.width === b.width && a.metrics === b.metrics && a.defaultFg === b.defaultFg && a.defaultBg === b.defaultBg);
 
 export function NativeTerminalView({
   rows,
@@ -102,19 +100,11 @@ export function NativeTerminalView({
 
   return (
     <View style={[styles.wrap, { width: gridWidth, height: gridHeight, backgroundColor: defaultBg }]}>
-      <Svg width={gridWidth} height={gridHeight} pointerEvents="none">
       {rows.map((row, y) => (
-        <TermRow
-          key={y}
-          row={row}
-          metrics={metrics}
-          palette={palette}
-          defaultFg={defaultFg}
-          defaultBg={defaultBg}
-          top={y * metrics.cellHeight}
-        />
+        <View key={row.id} pointerEvents="none" style={[styles.row, { top: y * metrics.cellHeight, width: gridWidth, height: metrics.cellHeight }]}>
+          <TermRow row={row} metrics={metrics} palette={palette} defaultFg={defaultFg} defaultBg={defaultBg} width={gridWidth} />
+        </View>
       ))}
-      </Svg>
       {cursor.visible && cursor.y < rowCount && cursor.x < cols ? (
         <View
           pointerEvents="none"
@@ -134,8 +124,23 @@ export function NativeTerminalView({
   );
 }
 
+const FRAME_MS = 32;
+/** Repaints with the output: at once for the echo of a key, at most one frame per interval in a burst. */
+export function TerminalScreen({ emulator, ...grid }: { emulator: TerminalEmulator; cols: number; rowCount: number; metrics: TerminalMetrics }) {
+  const [, repaint] = useState(0);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null, painted = 0;
+    const paint = () => { timer = null; painted = Date.now(); repaint(count => (count + 1) & 0xffff); };
+    emulator.onChange = () => { timer ??= setTimeout(paint, Math.max(0, painted + FRAME_MS - Date.now())); };
+    paint();
+    return () => { emulator.onChange = undefined; if (timer) clearTimeout(timer); };
+  }, [emulator]);
+  return <NativeTerminalView rows={emulator.getRenderRows()} cursor={emulator.getCursor()} {...grid} isDark />;
+}
+
 const styles = StyleSheet.create({
   wrap: { position: "relative", overflow: "hidden" },
+  row: { position: "absolute", left: 0 },
   cursor: { position: "absolute", borderRadius: 1 },
 });
 

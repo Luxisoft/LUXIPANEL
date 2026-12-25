@@ -43,7 +43,6 @@ import { ModuleSettingsDrawer } from "../../components/ui/ModuleSettingsDrawer";
 import { AssistantSettingsTab } from "../../components/assistant-settings/AssistantSettingsTab";
 import { TOOL_MODULES, LUX_MODULES, CORE_MODULES } from "../../features/app/luxipanel-modules";
 import { Ti, type TiName } from "../../features/app/Ti";
-import { branchColor, pendingUpdates, type PanelReleaseStatus } from "../../features/app/panel-releases";
 import { getThemeTokens, withAlpha } from "../../theme/colors";
 import { getMessages, isRtlLocale } from "../../i18n";
 import { workspaceLabels, WORKSPACE_LOCALES } from "../../i18n/workspace";
@@ -67,7 +66,6 @@ import type { PanelRow } from "../../features/app/viewModels";
 import type { NativeModuleSession } from "./shell-types";
 import { WorkspaceAgentSelect } from "./WorkspaceAgentSelect";
 import { WorkspaceNotifications, type WorkspaceNotification } from "./WorkspaceNotifications";
-import { WorkspaceVersions } from "./WorkspaceVersions";
 import { WorkspaceSearch, type WorkspaceSearchItem } from "./WorkspaceSearch";
 import { sessionClaims } from "../../lib/session-claims";
 import { tabIcon } from "../../components/server/module-icons";
@@ -397,7 +395,7 @@ export function WorkspaceSurface({
   const session = useAssistantSession(connection.id);
   const chat = useAssistantChat(connection.id);
   const shift = useRef(new Animated.Value(0)).current;
-  const kb = useTerminalKeyboard(insets.top);
+  const kb = useTerminalKeyboard();
   const [access, setAccess] = useState(new Set<string>());
   const [sidebarModules, setSidebarModules] = useState<NativeSidebarModule[]>([]);
   const [accessError, setAccessError] = useState("");
@@ -405,10 +403,9 @@ export function WorkspaceSurface({
   const [module, setModule] = useState<NativeModuleSession | null>(null);
   const [projects, setProjects] = useState<ProjectTarget | "list" | "picker" | null>(null);
   const [media, setMedia] = useState(false);
-  const [topPanel, setTopPanel] = useState<"notifications" | "versions" | "search" | null>(null);
-  const [releases, setReleases] = useState<PanelReleaseStatus | null>(null);
+  const returnLocalRow = connection.targetId !== "local" && !!onReturnLocal;
+  const [topPanel, setTopPanel] = useState<"notifications" | "search" | null>(null);
   const isAdmin = sessionClaims(connection.id).admin;
-  const updates = pendingUpdates(releases);
   const [notificationCount, setNotificationCount] = useState(0);
   const [messageCount, setMessageCount] = useState(0);
   const [settings, setSettings] = useState(false);
@@ -451,14 +448,6 @@ export function WorkspaceSurface({
     refresh();
     const timer = setInterval(refresh, 30000);
     return () => { current = false; clearInterval(timer); };
-  }, [active, connection.id]);
-  // The panel caches the release catalogue: one read per connection is enough.
-  useEffect(() => {
-    if (!active) return;
-    let current = true;
-    void userRequest<PanelReleaseStatus>(connection.id, "GET", "/api/ui/releases")
-      .then(data => { if (current) setReleases(data); }).catch(() => {});
-    return () => { current = false; };
   }, [active, connection.id]);
   const [historySearch, setHistorySearch] = useState(false);
   const [topChromeHeight, setTopChromeHeight] = useState(56);
@@ -659,7 +648,6 @@ export function WorkspaceSurface({
                   {connection.targetId !== "local" && onReturnLocal
                     ? <Pressable testID="workspace-top-return-local" accessibilityRole="button" accessibilityLabel={labels.serverSwitcher.returnTitle} onPress={onReturnLocal} style={[styles.serverPicker, { backgroundColor: withAlpha(colors.textPrimary, 0.05) }]}><Ti name="arrow-back-up" size={18} color={colors.textMuted} /><Text numberOfLines={1} style={{ flex: 1, color: colors.textPrimary, fontSize: 12 }}>{labels.serverSwitcher.returnButton}</Text></Pressable>
                     : <Pressable accessibilityRole="button" accessibilityLabel={nativeText("Seleccionar servidor", undefined, language)} onPress={onServers} style={[styles.serverPicker, { backgroundColor: withAlpha(colors.textPrimary, 0.05) }]}><Ti name="server" size={18} color={colors.textMuted} /><Text numberOfLines={1} style={{ flex: 1, color: colors.textPrimary, fontSize: 12 }}>{connection.name}</Text><Ti name="chevron-down" size={13} color={colors.textMuted} /></Pressable>}
-                  {button(nativeText("Comunidad y versiones", undefined, language), <><Ti name="brand-github" size={20} color={colors.textMuted} />{updates.length ? <View testID="workspace-update-dot" style={[styles.dot, { backgroundColor: branchColor(updates[0]!) }]} /> : null}</>, () => setTopPanel("versions"))}
                   {button(labels.actions.chat, <><Ti name="messages" size={20} color={colors.textMuted} />{badge(messageCount)}</>, () => { setTopPanel(null); open("chat"); })}
                   {button(nativeText("Notificaciones", undefined, language), <><Ti name="bell" size={20} color={colors.textMuted} />{badge(notificationCount)}</>, () => setTopPanel("notifications"))}
                   {button(nativeText("Buscar en LUXIPANEL", undefined, language), "search", () => setTopPanel("search"))}
@@ -716,7 +704,6 @@ export function WorkspaceSurface({
           onClose={closeModule}
         />
         {topPanel === "notifications" && <WorkspaceNotifications panelId={connection.id} token={token} language={language} colors={colors} onClose={() => setTopPanel(null)} onCount={setNotificationCount} onOpen={openNotification}/>}
-        {topPanel === "versions" && <WorkspaceVersions panelId={connection.id} language={language} colors={colors} onClose={() => setTopPanel(null)} onStatus={setReleases}/>}
         {topPanel === "search" && <WorkspaceSearch panelId={connection.id} token={token} language={language} colors={colors} modules={searchItems} scope={searchScope} onClose={() => setTopPanel(null)} onModule={(id, view) => { setTopPanel(null); open(id, view); }} onConversation={(id) => { setTopPanel(null); setModule(null); void chatController.openConversation(connection.id, id); }}/>}
         {settingsVisited && (
           <NativeModuleContext.Provider value={{ ...context, visible: active }}>
@@ -865,7 +852,6 @@ export function WorkspaceSurface({
                 ...(rtl ? { left: 0 } : { right: 0 }),
                 width: Math.min(340, width * 0.94),
                 backgroundColor: colors.bgPrimary,
-                paddingBottom: insets.bottom,
               },
             ]}
           >
@@ -886,7 +872,7 @@ export function WorkspaceSurface({
                 setDrawer(null),
               )}
             </View>
-            <ScrollView testID="workspace-modules-scroll" style={{flex:1,minHeight:0}} contentContainerStyle={{ padding: 8, gap: 4 }}>
+            <ScrollView testID="workspace-modules-scroll" style={{flex:1,minHeight:0}} contentContainerStyle={{ padding: 8, gap: 4, paddingBottom: 8 + (fixedMenuModules.length || returnLocalRow ? 0 : insets.bottom) }}>
               {accessError ? (
                 <Pressable onPress={loadAccess}>
                   <Text style={{ color: colors.danger }}>{localizeServerError(accessError, language)}</Text>
@@ -941,7 +927,7 @@ export function WorkspaceSurface({
                       );
                     })}
             </ScrollView>
-            {fixedMenuModules.length > 0 && <View testID="workspace-modules-tools" style={{flexShrink:0,borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.bgCardSolid,padding:8,gap:4}}>
+            {fixedMenuModules.length > 0 && <View testID="workspace-modules-tools" style={{flexShrink:0,borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.bgCardSolid,padding:8,gap:4,paddingBottom:8+(returnLocalRow ? 0 : insets.bottom)}}>
               <Text style={{color:colors.textMuted,fontSize:10,fontWeight:"700",letterSpacing:1,paddingHorizontal:12,textTransform:"uppercase"}}>{labels.groups.tools}</Text>
               {fixedMenuModules.map(entry => {
                 const Icon = entry.icon;
@@ -952,8 +938,8 @@ export function WorkspaceSurface({
                 </Pressable>;
               })}
             </View>}
-            {connection.targetId !== "local" && onReturnLocal && (
-              <View style={{flexShrink:0,borderTopWidth:1,borderColor:colors.border,padding:8}}>
+            {returnLocalRow && (
+              <View style={{flexShrink:0,borderTopWidth:1,borderColor:colors.border,padding:8,paddingBottom:8+insets.bottom}}>
                 <Pressable testID="workspace-menu-return-local" accessibilityRole="button" accessibilityLabel={labels.serverSwitcher.returnTitle} onPress={onReturnLocal} style={styles.moduleRow}>
                   <Ti name="arrow-back-up" size={21} color={colors.textSecondary}/>
                   <Text style={{color:colors.textPrimary,fontSize:14}}>{labels.serverSwitcher.returnButton}</Text>
@@ -970,7 +956,7 @@ export function WorkspaceSurface({
                 zIndex: 130,
                 backgroundColor: colors.bgPrimary,
                 padding: 16,
-                paddingBottom: insets.bottom,
+                paddingBottom: 0,
               },
             ]}
           >
@@ -982,7 +968,7 @@ export function WorkspaceSurface({
                 setLanguagePicker(false),
               )}
             </View>
-            <ScrollView>
+            <ScrollView contentContainerStyle={{ paddingBottom: 16 + insets.bottom }}>
               {WORKSPACE_LOCALES.map((locale) => (
                 <Pressable
                   key={locale.code}
@@ -1039,7 +1025,6 @@ const styles = StyleSheet.create({
   topNavbar: { borderTopWidth: 0, borderBottomWidth: 1, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
   icon: { height: 36, minWidth: 36, alignItems: "center", justifyContent: "center", borderRadius: 8 },
   badge: { position: "absolute", top: 0, right: -1, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, alignItems: "center", justifyContent: "center", backgroundColor: "#e24b5b" },
-  dot: { position: "absolute", top: 4, right: 4, width: 10, height: 10, borderRadius: 5 },
   badgeText: { color: "#fff", fontSize: 9, fontWeight: "800" },
   project: { flexDirection: "row", alignItems: "center", gap: 4, height: 32, flexShrink: 1 },
   serverPicker: { flex: 1, minWidth: 0, height: 36, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, borderRadius: 9 },

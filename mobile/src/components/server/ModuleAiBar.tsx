@@ -1,6 +1,6 @@
 import React, { useContext, useRef, useState } from "react";
 import { Keyboard, Pressable, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomInset } from "../../hooks/useBottomInset";
 import { Ti } from "../../features/app/Ti";
 import { askAssistant } from "../../features/assistant/ask-assistant";
 import { useTheme } from "../../hooks/useTheme";
@@ -32,7 +32,7 @@ export function describeSelection(rows: unknown[], describe: (row: any) => unkno
 export function ModuleAiBar({ section, describe, details, submit = "auto", moduleTitle, selection }: ModuleAiBarOptions & { moduleTitle: string; selection: () => unknown[] }) {
   const context = useContext(NativeModuleContext);
   const tokens = getThemeTokens(useTheme().theme === "dark");
-  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const language = loadSessionState().language;
   const [question, setQuestion] = useState("");
   const sending = useRef(false);
@@ -54,7 +54,7 @@ export function ModuleAiBar({ section, describe, details, submit = "auto", modul
     openModule("assistant");
     try { await askAssistant(panelId, token, prompt, submit); } finally { sending.current = false; }
   };
-  return <View testID="module-ai-bar" style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: Math.max(8, insets.bottom), borderTopWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid }}>
+  return <View testID="module-ai-bar" style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: Math.max(8, bottomInset), borderTopWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgCardSolid }}>
     <Ti name="sparkles" size={18} color={tokens.brand} />
     <TextInput value={question} onChangeText={setQuestion} onSubmitEditing={() => void send()} returnKeyType="send" accessibilityLabel={placeholder} placeholder={placeholder} placeholderTextColor={tokens.textMuted}
       style={{ flex: 1, minWidth: 0, height: 40, borderRadius: 8, borderWidth: 1, borderColor: tokens.border, backgroundColor: tokens.bgPrimary, color: tokens.textPrimary, paddingHorizontal: 12, fontSize: 14 }} />

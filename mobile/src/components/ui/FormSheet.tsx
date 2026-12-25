@@ -76,21 +76,20 @@ export function FormSheet({ visible, onClose, title, language, children, footer,
   // dentro de un RN Modal es poco fiable ahí ("height" restauraba una altura
   // equivocada y "padding" dejaba padding residual al ocultar): con eventos, al
   // ocultarse el teclado el padding vuelve SIEMPRE a 0 exacto y el sheet queda
-  // pegado al fondo. Se resta insets.bottom porque el alto reportado del
-  // teclado incluye la zona de la barra de navegación (edge-to-edge) y el
-  // sheet ya reserva ese espacio con su propio paddingBottom.
+  // pegado al fondo. El alto que reporta RN ya descuenta la barra de navegación
+  // (ReactRootView: ime - systemBars), y el sheet reserva esa barra por dentro.
   const [androidKbPad, setAndroidKbPad] = useState(0);
   useEffect(() => {
     if (Platform.OS === "ios") return;
     const show = Keyboard.addListener("keyboardDidShow", (e) => {
-      setAndroidKbPad(Math.max(0, e.endCoordinates.height - insets.bottom));
+      setAndroidKbPad(Math.max(0, e.endCoordinates.height));
     });
     const hide = Keyboard.addListener("keyboardDidHide", () => setAndroidKbPad(0));
     return () => {
       show.remove();
       hide.remove();
     };
-  }, [insets.bottom]);
+  }, []);
 
   useEffect(() => {
     if (closeTimer.current) {
@@ -165,7 +164,7 @@ export function FormSheet({ visible, onClose, title, language, children, footer,
               style={[
                 styles.sheet,
                 fillHeight ? styles.sheetFill : null,
-                { backgroundColor: tokens.bgCardSolid, borderColor: tokens.border, paddingBottom: insets.bottom, transform: [{ translateY }] },
+                { backgroundColor: tokens.bgCardSolid, borderColor: tokens.border, transform: [{ translateY }] },
                 // Con el teclado abierto el 80% ya no cabe: capa la altura al
                 // hueco libre real para que el sheet no se salga por arriba.
                 androidKbPad > 0
@@ -199,17 +198,17 @@ export function FormSheet({ visible, onClose, title, language, children, footer,
               {scrollable ? (
                 <ScrollView
                   style={styles.body}
-                  contentContainerStyle={styles.bodyContent}
+                  contentContainerStyle={[styles.bodyContent, footer ? null : { paddingBottom: 16 + insets.bottom }]}
                   keyboardShouldPersistTaps="handled"
                   keyboardDismissMode="on-drag"
                 >
                   {children}
                 </ScrollView>
               ) : (
-                <View style={styles.bodyFill}>{children}</View>
+                <View style={[styles.bodyFill, footer ? null : { paddingBottom: insets.bottom }]}>{children}</View>
               )}
               {footer ? (
-                <View style={[styles.footer, { borderTopColor: tokens.border, backgroundColor: tokens.bgCardSolid, flexDirection: rowDirection }]}>
+                <View style={[styles.footer, { borderTopColor: tokens.border, backgroundColor: tokens.bgCardSolid, flexDirection: rowDirection, paddingBottom: 12 + insets.bottom }]}>
                   {footer}
                 </View>
               ) : null}

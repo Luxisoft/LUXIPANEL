@@ -236,7 +236,6 @@ export function WorkspaceServers({
         right: 0,
         zIndex: 120,
         backgroundColor: colors.bgPrimary,
-        paddingBottom: insets.bottom,
       }}
     >
       <View
@@ -270,7 +269,7 @@ export function WorkspaceServers({
           onChange={setTab}
         />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 14 + insets.bottom }}>
         {error || notice ? (
           <Text selectable style={{ color: colors.danger }}>
             {notice || error}

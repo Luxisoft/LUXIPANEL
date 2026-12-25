@@ -690,7 +690,7 @@ export default async function initScript({
     await transition.ready;
     document.documentElement.animate(
       { clipPath: [`circle(0px at ${cx}px ${cy}px)`, `circle(${radius}px at ${cx}px ${cy}px)`] },
-      { duration: 380, easing: "ease-in", pseudoElement: "::view-transition-new(root)" },
+      { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
     );
   }
 

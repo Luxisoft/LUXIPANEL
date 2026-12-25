@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import React, { useContext, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -41,9 +42,10 @@ export function NativeCodebaseGraphScreen({ panelId, token, onBack }: { panelId:
       <Detail label="SSH" value="ssh -L 19749:127.0.0.1:9749 user@server" mono />
     </View> }] : []),
   ];
+  const insets = useSafeAreaInsets();
   // Both views stay mounted, so changing between them keeps the graph and the last result.
   return <ServerModuleScreen fill title={nativeText("Grafo del código")} {...(admin ? null : { tabs: [{ key: "symbols", label: nativeText("Símbolos") }], activeTab: "symbols" })} settingsPages={settingsPages} onBack={onBack} error={catalog.error} guardCode={catalog.guardCode} onRetry={() => void catalog.reload()} onRefresh={() => void catalog.reload()} refreshing={catalog.loading}>
-    {admin ? <View style={{ flex: 1, minHeight: 0, paddingBottom: DRAWER_NAV_CLEARANCE, display: symbols ? "none" : "flex" }}><GraphView panelId={panelId} token={token} projects={projects} loading={catalog.loading && !catalog.data} active={visible && !symbols} /></View> : null}
-    <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, display: symbols ? "flex" : "none" }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: DRAWER_NAV_CLEARANCE + 24 }}><SymbolExplorer panelId={panelId} token={token} catalog={catalog.data} loading={catalog.loading} limit={Number(limit)} /></ScrollView>
+    {admin ? <View style={{ flex: 1, minHeight: 0, display: symbols ? "none" : "flex" }}><GraphView panelId={panelId} token={token} projects={projects} loading={catalog.loading && !catalog.data} active={visible && !symbols} /></View> : null}
+    <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, display: symbols ? "flex" : "none" }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: DRAWER_NAV_CLEARANCE + insets.bottom + 24 }}><SymbolExplorer panelId={panelId} token={token} catalog={catalog.data} loading={catalog.loading} limit={Number(limit)} /></ScrollView>
   </ServerModuleScreen>;
 }

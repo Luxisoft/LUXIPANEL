@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 LUXISOFT
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { callServerApi } from "../../../api/serverApi";
-import { InfoBox } from "../../../components/server/Form";
 import { ModuleLoading } from "../../../components/server/ModuleLoading";
 import type { ServerActions } from "../../../components/server/use-server-actions";
 import { Button } from "../../../components/ui/Button";
 import { moduleSection } from "../../../components/ui/ModuleUi";
 import { PanelText as Text } from "../../../components/ui/PanelText";
 import { Select } from "../../../components/ui/Select";
-import type { PanelReleaseStatus } from "../../../features/app/panel-releases";
 import { Ti, type TiName } from "../../../features/app/Ti";
 import { useServerResource } from "../../../hooks/useServerApi";
 import { formatMessage, getMessages } from "../../../i18n";
@@ -20,9 +18,7 @@ import { withAlpha, type ThemeTokens } from "../../../theme/colors";
 import { fmtBytes, fmtUptime, RESTART_SERVICES, type SysInfo } from "./settings-types";
 
 type Look = { ops: ServerActions; tokens: ThemeTokens; language: string };
-type Operation = { tag?: string; branch?: string; status: string; stage?: string; error?: string; rollbackError?: string };
 type Backup = { id: string | number; label?: string; status?: string; size?: number; sizeBytes?: number; createdAt?: string };
-const RELEASE_POLL_MS = 10_000;
 
 function Heading({ icon, title, hint, tokens }: { icon: TiName; title: string; hint?: string; tokens: ThemeTokens }) {
   return <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -31,37 +27,6 @@ function Heading({ icon, title, hint, tokens }: { icon: TiName; title: string; h
       <Text style={{ color: tokens.textPrimary, fontSize: 14, fontWeight: "600" }}>{title}</Text>
       {hint ? <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{hint}</Text> : null}
     </View>
-  </View>;
-}
-
-export function ReleaseCard({ ops, tokens }: Look) {
-  const status = useServerResource<PanelReleaseStatus>(() => callServerApi(ops.panelId, ops.token, "GET", "/api/ui/releases"), [ops.panelId, ops.token]);
-  const [tag, setTag] = useState("");
-  const reload = useRef(status.reload);
-  reload.current = status.reload;
-  useEffect(() => { const timer = setInterval(() => void reload.current(), RELEASE_POLL_MS); return () => clearInterval(timer); }, []);
-  const data = status.data, installed = data?.installed?.tag ?? (data?.currentVersion ? `v${data.currentVersion}` : "—"), commit = data?.installed?.commit?.slice(0, 12);
-  const operation = data?.operation as Operation | null | undefined, running = operation?.status === "running";
-  const line = (text: string) => <Text style={{ color: tokens.textSecondary, fontSize: 13 }}>{text}</Text>;
-  const install = () => ops.ask({ title: nativeText("Cambiar o restaurar versión"), message: `${nativeText("Instalar versión")}: ${tag}`, confirmLabel: nativeText("Instalar versión"), danger: false, run: async () => {
-    await ops.send("POST", "/api/admin/system/releases/install", { tag }, nativeText("No se pudo iniciar la instalación."));
-    await status.reload();
-  } });
-  return <View style={moduleSection(tokens, 12)}>
-    <Heading icon="versions" title={nativeText("Versión de LUXIPANEL")} tokens={tokens} />
-    {!data && status.loading ? <ModuleLoading /> : null}
-    {status.error || data?.error ? <InfoBox tone="warn">{nativeText("No se pudo consultar GitHub.")}</InfoBox> : null}
-    {data ? <>
-      {line(nativeText("Instalada: {version}", { version: [installed, commit].filter(Boolean).join(" · ") }))}
-      {data.latest ? line(nativeText("Última publicada: {version}", { version: [data.latest.tag, data.latest.name].filter(Boolean).join(" · ") })) : null}
-      <Text style={{ color: tokens.textMuted, fontSize: 12 }}>{nativeText("Cambiar o restaurar versión")}</Text>
-      <Select value={tag} onChange={setTag} placeholder={nativeText("Selecciona una Release")} showPlaceholderWhenEmpty disabled={running} options={(data.releases ?? []).filter(row => row.tag !== installed).map(row => ({ value: row.tag, label: [row.tag, row.name].filter(Boolean).join(" · ") }))} />
-      <Button size="sm" style={{ alignSelf: "flex-start" }} label={running ? nativeText("En curso…") : nativeText("Instalar versión")} icon={<Ti name="download" size={15} />} disabled={!tag || running || ops.busy} onPress={install} />
-      {operation ? line([
-        nativeText("Operación {tag}: {status}", { tag: operation.tag ?? operation.branch ?? "—", status: operation.status }), operation.stage, operation.error,
-        operation.rollbackError ? nativeText("Restauración fallida: {error}", { error: operation.rollbackError }) : "",
-      ].filter(Boolean).join(" · ")) : null}
-    </> : null}
   </View>;
 }
 
@@ -100,7 +65,6 @@ export function SystemSection({ ops, tokens, language, hasBackups, onReset }: Lo
     [t.memory, `${fmtBytes(s.memory?.used)} / ${fmtBytes(s.memory?.total)} (${s.memory?.usagePercent ?? "0"}%)`], [t.disk, `${fmtBytes(s.disk?.used)} / ${fmtBytes(s.disk?.total)} (${s.disk?.percent ?? "0"}%)`], [t.uptime, fmtUptime(s.uptime)],
   ] : [];
   return <View style={{ gap: 14 }}>
-    <ReleaseCard ops={ops} tokens={tokens} language={language} />
     <View style={moduleSection(tokens, 12)}>
       <Heading icon="refresh" title={nativeText("Restablecer ajustes")} hint={nativeText("Restaura los ajustes del panel a los valores de fábrica.")} tokens={tokens} />
       <View style={{ gap: 4, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: withAlpha(tokens.warning, 0.3), backgroundColor: withAlpha(tokens.warning, 0.1) }}>

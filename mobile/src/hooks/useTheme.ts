@@ -10,7 +10,7 @@ type Listener = (theme: ThemeMode) => void;
 let currentTheme: ThemeMode = loadSessionState().isDark ? "dark" : "light";
 const listeners = new Set<Listener>();
 let userRevision = 0;
-let transition: ((apply: () => void, origin?: ThemeOrigin) => void) | null = null;
+let transition: ((apply: () => void, origin: ThemeOrigin | undefined, next: ThemeMode) => void) | null = null;
 let cancelTransition: (() => void) | null = null;
 export function installThemeTransition(run: NonNullable<typeof transition>, cancel: () => void) {
   transition = run; cancelTransition = cancel;
@@ -21,7 +21,7 @@ function requestTheme(next: ThemeMode, origin?: ThemeOrigin) {
   if (next === currentTheme) return;
   ++userRevision;
   const apply = () => setGlobalTheme(next);
-  if (transition) transition(apply, origin); else apply();
+  if (transition) transition(apply, origin, next); else apply();
 }
 
 function setGlobalTheme(next: ThemeMode) {

@@ -102,7 +102,7 @@ export function NativeMessagingScreen({ panelId, onBack }: { panelId: string; to
 
   const unread = (key: MessagingView) => chat.conversations.filter(row => row.unread && viewOf(row) === key).length || undefined;
   const failure = chat.error ? <Text accessibilityRole="alert" style={{ color: tokens.danger }}>{localizeServerError(chat.error)}</Text> : null;
-  return <ServerModuleScreen fill title={t("chat.pageTitle")} onBack={onBack} error={chat.error} onRetry={() => void chat.refresh()}
+  return <ServerModuleScreen fill hideNav={!!selected} title={t("chat.pageTitle")} onBack={onBack} error={chat.error} onRetry={() => void chat.refresh()}
     // The floating menu would cover the composer: inside a chat, the arrow and Back return to the list.
     tabs={selected ? [] : [{ key: "people", label: t("chat.newChat.tabDirect"), icon: <User size={16} />, count: unread("people") }, { key: "groups", label: t("chat.sections.groups"), icon: <UsersRound size={16} />, count: unread("groups") }]}
     activeTab={view} onTabChange={key => setView(key as MessagingView)}

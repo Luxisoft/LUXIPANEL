@@ -2,6 +2,7 @@ import React from "react";
 import {act,create,type ReactTestRenderer} from "react-test-renderer";
 import {afterEach,expect,it,vi} from "vitest";
 const api=vi.hoisted(()=>vi.fn());
+vi.mock("../../hooks/useBottomInset", () => ({ useBottomInset: () => 0 }));
 vi.mock("react-native",()=>({View:"View",Text:"Text",Pressable:"Pressable",ScrollView:"ScrollView",TextInput:"Input",ActivityIndicator:"Spinner",StyleSheet:{create:(v:unknown)=>v}}));
 vi.mock("../../api/client",()=>({luxAssistantProxy:api}));
 vi.mock("../../api/serverApi",()=>({callServerApi:vi.fn()}));

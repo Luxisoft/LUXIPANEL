@@ -1,3 +1,4 @@
+import { DrawerScroll } from "../../components/ui/DrawerScroll";
 import { moduleSection } from "../../components/ui/ModuleUi";
 import { nativeOptionLabel } from '../../i18n/native-options';
 import { nativeText } from '../../i18n/native-text';
@@ -5,7 +6,7 @@ import { localizeServerError } from '../../lib/server-error-localization';
 import { FormDrawer } from "../../components/ui/FormDrawer";
 import { Select } from "../../components/ui/Select";
 import React, { useContext, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Text, TextInput, View, ScrollView } from "react-native";
+import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { callServerApi, unwrap, type HttpMethod, type GatewayResponse } from "../../api/serverApi";
 import { useServerResource, runServerMutation } from "../../hooks/useServerApi";
 import { HtmlView } from "../../components/HtmlView";
@@ -80,7 +81,7 @@ export function NativeOperationCard({ panelId, token, title, fields = [], fieldG
     <Button label={workspace ? nativeText(title) : `${expanded ? "−" : "+"} ${nativeText(title)}`} variant="ghost" onPress={() => { if (!pending.current) setExpanded(value => !value); }} />
     {workspace && settingsForm ? <ModuleSettingsDrawer visible={expanded} onClose={() => { if (!pending.current) setExpanded(false); }} title={nativeText(title)} language={loadSessionState().language}>
       <SettingsColumns language={loadSessionState().language} value="general" onChange={() => {}} sections={[{ key: "general", label: nativeText(title) }]}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 12 }}>{content}</ScrollView>
+        <DrawerScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 12 }}>{content}</DrawerScroll>
       </SettingsColumns>
     </ModuleSettingsDrawer> : workspace ? <FormDrawer visible={expanded} onClose={() => { if (!pending.current) setExpanded(false); }} title={nativeText(title)}><View style={{ gap: 12 }}>{content}</View></FormDrawer> : expanded ? content : null}
     {confirmationDialog}

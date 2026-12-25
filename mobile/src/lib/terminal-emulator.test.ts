@@ -40,4 +40,21 @@ describe("native VT engine and Codex controls", () => {
     const t = term(); await write(t, "stale\x1b[2J\x1b[3;4H\x1b[38;2;1;2;3mOK");
     expect(row(t)).toBe(""); expect(row(t, 2)).toBe("   OK"); expect(t.getRenderRows()[2].spans.some(s => s.fg === "#010203")).toBe(true);
   });
+  it("reuses the lines that did not change, also while they scroll", async () => {
+    const e = new TerminalEmulator(20, 3), write = (data: string) => new Promise<void>(resolve => e.write(data, resolve));
+    await write("uno\r\ndos\r\ntres");
+    const before = e.getRenderRows();
+    await write("!");
+    const typed = e.getRenderRows();
+    expect(typed[0]).toBe(before[0]); expect(typed[1]).toBe(before[1]); expect(typed[2]!.spans[0]!.text.trim()).toBe("tres!");
+    await write("\r\ncuatro");
+    const scrolled = e.getRenderRows();
+    expect(scrolled[0]).toBe(typed[1]); expect(scrolled[1]).toBe(typed[2]);
+    await write("\x1b[2;1H\x1b[31mtres!");
+    expect(e.getRenderRows()[1]!.spans[0]).toMatchObject({ text: "tres!", fg: "red" });
+    // A second accent on the same letter changes no cell number, only the combined text.
+    await write("\x1b[1;1He\u0301"); const accent = e.getRenderRows()[0]!.key;
+    await write("\u0323"); expect(e.getRenderRows()[0]!.key).not.toBe(accent);
+    e.dispose();
+  });
 });

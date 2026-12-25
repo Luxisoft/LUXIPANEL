@@ -64,3 +64,14 @@ Los textos propios se traducen con `nativeText` y se muestran tal cual; `localiz
 - SDK 58 / React Native 0.88. Una app de desarrollo compilada con el SDK 54 ya no puede abrir este código.
 - `lib/expo-go.ts` indica si corre en Expo Go. Sin módulo nativo ahí: notificaciones (`loadNotifications()` devuelve `null`), audio de llamadas y voz en tiempo real; el acceso por navegador tampoco puede volver por `luxipanel://`. Esas acciones llaman a `requireInstalledApp()`.
 - No importar al arrancar `expo-notifications` ni un módulo nativo que Expo Go no incluya. Las versiones de Skia, Reanimated y Worklets deben ser las que fija el SDK.
+
+## Diferencias deliberadas con la web
+
+- Versiones, comunidad y actualizaciones del panel existen solo en la web. La app se actualiza desde Google Play y App Store. La conexión de GitHub, Git en Archivos y las credenciales se conservan: gestionan proyectos del servidor.
+
+## Teclado, zonas del sistema y terminal
+
+- La app dibuja de borde a borde. `useTerminalKeyboard` mide cuánto tapa el teclado; `useBottomInset` da el margen de la barra del sistema y vale 0 con el teclado abierto.
+- Un drawer llega hasta el borde inferior. El espacio para la barra del sistema y el menú flotante va dentro del contenido desplazable (`DrawerScroll`); solo los pies con botones reservan esa zona por fuera.
+- La terminal envía lo que cambia en su campo oculto (`terminal-typing.ts`). No hacer controlado ese campo: duplica letras.
+- Cada fila de la terminal es un SVG y se reutiliza mientras su contenido no cambie.

@@ -1,3 +1,5 @@
+import { useBottomInset } from "../../hooks/useBottomInset";
+import { DrawerBottomContext, DrawerScroll } from "../ui/DrawerScroll";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { luxAssistantProxy } from "../../api/client";
@@ -88,8 +90,9 @@ export function DashboardSubTab({panelId,token,t,tokens}:{panelId:string;token:s
  const stats=(items:[string,string][])=> <View style={{flexDirection:"row",gap:8}}>{items.map(([label,value])=><View key={label} style={{flex:1,gap:6}}><Text style={{color:tokens.textMuted,fontSize:11}}>{label}</Text><Text style={{color:tokens.textPrimary,fontWeight:"700",fontSize:18}}>{value}</Text></View>)}</View>;
  const selector=(label:string,value:string,onChange:(v:string)=>void,options:{value:string;label:string}[])=><Field label={label}><Select accessibilityLabel={label} value={value} onChange={onChange} options={options}/></Field>;
  const all={value:"",label:"Todos"};
+ const bottomInset=useBottomInset();
  const chartMax=Math.max(1,...series.map(day=>day.total));
- return <View style={{flex:1}}><ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
+ return <View style={{flex:1}}><DrawerBottomContext.Provider value={0}><DrawerScroll style={s.scroll} contentContainerStyle={s.scrollContent} nestedScrollEnabled>
   <StoragePanel panelId={panelId} token={token} tokens={tokens}/>
   <View style={{gap:12}}>
    {selector("Modelo",model,setModel,[all,...models.map(value=>({value,label:value}))])}
@@ -117,9 +120,9 @@ export function DashboardSubTab({panelId,token,t,tokens}:{panelId:string;token:s
    <ServerDataTable key={`${provider}:${query}`} title="Consumo" rows={usage?.items??[]} rowKey={(row)=>row.id??`${row.ts}:${row.model}:${row.totalTokens}`} columns={[{id:"ts",header:"Fecha",cell:r=>new Date(r.ts).toLocaleString(),width:160},{id:"model",header:"Modelo",cell:r=>r.model,width:170},{id:"mode",header:"Modo",cell:r=>r.mode,width:70},{id:"input",header:"Entrada",cell:r=>fmtInt(r.inputTokens),width:100},{id:"output",header:"Salida",cell:r=>fmtInt(r.outputTokens),width:100},{id:"total",header:"Total",cell:r=>fmtInt(r.totalTokens),width:100}]}/>
    {usage&&usage.items.length<usage.total?<Button label="Cargar más" loading={loadingMore} onPress={()=>void loadMore()}/>:null}
   </View>
- </ScrollView>
+ </DrawerScroll></DrawerBottomContext.Provider>
  {/* The provider is chosen at the bottom on a phone, like the web. */}
- <View style={{borderTopWidth:1,borderColor:tokens.border,paddingVertical:8,paddingHorizontal:14}}><ScrollView horizontal style={{flexGrow:0}} contentContainerStyle={{gap:6}}>{PROVIDER_ORDER.map(id=><Pressable key={id} accessibilityRole="button" accessibilityLabel={PROVIDER_META[id].label} accessibilityState={{selected:provider===id}} onPress={()=>{setProvider(id);setModel("");setUserId("");setConversationId("");}} style={{flexDirection:"row",alignItems:"center",gap:6,padding:10,borderRadius:8,backgroundColor:provider===id?tokens.brandDim:tokens.bgInput}}><ProviderIcon id={id} size={16}/><Text style={{color:tokens.textPrimary}}>{PROVIDER_META[id].label}</Text></Pressable>)}</ScrollView></View></View>;
+ <View style={{borderTopWidth:1,borderColor:tokens.border,paddingTop:8,paddingBottom:Math.max(8,bottomInset),paddingStart:14,paddingEnd:76}}><ScrollView horizontal style={{flexGrow:0}} contentContainerStyle={{gap:6}}>{PROVIDER_ORDER.map(id=><Pressable key={id} accessibilityRole="button" accessibilityLabel={PROVIDER_META[id].label} accessibilityState={{selected:provider===id}} onPress={()=>{setProvider(id);setModel("");setUserId("");setConversationId("");}} style={{flexDirection:"row",alignItems:"center",gap:6,padding:10,borderRadius:8,backgroundColor:provider===id?tokens.brandDim:tokens.bgInput}}><ProviderIcon id={id} size={16}/><Text style={{color:tokens.textPrimary}}>{PROVIDER_META[id].label}</Text></Pressable>)}</ScrollView></View></View>;
 }
 
 function StoragePanel({panelId,token,tokens}:{panelId:string;token:string;tokens:ThemeTokens}) {

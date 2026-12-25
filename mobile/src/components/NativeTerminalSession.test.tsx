@@ -13,7 +13,7 @@ vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ t
 vi.mock("lucide-react-native", () => ({ AlertTriangle: "Icon", Download: "Icon", RefreshCw: "Icon" }));
 vi.mock("../hooks/useTheme", () => ({ useTheme: () => ({ theme: "dark" }) }));
 vi.mock("../theme/colors", () => ({ getThemeTokens: () => ({}) }));
-vi.mock("./NativeTerminalView", () => ({ NativeTerminalView: (props: unknown) => React.createElement("terminal-grid", props as any) }));
+vi.mock("./NativeTerminalView", () => ({ TerminalScreen: (props: any) => React.createElement("terminal-grid", { ...props, emulator: undefined, screen: () => props.emulator.getRenderRows() }) }));
 vi.mock("../api/client", () => ({ buildTerminalWsUrl: mocks.url, getTerminalTmuxStatus: async () => ({ installed: true }), installTerminalTmux: vi.fn() }));
 vi.mock("../api/serverApi", () => ({
   getDirectSessionRevision: () => mocks.revision,
@@ -45,7 +45,7 @@ it("renders the real box JSON output and waits for PTY readiness before connecti
   await act(async () => { ws.readyState = 1; ws.onopen?.(); });
   expect(JSON.stringify(tree!.toJSON())).toContain("Connecting");
   await act(async () => { ws.frame({ type: "connected" }); ws.frame({ type: "output", data: "prompt$ hello\r\n" }); await vi.advanceTimersByTimeAsync(20); });
-  const rows = tree!.root.findByType("terminal-grid" as any).props.rows;
+  const rows = tree!.root.findByType("terminal-grid" as any).props.screen();
   expect(JSON.stringify(rows)).toContain("prompt$ hello");
   expect(JSON.stringify(tree!.toJSON())).not.toContain("Connecting");
   expect(ws.send).toHaveBeenCalledWith(JSON.stringify({ type: "resize", cols: 80, rows: 24 }));
@@ -110,7 +110,7 @@ it("sends one carriage return for the software keyboard and forwards VT query re
   await act(async()=>{ws.readyState=1;ws.onopen?.();ws.frame({type:"connected"});});
   ws.send.mockClear();
   const input=tree!.root.findByType("Input" as any);
-  await act(async()=>input.props.onChangeText(input.props.value+"\n"));
+  await act(async()=>input.props.onChangeText(input.props.defaultValue+"\n"));
   expect(ws.send.mock.calls.map(call=>JSON.parse(call[0])).filter(frame=>frame.type==="input")).toEqual([{type:"input",data:"\r"}]);
   await act(async()=>{ws.frame({type:"output",data:"\x1b[6n"});await vi.advanceTimersByTimeAsync(20);});
   expect(ws.send.mock.calls.map(call=>JSON.parse(call[0])).some(frame=>frame.type==="input"&&frame.data==="\x1b[1;1R")).toBe(true);
@@ -186,8 +186,20 @@ it("uses the web's 13 auxiliary keys, reports their measured height and preserve
   expect(ws.send).toHaveBeenCalledWith(JSON.stringify({ type: "input", data: "/" }));
   await press("Ctrl");
   const input = tree!.root.findByType("Input" as any);
-  await act(async () => input.props.onChangeText(input.props.value + "c"));
+  await act(async () => input.props.onChangeText(input.props.defaultValue + "c"));
   expect(ws.send).toHaveBeenCalledWith(JSON.stringify({ type: "input", data: "\x03" }));
-  await act(async () => input.props.onChangeText(input.props.value + "c"));
+  await act(async () => input.props.onChangeText(input.props.defaultValue + "cc"));
   expect(ws.send).toHaveBeenLastCalledWith(JSON.stringify({ type: "input", data: "c" }));
+});
+it("types each letter once, empties the field after Enter and does not redraw the session with the output", async () => {
+  const setNativeProps = vi.fn();
+  await act(async () => { tree = create(<NativeTerminalSession panelId="a" token="portal" language="en" />, { createNodeMock: element => element.type === "Input" ? { setNativeProps } : null }); });
+  const ws = Socket.all[0]!;
+  await act(async () => { ws.readyState = 1; ws.onopen?.(); ws.frame({ type: "connected" }); });
+  ws.send.mockClear();
+  const input = tree!.root.findByType("Input" as any), base = input.props.defaultValue;
+  expect(input.props).toMatchObject({ keyboardType: "visible-password", autoCorrect: false }); expect(input.props.value).toBeUndefined();
+  for (const text of ["l", "ls", "ls\n"]) await act(async () => input.props.onChangeText(base + text));
+  expect(ws.send.mock.calls.map(call => JSON.parse(call[0]).data)).toEqual(["l", "s", "\r"]);
+  expect(setNativeProps).toHaveBeenCalledExactlyOnceWith({ text: base });
 });

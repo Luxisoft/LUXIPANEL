@@ -1,5 +1,6 @@
+import { DrawerScroll } from "../../ui/DrawerScroll";
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -81,7 +82,7 @@ export function ProjectStructure({ api, projectId }: { api: ProjectApi; projectI
       {folder && open ? node.children.map(child => row(child, depth + 1)) : null}
     </React.Fragment>;
   };
-  return <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 96, gap: 12 }} nestedScrollEnabled>
+  return <DrawerScroll contentContainerStyle={{ padding: 16, paddingBottom: 96, gap: 12 }} nestedScrollEnabled>
     <Text style={muted}>{t(structure.hint)}</Text>
     <Text selectable style={muted}>{t("Directorio")}: {structure.path}</Text>
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -95,7 +96,7 @@ export function ProjectStructure({ api, projectId }: { api: ProjectApi; projectI
     {failure}
     <View style={{ borderWidth: 1, borderColor: tokens.border, borderRadius: 8, paddingVertical: 4 }}>{tree.map(node => row(node, 0))}</View>
     {editing ? <StructureEditor api={api} projectId={projectId} rel={editing} onClose={() => setEditing("")} onSaved={() => { setNotice(t("Guardado {rel}.", { rel: editing })); setEditing(""); void load(); }} /> : null}
-  </ScrollView>;
+  </DrawerScroll>;
 }
 
 function StructureEditor({ api, projectId, rel, onClose, onSaved }: { api: ProjectApi; projectId: string; rel: string; onClose: () => void; onSaved: () => void }) {

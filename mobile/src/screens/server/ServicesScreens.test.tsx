@@ -2,6 +2,7 @@ import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ admin: true, call: vi.fn(), data: {} as Record<string, unknown>, view: undefined as string | undefined }));
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("react-native", () => ({ View: "View", ScrollView: "ScrollView", Pressable: "Pressable", ActivityIndicator: "Spinner", Linking: {}, Platform: { OS: "android" }, StyleSheet: { create: (value: unknown) => value } }));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 vi.mock("../../features/app/Ti", () => ({ Ti: "Icon" }));

@@ -30,7 +30,6 @@ import { CredentialsSection } from "./CredentialsSection";
 import { gitRequest } from "./GitCredentials";
 import { isLastMethod } from "./SecuritySection";
 import { serverBody, ServersSection } from "./ServersSection";
-import { ReleaseCard } from "./SystemSection";
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let tree: ReactTestRenderer | undefined;
 const ops = { panelId: "box", token: "t", busy: false, send: vi.fn(), notify: vi.fn(), ask: vi.fn(), node: null, attempt: vi.fn(async (run: () => Promise<unknown>) => { try { await run(); } catch (error) { ops.notify((error as Error).message, true); } }) } as any;
@@ -103,13 +102,4 @@ it("does not let the last way to sign in be turned off; the QR code does not cou
   expect(isLastMethod("login_allow_password", on("login_allow_password", "login_allow_qr"))).toBe(true);
   expect(isLastMethod("login_allow_password", on("login_allow_password", "login_allow_passkey"))).toBe(false);
   expect(isLastMethod("login_allow_qr", on("login_allow_qr"))).toBe(false);
-});
-it("installs the chosen version only after confirming, and not while another one runs", async () => {
-  mocks.resource = { data: { installed: { tag: "v2.1.0" }, releases: [{ tag: "v2.1.0" }, { tag: "v2.1.1" }] }, reload: vi.fn() };
-  await mount(<ReleaseCard {...look} />); const select = () => find("select")[0]!.props;
-  expect(select().options.map((option: any) => option.value)).toEqual(["v2.1.1"]);
-  await act(async () => select().onChange("v2.1.1")); await press("Instalar versión"); expect(ops.send).not.toHaveBeenCalled();
-  await act(async () => ops.ask.mock.calls[0][0].run()); expect(ops.send.mock.calls[0].slice(0, 3)).toEqual(["POST", "/api/admin/system/releases/install", { tag: "v2.1.1" }]);
-  mocks.resource = { ...mocks.resource, data: { ...mocks.resource.data, operation: { tag: "v2.1.1", status: "running" } } };
-  await act(async () => tree!.update(<ReleaseCard {...look} />)); expect(find("button")[0]!.props).toMatchObject({ label: "En curso…", disabled: true });
 });

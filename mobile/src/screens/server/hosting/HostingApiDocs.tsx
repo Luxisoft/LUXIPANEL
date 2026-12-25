@@ -37,7 +37,7 @@ export function HostingApiDocs({ onBack }: { onBack: () => void }) {
   const cell = (width: number, text: string, style?: object) => <Text selectable style={[{ width, color: tokens.textSecondary, fontSize: 12, paddingRight: 10 }, style]}>{text}</Text>;
   const head = { color: tokens.textMuted, fontWeight: "600" } as const, mono = { fontFamily: "monospace" } as const;
   return <ServerModuleScreen title={t("API de proveedores de hosting")} onBack={onBack} fill>
-    <ScrollView ref={scroll} contentContainerStyle={{ padding: 14, gap: 16, paddingBottom: 48 }}>
+    <ScrollView ref={scroll} contentContainerStyle={{ padding: 14, gap: 16, paddingBottom: 104 }}>
       <Button size="sm" variant="ghost" icon={<Ti name="arrow-left" size={16} color={tokens.brand} />} label={t("Volver a HOSTING")} onPress={onBack} style={{ alignSelf: "flex-start" }} />
       <View style={{ gap: 6 }}><Text style={{ color: tokens.textMuted, fontSize: 12 }}>{t("Contrato HTTP · versión 1")}</Text><Text selectable style={{ color: tokens.textPrimary, fontSize: 13, ...mono }}>/api/hosting/v1</Text></View>
       <Choices label={t("Contenido de la guía")} value={"" as Anchor} options={anchors} onChange={id => scroll.current?.scrollTo({ y: tops.current[id] ?? 0, animated: true })} />

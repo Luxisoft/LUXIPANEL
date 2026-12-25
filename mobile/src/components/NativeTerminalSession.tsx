@@ -10,8 +10,8 @@
  *    PTY y envía entrada/resize/ping como JSON;
  *  - decodifica UTF-8 en streaming (tolera multibyte partido entre frames) y se
  *    lo pasa a `emulator.write` (que a su vez tolera escapes partidos);
- *  - captura el teclado con un `TextInput` oculto (truco del centinela para que
- *    el Backspace siempre tenga algo que borrar) y una barra de teclas especiales
+ *  - captura el teclado con un `TextInput` oculto del que solo se envía lo que
+ *    cambia (`terminal-typing.ts`) y una barra de teclas especiales
  *    NATIVA (Esc/Tab/Ctrl/Alt/flechas/…), equivalente a la del antiguo terminal WebView (xterm);
  *  - mantiene el preflight de tmux, el keepalive ping/pong, la reconexión
  *    automática, el título, el historial de comandos y la inyección de snippets
@@ -43,7 +43,8 @@ import { useTheme } from "../hooks/useTheme";
 import { getThemeTokens } from "../theme/colors";
 import { terminalKey, terminalPaste } from "../lib/terminal-input";
 import { TerminalEmulator } from "../lib/terminal-emulator";
-import { NativeTerminalView, type TerminalMetrics } from "./NativeTerminalView";
+import { TerminalTyping, TYPING_BASE } from "../lib/terminal-typing";
+import { TerminalScreen, type TerminalMetrics } from "./NativeTerminalView";
 import { getDirectSessionRevision, subscribeDirectSessions } from "../api/serverApi";
 import { ensureTerminalSession } from "../api/terminalSession";
 import { useTerminalKeyboard } from "../hooks/useTerminalKeyboard";
@@ -129,10 +130,6 @@ const H_PADDING = 6;
 const V_PADDING = 4;
 
 const MAX_AUTO_RECONNECT = 6;
-// Centinela invisible: el `TextInput` siempre contiene 1 carácter para que el
-// Backspace dispare un cambio (borrarlo) aunque el "valor real" esté vacío.
-const SENTINEL = "​";
-
 /** Decodificador UTF-8 incremental: bufferiza bytes multibyte partidos entre frames. */
 class Utf8StreamDecoder {
   private pending: number[] = [];
@@ -262,20 +259,11 @@ export default function NativeTerminalSession({
   // `MainScreen` (caso `consoleOverlayVisible` → `minimizeConsoles`), que ya
   // aplica la prioridad correcta entre overlays.
 
-  // ── Emulador + render tick ──────────────────────────────────────────────────
+  // ── Emulador ────────────────────────────────────────────────────────────────
+  // Only TerminalScreen repaints with the output; the session itself does not.
   const emulatorRef = useRef<TerminalEmulator | null>(null);
   if (!emulatorRef.current) emulatorRef.current = new TerminalEmulator(80, 24);
   const decoderRef = useRef(new Utf8StreamDecoder());
-  // `tick` fuerza el re-render; se coalesce con un timer para no repintar por byte.
-  const [, setTick] = useState(0);
-  const renderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scheduleRender = useCallback(() => {
-    if (renderTimer.current) return;
-    renderTimer.current = setTimeout(() => {
-      renderTimer.current = null;
-      setTick((n) => (n + 1) & 0xffff);
-    }, 16);
-  }, []);
 
   // ── Tamaño de la grilla (de la métrica de fuente + área disponible) ─────────
   const [grid, setGrid] = useState<{ cols: number; rows: number }>({ cols: 80, rows: 24 });
@@ -285,10 +273,9 @@ export default function NativeTerminalSession({
   useEffect(() => {
     setMetrics((prev) => prev.fontSize === fontSize ? prev : { ...prev, fontSize, cellHeight: fontSize + 5, cellWidth: fontSize * 0.6 });
   }, [fontSize]);
-  const { surfaceRef, onSurfaceLayout, keyboardOpen, overlap } = useTerminalKeyboard(insets.top);
+  const { surfaceRef, onSurfaceLayout, keyboardOpen, overlap } = useTerminalKeyboard();
   const [area, setArea] = useState({ width: 0, height: 0 });
   const [keysHeight, setKeysHeight] = useState(87);
-  const [scrollOffset, setScrollOffset] = useState(0);
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     if (width > 0 && height > 0) setArea({ width, height });
@@ -377,9 +364,7 @@ export default function NativeTerminalSession({
   }, []);
 
   emulatorRef.current.onData = sendRaw;
-  emulatorRef.current.onChange = scheduleRender;
   useEffect(() => () => {
-    if (renderTimer.current) clearTimeout(renderTimer.current);
     emulatorRef.current?.dispose();
   }, []);
 
@@ -398,32 +383,33 @@ export default function NativeTerminalSession({
   const sendTyped = useCallback(
     (text: string) => {
       const mapped = text.replace(/\n/g, "\r"); // Enter del teclado → CR
-      const out = text.length > 1 ? terminalPaste(text, emulatorRef.current!.bracketedPaste) : applyMods(mapped);
-      setScrollOffset(0);
-      captureInput(text.length > 1 ? mapped : out);
+      const pasted = text.length > 1 && text.includes("\n");
+      const out = pasted ? terminalPaste(text, emulatorRef.current!.bracketedPaste) : applyMods(mapped);
+      captureInput(pasted ? mapped : out);
       sendRaw(out);
     },
     [applyMods, captureInput, sendRaw],
   );
 
-  // ── TextInput oculto (centinela) ─────────────────────────────────────────────
+  // ── TextInput oculto ─────────────────────────────────────────────────────────
+  // It is not controlled: putting its text back on every key reaches the native
+  // field late, and the keyboard then repeats letters that were already sent.
   const inputRef = useRef<TextInputInstance | null>(null);
-  const [inputValue, setInputValue] = useState(SENTINEL);
+  const typingRef = useRef(new TerminalTyping());
   const onChangeText = useCallback(
     (next: string) => {
       if (!activeRef.current) return;
-      if (next.startsWith(SENTINEL)) {
-        const added = next.slice(SENTINEL.length);
-        if (added) sendTyped(added);
-      } else if (next.length < SENTINEL.length) {
-        // Centinela borrado → Backspace.
-        sendRaw("\x7f");
-        captureInput("\x7f");
-      } else if (next) {
-        // El IME reemplazó todo (sin el centinela delante): enviar tal cual.
-        sendTyped(next);
+      const typing = typingRef.current, edit = typing.change(next);
+      if (edit.deleted) {
+        const keys = "\x7f".repeat(edit.deleted);
+        sendRaw(keys);
+        captureInput(keys);
       }
-      setInputValue(SENTINEL);
+      if (edit.added) sendTyped(edit.added);
+      if (typing.shouldEmpty(edit)) {
+        inputRef.current?.setNativeProps?.({ text: TYPING_BASE });
+        typing.empty();
+      }
     },
     [sendTyped, sendRaw, captureInput],
   );
@@ -673,7 +659,6 @@ export default function NativeTerminalSession({
   // ── Resize en caliente: avisar al emulador + al PTY sin reconectar ──────────
   useEffect(() => {
     emulatorRef.current?.resize(grid.cols, grid.rows);
-    scheduleRender();
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       try {
@@ -682,7 +667,7 @@ export default function NativeTerminalSession({
         /* ignore */
       }
     }
-  }, [grid.cols, grid.rows, scheduleRender]);
+  }, [grid.cols, grid.rows]);
 
   // ── Reconexión automática (mismo criterio que la webview) ────────────────────
   useEffect(() => {
@@ -745,12 +730,6 @@ export default function NativeTerminalSession({
       }
     });
   }, []);
-
-  // Snapshot del emulador para pintar.
-  const emu = emulatorRef.current!;
-  const renderOffset = emu.alternateScreen ? 0 : scrollOffset;
-  const renderRows = emu.getRenderRows(renderOffset);
-  const cursor = { ...emu.getCursor(), visible: renderOffset === 0 && emu.getCursor().visible };
 
   // ── UI del preflight tmux ────────────────────────────────────────────────────
   function renderGate() {
@@ -858,28 +837,25 @@ export default function NativeTerminalSession({
       ) : null}
       <Pressable style={styles.termArea} onPress={focusInput} onLayout={onLayout}>
         <View style={[styles.gridHolder, { paddingHorizontal: H_PADDING, paddingVertical: V_PADDING }]}>
-          <NativeTerminalView
-            rows={renderRows}
-            cursor={cursor}
-            cols={grid.cols}
-            rowCount={grid.rows}
-            metrics={metrics}
-            isDark
-          />
+          <TerminalScreen emulator={emulatorRef.current} cols={grid.cols} rowCount={grid.rows} metrics={metrics} />
         </View>
         {gate === "checking" || gate === "needs-install" ? renderGate() : null}
 
-        {/* TextInput oculto que captura el teclado (centinela para el Backspace). */}
+        {/* TextInput oculto que captura el teclado. */}
         {gate === "ok" ? (
           <TextInput
             ref={inputRef}
-            value={inputValue}
+            defaultValue={TYPING_BASE}
             onChangeText={onChangeText}
             multiline
             autoFocus={active}
             editable={active}
             blurOnSubmit={false}
             autoCorrect={false}
+            autoComplete="off"
+            importantForAutofill="no"
+            // Without suggestions Android keyboards send each key instead of composing words.
+            keyboardType={Platform.OS === "android" ? "visible-password" : "default"}
             autoCapitalize="none"
             spellCheck={false}
             keyboardAppearance="dark"
