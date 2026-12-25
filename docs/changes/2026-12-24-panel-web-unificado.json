@@ -1,0 +1,13 @@
+{
+  "title": "El panel web se unifica en escritorio, tablet y teléfono",
+  "changes": [
+    "Un teléfono con la sesión iniciada puede autorizar el acceso de un ordenador con un código QR de un solo uso.",
+    "Los módulos comparten el mismo marco, menú y barra de acciones, adaptados a tablet y teléfono.",
+    "El Firewall muestra reglas, IP bloqueadas y jails en tablas con búsqueda, filtros y acciones en lote.",
+    "Las reglas del Firewall con IP de origen se aplican correctamente y los errores muestran su motivo.",
+    "Nginx lista todos los proxies y sus tablas permiten buscar por varios campos.",
+    "Correo, Firewall y Nginx permiten preguntar al asistente desde sus tablas.",
+    "El proveedor, el modelo y el razonamiento de IA se eligen una sola vez, desde el chat.",
+    "Mensajes separa Personas y Grupos, y Multimedia permite subir archivos en un paso."
+  ]
+}
